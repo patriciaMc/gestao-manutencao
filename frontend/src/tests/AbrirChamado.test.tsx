@@ -74,21 +74,26 @@ describe('Formulários abertos a partir do item', () => {
     expect(screen.queryByLabelText('Justificativa')).not.toBeInTheDocument();
   });
 
-  it('nova manutenção não lista itens emprestados de outra unidade', async () => {
+  it('filtra equipamentos pelo setor da própria unidade', async () => {
     window.history.replaceState(null, '', '/manutencoes/nova');
     const emprestado = { ...equipamento, id: 'e9', tombamento: '99999', unidade: { id: 'u9', nome: 'Outra UBS' } };
+    const recepcao = { id: 's1', nome: 'Recepção', unidadeId: unidade.id, ativo: true };
+    const farmacia = { id: 's2', nome: 'Farmácia', unidadeId: unidade.id, ativo: true };
+    const outroSetor = { ...equipamento, id: 'e2', tombamento: '56789', setor: farmacia };
     mockFetch({
-      '/equipamentos?status=ATIVO': { body: [equipamento, emprestado] },
+      '/setores': { body: [recepcao, farmacia] },
+      '/equipamentos?status=ATIVO': { body: [{ ...equipamento, setor: recepcao }, outroSetor, emprestado] },
       '/unidades': { body: [unidade] },
       '/categorias': { body: [] },
       '/configuracoes/atendimento': { body: { whatsapp: null } },
       ...eu('UNIDADE'),
     });
     render(<App />);
+    await userEvent.selectOptions(await screen.findByLabelText('Setor do equipamento'), 's1');
     await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'c1');
     await screen.findByRole('option', { name: /12345\/2024/ });
     expect(screen.getByRole('option', { name: /12345\/2024/ })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: /99999/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /99999|56789/ })).not.toBeInTheDocument();
   });
 
   it('nova solicitação chega com o equipamento nos tipos que usam um item existente', async () => {

@@ -19,6 +19,13 @@ const GRUPOS_NA_TELA: Array<{ grupo: string; permissoes: ReadonlyArray<{ id: str
 ];
 import type { UsuarioLista } from './Usuarios';
 
+const FUNCOES_MANUTENCAO = [
+  { nome: 'Triagem', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR'] },
+  { nome: 'Avaliação técnica', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'] },
+  { nome: 'Preparar medição', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR'] },
+  { nome: 'Conferir medição', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_CONFERIR'] },
+];
+
 const VAZIO = { senha: '', nome: '', email: '', matricula: '', perfil: '', unidadeId: '', prestadorId: '', ativo: true, usuarioTeste: false, permissoes: [] as string[] };
 
 export function UsuarioFormulario() {
@@ -281,8 +288,16 @@ export function UsuarioFormulario() {
             </span>
           </div>
           <p className="permissoes-apoio">
-            Defina aqui as permissões ativas para o usuário.
+            Adicione as permissões de uma função ou selecione permissões individuais.
           </p>
+          <div className="inventario-lista-acoes" role="group" aria-label="Funções de manutenção">
+            {FUNCOES_MANUTENCAO.map(({ nome, permissoes }) => (
+              <button key={nome} type="button" className="btn btn-outline" disabled={bloqueado || permissoes.every((p) => form.permissoes.includes(p))}
+                onClick={() => setForm((atual) => ({ ...atual, permissoes: [...new Set([...atual.permissoes, ...permissoes])] }))}>
+                {nome}
+              </button>
+            ))}
+          </div>
           {GRUPOS_NA_TELA.map((grupo, indice) => (
             <div
               key={grupo.grupo}

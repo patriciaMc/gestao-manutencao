@@ -67,8 +67,8 @@ export function NovaSolicitacao() {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [anexo, setAnexo] = useState<File | null>(null);
   const [fotosCivil, setFotosCivil] = useState<File[]>([]);
-  // Setores ativos da própria unidade, para indicar o que foi afetado no chamado civil
-  const [setoresCivil, setSetoresCivil] = useState<Setor[]>([]);
+  // Setores ativos do cadastro compartilhado com Patrimônio.
+  const [setoresDaUnidade, setSetoresDaUnidade] = useState<Setor[]>([]);
   // Tipos de problema cadastrados (com perguntas) e chamados já abertos do tipo escolhido
   const { categorias: categoriasCivis, falha: falhaCategoriasCivis } = useCategoriasCivis(tipo === 'MANUTENCAO_CIVIL');
   const [abertos, setAbertos] = useState<ChamadoAberto[]>([]);
@@ -123,6 +123,7 @@ export function NovaSolicitacao() {
     buscaTombamento: '',
     categoriaEquipamentoId: '',
     tipoEquipamentoManutencaoId: '',
+    setorEquipamentoId: '',
     descricaoProblema: '',
     // Manutenção civil: local e tipo do problema (a descrição é a mesma de cima)
     setorIds: [] as string[],
@@ -134,12 +135,12 @@ export function NovaSolicitacao() {
   const [form, setForm] = useState(inicial);
 
   useEffect(() => {
-    if (tipo !== 'MANUTENCAO_CIVIL' || (operadorAbreManutencao && !unidadeTriagem)) return;
+    if ((tipo !== 'MANUTENCAO_CIVIL' && tipo !== 'MANUTENCAO') || (operadorAbreManutencao && !unidadeTriagem)) return;
     let ativo = true;
     const rota = operadorAbreManutencao ? `/setores?unidadeId=${encodeURIComponent(unidadeTriagem)}` : '/setores';
     api.get<Setor[]>(rota)
-      .then((lista) => { if (ativo) setSetoresCivil(Array.isArray(lista) ? lista.filter((setor) => setor.ativo !== false) : []); })
-      .catch(() => { if (ativo) setSetoresCivil([]); });
+      .then((lista) => { if (ativo) setSetoresDaUnidade(Array.isArray(lista) ? lista.filter((setor) => setor.ativo !== false) : []); })
+      .catch(() => { if (ativo) setSetoresDaUnidade([]); });
     return () => { ativo = false; };
   }, [tipo, operadorAbreManutencao, unidadeTriagem]);
 
@@ -262,7 +263,7 @@ export function NovaSolicitacao() {
         const dados = new FormData();
         dados.append('titulo', tituloManutencao);
         dados.append('descricaoProblema', form.descricaoProblema);
-        if (setoresCivil.length > 0) form.setorIds.forEach((setorId) => dados.append('setorIds', setorId));
+        if (setoresDaUnidade.length > 0) form.setorIds.forEach((setorId) => dados.append('setorIds', setorId));
         else dados.append('localAfetado', form.localAfetado.trim());
         dados.append('categoriaCivilId', form.categoriaCivilId);
         if (operadorAbreManutencao) dados.append('unidadeId', unidadeTriagem);
@@ -378,9 +379,10 @@ export function NovaSolicitacao() {
     .filter((item) => !noModuloManutencao || item.tipo === 'MANUTENCAO');
   // Itens emprestados à unidade aparecem no inventário, mas só a unidade dona abre manutenção
   const equipamentosDaUnidade = equipamentos.filter((eq) => eq.unidade.id === unidadeManutencao);
+  const equipamentosDoSetor = equipamentosDaUnidade.filter((eq) => !form.setorEquipamentoId || eq.setor?.id === form.setorEquipamentoId);
   const eManutencao = tipo === 'MANUTENCAO' || tipo === 'MANUTENCAO_CIVIL';
   const codigoCategoria = (item: Equipamento) => item.tipoEquipamento.categoriaId || SEM_CATEGORIA;
-  const categoriasDaUnidade = [...new Map(equipamentosDaUnidade.map((item) => {
+  const categoriasDaUnidade = [...new Map(equipamentosDoSetor.map((item) => {
     const id = codigoCategoria(item);
     const nome = item.tipoEquipamento.categoria?.nome ?? categorias.find((categoria) => categoria.id === id)?.nome
       ?? 'Equipamentos sem categoria';
@@ -388,7 +390,7 @@ export function NovaSolicitacao() {
   })).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   const explicacoesCategorias = categoriasDaUnidade.map(([id, nome]) => {
     const cadastro = categorias.find((categoria) => categoria.id === id);
-    const exemplos = [...new Set(equipamentosDaUnidade.filter((item) => codigoCategoria(item) === id)
+    const exemplos = [...new Set(equipamentosDoSetor.filter((item) => codigoCategoria(item) === id)
       .map((item) => item.tipoEquipamento.nome))].slice(0, 3);
     return { id, nome, descricao: cadastro?.descricao?.trim(), exemplos: exemplos.join(', ') };
   });
@@ -414,7 +416,8 @@ export function NovaSolicitacao() {
   const resultadoCategoria = consultaEquipamentos?.chave === chaveConsulta ? consultaEquipamentos : undefined;
   const itemVindoDaFicha = !categoriaId && form.equipamentoManutencaoId === equipamentoInicial
     ? equipamentosDaUnidade.find((item) => item.id === equipamentoInicial) : undefined;
-  const equipamentosDaCategoria = resultadoCategoria?.itens ?? (itemVindoDaFicha ? [itemVindoDaFicha] : []);
+  const equipamentosDaCategoria = (resultadoCategoria?.itens ?? (itemVindoDaFicha ? [itemVindoDaFicha] : []))
+    .filter((item) => !form.setorEquipamentoId || item.setor?.id === form.setorEquipamentoId);
   const equipamentoSelecionado = equipamentosDaCategoria.find((eq) => eq.id === form.equipamentoManutencaoId);
   const filtroPatrimonio = form.buscaTombamento.trim().toLocaleLowerCase('pt-BR');
   const tiposDaCategoria = [...new Map(equipamentosDaCategoria.map(({ tipoEquipamento }) =>
@@ -437,7 +440,7 @@ export function NovaSolicitacao() {
   const manutencaoIncompleta =
     (eManutencao && operadorAbreManutencao && !unidadeTriagem) ||
     (tipo === 'MANUTENCAO' && (!equipamentoSelecionado || form.descricaoProblema.trim().length < 5 || !itemNaUnidade)) ||
-    (tipo === 'MANUTENCAO_CIVIL' && civilIncompleto(form, setoresCivil.length > 0, categoriasCivis, acrescentarEm !== null));
+    (tipo === 'MANUTENCAO_CIVIL' && civilIncompleto(form, setoresDaUnidade.length > 0, categoriasCivis, acrescentarEm !== null));
 
   const infoTipo = CATALOGO_TIPOS.find((item) => item.tipo === tipoBase);
 
@@ -508,10 +511,10 @@ export function NovaSolicitacao() {
               <label htmlFor="manutencao-unidade">Unidade</label>
               <select id="manutencao-unidade" value={unidadeTriagem} required onChange={(evento) => {
                 setUnidadeTriagem(evento.target.value);
-                setSetoresCivil([]);
+                setSetoresDaUnidade([]);
                 setAbertos([]);
                 setAcrescentarEm(null);
-                setForm({ ...form, setorIds: [], localAfetado: '', equipamentoManutencaoId: '', buscaTombamento: '', categoriaEquipamentoId: '', tipoEquipamentoManutencaoId: '' });
+                setForm({ ...form, setorIds: [], setorEquipamentoId: '', localAfetado: '', equipamentoManutencaoId: '', buscaTombamento: '', categoriaEquipamentoId: '', tipoEquipamentoManutencaoId: '' });
               }}>
                 <option value="">Selecione...</option>
                 {unidades.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
@@ -752,6 +755,16 @@ export function NovaSolicitacao() {
           {tipo === 'MANUTENCAO' && (
             <div className="form-secao">
               <div className="form-secao-titulo">Identificar equipamento</div>
+              {setoresDaUnidade.length > 0 && <div className="field">
+                <label htmlFor="manutencao-setor-equipamento">Setor do equipamento</label>
+                <select id="manutencao-setor-equipamento" value={form.setorEquipamentoId}
+                  onChange={(e) => filtrarEquipamentos({ setorEquipamentoId: e.target.value, categoriaEquipamentoId: '', tipoEquipamentoManutencaoId: '' })}>
+                  <option value="">Todos os setores da unidade</option>
+                  {setoresDaUnidade.map((setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
+                </select>
+                {form.setorEquipamentoId && !equipamentosDoSetor.length &&
+                  <small role="status">Nenhum equipamento ativo cadastrado neste setor.</small>}
+              </div>}
               <div className="field">
                 <label htmlFor="manutencao-busca-tombamento">Número de patrimônio</label>
                 <input id="manutencao-busca-tombamento" placeholder="Digite o número da etiqueta, se souber" value={form.buscaTombamento}
@@ -800,7 +813,7 @@ export function NovaSolicitacao() {
                 <label htmlFor="manutencao-equipamento">Equipamento *</label>
                 <select
                   id="manutencao-equipamento"
-                  disabled={!resultadoCategoria?.itens || !equipamentosParaManutencao.length}
+                  disabled={!equipamentosParaManutencao.length}
                   value={form.equipamentoManutencaoId}
                   onChange={(e) => setForm({ ...form, equipamentoManutencaoId: e.target.value })}
                   required
@@ -849,7 +862,7 @@ export function NovaSolicitacao() {
 
           {tipo === 'MANUTENCAO_CIVIL' && (
             <CamposManutencaoCivil
-              setores={setoresCivil}
+              setores={setoresDaUnidade}
               categorias={categoriasCivis}
               abertos={abertos}
               acrescentarEm={acrescentarEm}

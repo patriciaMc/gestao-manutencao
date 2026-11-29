@@ -11,6 +11,11 @@ Extraído da seção 2.3–2.5 do [RFC v1.0](https://github.com/victor-moy/gesta
 | RF03 | O sistema deve restringir o acesso a funcionalidades de acordo com o perfil do usuário autenticado. |
 | RF04 | A sessão autenticada expira automaticamente após o prazo configurado, de 12 horas por padrão. O sistema apresenta o formulário de login na ausência de uma sessão válida. |
 
+O cadastro de usuários vincula **Unidade** à unidade do Patrimônio e **Prestador** à empresa contratada. Para **Operador**, os atalhos de Triagem, Avaliação técnica, Preparar medição e Conferir medição acrescentam as permissões da função ao cadastro.
+
+Patrimônio e Manutenção usam o mesmo cadastro de unidades e setores. Os setores comuns são cadastrados nas unidades existentes e incluídos na criação de novas unidades. No chamado civil, o usuário escolhe os setores afetados. No chamado de equipamentos, o setor filtra os bens ativos da unidade pelo local registrado no Inventário. A opção de consultar todos os setores também permite localizar bens cujo setor ainda precisa ser cadastrado.
+
+
 ## Gestão de Patrimônio
 
 | ID | Requisito |
