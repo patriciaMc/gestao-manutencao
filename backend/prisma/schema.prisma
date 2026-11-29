@@ -236,6 +236,8 @@ model Setor {
 
   manutencoes ManutencaoSetor[]
 
+  equipamentos Equipamento[]
+
   @@unique([unidadeId, nome])
   @@map("setor")
 }
@@ -314,6 +316,10 @@ model Equipamento {
   descricao              String
   tipoEquipamentoId      String            @map("tipo_equipamento_id")
   tipoEquipamento        TipoEquipamento   @relation(fields: [tipoEquipamentoId], references: [id])
+  nomenclaturaEpublica   String? @map("nomenclatura_epublica")
+  setorId                String? @map("setor_id")
+  setor                  Setor? @relation(fields: [setorId], references: [id], onDelete: SetNull)
+
   unidadeId              String            @map("unidade_id")
   unidade                Unidade           @relation("EquipamentoUnidade", fields: [unidadeId], references: [id])
   // RN06: durante empréstimo o tombamento permanece na origem;
@@ -342,6 +348,7 @@ model Equipamento {
   manutencoes   Manutencao[]
   solicitacoes  Solicitacao[]
 
+  @@index([setorId])
   @@map("equipamento")
 }
 

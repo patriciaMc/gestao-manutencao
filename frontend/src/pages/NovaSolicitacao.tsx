@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useMensagemTemporaria } from '../hooks/useMensagemTemporaria';
 import { semAlteracoes } from '../utils/form';
 import type { Categoria, ChamadoAberto, Equipamento, Setor, TipoSolicitacao as TipoSolicitacaoValor, Unidade } from '../types';
-import { ROTULO_TIPO_SOLICITACAO } from '../utils/format';
+import { ROTULO_ESTADO, ROTULO_TIPO_SOLICITACAO } from '../utils/format';
 import { CampoAnexo } from '../components/CampoAnexo';
 import { IconeFechar } from '../components/icons';
 import { SelectEquipamento, SelectTipoEquipamento } from '../components/SelectItem';
@@ -114,6 +114,7 @@ export function NovaSolicitacao() {
     entidadeExternaNome: '',
     // Manutenção: o equipamento da própria unidade e o que está acontecendo com ele
     equipamentoManutencaoId: equipamentoInicial,
+    buscaTombamento: '',
     descricaoProblema: '',
     // Manutenção civil: local e tipo do problema (a descrição é a mesma de cima)
     setorIds: [] as string[],
@@ -368,6 +369,9 @@ export function NovaSolicitacao() {
   const equipamentosDaUnidade = equipamentos.filter((eq) => eq.unidade.id === unidadeManutencao);
   const eManutencao = tipo === 'MANUTENCAO' || tipo === 'MANUTENCAO_CIVIL';
   const equipamentoSelecionado = equipamentosDaUnidade.find((eq) => eq.id === form.equipamentoManutencaoId);
+  const filtroPatrimonio = form.buscaTombamento.trim().toLocaleLowerCase('pt-BR');
+  const equipamentosParaManutencao = equipamentosDaUnidade.filter((item) => item.id === form.equipamentoManutencaoId
+    || item.tombamento.toLocaleLowerCase('pt-BR').includes(filtroPatrimonio));
   const categoriaHistorico = tipo === 'MANUTENCAO_CIVIL'
     ? categoriasCivis.find((item) => item.id === form.categoriaCivilId)
     : categorias.find((item) => item.id === equipamentoSelecionado?.tipoEquipamento.categoriaId);
@@ -452,7 +456,7 @@ export function NovaSolicitacao() {
                 setSetoresCivil([]);
                 setAbertos([]);
                 setAcrescentarEm(null);
-                setForm({ ...form, setorIds: [], localAfetado: '', equipamentoManutencaoId: '' });
+                setForm({ ...form, setorIds: [], localAfetado: '', equipamentoManutencaoId: '', buscaTombamento: '' });
               }}>
                 <option value="">Selecione...</option>
                 {unidades.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
@@ -677,6 +681,11 @@ export function NovaSolicitacao() {
             <div className="form-secao">
               <div className="form-secao-titulo">Item a reparar</div>
               <div className="field">
+                <label htmlFor="manutencao-busca-tombamento">Buscar pelo número de patrimônio</label>
+                <input id="manutencao-busca-tombamento" value={form.buscaTombamento}
+                  onChange={(e) => setForm({ ...form, buscaTombamento: e.target.value })} />
+              </div>
+              <div className="field">
                 <label htmlFor="manutencao-equipamento">Equipamento *</label>
                 <select
                   id="manutencao-equipamento"
@@ -685,13 +694,19 @@ export function NovaSolicitacao() {
                   required
                 >
                   <option value="">Selecione...</option>
-                  {equipamentosDaUnidade.map((eq) => (
+                  {equipamentosParaManutencao.map((eq) => (
                     <option key={eq.id} value={eq.id}>
                       {eq.tipoEquipamento.nome} — {eq.tombamento}
                     </option>
                   ))}
                 </select>
               </div>
+              {equipamentoSelecionado && <p>
+                {equipamentoSelecionado.unidade.nome}
+                {equipamentoSelecionado.setor && ` · ${equipamentoSelecionado.setor.nome}`}
+                {equipamentoSelecionado.estadoConservacao && ` · Conservação: ${ROTULO_ESTADO[equipamentoSelecionado.estadoConservacao]}`}
+                {equipamentoSelecionado.nomenclaturaEpublica && ` · ${equipamentoSelecionado.nomenclaturaEpublica}`}
+              </p>}
               <div className="field">
                 <label className="checkbox-linha interruptor-linha" htmlFor="manutencao-item-na-unidade">
                   <input

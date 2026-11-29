@@ -27,6 +27,8 @@ interface LinhaCsv {
   estado_conservacao: string;
   emenda_parlamentar?: string;
   data_aquisicao?: string;
+  setor?: string;
+  nomenclatura_epublica?: string;
 }
 
 export async function importarCsv(usuarioId: string, conteudo: Buffer) {
@@ -70,6 +72,7 @@ export async function importarCsv(usuarioId: string, conteudo: Buffer) {
     if (!linha.tombamento) erros.push(`Linha ${n}: tombamento vazio`);
     else if (vistos.has(linha.tombamento)) erros.push(`Linha ${n}: tombamento ${linha.tombamento} duplicado no arquivo`);
     else vistos.add(linha.tombamento);
+    if ((linha.nomenclatura_epublica?.length ?? 0) > 200) erros.push(`Linha ${n}: nomenclatura do ePública acima de 200 caracteres`);
     if (!linha.descricao) erros.push(`Linha ${n}: descrição vazia`);
     if (!linha.tipo_codigo) erros.push(`Linha ${n}: tipo_codigo vazio`);
     if (!linha.unidade) erros.push(`Linha ${n}: unidade vazia`);
@@ -89,11 +92,22 @@ export async function importarCsv(usuarioId: string, conteudo: Buffer) {
   const unidadePorNome = new Map(unidades.map((u) => [u.nome.toLowerCase(), u.id]));
   const tipoPorCodigo = new Map(tipos.map((t) => [t.codigo.toLowerCase(), t.id]));
 
+  const setoresInformados = linhas.some((linha) => linha.setor);
+  const setores = setoresInformados ? await prisma.setor.findMany({
+    where: { ativo: true, unidadeId: { in: unidades.map((item) => item.id) } },
+    select: { id: true, unidadeId: true, nome: true },
+  }) : [];
+  const setorPorUnidadeENome = new Map(setores.map((item) => [`${item.unidadeId}:${item.nome.toLowerCase()}`, item.id]));
+  const setorDaLinha = (linha: LinhaCsv) => setorPorUnidadeENome.get(`${unidadePorNome.get(linha.unidade.toLowerCase())}:${linha.setor?.toLowerCase()}`);
+
   const errosReferencia: string[] = [];
   linhas.forEach((linha, i) => {
     const n = i + 2;
     if (!unidadePorNome.has(linha.unidade.toLowerCase())) {
       errosReferencia.push(`Linha ${n}: unidade "${linha.unidade}" não cadastrada`);
+    }
+    if (linha.setor && !setorDaLinha(linha)) {
+      errosReferencia.push(`Linha ${n}: setor "${linha.setor}" não cadastrado ou inativo na unidade "${linha.unidade}"`);
     }
     if (!tipoPorCodigo.has(linha.tipo_codigo.toLowerCase())) {
       errosReferencia.push(`Linha ${n}: tipo "${linha.tipo_codigo}" não cadastrado`);
@@ -121,6 +135,8 @@ export async function importarCsv(usuarioId: string, conteudo: Buffer) {
         data: {
           tombamento: linha.tombamento,
           descricao: linha.descricao,
+          ...(linha.setor && { setorId: setorDaLinha(linha) }),
+          ...(linha.nomenclatura_epublica && { nomenclaturaEpublica: linha.nomenclatura_epublica }),
           tipoEquipamentoId: tipoPorCodigo.get(linha.tipo_codigo.toLowerCase())!,
           unidadeId: unidadePorNome.get(linha.unidade.toLowerCase())!,
           estadoConservacao: ESTADOS[linha.estado_conservacao.toUpperCase()],

@@ -276,7 +276,7 @@ export async function concluirSolicitacao(usuario: AuthPayload, id: string) {
       const galpaoId = solicitacao.unidadeDestinoId!;
       await tx.equipamento.update({
         where: { id: solicitacao.equipamentoId! },
-        data: { unidadeId: galpaoId },
+        data: { unidadeId: galpaoId, setorId: null },
       });
       await tx.movimentacao.create({
         data: {

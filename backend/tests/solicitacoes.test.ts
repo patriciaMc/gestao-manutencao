@@ -1436,7 +1436,7 @@ describe('Solicitações — validação final, ajuste de tombamento e conclusã
     expect(res.status).toBe(200);
     expect(res.body.status).toBe('CONCLUIDA');
     expect(prismaMock.equipamento.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'eq-1' }, data: { unidadeId: 'galpao-1' } }),
+      expect.objectContaining({ where: { id: 'eq-1' }, data: { unidadeId: 'galpao-1', setorId: null } }),
     );
     expect(prismaMock.movimentacao.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ tipo: 'RECOLHA', unidadeDestinoId: 'galpao-1' }) }),

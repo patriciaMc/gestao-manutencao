@@ -6,12 +6,14 @@ import { useAuth } from '../auth/AuthContext';
 import { useMensagemTemporaria } from '../hooks/useMensagemTemporaria';
 import { semAlteracoes } from '../utils/form';
 import { ROTULO_ESTADO } from '../utils/format';
-import type { Categoria, Equipamento, Unidade } from '../types';
+import type { Categoria, Equipamento, Setor, Unidade } from '../types';
 import { useAlertaNativo } from '../hooks/useAlertaNativo';
 
 const inicial = {
   tombamento: '',
   descricao: '',
+  nomenclaturaEpublica: '',
+  setorId: '',
   tipoEquipamentoId: '',
   unidadeId: '',
   estadoConservacao: 'BOM',
@@ -54,6 +56,20 @@ export function NovoEquipamento() {
     };
   }, [podeCadastrar]);
 
+  const [setores, setSetores] = useState<Setor[]>([]);
+  const [falhaSetores, setFalhaSetores] = useState(false);
+  const unidadeId = form.unidadeId;
+  useEffect(() => {
+    setSetores([]);
+    setFalhaSetores(false);
+    if (!podeCadastrar || !unidadeId) return;
+    let ativo = true;
+    api.get<Setor[]>(`/setores?unidadeId=${encodeURIComponent(unidadeId)}`)
+      .then((lista) => { if (ativo) setSetores(lista.filter((setor) => setor.ativo && setor.unidadeId === unidadeId)); })
+      .catch(() => { if (ativo) setFalhaSetores(true); });
+    return () => { ativo = false; };
+  }, [podeCadastrar, unidadeId]);
+
   if (!podeCadastrar) return <Navigate to="/inventario" replace />;
 
   // Volta para a página de origem; em acesso direto pela URL cai no inventário.
@@ -70,6 +86,8 @@ export function NovoEquipamento() {
     try {
       await api.post<Equipamento>('/equipamentos', {
         ...form,
+        setorId: form.setorId || undefined,
+        nomenclaturaEpublica: form.nomenclaturaEpublica.trim() || undefined,
         dataAquisicao: form.dataAquisicao || null,
       });
       void navigate('/inventario', { replace: true });
@@ -156,6 +174,11 @@ export function NovoEquipamento() {
                   />
                 </div>
                 <div className="field">
+                  <label htmlFor="ne-nomenclatura">Nomenclatura do ePública</label>
+                  <input id="ne-nomenclatura" value={form.nomenclaturaEpublica} maxLength={200} disabled={bloqueado}
+                    onChange={(e) => setForm({ ...form, nomenclaturaEpublica: e.target.value })} />
+                </div>
+                <div className="field">
                   <label htmlFor="ne-data">Data de aquisição</label>
                   <input
                     id="ne-data"
@@ -194,7 +217,7 @@ export function NovoEquipamento() {
                 <select
                   id="ne-unidade"
                   value={form.unidadeId}
-                  onChange={(e) => setForm({ ...form, unidadeId: e.target.value })}
+                  onChange={(e) => { setSetores([]); setForm({ ...form, unidadeId: e.target.value, setorId: '' }); }}
                   required
                   disabled={bloqueado}
                 >
@@ -205,6 +228,15 @@ export function NovoEquipamento() {
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="field">
+                <label htmlFor="ne-setor">Setor da unidade</label>
+                <select id="ne-setor" disabled={bloqueado || !unidadeId || falhaSetores} value={form.setorId}
+                  onChange={(e) => setForm({ ...form, setorId: e.target.value })}>
+                  <option value="">Sem setor informado</option>
+                  {setores.map((setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
+                </select>
+                {falhaSetores && <small role="status">Não foi possível carregar os setores da unidade.</small>}
               </div>
             </section>
           </aside>

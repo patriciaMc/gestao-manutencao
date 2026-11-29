@@ -54,6 +54,8 @@ const cadastroSchema = z.object({
   emendaParlamentar: z.boolean().default(false),
   dataAquisicao: z.coerce.date().nullable().optional(),
   observacoes: z.string().nullable().optional(),
+  setorId: z.string().uuid().nullable().optional(),
+  nomenclaturaEpublica: z.string().trim().min(1).max(200).nullable().optional(),
 });
 
 // UC02 — cadastro manual pelo Galpão (o Administrador também pode)
@@ -71,6 +73,8 @@ const atualizacaoSchema = z.object({
   descricao: z.string().min(2).optional(),
   estadoConservacao: z.nativeEnum(EstadoConservacao).optional(),
   observacoes: z.string().nullable().optional(),
+  setorId: z.string().uuid().nullable().optional(),
+  nomenclaturaEpublica: z.string().trim().min(1).max(200).nullable().optional(),
   emendaParlamentar: z.boolean().optional(),
 });
 

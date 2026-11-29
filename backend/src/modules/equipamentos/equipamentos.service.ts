@@ -40,6 +40,7 @@ export function montarFiltroInventario(usuario: AuthPayload, filtros: FiltrosInv
     ...(filtros.busca
       ? {
           OR: [
+            { nomenclaturaEpublica: { contains: filtros.busca, mode: 'insensitive' } },
             { tombamento: { contains: filtros.busca, mode: 'insensitive' as const } },
             { descricao: { contains: filtros.busca, mode: 'insensitive' as const } },
             { tipoEquipamento: { nome: { contains: filtros.busca, mode: 'insensitive' as const } } },
@@ -61,6 +62,7 @@ export async function listar(usuario: AuthPayload, filtros: FiltrosInventario) {
       tipoEquipamento: { include: { categoria: { select: { nome: true } } } },
       unidade: { select: { id: true, nome: true } },
       unidadeTemporaria: { select: { id: true, nome: true } },
+      setor: { select: { id: true, nome: true } },
     },
     orderBy: { tombamento: 'asc' },
   });
@@ -73,6 +75,7 @@ export async function buscarPorId(usuario: AuthPayload, id: string) {
       tipoEquipamento: { include: { categoria: true } },
       unidade: { select: { id: true, nome: true } },
       unidadeTemporaria: { select: { id: true, nome: true } },
+      setor: { select: { id: true, nome: true } },
       movimentacoes: {
         orderBy: { criadoEm: 'desc' },
         include: {
@@ -115,6 +118,14 @@ export interface DadosCadastro {
   emendaParlamentar: boolean;
   dataAquisicao?: Date | null;
   observacoes?: string | null;
+  setorId?: string | null;
+  nomenclaturaEpublica?: string | null;
+}
+
+async function conferirSetor(tx: Prisma.TransactionClient, setorId: string | null | undefined, unidadeId: string) {
+  if (!setorId) return;
+  const setor = await tx.setor.findFirst({ where: { id: setorId, unidadeId, ativo: true }, select: { id: true } });
+  if (!setor) throw new AppError('Selecione um setor ativo da unidade do equipamento.', 422);
 }
 
 // UC02/RF06 — cadastro manual pelo Galpão; RN01 — tombamento único
@@ -126,6 +137,7 @@ export async function cadastrar(usuarioId: string, dados: DadosCadastro) {
     throw new AppError(`Já existe equipamento com o tombamento ${dados.tombamento}.`, 409);
   }
   const equipamento = await prisma.$transaction(async (tx) => {
+    await conferirSetor(tx, dados.setorId, dados.unidadeId);
     const criado = await tx.equipamento.create({
       data: dados,
       include: { unidade: { select: { nome: true } } },
@@ -158,6 +170,8 @@ export interface DadosAtualizacao {
   descricao?: string;
   estadoConservacao?: EstadoConservacao;
   observacoes?: string | null;
+  setorId?: string | null;
+  nomenclaturaEpublica?: string | null;
   emendaParlamentar?: boolean;
 }
 
@@ -166,6 +180,12 @@ export async function atualizar(usuarioId: string, id: string, dados: DadosAtual
   const antes = await prisma.equipamento.findUnique({ where: { id } });
   if (!antes) throw new AppError('Equipamento não encontrado.', 404);
   const equipamento = await prisma.$transaction(async (tx) => {
+    if (dados.setorId) {
+      await tx.$queryRaw`SELECT id FROM equipamento WHERE id = ${id} FOR UPDATE`;
+      const atual = await tx.equipamento.findUnique({ where: { id }, select: { unidadeId: true } });
+      if (!atual) throw new AppError('Equipamento não encontrado.', 404);
+      await conferirSetor(tx, dados.setorId, atual.unidadeId);
+    }
     const atualizado = await tx.equipamento.update({ where: { id }, data: dados });
     await registrarAuditoria(
       {
@@ -175,6 +195,8 @@ export async function atualizar(usuarioId: string, id: string, dados: DadosAtual
         entidadeId: id,
         dadosAntes: {
           descricao: antes.descricao,
+          setorId: antes.setorId,
+          nomenclaturaEpublica: antes.nomenclaturaEpublica,
           estadoConservacao: antes.estadoConservacao,
           observacoes: antes.observacoes,
           emendaParlamentar: antes.emendaParlamentar,

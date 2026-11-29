@@ -82,6 +82,7 @@ export function EquipamentoDetalhe() {
                 <dt>Tipo de equipamento</dt>
                 <dd>{equipamento.tipoEquipamento.nome}</dd>
               </div>
+              {equipamento.nomenclaturaEpublica && <div><dt>Nomenclatura do ePública</dt><dd>{equipamento.nomenclaturaEpublica}</dd></div>}
               {equipamento.descricao && equipamento.descricao !== equipamento.tipoEquipamento.nome && (
                 <div>
                   <dt>Descrição</dt>
@@ -157,6 +158,7 @@ export function EquipamentoDetalhe() {
                 <dt>Unidade responsável</dt>
                 <dd>{equipamento.unidade.nome}</dd>
               </div>
+              {equipamento.setor && <div><dt>Setor na unidade proprietária</dt><dd>{equipamento.setor.nome}</dd></div>}
               {equipamento.unidadeTemporaria && (
                 <div>
                   <dt>Localização temporária</dt>

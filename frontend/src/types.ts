@@ -77,6 +77,8 @@ export interface Movimentacao {
 }
 
 export interface Equipamento {
+  nomenclaturaEpublica?: string | null;
+  setor?: { id: string; nome: string } | null;
   id: string;
   tombamento: string;
   descricao: string;

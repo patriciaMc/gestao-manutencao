@@ -72,6 +72,23 @@ describe('Inventário (RF06-RF10, RN01)', () => {
     expect(prismaMock.logAuditoria.create).toHaveBeenCalled();
   });
 
+  it('vincula o setor ativo da unidade e registra a nomenclatura do ePública', async () => {
+    const setorId = '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b8';
+    const unidadeId = '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b7';
+    const dados = { tombamento: '12345/2024', descricao: 'Autoclave', unidadeId, setorId,
+      tipoEquipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6', estadoConservacao: 'BOM',
+      nomenclaturaEpublica: '  AUTOCLAVE VERTICAL  ' };
+    prismaMock.equipamento.findUnique.mockResolvedValue(null);
+    prismaMock.setor.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: setorId } as never);
+    prismaMock.equipamento.create.mockResolvedValue({ ...equipamentoBase, unidade: { nome: 'UBSF Modelo' } } as never);
+
+    expect((await request(app).post('/equipamentos').set(auth('OPERADOR')).send(dados)).status).toBe(422);
+    expect(prismaMock.equipamento.create).not.toHaveBeenCalled();
+    expect((await request(app).post('/equipamentos').set(auth('OPERADOR')).send(dados)).status).toBe(201);
+    expect(prismaMock.setor.findFirst.mock.calls[0][0]?.where).toEqual({ id: setorId, unidadeId, ativo: true });
+    expect(prismaMock.equipamento.create.mock.calls[0][0].data).toMatchObject({ setorId, nomenclaturaEpublica: 'AUTOCLAVE VERTICAL' });
+  });
+
   it('rejeita tombamento duplicado (RN01/FA07)', async () => {
     prismaMock.equipamento.findUnique.mockResolvedValue(equipamentoBase as never);
     const res = await request(app)
