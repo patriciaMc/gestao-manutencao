@@ -119,7 +119,7 @@ export function NovaSolicitacao() {
     // Manutenção: o equipamento da própria unidade e o que está acontecendo com ele
     equipamentoManutencaoId: equipamentoInicial,
     buscaTombamento: '',
-    familiaEquipamentoId: '',
+    categoriaEquipamentoId: '',
     tipoEquipamentoManutencaoId: '',
     descricaoProblema: '',
     // Manutenção civil: local e tipo do problema (a descrição é a mesma de cima)
@@ -379,16 +379,23 @@ export function NovaSolicitacao() {
   const eManutencao = tipo === 'MANUTENCAO' || tipo === 'MANUTENCAO_CIVIL';
   const equipamentoSelecionado = equipamentosDaUnidade.find((eq) => eq.id === form.equipamentoManutencaoId);
   const filtroPatrimonio = form.buscaTombamento.trim().toLocaleLowerCase('pt-BR');
-  const familiasDaUnidade = [...new Map(equipamentosDaUnidade.flatMap(({ tipoEquipamento }) => {
+  const categoriasDaUnidade = [...new Map(equipamentosDaUnidade.flatMap(({ tipoEquipamento }) => {
     const categoriaId = tipoEquipamento.categoriaId;
     const nome = tipoEquipamento.categoria?.nome ?? categorias.find((item) => item.id === categoriaId)?.nome;
     return categoriaId && nome ? [[categoriaId, nome] as const] : [];
   })).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
-  const equipamentosDaFamilia = equipamentosDaUnidade.filter(({ tipoEquipamento }) =>
-    !form.familiaEquipamentoId || tipoEquipamento.categoriaId === form.familiaEquipamentoId);
-  const tiposDaFamilia = [...new Map(equipamentosDaFamilia.map(({ tipoEquipamento }) =>
+  const explicacoesCategorias = categoriasDaUnidade.map(([id, nome]) => {
+    const cadastro = categorias.find((categoria) => categoria.id === id);
+    const exemplos = [...new Set(equipamentosDaUnidade.filter((item) => item.tipoEquipamento.categoriaId === id)
+      .map((item) => item.tipoEquipamento.nome))].slice(0, 3);
+    return { id, nome, descricao: cadastro?.descricao?.trim(), exemplos: exemplos.join(', ') };
+  });
+  const categoriaEscolhida = explicacoesCategorias.find((categoria) => categoria.id === form.categoriaEquipamentoId);
+  const equipamentosDaCategoria = equipamentosDaUnidade.filter(({ tipoEquipamento }) =>
+    !form.categoriaEquipamentoId || tipoEquipamento.categoriaId === form.categoriaEquipamentoId);
+  const tiposDaCategoria = [...new Map(equipamentosDaCategoria.map(({ tipoEquipamento }) =>
     [tipoEquipamento.id, tipoEquipamento.nome] as const)).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
-  const equipamentosParaManutencao = equipamentosDaFamilia.filter((item) => item.id === form.equipamentoManutencaoId
+  const equipamentosParaManutencao = equipamentosDaCategoria.filter((item) => item.id === form.equipamentoManutencaoId
     || ((!form.tipoEquipamentoManutencaoId || item.tipoEquipamento.id === form.tipoEquipamentoManutencaoId)
       && item.tombamento.toLocaleLowerCase('pt-BR').includes(filtroPatrimonio)));
   const filtrarEquipamentos = (filtros: Partial<typeof form>) => {
@@ -480,7 +487,7 @@ export function NovaSolicitacao() {
                 setSetoresCivil([]);
                 setAbertos([]);
                 setAcrescentarEm(null);
-                setForm({ ...form, setorIds: [], localAfetado: '', equipamentoManutencaoId: '', buscaTombamento: '', familiaEquipamentoId: '', tipoEquipamentoManutencaoId: '' });
+                setForm({ ...form, setorIds: [], localAfetado: '', equipamentoManutencaoId: '', buscaTombamento: '', categoriaEquipamentoId: '', tipoEquipamentoManutencaoId: '' });
               }}>
                 <option value="">Selecione...</option>
                 {unidades.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
@@ -719,25 +726,35 @@ export function NovaSolicitacao() {
           {tipo === 'MANUTENCAO' && (
             <div className="form-secao">
               <div className="form-secao-titulo">Item a reparar</div>
-              {familiasDaUnidade.length > 0 && <div className="field">
-                <label htmlFor="manutencao-familia">Família de equipamentos</label>
-                <select id="manutencao-familia" value={form.familiaEquipamentoId}
-                  onChange={(e) => filtrarEquipamentos({ familiaEquipamentoId: e.target.value, tipoEquipamentoManutencaoId: '' })}>
-                  <option value="">Todas as famílias</option>
-                  {familiasDaUnidade.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+              {categoriasDaUnidade.length > 0 && <div className="field">
+                <label htmlFor="manutencao-categoria">Categoria do equipamento</label>
+                <select id="manutencao-categoria" value={form.categoriaEquipamentoId}
+                  onChange={(e) => filtrarEquipamentos({ categoriaEquipamentoId: e.target.value, tipoEquipamentoManutencaoId: '' })}>
+                  <option value="">Todas as categorias</option>
+                  {categoriasDaUnidade.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
                 </select>
+                {categoriaEscolhida ? <small>{categoriaEscolhida.descricao && `${categoriaEscolhida.descricao} `}
+                  Exemplos: {categoriaEscolhida.exemplos}.</small> : <small>Use a categoria para facilitar a busca. Se souber o número de patrimônio, pode buscar direto.</small>}
+                <details>
+                  <summary>Qual categoria escolher?</summary>
+                  <ul>
+                    {explicacoesCategorias.map((categoria) => <li key={categoria.id}>
+                      <strong>{categoria.nome}</strong> — {categoria.descricao && `${categoria.descricao} `}Exemplos: {categoria.exemplos}.
+                    </li>)}
+                  </ul>
+                </details>
               </div>}
-              {tiposDaFamilia.length > 0 && <div className="field">
+              {form.categoriaEquipamentoId && tiposDaCategoria.length > 1 && <div className="field">
                 <label htmlFor="manutencao-tipo-equipamento">Tipo de equipamento</label>
                 <select id="manutencao-tipo-equipamento" value={form.tipoEquipamentoManutencaoId}
                   onChange={(e) => filtrarEquipamentos({ tipoEquipamentoManutencaoId: e.target.value })}>
                   <option value="">Todos os tipos</option>
-                  {tiposDaFamilia.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+                  {tiposDaCategoria.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
                 </select>
               </div>}
               <div className="field">
-                <label htmlFor="manutencao-busca-tombamento">Buscar pelo número de patrimônio</label>
-                <input id="manutencao-busca-tombamento" value={form.buscaTombamento}
+                <label htmlFor="manutencao-busca-tombamento">Número de patrimônio</label>
+                <input id="manutencao-busca-tombamento" placeholder="Digite o número da etiqueta, se souber" value={form.buscaTombamento}
                   onChange={(e) => filtrarEquipamentos({ buscaTombamento: e.target.value })} />
               </div>
               <div className="field">
@@ -756,6 +773,7 @@ export function NovaSolicitacao() {
                   ))}
                 </select>
               </div>
+              {!equipamentosParaManutencao.length && <p role="status">Nenhum equipamento encontrado. Confira o número ou limpe os filtros.</p>}
               {equipamentoSelecionado && <p>
                 {equipamentoSelecionado.unidade.nome}
                 {equipamentoSelecionado.setor && ` · ${equipamentoSelecionado.setor.nome}`}

@@ -756,12 +756,12 @@ it('separa as três entradas da Unidade e envia o aviso de preventiva pela manut
   expect(within(painel).getByRole('link', { name: /Inventário da unidade/ })).toHaveAttribute('href', '/inventario');
   await userEvent.click(within(painel).getByRole('link', { name: /Manutenção de Equipamentos/ }));
   await userEvent.selectOptions(screen.getByLabelText('O que você precisa?'), 'AVISO');
-  const familia = await screen.findByLabelText('Família de equipamentos');
-  await userEvent.selectOptions(familia, 'vertical');
+  const categoria = await screen.findByLabelText('Categoria do equipamento');
+  await userEvent.selectOptions(categoria, 'vertical');
   expect(screen.getByRole('option', { name: /55555\/2025/ })).toBeInTheDocument();
   expect(screen.queryByRole('option', { name: /12345\/2024/ })).not.toBeInTheDocument();
-  await userEvent.selectOptions(familia, 'odonto');
-  await userEvent.selectOptions(screen.getByLabelText('Tipo de equipamento'), 'tipo-autoclave');
+  await userEvent.selectOptions(categoria, 'odonto');
+  expect(screen.queryByLabelText('Tipo de equipamento')).not.toBeInTheDocument();
   expect(screen.queryByRole('option', { name: /55555\/2025/ })).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Natureza')).not.toBeInTheDocument();
   await userEvent.selectOptions(screen.getByLabelText('Equipamento *'), 'e1');
