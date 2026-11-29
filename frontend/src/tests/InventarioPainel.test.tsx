@@ -53,3 +53,22 @@ it('combina os filtros visíveis da página e limpa o tipo de item ao trocar de 
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por categoria' }), '');
   expect(screen.getByRole('combobox', { name: 'Filtrar por tipo de item' })).toHaveValue('');
 });
+
+it('mostra o painel compacto no relatório para quem tem permissão de consulta', async () => {
+  const { App } = await import('../App');
+  localStorage.setItem('sgp_token', 'token-teste');
+  window.history.replaceState(null, '', '/relatorios/inventario');
+  mockFetch({
+    '/auth/me': { body: { id: 'gestor', nome: 'Gestor', perfil: 'OPERADOR', permissoes: ['RELATORIOS_VISUALIZAR'] } },
+    '/equipamentos/painel': { body: resumo },
+    '/equipamentos': { body: [] },
+    '/unidades': { body: [] },
+    '/categorias': { body: [] },
+  });
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Relatório de inventário' })).toBeInTheDocument();
+  expect(await screen.findByRole('region', { name: 'Itens por unidade' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Itens por categoria' })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Itens por tipo de item' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Novo equipamento' })).not.toBeInTheDocument();
+});

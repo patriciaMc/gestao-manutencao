@@ -213,9 +213,9 @@ describe('Relatórios (Administrador)', () => {
     });
     await abrirRelatorios();
     expect(window.location.pathname).toBe('/relatorios/visao-geral');
-    // Os quatro submenus aparecem sob "Relatórios"
+    // Os submenus aparecem sob "Relatórios"
     const submenus = within(screen.getByRole('group', { name: 'Submenus de Relatórios' })).getAllByRole('link');
-    expect(submenus.map((l) => l.textContent)).toEqual(['Visão geral', 'Ampliação', 'Empréstimos', 'Cessões de uso', 'Manutenções']);
+    expect(submenus.map((l) => l.textContent)).toEqual(['Visão geral', 'Inventário', 'Ampliação', 'Empréstimos', 'Cessões de uso', 'Manutenções']);
     expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveClass('active');
     // O item pai não fica marcado junto com o submenu
     expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Relatórios' })).not.toHaveClass('active');

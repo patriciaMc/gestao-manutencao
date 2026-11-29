@@ -63,3 +63,12 @@
   .inventario-categorias-grafico { grid-template-columns: 1fr; justify-items: center; }
   .inventario-legenda { width: 100%; }
 }
+
+.inventario-painel--compacto .inventario-indicadores,
+.inventario-painel--compacto .inventario-graficos {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+.inventario-painel--compacto .inventario-indicador:first-child {
+  background: var(--surface);
+  color: var(--text);
+}

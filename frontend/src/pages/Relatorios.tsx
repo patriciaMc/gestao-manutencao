@@ -1,5 +1,6 @@
 import { Navigate, useParams } from 'react-router-dom';
 import './Relatorios.css';
+import { Inventario } from './Inventario';
 import { RelatorioCessoes } from './relatorios/Cessoes';
 import { RelatorioEmprestimos } from './relatorios/Emprestimos';
 import { RelatorioAmpliacao } from './relatorios/Ampliacao';
@@ -12,6 +13,8 @@ export function Relatorios() {
   const { relatorio } = useParams<{ relatorio: string }>();
   const atual = SUBMENUS_RELATORIOS.find((item) => item.valor === relatorio);
   if (!atual) return <Navigate to={caminhoRelatorio(RELATORIO_PADRAO)} replace />;
+
+  if (atual.valor === 'inventario') return <Inventario modoRelatorio />;
 
   return (
     <section

@@ -12,7 +12,7 @@ export const equipamentosRouter = Router();
 
 equipamentosRouter.use(autenticar);
 
-equipamentosRouter.get('/', restringirOperador('INVENTARIO_GERENCIAR'), async (req, res) => {
+equipamentosRouter.get('/', restringirOperador('INVENTARIO_GERENCIAR', 'RELATORIOS_VISUALIZAR'), async (req, res) => {
   const equipamentos = await service.listar(req.usuario!, {
     unidadeId: req.query.unidadeId as string | undefined,
     tipoEquipamentoId: req.query.tipoEquipamentoId as string | undefined,
@@ -34,7 +34,7 @@ const painelSchema = z.object({
 });
 
 // Antes de /:id: painel usa o mesmo escopo e critérios da listagem, sem paginação de indicadores.
-equipamentosRouter.get('/painel', permitirCom('INVENTARIO_GERENCIAR', Perfil.UNIDADE, Perfil.GALPAO), async (req, res) => {
+equipamentosRouter.get('/painel', permitirCom(['INVENTARIO_GERENCIAR', 'RELATORIOS_VISUALIZAR'], Perfil.UNIDADE, Perfil.GALPAO), async (req, res) => {
   const entrada = painelSchema.safeParse(req.query);
   if (!entrada.success) throw new AppError('Filtros do inventário inválidos.', 422);
   res.json(await consultarPainel(req.usuario!, entrada.data));
