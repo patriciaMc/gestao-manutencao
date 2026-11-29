@@ -1459,3 +1459,49 @@ div.multi-selecao label.multi-selecao-opcao input:focus-visible { outline: 2px s
 
 .tela-carregando-linha { display: inline-flex; align-items: center; gap: 10px; }
 .tela-carregando-mensagem { margin: 0; }
+
+.sidebar-toggle-desktop { display: none; }
+.app-shell--gestao .topbar-conversas {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #ddeafd;
+  color: #153b68;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.app-shell--gestao .topbar-conversas:hover,
+.app-shell--gestao .topbar-conversas.active { background: #bcd7ff; }
+.app-shell--gestao .topbar-conversas > svg { flex: none; width: 17px; height: 17px; }
+.app-shell--gestao .sidebar-footer .sidebar-conversas { color: #153b68; background: #ddeafd; font-weight: 650; }
+.app-shell--gestao .sidebar-footer .sidebar-conversas:hover,
+.app-shell--gestao .sidebar-footer .sidebar-conversas.active { background: #c9dfff; }
+.app-shell--gestao .sidebar-footer .sidebar-conversas > svg { color: currentColor; }
+
+@media (min-width: 901px) {
+  .app-shell--gestao .sidebar-toggle-desktop {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    margin-right: 8px;
+    border: 1px solid #5d5d5d;
+    border-radius: 8px;
+    background: transparent;
+    color: #f1f1f1;
+    cursor: pointer;
+  }
+  .app-shell--gestao .sidebar-toggle-desktop:hover { background: #383838; }
+  .app-shell--gestao.app-shell--sidebar-recolhida > .sidebar { display: none; }
+  .app-shell--gestao.app-shell--sidebar-recolhida > .app-content { border-radius: 14px 14px 0 0; }
+}
+
+@media (max-width: 580px) {
+  .topbar-conversas-rotulo { display: none; }
+}

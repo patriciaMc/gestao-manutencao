@@ -1,3 +1,5 @@
+import { useId, useState } from 'react';
+import { IconeChevron } from './icons';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
@@ -9,6 +11,8 @@ type Linha = Pick<Manutencao, 'id' | 'numero' | 'titulo' | 'descricaoProblema' |
 interface Resultado { total: number; chamados: Linha[]; mesmaCategoria: boolean }
 
 export function HistoricoTriagem({ caminho, unidade, categoria }: { caminho?: string; unidade?: string; categoria?: string }) {
+  const [aberto, setAberto] = useState(true);
+  const conteudoId = useId();
   const { dados, carregando, falha } = useCarga(
     async () => {
       const resultado = await api.get<Resultado>(caminho!);
@@ -21,28 +25,35 @@ export function HistoricoTriagem({ caminho, unidade, categoria }: { caminho?: st
   const titulo = (categoria || dados?.mesmaCategoria) ? 'Histórico de chamados da unidade na mesma categoria' : 'Histórico de chamados da unidade';
   return (
     <aside className="equipamento-secao manutencao-historico-lateral" aria-label={titulo}>
-      <h3>{titulo}</h3>
-      {unidade && <p>{unidade}{categoria ? ` · ${categoria}` : ''}</p>}
-      {!caminho && <p>Selecione a unidade para consultar os chamados relacionados.</p>}
-      {carregando && <p role="status">Buscando chamados…</p>}
-      {falha && <p role="alert">Não foi possível carregar os chamados relacionados.</p>}
-      {dados && (dados.total === 0 ? <p>Nenhum outro chamado encontrado.</p> : (
-        <>
-          <p>{dados.chamados.length} de {dados.total} {dados.mesmaCategoria ? 'na mesma categoria' : 'na unidade'}</p>
-          <ul>
-            {dados.chamados.map((item) => {
-              const status = statusManutencaoExibido(item);
-              return (
-                <li key={item.id}>
-                  <Link to={`/manutencoes/${item.id}`}>{codigoManutencao(item.numero)}{item.titulo && ` · ${item.titulo}`}</Link>
-                  <div><StatusPill valor={status.valor}>{status.texto}</StatusPill><time dateTime={item.criadoEm}>{formatarData(item.criadoEm)}</time></div>
-                  <p>{item.descricaoProblema}</p>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      ))}
+      <div className="historico-cabecalho">
+        <h3>{titulo}</h3>
+        <button type="button" className={`historico-alternar${aberto ? ' aberto' : ''}`}
+          onClick={() => setAberto(!aberto)} aria-expanded={aberto} aria-controls={conteudoId}
+          aria-label={aberto ? 'Recolher histórico relacionado' : 'Expandir histórico relacionado'}><IconeChevron /></button>
+      </div>
+      <div id={conteudoId} className="manutencao-historico-corpo" hidden={!aberto}>
+        {unidade && <p>{unidade}{categoria ? ` · ${categoria}` : ''}</p>}
+        {!caminho && <p>Selecione a unidade para consultar os chamados relacionados.</p>}
+        {carregando && <p role="status">Buscando chamados…</p>}
+        {falha && <p role="alert">Não foi possível carregar os chamados relacionados.</p>}
+        {dados && (dados.total === 0 ? <p>Nenhum outro chamado encontrado.</p> : (
+          <>
+            <p>{dados.chamados.length} de {dados.total} {dados.mesmaCategoria ? 'na mesma categoria' : 'na unidade'}</p>
+            <ul>
+              {dados.chamados.map((item) => {
+                const status = statusManutencaoExibido(item);
+                return (
+                  <li key={item.id}>
+                    <Link to={`/manutencoes/${item.id}`}>{codigoManutencao(item.numero)}{item.titulo && ` · ${item.titulo}`}</Link>
+                    <div><StatusPill valor={status.valor}>{status.texto}</StatusPill><time dateTime={item.criadoEm}>{formatarData(item.criadoEm)}</time></div>
+                    <p>{item.descricaoProblema}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        ))}
+      </div>
     </aside>
   );
 }

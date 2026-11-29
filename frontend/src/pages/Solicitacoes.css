@@ -95,15 +95,17 @@
 
 .manutencao-com-historico {
   display: grid;
-  grid-template-columns: minmax(245px, 300px) minmax(0, 1fr);
+  grid-template-columns: minmax(315px, 38%) minmax(0, 1fr);
   align-items: start;
   gap: 16px;
 }
 
 .manutencao-historico-lateral { min-width: 0; overflow-wrap: anywhere; }
-.manutencao-historico-lateral > p { margin: 8px 0; color: var(--text-secondary); }
+.manutencao-historico-lateral h3 { font-size: 16px; line-height: 1.35; }
+.manutencao-historico-lateral li a { font-weight: 600; line-height: 1.45; }
+.manutencao-historico-corpo > p { margin: 8px 0; color: var(--text-secondary); }
 .manutencao-historico-lateral ul { list-style: none; padding: 0; margin: 8px 0 0; }
-.manutencao-historico-lateral li { display: grid; gap: 6px; padding: 10px 0; border-top: 1px solid var(--border); }
+.manutencao-historico-lateral li { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); }
 .manutencao-historico-lateral li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .manutencao-historico-lateral li p { margin: 0; }
 .manutencao-historico-lateral li time { color: var(--text-secondary); }

@@ -121,6 +121,7 @@ export function Layout() {
   const [sinoAberto, setSinoAberto] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
   const [sidebarAberta, setSidebarAberta] = useState(false);
+  const [sidebarRecolhida, setSidebarRecolhida] = useState(() => localStorage.getItem('sgp_sidebar_recolhida') === 'true');
   const [saindo, setSaindo] = useState(false);
 
   if (!usuario) return null;
@@ -210,9 +211,9 @@ export function Layout() {
   }
 
   return (
-    <div className={`app-shell${impersonando ? ' app-shell--impersonando' : ''}${tituloGestao ? ' app-shell--gestao' : ''}${saindo ? ' app-shell--saindo' : ''}`}>
+    <div className={`app-shell${impersonando ? ' app-shell--impersonando' : ''}${tituloGestao ? ' app-shell--gestao' : ''}${saindo ? ' app-shell--saindo' : ''}${sidebarRecolhida ? ' app-shell--sidebar-recolhida' : ''}`}>
       {sidebarAberta && <button type="button" className="sidebar-backdrop" aria-label="Fechar menu" tabIndex={-1} onClick={fecharSidebar} />}
-      <aside className={`sidebar${sidebarAberta ? ' aberta' : ''}`}>
+      <aside id="menu-lateral" className={`sidebar${sidebarAberta ? ' aberta' : ''}`}>
         {emConversas ? (
         <nav className="sidebar-nav" aria-label="Conversas">
           {conversas === null && <span className="sidebar-vazio" role="status">Carregando…</span>}
@@ -350,10 +351,25 @@ export function Layout() {
       <div className={`app-content${emConversas ? ' app-content--branco' : ''}`}>
         <header className="app-topbar">
           <button
+            type="button"
             className="sidebar-toggle"
-            onClick={() => setSidebarAberta(true)}
-            aria-label={naoLidas > 0 ? `Abrir menu (${naoLidas} mensagens não lidas)` : 'Abrir menu'}
+            onClick={() => setSidebarAberta(!sidebarAberta)}
+            aria-label={sidebarAberta ? 'Fechar menu lateral' : 'Abrir menu'}
             aria-expanded={sidebarAberta}
+            aria-controls="menu-lateral"
+          >
+            <IconeMenu />
+          </button>
+          <button type="button" className="sidebar-toggle-desktop"
+            title={sidebarRecolhida ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+            aria-label={sidebarRecolhida ? 'Expandir menu lateral' : 'Recolher menu lateral'}
+            aria-expanded={!sidebarRecolhida}
+            aria-controls="menu-lateral"
+            onClick={() => {
+              const recolhida = !sidebarRecolhida;
+              setSidebarRecolhida(recolhida);
+              localStorage.setItem('sgp_sidebar_recolhida', String(recolhida));
+            }}
           >
             <IconeMenu />
           </button>
@@ -362,6 +378,13 @@ export function Layout() {
             <strong>Gestão Patrimonial</strong>
           </Link>
           <div className="topbar-actions">
+            {usuario.perfil !== 'SEM_ACESSO' && (
+              <NavLink to="/conversas" onClick={fecharSidebar} className="topbar-conversas"
+                aria-label={naoLidas ? `Abrir conversas, ${naoLidas} mensagens não lidas` : 'Abrir conversas'}>
+                <IconeConversas /><span className="topbar-conversas-rotulo">Conversas</span>
+                {naoLidas > 0 && <ContagemNaoLidas total={naoLidas} />}
+              </NavLink>
+            )}
             {usuario.perfil !== 'SEM_ACESSO' && (
               <details className="topbar-notificacoes" onToggle={(e) => setSinoAberto(e.currentTarget.open)}
                 onKeyDown={(e) => {
