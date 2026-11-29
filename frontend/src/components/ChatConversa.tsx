@@ -1,5 +1,5 @@
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../api/client';
+import { api, API_URL, getToken } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { IconeSetaCima } from './icons';
 import type { MensagemChat } from '../types';
@@ -42,19 +42,23 @@ export function ChatConversa({ caminho, id }: ChatConversaProps) {
     setMensagens((atuais) => {
       const existentes = new Set((atuais ?? []).map((m) => m.id));
       const unicas = novas.filter((m) => !existentes.has(m.id));
-      return unicas.length === 0 ? atuais : [...(atuais ?? []), ...unicas];
+      return unicas.length === 0 ? atuais : [...(atuais ?? []), ...unicas].sort((a, b) => a.criadoEm.localeCompare(b.criadoEm));
     });
-    ultima.current = novas[novas.length - 1].criadoEm;
+    const maisRecente = novas[novas.length - 1].criadoEm;
+    if (!ultima.current || maisRecente > ultima.current) ultima.current = maisRecente;
   }, []);
 
   const carregar = useCallback(
     async (apenasNovas: boolean) => {
       try {
-        const parametro = apenasNovas && ultima.current ? `?depois=${encodeURIComponent(ultima.current)}` : '';
+        const anterior = ultima.current ? new Date(Date.parse(ultima.current) - 1).toISOString() : null;
+        const parametro = apenasNovas && anterior ? `?depois=${encodeURIComponent(anterior)}` : '';
         const recebidas = await api.get<MensagemChat[]>(`${caminho}${parametro}`);
         if (!Array.isArray(recebidas)) throw new Error('Resposta inesperada ao carregar a conversa.');
         setFalha(null);
-        if (apenasNovas) acrescentar(recebidas);
+        if (apenasNovas) {
+          acrescentar(recebidas);
+        }
         else {
           setMensagens(recebidas);
           ultima.current = recebidas.at(-1)?.criadoEm ?? null;
@@ -76,6 +80,56 @@ export function ChatConversa({ caminho, id }: ChatConversaProps) {
     }, INTERVALO_ATUALIZACAO_MS);
     return () => clearInterval(timer);
   }, [carregar]);
+
+  const historicoCarregado = mensagens !== null;
+  useEffect(() => {
+    if (!historicoCarregado) return;
+    const conexao = new AbortController();
+    let reconectar: ReturnType<typeof setTimeout> | undefined;
+    let ativa = true;
+    const aoAtualizar = () => { void carregar(true); avisarConversasAtualizadas(); };
+    const aoArmazenar = (evento: StorageEvent) => {
+      if (evento.key === 'sgp-previa-inventario-mensagens') aoAtualizar();
+    };
+    async function conectar() {
+      const token = getToken();
+      if (!ativa || !token) return;
+      try {
+        const resposta = await fetch(`${API_URL}${caminho}/eventos`, {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+          signal: conexao.signal,
+        });
+        if (resposta.status >= 500 && resposta.status !== 501) throw new Error('Conexão indisponível.');
+        if (!resposta.ok || !resposta.headers.get('Content-Type')?.includes('text/event-stream') || !resposta.body) return;
+        const leitor = resposta.body.getReader();
+        const decodificador = new TextDecoder();
+        let trecho = '';
+        try {
+          while (ativa) {
+            const recebido = await leitor.read();
+            if (recebido.done) break;
+            trecho += decodificador.decode(recebido.value, { stream: true });
+            const eventos = trecho.split('\n\n');
+            trecho = eventos.pop() ?? '';
+            if (eventos.some((evento) => evento === 'data: atualizar')) aoAtualizar();
+          }
+        } finally {
+          leitor.releaseLock();
+        }
+      } catch {
+        // Consultas periódicas continuam funcionando enquanto a conexão é restabelecida.
+      }
+      if (ativa) reconectar = setTimeout(conectar, 3000);
+    }
+    window.addEventListener('storage', aoArmazenar);
+    void conectar();
+    return () => {
+      ativa = false;
+      conexao.abort();
+      if (reconectar) clearTimeout(reconectar);
+      window.removeEventListener('storage', aoArmazenar);
+    };
+  }, [historicoCarregado, caminho, carregar]);
 
   // Marca como lida até a última mensagem exibida, mas só com a aba visível (quem está em outra aba
   // ainda não viu). Falha em segundo plano é tentada de novo na próxima atualização.

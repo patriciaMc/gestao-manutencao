@@ -37,6 +37,26 @@ export function criarMensagensRouter(contexto: service.ContextoChat) {
   const idDe = (req: { params: unknown }) => (req.params as { id: string }).id;
   router.use(autenticar);
 
+  router.get('/eventos', async (req, res) => {
+    const atualizar = () => { if (!res.destroyed && !res.writableEnded) res.write('data: atualizar\n\n'); };
+    const desassinar = await service.assinarConversa(req.usuario!, contexto, idDe(req), atualizar);
+    if (res.destroyed) { desassinar(); return; }
+    res.set({
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
+    });
+    res.flushHeaders();
+    atualizar();
+    const manterConexao = setInterval(() => { if (!res.destroyed) res.write(': conectado\n\n'); }, 20_000);
+    const encerrar = setTimeout(() => res.end(), 120_000);
+    res.once('close', () => {
+      desassinar();
+      clearInterval(manterConexao);
+      clearTimeout(encerrar);
+    });
+  });
+
   router.get('/', async (req, res) => {
     const depoisBruto = req.query.depois as string | undefined;
     const depois = depoisBruto ? new Date(depoisBruto) : undefined;

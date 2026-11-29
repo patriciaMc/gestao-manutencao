@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { EventEmitter } from 'node:events';
 import { Perfil, Prisma, StatusManutencao, StatusSolicitacao } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/AppError';
@@ -119,6 +120,17 @@ async function avisarSetor(contexto: ContextoChat, id: string) {
   });
 }
 
+const eventosChat = new EventEmitter();
+eventosChat.setMaxListeners(0);
+const canalDaConversa = (contexto: ContextoChat, id: string) => `${contexto}:${id}`;
+
+export async function assinarConversa(usuario: AuthPayload, contexto: ContextoChat, id: string, aoReceber: () => void) {
+  await verificarAcesso(usuario, contexto, id);
+  const canal = canalDaConversa(contexto, id);
+  eventosChat.on(canal, aoReceber);
+  return () => { eventosChat.off(canal, aoReceber); };
+}
+
 const selecaoMensagem = {
   id: true,
   texto: true,
@@ -146,6 +158,7 @@ export async function enviar(usuario: AuthPayload, contexto: ContextoChat, id: s
     data: { ...chave(contexto, id), autorId: usuario.sub, texto },
     select: selecaoMensagem,
   });
+  eventosChat.emit(canalDaConversa(contexto, id));
   if (usuario.perfil === Perfil.UNIDADE) {
     await avisarSetor(contexto, id).catch((err) => console.error('Falha ao avisar o setor da conversa:', err));
   }

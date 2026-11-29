@@ -343,3 +343,20 @@ it('avisa o setor de equipamentos quando a unidade envia a mensagem', async () =
     usuarioId: 'equipe-equipamentos', tipo: 'MENSAGEM_CHAMADO', manutencaoId: ID, href: `/conversas/manutencao/${ID}`,
   }]);
 });
+
+it('sinaliza imediatamente a conversa após gravar e impede inscrição de outra unidade', async () => {
+  const { assinarConversa } = await import('../src/modules/mensagens/mensagens.service');
+  prismaMock.manutencao.findUnique.mockResolvedValue({ ...manutencao, numero: 1, tipo: 'CIVIL' } as never);
+  prismaMock.mensagemChat.create.mockResolvedValue(mensagem as never);
+  await expect(assinarConversa({ perfil: 'UNIDADE', unidadeId: 'outra' } as never, 'manutencao', ID, jest.fn())).rejects.toThrow(/sua unidade/);
+  const receber = jest.fn();
+  const desligar = await assinarConversa({ perfil: 'UNIDADE', unidadeId: 'unidade-1' } as never, 'manutencao', ID, receber);
+  try {
+    const res = await request(app).post(`/manutencoes/${ID}/mensagens`)
+      .set(auth('UNIDADE', { unidadeId: 'unidade-1' })).send({ texto: 'Tempo real' });
+    expect(res.status).toBe(201);
+    expect(receber).toHaveBeenCalledTimes(1);
+  } finally {
+    desligar();
+  }
+});

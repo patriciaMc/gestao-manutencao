@@ -291,3 +291,14 @@ describe('Tela de conversas', () => {
     expect(await screen.findByRole('link', { name: 'Conversas' })).toHaveAttribute('href', '/conversas');
   });
 });
+
+it('recebe uma mensagem da prévia ao mudar os dados em outra aba', async () => {
+  let lista = mensagens;
+  mockFetch(rotas((() => ({ body: lista })) as never));
+  render(<App />);
+  await screen.findByText('Enviado hoje.');
+  lista = [...lista, { id: 'nova', texto: 'Cheguei agora.', criadoEm: '2026-10-10T10:06:00Z',
+    autor: { id: 'g1', nome: 'Carla Fiscal', perfil: 'OPERADOR' } }];
+  window.dispatchEvent(new StorageEvent('storage', { key: 'sgp-previa-inventario-mensagens' }));
+  expect(await screen.findByText('Cheguei agora.')).toBeInTheDocument();
+});
