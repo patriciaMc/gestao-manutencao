@@ -306,6 +306,26 @@ export function Layout() {
                     className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
                     {tab.icone} {tab.rotulo}
                   </NavLink>
+                  {tab.para === '/inventario' && usuario.perfil !== 'UNIDADE' && /^\/inventario\/?$/.test(location.pathname) && (
+                    <div className="sidebar-submenu" role="group" aria-label="Ações do inventário">
+                      {pode(usuario, 'RELATORIOS_VISUALIZAR') &&
+                        <Link to="/relatorios/inventario" className="sidebar-sublink" onClick={fecharSidebar}>Relatórios de patrimônio</Link>}
+                      {usuario.perfil === 'OPERADOR' &&
+                        <a href="#tabela-equipamentos" className="sidebar-sublink" onClick={fecharSidebar}>Abrir lista de equipamentos</a>}
+                      {pode(usuario, 'CONFIGURACOES_GERENCIAR') && <>
+                        <Link to="/configuracoes/unidades/nova" className="sidebar-sublink" onClick={fecharSidebar}>Cadastrar unidade</Link>
+                        <Link to="/configuracoes/itens/categorias/nova" className="sidebar-sublink" onClick={fecharSidebar}>Cadastrar categoria</Link>
+                        <Link to="/configuracoes/itens/tipos/novo" className="sidebar-sublink" onClick={fecharSidebar}>Cadastrar tipo de item</Link>
+                      </>}
+                      {(usuario.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR')) && <>
+                        <button type="button" className="sidebar-sublink" aria-label="Importar arquivo CSV" onClick={() => {
+                          document.getElementById('inventario-arquivo-csv')?.click();
+                          fecharSidebar();
+                        }}>Importar</button>
+                        <Link to="/inventario/novo" className="sidebar-sublink" onClick={fecharSidebar}>Novo equipamento</Link>
+                      </>}
+                    </div>
+                  )}
                   {tab.sub && location.pathname.startsWith(tab.para) && (
                     <div className="sidebar-submenu" role="group" aria-label={`Submenus de ${tab.rotulo}`}>
                       {tab.sub.map((item) => (

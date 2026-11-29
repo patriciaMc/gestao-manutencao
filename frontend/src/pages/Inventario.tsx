@@ -46,7 +46,6 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
   const [carregando, setCarregando] = useState(true);
   const [falhaCarregamento, setFalhaCarregamento] = useState(false);
   const requisicao = useRef(0);
-  const inputCsv = useRef<HTMLInputElement>(null);
   const controles = useRef<HTMLDivElement>(null);
 
   const carregar = useCallback(() => {
@@ -189,47 +188,27 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
           <h2 id="inventario-titulo">{modoRelatorio ? 'Relatórios de patrimônio' : 'Inventário'}</h2>
         </div>
         <div className="inventario-lista-acoes">
-          {!modoRelatorio && pode(usuario, 'RELATORIOS_VISUALIZAR') && <Link to="/relatorios/inventario" className="btn btn-outline">Relatórios de patrimônio</Link>}
-          {exibePainel && <a href="#tabela-equipamentos" className="btn btn-outline">Abrir lista de equipamentos</a>}
+          {modoRelatorio && exibePainel && <a href="#tabela-equipamentos" className="btn btn-outline">Abrir lista de equipamentos</a>}
           {modoRelatorio && <ExportarRelatorio titulo="Relatório de inventário" nome="patrimonio-inventario"
             colunas={['Patrimônio', 'Descrição', 'Categoria', 'Tipo de item', 'Unidade proprietária', 'Unidade temporária', 'Setor', 'Status', 'Conservação', 'Aquisição']}
             desabilitado={carregando || falhaCarregamento || !equipamentosOrdenados.length}
             obterLinhas={() => equipamentosOrdenados.map((eq) => [eq.tombamento, eq.descricao, eq.tipoEquipamento.categoria?.nome ?? null,
               eq.tipoEquipamento.nome, eq.unidade.nome, eq.unidadeTemporaria?.nome ?? null, eq.setor?.nome ?? null, ROTULO_STATUS_EQUIPAMENTO[eq.status], ROTULO_ESTADO[eq.estadoConservacao], formatarData(eq.dataAquisicao)])} />}
-          {!modoRelatorio && pode(usuario, 'CONFIGURACOES_GERENCIAR') && <>
-            <Link to="/configuracoes/unidades/nova" className="btn btn-outline">Cadastrar unidade</Link>
-            <Link to="/configuracoes/itens/categorias/nova" className="btn btn-outline">Cadastrar categoria</Link>
-            <Link to="/configuracoes/itens/tipos/novo" className="btn btn-outline">Cadastrar tipo de item</Link>
-          </>}
-          {podeEditar && <>
-
-            <input
-              ref={inputCsv}
-              type="file"
-              accept=".csv"
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                const arquivo = e.target.files?.[0];
-                if (arquivo) void importarCsv(arquivo);
-                e.target.value = '';
-              }}
-            />
-            <button
-              type="button"
-              className="btn btn-outline inventario-importar"
-              aria-label="Importar arquivo CSV"
-              onClick={() => inputCsv.current?.click()}
-            >
-              Importar
-            </button>
-            <Link to="/inventario/novo" className="btn btn-primary">
-              Novo equipamento
-            </Link>
-          </>}
         </div>
       </div>
 
 
+      {podeEditar && <input
+        id="inventario-arquivo-csv"
+        type="file"
+        accept=".csv"
+        hidden
+        onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          if (arquivo) void importarCsv(arquivo);
+          e.target.value = '';
+        }}
+      />}
       <div className="inventario-painel-controles" id="lista-equipamentos">
         <div className="inventario-controles" ref={controles}>
           <div className="inventario-indexbar">

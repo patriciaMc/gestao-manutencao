@@ -44,6 +44,12 @@ it('combina os filtros visíveis da página e limpa o tipo de item ao trocar de 
   expect(screen.getByRole('link', { name: 'Cadastrar unidade' })).toHaveAttribute('href', '/configuracoes/unidades/nova');
   expect(screen.getByRole('link', { name: 'Cadastrar categoria' })).toHaveAttribute('href', '/configuracoes/itens/categorias/nova');
   expect(screen.getByRole('link', { name: 'Cadastrar tipo de item' })).toHaveAttribute('href', '/configuracoes/itens/tipos/novo');
+  const acoes = within(screen.getByRole('group', { name: 'Ações do inventário' }));
+  expect(acoes.getByRole('link', { name: 'Abrir lista de equipamentos' })).toHaveAttribute('href', '#tabela-equipamentos');
+  const abrirArquivo = vi.spyOn(document.getElementById('inventario-arquivo-csv')!, 'click');
+  await userEvent.click(acoes.getByRole('button', { name: 'Importar arquivo CSV' }));
+  expect(abrirArquivo).toHaveBeenCalledOnce();
+  abrirArquivo.mockRestore();
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por unidade' }), 'u');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por categoria' }), 'c');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por tipo de item' }), 't');
