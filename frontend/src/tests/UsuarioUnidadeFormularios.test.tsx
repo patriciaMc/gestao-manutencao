@@ -238,6 +238,24 @@ describe('Formulário de unidade', () => {
     expect(window.location.pathname).toBe('/configuracoes/unidades/un1');
   });
 
+  it.each([
+    ['UBSF', 'Sala de vacinação', 'Sala vermelha'],
+    ['UPA', 'Sala vermelha', 'Sala de vacinação'],
+  ])('sugere os setores de %s e omite os já cadastrados', async (tipo, sugestao, outroTipo) => {
+    const chamadas = rotas({
+      '/unidades?incluirInativos=true': { body: [{ ...unidade, tipo }] },
+      '/setores': { body: [{ id: 'st1', nome: 'Recepcao', unidadeId: 'un1', ativo: true }] },
+    });
+    abrir('/configuracoes/unidades/un1');
+    const seletor = await screen.findByLabelText(`Setores sugeridos para ${tipo}`);
+    expect(screen.queryByRole('option', { name: 'Recepção' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: outroTipo })).not.toBeInTheDocument();
+    await userEvent.selectOptions(seletor, sugestao);
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar setor sugerido' }));
+    const chamada = chamadas.find((item) => item.url.endsWith('/setores') && item.init?.method === 'POST');
+    expect(JSON.parse(String(chamada?.init?.body))).toEqual({ unidadeId: 'un1', nome: sugestao });
+  });
+
   it('unidade nova ainda não mostra setores', async () => {
     rotas();
     abrir('/configuracoes/unidades/nova');

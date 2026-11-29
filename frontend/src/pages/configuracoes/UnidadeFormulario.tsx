@@ -213,7 +213,7 @@ export function UnidadeFormulario() {
           )}
         </div>
       </section>
-      {unidade && <SetoresDaUnidade unidadeId={unidade.id} onErro={setErro} />}
+      {unidade && <SetoresDaUnidade key={unidade.id} unidadeId={unidade.id} tipoUnidade={unidade.tipo} onErro={setErro} />}
     </PaginaCadastro>
   );
 }
