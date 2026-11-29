@@ -469,6 +469,9 @@ export function Solicitacoes() {
   const podeCriarPatrimonio = !modalidadeModulo && (usuario?.perfil === 'UNIDADE' || pode(usuario, 'SOLICITACOES_GERENCIAR'));
   const podeProgramar = !patrimonial && pode(usuario, 'MANUTENCAO_TRIAR');
   const modalidadeAtual = tipoTriagem || modalidadeModulo;
+  const caminhoRelatorio = patrimonial ? '/relatorios/inventario'
+    : modalidadeAtual === 'CIVIL' ? '/relatorios/manutencao-civil'
+    : modalidadeAtual === 'EQUIPAMENTO' ? '/relatorios/manutencao-equipamentos' : '/relatorios/manutencoes';
   const podeCriar = podeProgramar || (naTriagem ? podeCriarManutencao : podeCriarManutencao || podeCriarPatrimonio);
 
   return (
@@ -481,23 +484,10 @@ export function Solicitacoes() {
           <h2 id="solicitacoes-titulo">{patrimonial ? 'Solicitações patrimoniais' : modalidadeModulo === 'CIVIL'
             ? 'Manutenção civil' : modalidadeModulo === 'EQUIPAMENTO' ? 'Manutenção de equipamentos' : 'Solicitações'}</h2>
         </div>
+        {pode(usuario, 'RELATORIOS_VISUALIZAR') && <Link to={caminhoRelatorio} className="btn btn-outline">Relatórios</Link>}
       </div>
 
-
-      <section className="chamados-painel" aria-labelledby="chamados-painel-titulo" aria-busy={carregando}>
-        <div className="chamados-painel-resumo">
-          <h3 id="chamados-painel-titulo">Painel de chamados</h3>
-          <div className="chamados-indicadores">
-            {indicadores.map(({ id, nome, inclui }) => (
-              <button key={id} type="button" aria-pressed={filtroSituacao === id}
-                disabled={carregando || falhaCarregamento} onClick={() => setFiltroSituacao(id)}>
-                <span>{nome}</span>
-                <strong>{carregando || falhaCarregamento ? '—' : selecao.filter(inclui).length}</strong>
-              </button>
-            ))}
-          </div>
-        </div>
-        {podeCriar && (
+      {podeCriar && <section className="chamados-painel" aria-label="Novo chamado">
           <div className="chamados-novo-chamado">
             <h3><IconeCarta /> Novo chamado</h3>
             <div>
@@ -516,8 +506,7 @@ export function Solicitacoes() {
               </>}
             </div>
           </div>
-        )}
-      </section>
+      </section>}
 
       <div className="gestao-lista inventario-lista">
         <div className="inventario-controles" ref={controles}>
@@ -622,6 +611,12 @@ export function Solicitacoes() {
                   {opcoesDeStatus.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
                 </select>
               </div>}
+              <div className="field">
+                <label htmlFor="chamados-situacao">Situação</label>
+                <select id="chamados-situacao" value={filtroSituacao} onChange={(e) => setFiltroSituacao(e.target.value)}>
+                  {indicadores.map(({ id, nome }) => <option key={id} value={id}>{id ? nome : 'Todas as situações'}</option>)}
+                </select>
+              </div>
               <div className="field">
                 <label htmlFor="chamados-categoria">Categoria</label>
                 <select id="chamados-categoria" value={filtroCategoria} onChange={(e) => setFiltroCategoria(e.target.value)}>

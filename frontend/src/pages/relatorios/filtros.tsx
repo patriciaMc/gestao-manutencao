@@ -167,11 +167,13 @@ export function FiltrosGerais<T extends FiltrosBase>({
   onChange,
   unidades,
   categorias,
+  exibirItem = true,
 }: {
   filtros: T;
   onChange: (filtros: T) => void;
   unidades: Unidade[];
   categorias: Categoria[];
+  exibirItem?: boolean;
 }) {
   return (
     <div className="relatorios-filtros-gerais">
@@ -191,7 +193,7 @@ export function FiltrosGerais<T extends FiltrosBase>({
           onChange={(ids) => onChange({ ...filtros, unidadeIds: ids })}
         />
       </div>
-      <div>
+      {exibirItem && <div>
         <span className="campo-rotulo">Item</span>
         <SelectTipoEquipamento
           label="Item"
@@ -200,7 +202,7 @@ export function FiltrosGerais<T extends FiltrosBase>({
           onChange={(id) => onChange({ ...filtros, tipoEquipamentoId: id })}
           placeholder="Todos os itens"
         />
-      </div>
+      </div>}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import '../Relatorios.css';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import { ExportarRelatorio } from '../../components/ExportarRelatorio';
 import { StatusPill } from '../../components/StatusPill';
 import { IconeBusca } from '../../components/icons';
 import { FiltrosGerais, paramsFiltros, useOpcoesFiltro } from './filtros';
 import type { ManutencaoRelatorio, PrestadorServico, RelatorioManutencoes, SituacaoManutencao } from '../../types';
-import { capitalizarPalavras, codigoManutencao, formatarMoeda, statusManutencaoExibido } from '../../utils/format';
+import { capitalizarPalavras, codigoManutencao, formatarData, formatarMoeda, statusManutencaoExibido } from '../../utils/format';
 
 const SITUACOES: Array<{ valor: '' | SituacaoManutencao; rotulo: string }> = [
   { valor: '', rotulo: 'Todas' },
@@ -27,7 +28,9 @@ const MESES_NO_GRAFICO = 12;
 const ITENS_NO_RANKING = 5;
 
 // Relatório 7 — Manutenções: situação, custo, prazo, prestadores e itens que mais geram manutenção.
-export function RelatorioManutencoes() {
+export function RelatorioManutencoes({ modalidade }: { modalidade?: 'CIVIL' | 'EQUIPAMENTO' }) {
+  const titulo = modalidade === 'CIVIL' ? 'Relatório de manutenção civil'
+    : modalidade === 'EQUIPAMENTO' ? 'Relatório de manutenção de equipamentos' : 'Relatório de manutenções';
   const [dados, setDados] = useState<RelatorioManutencoes | null>(null);
   const { unidades, categorias, erro: erroOpcoes } = useOpcoesFiltro();
   const [prestadores, setPrestadores] = useState<PrestadorServico[]>([]);
@@ -44,25 +47,35 @@ export function RelatorioManutencoes() {
 
   useEffect(() => {
     api
-      .get<PrestadorServico[]>('/prestadores')
+      .get<PrestadorServico[]>(modalidade ? '/prestadores/catalogo' : '/prestadores')
       .then(setPrestadores)
       .catch((e) => setErro(e instanceof Error ? e.message : 'Não foi possível carregar os prestadores.'));
-  }, []);
+  }, [modalidade]);
 
-  const carregar = useCallback(() => {
-    const params = paramsFiltros(filtros);
-    if (filtros.prestadorId) params.set('prestadorId', filtros.prestadorId);
-    if (filtros.situacao) params.set('situacao', filtros.situacao);
-    setErro(null);
-    api
-      .get<RelatorioManutencoes>(`/relatorios/manutencoes?${params}`)
-      .then(setDados)
-      .catch((e) => setErro(e instanceof Error ? e.message : 'Não foi possível carregar o relatório.'));
-  }, [filtros]);
+  const params = paramsFiltros(filtros);
+  if (filtros.prestadorId) params.set('prestadorId', filtros.prestadorId);
+  if (filtros.situacao) params.set('situacao', filtros.situacao);
+  if (modalidade) params.set('tipoManutencao', modalidade);
+  const consulta = params.toString();
 
   useEffect(() => {
-    carregar();
-  }, [carregar]);
+    let ativo = true;
+    setDados(null);
+    setErro(null);
+    api.get<RelatorioManutencoes>(`/relatorios/manutencoes?${consulta}`)
+      .then((resultado) => { if (ativo) setDados(resultado); })
+      .catch((e) => { if (ativo) setErro(e instanceof Error ? e.message : 'Não foi possível carregar o relatório.'); });
+    return () => { ativo = false; };
+  }, [consulta]);
+
+  async function obterLinhas() {
+    const filtrosExportacao = new URLSearchParams(consulta);
+    filtrosExportacao.set('exportar', 'true');
+    const resultado = await api.get<RelatorioManutencoes>(`/relatorios/manutencoes?${filtrosExportacao}`);
+    if (resultado.truncado) throw new Error('Restrinja o período para exportar todos os chamados da seleção.');
+    return resultado.itens.map((m) => [codigoManutencao(m.numero), m.titulo, m.equipamento, m.tombamento, m.unidade,
+      m.prestador, m.contrato, m.orcamento, m.custoFinal, statusManutencaoExibido(m).texto, formatarData(m.criadoEm), formatarData(m.dataConclusao)]);
+  }
 
   const percentual = (valor: number | undefined) =>
     dados && valor && dados.total > 0 ? Math.round((valor / dados.total) * 100) : 0;
@@ -79,13 +92,16 @@ export function RelatorioManutencoes() {
 
   return (
     <>
+      <ExportarRelatorio titulo={titulo} nome={modalidade ? `manutencao-${modalidade.toLowerCase()}` : 'manutencoes'}
+        colunas={['Chamado', 'Título', 'Item', 'Patrimônio', 'Unidade', 'Prestador', 'Contrato', 'Orçamento (R$)', 'Custo final (R$)', 'Situação', 'Abertura', 'Conclusão']}
+        desabilitado={!dados?.itensTotal || dados.truncado || Boolean(erro)} obterLinhas={obterLinhas} />
       {(erro ?? erroOpcoes) && (
         <div className="error-banner" role="alert">
           {erro ?? erroOpcoes}
         </div>
       )}
       <div className="card card-pad rel-filtros">
-        <FiltrosGerais filtros={filtros} onChange={setFiltros} unidades={unidades} categorias={categorias} />
+        <FiltrosGerais filtros={filtros} onChange={setFiltros} unidades={unidades} categorias={categorias} exibirItem={modalidade !== 'CIVIL'} />
         <div className="relatorios-filtros-gerais rel-filtros-extra">
           <div>
             <span className="campo-rotulo">Prestador de serviço</span>
@@ -138,6 +154,7 @@ export function RelatorioManutencoes() {
         </p>
       )}
 
+      <h3 className="rel-dashboard-titulo">Dashboard de manutenção</h3>
       <div className="stats-grid rel-kpis rel-kpis--cinco">
         <div className="card stat-card">
           <div className="stat-label">Total de manutenções</div>
@@ -187,7 +204,7 @@ export function RelatorioManutencoes() {
         </div>
       </div>
 
-      <div className="relatorios-graficos rel-graficos-manutencao">
+      <div className={`relatorios-graficos rel-graficos-manutencao${modalidade === 'CIVIL' ? ' rel-graficos-manutencao--civil' : ''}`}>
         <div className="rel-coluna-pilha">
         <div className="card card-pad rel-grafico-cartao">
           <div className="rel-cabecalho">
@@ -249,7 +266,7 @@ export function RelatorioManutencoes() {
         </div>
         </div>
 
-        <div className="card card-pad rel-grafico-cartao">
+        {modalidade !== 'CIVIL' && <div className="card card-pad rel-grafico-cartao">
           <div className="rel-cabecalho">
             <h3>Itens com mais manutenções</h3>
             <p>Candidatos a reposição</p>
@@ -278,7 +295,7 @@ export function RelatorioManutencoes() {
           ) : (
             <div className="empty-state">Carregando…</div>
           )}
-        </div>
+        </div>}
       </div>
 
       <div className="card rel-tabela">

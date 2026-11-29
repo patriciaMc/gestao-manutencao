@@ -1,4 +1,4 @@
-export type OpcaoRelatorio = 'visao-geral' | 'inventario' | 'manutencoes' | 'emprestimos' | 'cessoes' | 'ampliacao';
+export type OpcaoRelatorio = 'visao-geral' | 'inventario' | 'manutencoes' | 'manutencao-civil' | 'manutencao-equipamentos' | 'emprestimos' | 'cessoes' | 'ampliacao';
 
 // Cada relatório é um submenu de "Relatórios" na navegação lateral (rota própria).
 export const SUBMENUS_RELATORIOS: Array<{ valor: OpcaoRelatorio; rotulo: string }> = [
@@ -6,7 +6,9 @@ export const SUBMENUS_RELATORIOS: Array<{ valor: OpcaoRelatorio; rotulo: string 
     valor: 'visao-geral',
     rotulo: 'Visão geral',
   },
-  { valor: 'inventario', rotulo: 'Inventário' },
+  { valor: 'inventario', rotulo: 'Patrimônio' },
+  { valor: 'manutencao-civil', rotulo: 'Manutenção civil' },
+  { valor: 'manutencao-equipamentos', rotulo: 'Manutenção de equipamentos' },
   {
     valor: 'ampliacao',
     rotulo: 'Ampliação',

@@ -423,6 +423,7 @@ export async function manutencoes(
     prestadorId?: string;
     tipoManutencao?: 'EQUIPAMENTO' | 'CIVIL';
     situacao?: SituacaoManutencao;
+    exportar?: boolean;
     busca?: string;
   },
 ) {
@@ -578,6 +579,6 @@ export async function manutencoes(
       .sort((a, b) => b.quantidade - a.quantidade || b.custo - a.custo)
       .slice(0, 8),
     itensTotal: linhas.length,
-    itens: linhas.slice(0, LIMITE_TABELA_MANUTENCOES),
+    itens: filtros.exportar ? linhas : linhas.slice(0, LIMITE_TABELA_MANUTENCOES),
   };
 }

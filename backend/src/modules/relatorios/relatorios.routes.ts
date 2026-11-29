@@ -100,6 +100,7 @@ relatoriosRouter.get('/manutencoes', async (req, res) => {
       tipoEquipamentoId: tipoEquipamentoId(req),
       prestadorId: (req.query.prestadorId as string | undefined) || undefined,
       tipoManutencao: tipoManutencao as 'EQUIPAMENTO' | 'CIVIL' | undefined,
+      exportar: req.query.exportar === 'true',
       situacao: situacao as service.SituacaoManutencao | undefined,
       busca: busca(req),
     }),

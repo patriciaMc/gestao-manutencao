@@ -48,13 +48,13 @@ it('combina os filtros visíveis da página e limpa o tipo de item ao trocar de 
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por categoria' }), 'c');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por tipo de item' }), 't');
   await userEvent.type(screen.getByRole('textbox', { name: 'Buscar equipamentos' }), 'Ar');
-  await waitFor(() => expect(chamadas.some(c => c.url.includes('/equipamentos/painel?busca=Ar&unidadeId=u&categoriaId=c&tipoEquipamentoId=t'))).toBe(true));
+  await waitFor(() => expect(chamadas.some(c => c.url.includes('/equipamentos?busca=Ar&unidadeId=u&categoriaId=c&tipoEquipamentoId=t'))).toBe(true));
   expect(chamadas.some(c => c.url.endsWith('/equipamentos?busca=Ar&unidadeId=u&categoriaId=c&tipoEquipamentoId=t'))).toBe(true);
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por categoria' }), '');
   expect(screen.getByRole('combobox', { name: 'Filtrar por tipo de item' })).toHaveValue('');
 });
 
-it('mostra o painel compacto no relatório para quem tem permissão de consulta', async () => {
+it('mostra o painel no relatório para quem tem permissão de consulta', async () => {
   const { App } = await import('../App');
   localStorage.setItem('sgp_token', 'token-teste');
   window.history.replaceState(null, '', '/relatorios/inventario');
@@ -66,7 +66,7 @@ it('mostra o painel compacto no relatório para quem tem permissão de consulta'
     '/categorias': { body: [] },
   });
   render(<App />);
-  expect(await screen.findByRole('heading', { name: 'Relatório de inventário' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Relatórios de patrimônio' })).toBeInTheDocument();
   expect(await screen.findByRole('region', { name: 'Itens por unidade' })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Itens por categoria' })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Itens por tipo de item' })).toBeInTheDocument();

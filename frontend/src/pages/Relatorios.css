@@ -572,3 +572,6 @@
 @media (max-width: 900px) {
   .relatorios-page--manutencoes .rel-graficos-manutencao { grid-template-columns: minmax(0, 1fr); }
 }
+
+.rel-dashboard-titulo { margin-top: 20px; }
+.relatorios-page--manutencoes .rel-graficos-manutencao--civil { grid-template-columns: minmax(0, 1fr); }

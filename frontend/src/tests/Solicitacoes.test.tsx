@@ -53,7 +53,7 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
     await userEvent.clear(screen.getByRole('textbox', { name: 'Buscar chamados' }));
     await userEvent.selectOptions(screen.getByLabelText('Categoria'), 'Elétrica');
     expect(within(tabela).queryByText('MAN-0002')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Total na seleção 1' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Situação' })).toBeInTheDocument();
     await userEvent.selectOptions(await screen.findByLabelText('Unidade'), 'u1');
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'CONCLUIDA');
     await userEvent.type(screen.getByRole('textbox', { name: 'Buscar chamados' }), 'MAN-0001');
@@ -530,7 +530,7 @@ it('abre pelo sino a conversa com nova mensagem do chamado', async () => {
   expect(await screen.findByText('Visita confirmada.', { exact: true })).toBeVisible();
 });
 
-it('combina SLA civil e prestador e atualiza os indicadores da seleção', async () => {
+it('combina SLA civil, prestador e situação', async () => {
   const base = { tipo: 'CIVIL', status: 'AGUARDANDO_EXECUCAO', criadoEm: '2026-05-01', unidade: { id: 'u1', nome: 'UBS Centro' } };
   const contrato = { id: 'c1', prestadorId: 'p1', prestador: { nome: 'Equipe Alfa' } };
   abrirLista({ '/solicitacoes': { body: [] }, '/manutencoes': { body: [
@@ -546,7 +546,9 @@ it('combina SLA civil e prestador e atualiza os indicadores da seleção', async
   await userEvent.selectOptions(screen.getByLabelText('Prestador'), 'p1');
   expect(within(tabela).getByText('Prazo vencido Alfa')).toBeVisible();
   expect(within(tabela).queryByText('Prazo vencido Beta')).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'SLA civil vencido 1' })).toBeVisible();
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Situação' }), 'vencidos');
+  expect(within(tabela).getByText('Prazo vencido Alfa')).toBeVisible();
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Situação' }), '');
   await userEvent.selectOptions(screen.getByLabelText('SLA civil'), 'programado');
   expect(within(tabela).getByText('Serviço programado')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));

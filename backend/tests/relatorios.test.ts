@@ -424,6 +424,18 @@ describe('Relatório de manutenções', () => {
     expect(res.body.itens[0]).toMatchObject({ prestador: null, contrato: null });
   });
 
+  it('exporta além do limite da tabela e mantém o filtro da modalidade', async () => {
+    prismaMock.manutencao.findMany.mockResolvedValue(Array.from({ length: 201 }, (_, i) =>
+      registro({ id: `civil-${i}`, numero: i + 1, equipamento: null, tipo: 'CIVIL' }),
+    ) as never);
+    const res = await request(app).get('/relatorios/manutencoes?tipoManutencao=CIVIL&exportar=true').set(auth('OPERADOR'));
+    expect(res.status).toBe(200);
+    expect(res.body.itens).toHaveLength(201);
+    expect(prismaMock.manutencao.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ tipo: 'CIVIL' }),
+    }));
+  });
+
   it('repassa os filtros ao banco (período, unidades, item, prestador, situação e busca por número)', async () => {
     prismaMock.manutencao.findMany.mockResolvedValue([] as never);
     const res = await request(app)

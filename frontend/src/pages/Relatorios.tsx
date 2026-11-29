@@ -16,9 +16,11 @@ export function Relatorios() {
 
   if (atual.valor === 'inventario') return <Inventario modoRelatorio />;
 
+  const classeRelatorio = atual.valor.startsWith('manutencao-') ? 'manutencoes' : atual.valor;
+
   return (
     <section
-      className={`gestao-page relatorios-page relatorios-page--${atual.valor}`}
+      className={`gestao-page relatorios-page relatorios-page--${classeRelatorio}`}
       aria-labelledby="relatorios-titulo"
     >
       <div className="page-header">
@@ -27,7 +29,9 @@ export function Relatorios() {
         </div>
       </div>
       {atual.valor === 'visao-geral' && <RelatorioVisaoGeral />}
-      {atual.valor === 'manutencoes' && <RelatorioManutencoes />}
+      {atual.valor === 'manutencoes' && <RelatorioManutencoes key={atual.valor} />}
+      {atual.valor === 'manutencao-civil' && <RelatorioManutencoes key={atual.valor} modalidade="CIVIL" />}
+      {atual.valor === 'manutencao-equipamentos' && <RelatorioManutencoes key={atual.valor} modalidade="EQUIPAMENTO" />}
       {atual.valor === 'emprestimos' && <RelatorioEmprestimos />}
       {atual.valor === 'cessoes' && <RelatorioCessoes />}
       {atual.valor === 'ampliacao' && <RelatorioAmpliacao />}

@@ -12,7 +12,7 @@ export const prestadoresRouter = Router();
 
 prestadoresRouter.use(autenticar);
 
-prestadoresRouter.get('/catalogo', permitirCom(['CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR']), async (_req, res) => {
+prestadoresRouter.get('/catalogo', permitirCom(['CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR']), async (_req, res) => {
   res.json(await prisma.prestadorServico.findMany({ orderBy: { nome: 'asc' }, select: { id: true, nome: true } }));
 });
 

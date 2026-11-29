@@ -19,11 +19,12 @@ import { EsqueletoTabela } from '../components/Esqueletos';
 import { useAlertaNativo } from '../hooks/useAlertaNativo';
 import { MiniaturaItem } from '../components/MiniaturaItem';
 import { StatusPill } from '../components/StatusPill';
+import { ExportarRelatorio } from '../components/ExportarRelatorio';
 import { InventarioPainel } from './InventarioPainel';
 
 export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean }) {
   const { usuario } = useAuth();
-  const exibePainel = usuario?.perfil !== 'UNIDADE';
+  const exibePainel = modoRelatorio && usuario?.perfil === 'OPERADOR';
   const podeEditar = !modoRelatorio && (usuario?.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR'));
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
@@ -178,17 +179,23 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
   const visualizacaoAtual = atalhosStatus.find((atalho) => atalho.valor === filtroStatus);
   const totalFiltros = Number(Boolean(filtroUnidade)) + Number(Boolean(filtroStatus && !visualizacaoAtual)) + Number(Boolean(ordenacao)) + Number(Boolean(filtroCategoria)) + Number(Boolean(filtroFamilia));
 
-  const painel = <InventarioPainel compacto={modoRelatorio} unidadesPainel={usuario?.perfil === 'OPERADOR' ? unidades : unidades.filter((unidade) => unidade.id === usuario?.unidadeId)} filtros={{ busca, unidadeId: filtroUnidade, categoriaId: filtroCategoria, tipoEquipamentoId: filtroFamilia, status: filtroStatus }} versao={versaoPainel}
+  const painel = <InventarioPainel unidadesPainel={usuario?.perfil === 'OPERADOR' ? unidades : unidades.filter((unidade) => unidade.id === usuario?.unidadeId)} filtros={{ busca, unidadeId: filtroUnidade, categoriaId: filtroCategoria, tipoEquipamentoId: filtroFamilia, status: filtroStatus }} versao={versaoPainel}
         selecionar={(campo, id) => { if (campo === 'unidadeId') setFiltroUnidade(id); else if (campo === 'categoriaId') selecionarCategoria(id); else setFiltroFamilia(id); }} />;
 
   return (
     <section className="gestao-page inventario-page" aria-labelledby="inventario-titulo">
       <div className="page-header inventario-cabecalho">
         <div>
-          <h2 id="inventario-titulo">{modoRelatorio ? 'Relatório de inventário' : 'Inventário'}</h2>
+          <h2 id="inventario-titulo">{modoRelatorio ? 'Relatórios de patrimônio' : 'Inventário'}</h2>
         </div>
         <div className="inventario-lista-acoes">
-          {exibePainel && <a href={modoRelatorio ? "#tabela-equipamentos" : "#lista-equipamentos"} className="btn btn-outline">Abrir lista de equipamentos</a>}
+          {!modoRelatorio && pode(usuario, 'RELATORIOS_VISUALIZAR') && <Link to="/relatorios/inventario" className="btn btn-outline">Relatórios de patrimônio</Link>}
+          {exibePainel && <a href="#tabela-equipamentos" className="btn btn-outline">Abrir lista de equipamentos</a>}
+          {modoRelatorio && <ExportarRelatorio titulo="Relatório de inventário" nome="patrimonio-inventario"
+            colunas={['Patrimônio', 'Descrição', 'Categoria', 'Tipo de item', 'Unidade proprietária', 'Unidade temporária', 'Setor', 'Status', 'Conservação', 'Aquisição']}
+            desabilitado={carregando || falhaCarregamento || !equipamentosOrdenados.length}
+            obterLinhas={() => equipamentosOrdenados.map((eq) => [eq.tombamento, eq.descricao, eq.tipoEquipamento.categoria?.nome ?? null,
+              eq.tipoEquipamento.nome, eq.unidade.nome, eq.unidadeTemporaria?.nome ?? null, eq.setor?.nome ?? null, ROTULO_STATUS_EQUIPAMENTO[eq.status], ROTULO_ESTADO[eq.estadoConservacao], formatarData(eq.dataAquisicao)])} />}
           {!modoRelatorio && pode(usuario, 'CONFIGURACOES_GERENCIAR') && <>
             <Link to="/configuracoes/unidades/nova" className="btn btn-outline">Cadastrar unidade</Link>
             <Link to="/configuracoes/itens/categorias/nova" className="btn btn-outline">Cadastrar categoria</Link>
@@ -223,7 +230,6 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
       </div>
 
 
-      {exibePainel && !modoRelatorio && painel}
       <div className="inventario-painel-controles" id="lista-equipamentos">
         <div className="inventario-controles" ref={controles}>
           <div className="inventario-indexbar">
@@ -352,7 +358,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
           {erroCadastros && <div role="alert" className="inventario-painel-erro">Falha ao carregar filtros: {erroCadastros}<button className="btn btn-outline" onClick={carregarCadastros}>Recarregar filtros</button></div>}
         </div>
       </div>
-      {exibePainel && modoRelatorio && painel}
+      {exibePainel && painel}
       <div className="gestao-lista inventario-lista" id="tabela-equipamentos">
         <div
           className="gestao-tabela-scroll lista-cartoes lista-cartoes--inventario"

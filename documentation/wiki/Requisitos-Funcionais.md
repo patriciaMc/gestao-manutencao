@@ -111,7 +111,7 @@ Extraído da seção 2.3–2.5 do [RFC v1.0](https://github.com/victor-moy/gesta
 
 | ID | Requisito |
 |---|---|
-| RF34 | O sistema deve exibir para o Administrador, em Relatórios, cinco relatórios: visão geral (funil de solicitações por tipo e ranking de unidades por volume), manutenções (situação, custo, tempo médio, prestadores e itens que mais geram manutenção), empréstimos (prazos e devoluções), cessões de uso (prestação de contas) e itens e estoque (itens aguardando disponibilidade). |
+| RF34 | O sistema deve exibir para o operador com acesso a Relatórios: visão geral (funil de solicitações por tipo e ranking de unidades por volume), manutenções (situação, custo, tempo médio, prestadores e itens que mais geram manutenção), empréstimos (prazos e devoluções), cessões de uso (prestação de contas) e itens e estoque (itens aguardando disponibilidade). Patrimônio, Manutenção civil e Manutenção de equipamentos têm dashboards próprios e exportação dos dados filtrados para PDF pela impressão ou para Excel. |
 | RF35 | O sistema deve permitir que o usuário filtre os relatórios por período, unidade e item (tipo de equipamento). |
 
 ## Requisitos Não Funcionais (RNF)

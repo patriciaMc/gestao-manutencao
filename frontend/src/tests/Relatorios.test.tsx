@@ -215,7 +215,7 @@ describe('Relatórios (Administrador)', () => {
     expect(window.location.pathname).toBe('/relatorios/visao-geral');
     // Os submenus aparecem sob "Relatórios"
     const submenus = within(screen.getByRole('group', { name: 'Submenus de Relatórios' })).getAllByRole('link');
-    expect(submenus.map((l) => l.textContent)).toEqual(['Visão geral', 'Inventário', 'Ampliação', 'Empréstimos', 'Cessões de uso', 'Manutenções']);
+    expect(submenus.map((l) => l.textContent)).toEqual(['Visão geral', 'Patrimônio', 'Manutenção civil', 'Manutenção de equipamentos', 'Ampliação', 'Empréstimos', 'Cessões de uso', 'Manutenções']);
     expect(screen.getByRole('link', { name: 'Visão geral' })).toHaveClass('active');
     // O item pai não fica marcado junto com o submenu
     expect(within(screen.getByRole('navigation')).getByRole('link', { name: 'Relatórios' })).not.toHaveClass('active');
@@ -259,6 +259,28 @@ describe('Relatório de manutenções', () => {
       },
     ],
   };
+
+  it.each([
+    ['manutencao-civil', 'CIVIL'],
+    ['manutencao-equipamentos', 'EQUIPAMENTO'],
+  ])('carrega dashboard e ações de exportação no relatório %s', async (rota, modalidade) => {
+    localStorage.setItem('sgp_token', 'token-teste');
+    window.history.replaceState(null, '', `/relatorios/${rota}`);
+    const chamadas = mockFetch({
+      ...me,
+      ...dashboardVazio,
+      '/unidades': { body: unidades },
+      '/categorias': { body: [] },
+      '/prestadores/catalogo': { body: [] },
+      '/relatorios/manutencoes': { body: relatorio },
+    });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Dashboard de manutenção' })).toBeInTheDocument();
+    expect(await screen.findByText(`MAN-${String(relatorio.itens[0].numero).padStart(4, '0')}`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Emitir PDF' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Exportar para Excel' })).toBeEnabled();
+    expect(chamadas.some(({ url }) => url.endsWith(`/relatorios/manutencoes?tipoManutencao=${modalidade}`))).toBe(true);
+  });
 
   it('mostra totais, custo, tempo médio, gráficos, prestadores e a tabela com o aviso de não sugerida', async () => {
     mockFetch({
