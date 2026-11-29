@@ -174,3 +174,20 @@
   margin-top: 12px;
   padding-top: 12px;
 }
+
+.manutencao-categoria-nota { display: block; margin-top: 6px; color: var(--text-secondary); }
+.manutencao-categoria-ajuda { margin-top: 8px; font-size: 13px; }
+.manutencao-categoria-ajuda summary { width: fit-content; cursor: pointer; font-weight: 600; }
+.manutencao-categoria-ajuda dl {
+  max-height: 12rem;
+  overflow-y: auto;
+  margin: 8px 0 0;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.manutencao-categoria-ajuda dl > div { padding: 8px 0; }
+.manutencao-categoria-ajuda dl > div + div { border-top: 1px solid var(--border); }
+.manutencao-categoria-ajuda dt { font-weight: 600; }
+.manutencao-categoria-ajuda dd { margin: 2px 0 0; color: var(--text-secondary); }

@@ -514,7 +514,9 @@ export function NovaSolicitacao() {
             <label htmlFor="nova-solicitacao-titulo-campo">Título</label>
             <input
               id="nova-solicitacao-titulo-campo"
-              placeholder="Ex.: Consultório novo da UBS Norte"
+              placeholder={tipo === 'MANUTENCAO' ? 'Ex.: Portão eletrônico não abre'
+                : tipo === 'MANUTENCAO_CIVIL' ? 'Ex.: Vazamento na sala de curativos'
+                : 'Ex.: Consultório novo da UBS Norte'}
               maxLength={eManutencao && avisoPreventiva ? 80 - PREFIXO_PREVENTIVA.length : 80}
               value={form.titulo}
               onChange={(e) => setForm({ ...form, titulo: e.target.value })}
@@ -725,23 +727,30 @@ export function NovaSolicitacao() {
 
           {tipo === 'MANUTENCAO' && (
             <div className="form-secao">
-              <div className="form-secao-titulo">Item a reparar</div>
-              {categoriasDaUnidade.length > 0 && <div className="field">
+              <div className="form-secao-titulo">Identificar equipamento</div>
+              <div className="field">
+                <label htmlFor="manutencao-busca-tombamento">Número de patrimônio</label>
+                <input id="manutencao-busca-tombamento" placeholder="Digite o número da etiqueta, se souber" value={form.buscaTombamento}
+                  onChange={(e) => filtrarEquipamentos({ buscaTombamento: e.target.value })} />
+              </div>
+              {categoriasDaUnidade.length > 0 && <div className="field manutencao-categoria-campo">
                 <label htmlFor="manutencao-categoria">Categoria do equipamento</label>
                 <select id="manutencao-categoria" value={form.categoriaEquipamentoId}
                   onChange={(e) => filtrarEquipamentos({ categoriaEquipamentoId: e.target.value, tipoEquipamentoManutencaoId: '' })}>
                   <option value="">Todas as categorias</option>
                   {categoriasDaUnidade.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
                 </select>
-                {categoriaEscolhida ? <small>{categoriaEscolhida.descricao && `${categoriaEscolhida.descricao} `}
-                  Exemplos: {categoriaEscolhida.exemplos}.</small> : <small>Use a categoria para facilitar a busca. Se souber o número de patrimônio, pode buscar direto.</small>}
-                <details>
+                {categoriaEscolhida && <small className="manutencao-categoria-nota">
+                  {categoriaEscolhida.descricao && `${categoriaEscolhida.descricao} `}Exemplos: {categoriaEscolhida.exemplos}.
+                </small>}
+                <details className="manutencao-categoria-ajuda">
                   <summary>Qual categoria escolher?</summary>
-                  <ul>
-                    {explicacoesCategorias.map((categoria) => <li key={categoria.id}>
-                      <strong>{categoria.nome}</strong> — {categoria.descricao && `${categoria.descricao} `}Exemplos: {categoria.exemplos}.
-                    </li>)}
-                  </ul>
+                  <dl>
+                    {explicacoesCategorias.map((categoria) => <div key={categoria.id}>
+                      <dt>{categoria.nome}</dt>
+                      <dd>{categoria.descricao && `${categoria.descricao} `}Exemplos: {categoria.exemplos}.</dd>
+                    </div>)}
+                  </dl>
                 </details>
               </div>}
               {form.categoriaEquipamentoId && tiposDaCategoria.length > 1 && <div className="field">
@@ -752,11 +761,6 @@ export function NovaSolicitacao() {
                   {tiposDaCategoria.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
                 </select>
               </div>}
-              <div className="field">
-                <label htmlFor="manutencao-busca-tombamento">Número de patrimônio</label>
-                <input id="manutencao-busca-tombamento" placeholder="Digite o número da etiqueta, se souber" value={form.buscaTombamento}
-                  onChange={(e) => filtrarEquipamentos({ buscaTombamento: e.target.value })} />
-              </div>
               <div className="field">
                 <label htmlFor="manutencao-equipamento">Equipamento *</label>
                 <select
