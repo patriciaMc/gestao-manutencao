@@ -375,8 +375,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
   it('a busca da lista também procura no título', async () => {
     prismaMock.solicitacao.findMany.mockResolvedValue([]);
     await request(app).get('/solicitacoes?busca=consultorio').set(auth('OPERADOR'));
-    const where = (prismaMock.solicitacao.findMany.mock.calls[0][0] as { where: { OR: unknown[] } }).where;
-    expect(where.OR).toContainEqual({ titulo: { contains: 'consultorio', mode: 'insensitive' } });
+    const where = (prismaMock.solicitacao.findMany.mock.calls[0][0] as { where: { AND: Array<{ OR: unknown[] }> } }).where;
+    expect(where.AND[0].OR).toContainEqual({ titulo: { contains: 'consultorio', mode: 'insensitive' } });
   });
 
   it('ampliação sem itens selecionados é rejeitada', async () => {
