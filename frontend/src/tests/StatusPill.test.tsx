@@ -11,6 +11,8 @@ describe('Cores de status', () => {
     expect(corDoStatus('AGUARDANDO_ORCAMENTO')).toBe('blue');
     expect(corDoStatus('EMPRESTADO')).toBe('blue');
     expect(corDoStatus('PENDENTE_APROVACAO')).toBe('yellow');
+    expect(corDoStatus('AGUARDANDO_AVALIACAO_TECNICA')).toBe('purple');
+    expect(corDoStatus('AGUARDANDO_EXECUCAO')).toBe('teal');
     expect(corDoStatus('AGUARDANDO_SAIDA')).toBe('yellow');
     expect(corDoStatus('ORCAMENTO_REGISTRADO')).toBe('yellow');
     expect(corDoStatus('EM_MANUTENCAO')).toBe('yellow');
@@ -25,14 +27,14 @@ describe('Cores de status', () => {
     expect(corDoStatus('INATIVO')).toBe('gray');
   });
 
-  it('valor desconhecido cai em cinza e roxo nunca é cor de status', () => {
+  it('valor desconhecido cai em cinza e cada status usa a paleta definida', () => {
     expect(corDoStatus('QUALQUER_COISA')).toBe('gray');
     const todos = [
       ...Object.keys(ROTULO_STATUS_EQUIPAMENTO),
       ...Object.keys(ROTULO_STATUS_MANUTENCAO),
       ...Object.keys(ROTULO_STATUS_SOLICITACAO),
     ];
-    for (const valor of todos) expect(['green', 'blue', 'yellow', 'red', 'gray']).toContain(corDoStatus(valor));
+    for (const valor of todos) expect(['green', 'blue', 'yellow', 'red', 'gray', 'purple', 'teal']).toContain(corDoStatus(valor));
   });
 
   it('todo status de equipamento, manutenção e solicitação tem cor explícita (nenhum cai no cinza por acidente)', () => {
