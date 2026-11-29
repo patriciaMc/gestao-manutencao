@@ -72,3 +72,20 @@ it('mostra o painel compacto no relatório para quem tem permissão de consulta'
   expect(screen.getByRole('region', { name: 'Itens por tipo de item' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Novo equipamento' })).not.toBeInTheDocument();
 });
+
+it('mostra a lista e os filtros sem consultar o painel para o perfil Unidade', async () => {
+  const { App } = await import('../App');
+  localStorage.setItem('sgp_token', 'token-teste');
+  window.history.replaceState(null, '', '/inventario');
+  const chamadas = mockFetch({
+    '/auth/me': { body: { id: 'unidade', nome: 'Unidade Teste', perfil: 'UNIDADE', unidadeId: 'u' } },
+    '/equipamentos': { body: [] },
+    '/unidades': { body: [] },
+    '/categorias': { body: [] },
+  });
+  render(<App />);
+  expect(await screen.findByRole('table', { name: 'Bens patrimoniais da seleção atual' })).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'Filtrar por categoria' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Inventário em números' })).not.toBeInTheDocument();
+  expect(chamadas.some(({ url }) => url.includes('/equipamentos/painel'))).toBe(false);
+});

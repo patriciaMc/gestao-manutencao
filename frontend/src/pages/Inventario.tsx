@@ -23,6 +23,7 @@ import { InventarioPainel } from './InventarioPainel';
 
 export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean }) {
   const { usuario } = useAuth();
+  const exibePainel = usuario?.perfil !== 'UNIDADE';
   const podeEditar = !modoRelatorio && (usuario?.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR'));
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
@@ -187,7 +188,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
           <h2 id="inventario-titulo">{modoRelatorio ? 'Relatório de inventário' : 'Inventário'}</h2>
         </div>
         <div className="inventario-lista-acoes">
-          <a href={modoRelatorio ? "#tabela-equipamentos" : "#lista-equipamentos"} className="btn btn-outline">Abrir lista de equipamentos</a>
+          {exibePainel && <a href={modoRelatorio ? "#tabela-equipamentos" : "#lista-equipamentos"} className="btn btn-outline">Abrir lista de equipamentos</a>}
           {!modoRelatorio && pode(usuario, 'CONFIGURACOES_GERENCIAR') && <>
             <Link to="/configuracoes/unidades/nova" className="btn btn-outline">Cadastrar unidade</Link>
             <Link to="/configuracoes/itens/categorias/nova" className="btn btn-outline">Cadastrar categoria</Link>
@@ -222,7 +223,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
       </div>
 
 
-      {!modoRelatorio && painel}
+      {exibePainel && !modoRelatorio && painel}
       <div className="inventario-painel-controles" id="lista-equipamentos">
         <div className="inventario-controles" ref={controles}>
           <div className="inventario-indexbar">
@@ -351,7 +352,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
           {erroCadastros && <div role="alert" className="inventario-painel-erro">Falha ao carregar filtros: {erroCadastros}<button className="btn btn-outline" onClick={carregarCadastros}>Recarregar filtros</button></div>}
         </div>
       </div>
-      {modoRelatorio && painel}
+      {exibePainel && modoRelatorio && painel}
       <div className="gestao-lista inventario-lista" id="tabela-equipamentos">
         <div
           className="gestao-tabela-scroll lista-cartoes lista-cartoes--inventario"
