@@ -1,5 +1,5 @@
 /* Listas de cadastros (atas e contratos) sobre o índice do Inventário. */
-.cadastro-sub { margin-top: 2px; color: var(--text-secondary); font-size: 11px; }
+.cadastro-sub { margin-top: 2px; color: var(--text-secondary); font-size: var(--fonte-legenda); }
 .cadastro-progresso { width: 96px; height: 6px; margin-bottom: 4px; border-radius: 3px; background: var(--surface-subtle); overflow: hidden; }
 .cadastro-progresso-fill { height: 100%; border-radius: 3px; background: #303030; }
 .cadastro-selos { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -22,7 +22,7 @@
 }
 
 /* Hierarquia das tabelas igual à do Inventário: 1ª coluna em destaque, demais em texto padrão, apoio em cinza */
-.cadastro-page .gestao-lista td:not(:first-child) { color: #303030; font-size: 12px; font-weight: 500; }
+.cadastro-page .gestao-lista td:not(:first-child) { color: #303030; font-size: var(--fonte-secundaria); font-weight: 500; }
 .cadastro-page .gestao-lista td .cadastro-sub { color: var(--text-secondary); font-weight: 400; }
 
 /* Navegação da página de Configurações */

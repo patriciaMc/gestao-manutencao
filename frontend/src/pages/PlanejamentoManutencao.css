@@ -9,7 +9,7 @@
 .planejamento-paginacao { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .planejamento-formulario textarea { width: 100%; }
 
-.planejamento-subtitulo { margin: 18px 0 8px; font-size: 1rem; }
+.planejamento-subtitulo { margin: 18px 0 8px; font-size: var(--fonte-base); }
 .planejamento-compartilhar { margin: 0 0 12px; }
 .planejamento-item-topo a { color: var(--text); text-decoration: none; }
 .planejamento-item-topo a:hover { text-decoration: underline; }

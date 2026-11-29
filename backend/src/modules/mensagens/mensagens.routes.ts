@@ -75,6 +75,11 @@ conversasRouter.use(autenticar);
 conversasRouter.get('/nao-lidas', async (req, res) => {
   res.json(await service.contarNaoLidas(req.usuario!));
 });
+conversasRouter.get('/buscar-chamado', async (req, res) => {
+  const numero = z.string().trim().min(1).max(24).safeParse(req.query.numero);
+  if (!numero.success) throw new AppError('Informe o número do chamado.', 422);
+  res.json(await service.buscarChamados(req.usuario!, numero.data));
+});
 conversasRouter.get('/', async (req, res) => {
   res.json(await service.listarConversas(req.usuario!));
 });

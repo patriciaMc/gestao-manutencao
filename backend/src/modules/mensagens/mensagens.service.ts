@@ -2,6 +2,8 @@ import { randomUUID } from 'crypto';
 import { Perfil, Prisma, StatusManutencao, StatusSolicitacao } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/AppError';
+import { numeroDaBusca } from '../../lib/numero';
+import { codigoManutencao, codigoSolicitacao, criarAvisos } from '../../services/avisos.service';
 import { notificar } from '../../services/notificacao.service';
 import type { AuthPayload } from '../../middlewares/auth';
 
@@ -54,6 +56,69 @@ async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id:
   return { emailUnidade: m.unidade?.emailBase ?? null, titulo: 'manutenção' };
 }
 
+export async function buscarChamados(usuario: AuthPayload, busca: string) {
+  const out: Array<{ id: string; numero: number; titulo: string | null; contexto: ContextoChat; setor: string }> = [];
+  const numeroSol = numeroDaBusca(busca, 'SOL');
+  const numeroMan = numeroDaBusca(busca, 'MAN');
+  if ((!numeroSol || numeroSol < 1) && (!numeroMan || numeroMan < 1)) {
+    throw new AppError('Informe um número de chamado, como MAN-0001 ou SOL-0001.', 422);
+  }
+  const consultarSolicitacao = PERFIS.solicitacao.includes(usuario.perfil)
+    && (usuario.perfil !== Perfil.OPERADOR || usuario.permissoes.includes('SOLICITACOES_GERENCIAR'));
+  const consultarManutencao = PERFIS.manutencao.includes(usuario.perfil)
+    && (usuario.perfil !== Perfil.OPERADOR || usuario.permissoes.some((p) =>
+      ['MANUTENCAO_CONSULTAR', 'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER'].includes(p)));
+  const [sol, man] = await Promise.all([
+    numeroSol && consultarSolicitacao ? prisma.solicitacao.findFirst({
+      where: { numero: numeroSol, ...(usuario.perfil === Perfil.UNIDADE && {
+        OR: [{ unidadeOrigemId: usuario.unidadeId ?? '' }, { unidadeDestinoId: usuario.unidadeId ?? '' }],
+      }) }, select: { id: true, numero: true, titulo: true },
+    }) : null,
+    numeroMan && consultarManutencao && (usuario.perfil !== Perfil.TERCEIRIZADA || usuario.prestadorId) ? prisma.manutencao.findFirst({
+      where: { numero: numeroMan,
+        ...(usuario.perfil === Perfil.UNIDADE && { unidadeId: usuario.unidadeId ?? '' }),
+        ...(usuario.perfil === Perfil.TERCEIRIZADA && { contrato: { prestadorId: usuario.prestadorId! } }),
+        ...(usuario.perfil === Perfil.OPERADOR && !usuario.permissoes.includes('MANUTENCAO_CONSULTAR') && {
+          tipo: { in: (['CIVIL', 'EQUIPAMENTO'] as const).filter((tipo) =>
+            usuario.permissoes.includes(tipo === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER')) },
+        }),
+      }, select: { id: true, numero: true, titulo: true, tipo: true },
+    }) : null,
+  ]);
+  if (sol) out.push({ ...sol, contexto: 'solicitacao', setor: 'Patrimônio' });
+  if (man) out.push({ id: man.id, numero: man.numero, titulo: man.titulo, contexto: 'manutencao',
+    setor: man.tipo === 'CIVIL' ? 'Manutenção Civil' : 'Manutenção de Equipamentos' });
+  return out;
+}
+
+async function avisarSetor(contexto: ContextoChat, id: string) {
+  const manutencao = contexto === 'manutencao' ? await prisma.manutencao.findUnique({
+    where: { id }, select: { numero: true, tipo: true },
+  }) : null;
+  const solicitacao = contexto === 'solicitacao' ? await prisma.solicitacao.findUnique({
+    where: { id }, select: { numero: true },
+  }) : null;
+  if (!manutencao && !solicitacao) return;
+  const permissao = manutencao
+    ? manutencao.tipo === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER'
+    : 'SOLICITACOES_GERENCIAR';
+  const where = { perfil: Perfil.OPERADOR, ativo: true };
+  let destinatarios = await prisma.usuario.findMany({
+    where: { ...where, permissoes: { has: permissao } }, select: { id: true },
+  });
+  if (!destinatarios.length && manutencao) {
+    destinatarios = await prisma.usuario.findMany({
+      where: { ...where, permissoes: { hasEvery: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR'] } }, select: { id: true },
+    });
+  }
+  const codigo = manutencao ? codigoManutencao(manutencao.numero) : codigoSolicitacao(solicitacao!.numero);
+  await criarAvisos(destinatarios.map((pessoa) => pessoa.id), {
+    tipo: 'MENSAGEM_CHAMADO', titulo: 'Nova mensagem da unidade', mensagem: `Há uma mensagem no chamado ${codigo}.`,
+    href: `/conversas/${contexto}/${id}`,
+    ...(contexto === 'solicitacao' ? { solicitacaoId: id } : { manutencaoId: id }),
+  });
+}
+
 const selecaoMensagem = {
   id: true,
   texto: true,
@@ -81,6 +146,9 @@ export async function enviar(usuario: AuthPayload, contexto: ContextoChat, id: s
     data: { ...chave(contexto, id), autorId: usuario.sub, texto },
     select: selecaoMensagem,
   });
+  if (usuario.perfil === Perfil.UNIDADE) {
+    await avisarSetor(contexto, id).catch((err) => console.error('Falha ao avisar o setor da conversa:', err));
+  }
   // Só o aviso (sem o conteúdo) vai por e-mail, e apenas quando quem escreveu não é a própria unidade
   if (usuario.perfil !== Perfil.UNIDADE) {
     await notificar(

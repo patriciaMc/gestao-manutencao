@@ -11,17 +11,17 @@
 @media (max-width: 900px) { .fechar-secao { right: 16px; } }
 
 .conversa-superficie { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
-.conversa-vazio { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 28px 20px; color: var(--text-secondary); font-size: 13px; }
+.conversa-vazio { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 28px 20px; color: var(--text-secondary); font-size: var(--fonte-secundaria); }
 .conversa-lista { margin: 0; padding: 0; list-style: none; }
 .conversa-lista li + li { border-top: 1px solid var(--border); }
 .conversa-lista a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 16px; align-items: start; padding: 12px 16px; color: var(--text); text-decoration: none; }
 .conversa-lista a:hover { background: var(--surface-subtle); }
-.conversa-titulo { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-size: 13px; font-weight: 600; }
+.conversa-titulo { display: flex; align-items: baseline; gap: 10px; min-width: 0; font-size: var(--fonte-secundaria); font-weight: 600; }
 .conversa-titulo .req-numero { flex: none; margin-right: 0; }
 .conversa-titulo-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.conversa-previa { grid-column: 1; min-width: 0; overflow: hidden; color: var(--text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.conversa-previa { grid-column: 1; min-width: 0; overflow: hidden; color: var(--text-secondary); font-size: var(--fonte-secundaria); text-overflow: ellipsis; white-space: nowrap; }
 .conversa-meta { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 6px; align-self: stretch; }
-.conversa-meta time { color: var(--text-muted); font-size: 11px; white-space: nowrap; }
+.conversa-meta time { color: var(--text-muted); font-size: var(--fonte-legenda); white-space: nowrap; }
 .conversa-meta .contagem-nao-lidas { margin-left: 0; }
 
 /* Conversa com mensagens não lidas: título e prévia em destaque */
@@ -32,7 +32,7 @@
   .conversa-lista a { gap: 3px 12px; padding: 12px 14px; }
   .conversa-titulo { gap: 8px; }
   .conversa-titulo .req-numero { min-width: 0; }
-  .conversa-meta time { font-size: 10.5px; }
+  .conversa-meta time { font-size: var(--fonte-legenda); }
 }
 
 /* Tela de uma conversa: o painel inteiro é branco e o chat ocupa a altura disponível (sem rolagem da página) */
@@ -43,14 +43,14 @@
 .conversa-superficie--chat { display: flex; flex: 1; flex-direction: column; min-height: 0; border: 0; border-radius: 0; background: transparent; overflow: visible; }
 
 .chat-pagina { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.chat-estado { display: flex; flex: 1; align-items: center; justify-content: center; gap: 12px; color: var(--text-secondary); font-size: 12px; }
+.chat-estado { display: flex; flex: 1; align-items: center; justify-content: center; gap: 12px; color: var(--text-secondary); font-size: var(--fonte-secundaria); }
 .chat-lista { display: flex; flex: 1; flex-direction: column; gap: 18px; margin: 0; padding: 8px 0 16px; overflow-y: auto; list-style: none; }
 .chat-mensagem { max-width: 760px; align-self: flex-start; }
 .chat-mensagem--minha { align-self: flex-end; text-align: right; }
 .chat-mensagem--minha .chat-meta { justify-content: flex-end; }
-.chat-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 2px; color: var(--text-muted); font-size: 11px; }
-.chat-meta strong { color: var(--text); font-size: 12px; font-weight: 600; }
-.chat-mensagem p { margin: 0; color: var(--text); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 2px; color: var(--text-muted); font-size: var(--fonte-legenda); }
+.chat-meta strong { color: var(--text); font-size: var(--fonte-secundaria); font-weight: 600; }
+.chat-mensagem p { margin: 0; color: var(--text); font-size: var(--fonte-secundaria); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Campo de envio no estilo do Sidekick: cápsula discreta, centralizada e sem destaque azul */
 .chat-formulario { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 4px; }
@@ -66,7 +66,7 @@
 .chat-entrada textarea:focus,
 .chat-entrada textarea:focus-visible {
   flex: 1; min-height: 22px; max-height: 110px; padding: 5px 0; border: 0; border-radius: 0;
-  background: transparent; box-shadow: none; outline: none; resize: none; font-size: 13px; line-height: 1.4;
+  background: transparent; box-shadow: none; outline: none; resize: none; font-size: var(--fonte-secundaria); line-height: 1.4;
 }
 .chat-entrada textarea::placeholder { color: var(--text-muted); }
 .chat-enviar {
@@ -78,16 +78,23 @@
 .chat-enviar:focus-visible { outline: 2px solid #9a9a9a; outline-offset: 2px; }
 .chat-enviar:disabled { background: #e1e1e1; cursor: not-allowed; }
 .chat-enviar svg { width: 14px; height: 14px; }
-.chat-contador { width: 100%; max-width: 680px; padding-right: 12px; text-align: right; color: var(--text-muted); font-size: 11px; }
+.chat-contador { width: 100%; max-width: 680px; padding-right: 12px; text-align: right; color: var(--text-muted); font-size: var(--fonte-legenda); }
 
 /* Sem conversa aberta: no celular a lista; no computador (menu lateral fixo) o convite para escolher uma */
 .conversa-indice-computador { display: block; }
 .conversa-indice-celular { display: none; }
 .conversa-indice-computador:has(.conversa-selecione) { border: 0; background: transparent; }
 .conversa-selecione { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 72px 20px; color: var(--text-secondary); text-align: center; }
-.conversa-selecione strong { color: var(--text); font-size: 14px; font-weight: 600; }
-.conversa-selecione span { font-size: 12px; }
+.conversa-selecione strong { color: var(--text); font-size: var(--fonte-base); font-weight: 600; }
+.conversa-selecione span { font-size: var(--fonte-secundaria); }
 @media (max-width: 900px) {
   .conversa-indice-computador { display: none; }
   .conversa-indice-celular { display: block; }
 }
+
+.conversa-buscar-chamado { padding: 18px; margin-bottom: 16px; }
+.conversa-buscar-chamado h3 { margin: 0 0 14px; font-size: var(--fonte-secao); }
+.conversa-buscar-chamado form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px 12px; }
+.conversa-buscar-chamado form .field { flex: 1 1 240px; margin: 0; }
+.conversa-buscar-chamado form button { min-height: 36px; }
+.conversa-buscar-chamado .conversa-lista { margin: 12px 0 0; }

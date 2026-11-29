@@ -1,5 +1,13 @@
 /* Design system — linguagem cívica, sóbria e orientada a operações. */
 :root {
+  --fonte-legenda: 0.75rem;
+  --fonte-secundaria: 0.875rem;
+  --fonte-base: 1rem;
+  --fonte-secao: 1.125rem;
+  --fonte-subtitulo: 1.25rem;
+  --fonte-titulo: 1.5rem;
+  --fonte-destaque: 2rem;
+  --fonte-indicador: 2.5rem;
   --primary: #303030;
   --primary-dark: #1a1a1a;
   --accent: #005bd3;
@@ -39,7 +47,7 @@ body {
   font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background: var(--bg);
   color: var(--text);
-  font-size: 15px;
+  font-size: var(--fonte-base);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -67,7 +75,7 @@ a:focus-visible {
   border: 1px solid transparent;
   border-radius: 8px;
   padding: 10px 16px;
-  font-size: 14px;
+  font-size: var(--fonte-base);
   font-weight: 600;
   text-decoration: none;
   letter-spacing: -0.1px;
@@ -121,7 +129,7 @@ a:focus-visible {
   box-shadow: none;
   padding: 6px 2px;
   font-family: inherit;
-  font-size: 14px;
+  font-size: var(--fonte-base);
   font-weight: 600;
   color: var(--text-secondary);
 }
@@ -155,7 +163,7 @@ a:focus-visible {
 .link {
   color: var(--accent);
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fonte-base);
   text-decoration: none;
   background: none;
   border: none;
@@ -195,7 +203,7 @@ a:focus-visible {
   gap: 12px;
   padding: 11px 12px;
   border-radius: 8px;
-  font-size: 14.5px;
+  font-size: var(--fonte-base);
   font-weight: 500;
   line-height: 20px;
   color: rgba(255, 255, 255, 0.72);
@@ -244,7 +252,7 @@ a:focus-visible {
 }
 
 .user-meta .email {
-  font-size: 14px;
+  font-size: var(--fonte-base);
   font-weight: 500;
   line-height: 20px;
   color: #fff;
@@ -254,7 +262,7 @@ a:focus-visible {
 }
 
 .user-meta .role {
-  font-size: 12px;
+  font-size: var(--fonte-secundaria);
   font-weight: 500;
   line-height: 16px;
   color: rgba(255, 255, 255, 0.65);
@@ -273,7 +281,7 @@ a:focus-visible {
   align-items: center;
   justify-content: center;
   font-weight: 500;
-  font-size: 14px;
+  font-size: var(--fonte-base);
   flex-shrink: 0;
 }
 
@@ -303,7 +311,7 @@ a:focus-visible {
   padding: 10px 14px;
   background: none;
   border: none;
-  font-size: 14px;
+  font-size: var(--fonte-base);
   color: var(--text);
   text-decoration: none;
 }
@@ -394,7 +402,7 @@ a:focus-visible {
 
 .page-header h2 {
   margin: 0;
-  font-size: 26px;
+  font-size: var(--fonte-titulo);
   font-weight: 700;
   color: #005293;
 }
@@ -413,12 +421,12 @@ a:focus-visible {
 
 .card h3 {
   margin: 0 0 14px;
-  font-size: 17px;
+  font-size: var(--fonte-secao);
 }
 
 .celula-equipamento-sub {
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: var(--fonte-secundaria);
   margin-top: 2px;
 }
 
@@ -429,7 +437,7 @@ table {
 
 th {
   text-align: left;
-  font-size: 12px;
+  font-size: var(--fonte-secundaria);
   letter-spacing: 0.6px;
   text-transform: uppercase;
   color: var(--text-secondary);
@@ -440,7 +448,7 @@ th {
 td {
   padding: 14px 16px;
   border-bottom: 1px solid var(--border);
-  font-size: 14px;
+  font-size: var(--fonte-base);
 }
 
 tr:last-child td {
@@ -499,7 +507,7 @@ tr:last-child td {
 .imagem-upload-dica {
   margin: 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--fonte-legenda);
 }
 
 .badge.badge-leve {
@@ -513,7 +521,7 @@ tr:last-child td {
   gap: 5px;
   padding: 4px 11px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: var(--fonte-secundaria);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -539,17 +547,17 @@ tr:last-child td {
 
 .stat-label {
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--fonte-base);
   margin-bottom: 4px;
 }
 
 .stat-value {
-  font-size: 32px;
+  font-size: var(--fonte-destaque);
   font-weight: 700;
 }
 
 .stat-value small {
-  font-size: 16px;
+  font-size: var(--fonte-base);
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -578,7 +586,7 @@ tr:last-child td {
 .actions-box .actions-title {
   font-weight: 600;
   margin-bottom: 12px;
-  font-size: 14.5px;
+  font-size: var(--fonte-base);
 }
 
 .actions-row {
@@ -610,7 +618,7 @@ tr:last-child td {
   border-radius: 8px;
   padding: 12px 16px;
   margin-bottom: 16px;
-  font-size: 14px;
+  font-size: var(--fonte-base);
 }
 
 .empty-state {
@@ -706,14 +714,14 @@ tr:last-child td {
   align-items: center;
   gap: 10px;
   font-weight: 600;
-  font-size: 14.5px;
+  font-size: var(--fonte-base);
   color: var(--text);
   margin-bottom: 16px;
 }
 
 .campo-contador {
   text-align: right;
-  font-size: 11.5px;
+  font-size: var(--fonte-legenda);
   color: var(--text-muted);
   margin-top: 4px;
 }
@@ -743,7 +751,7 @@ tr:last-child td {
   display: flex;
   gap: 18px;
   flex-wrap: wrap;
-  font-size: 12.5px;
+  font-size: var(--fonte-secundaria);
   color: var(--text-secondary);
   margin: -6px 0 18px;
 }
@@ -759,7 +767,7 @@ tr:last-child td {
   justify-content: space-between;
   align-items: baseline;
   margin-bottom: 7px;
-  font-size: 14.5px;
+  font-size: var(--fonte-base);
 }
 
 .resumo-tipo-barra {
@@ -812,7 +820,7 @@ tr:last-child td {
   justify-content: space-between;
   align-items: baseline;
   margin-bottom: 8px;
-  font-size: 14px;
+  font-size: var(--fonte-base);
 }
 
 .ranking-posicao {
@@ -835,7 +843,7 @@ tr:last-child td {
 }
 
 .ranking-demanda {
-  font-size: 12.5px;
+  font-size: var(--fonte-secundaria);
   color: var(--text-secondary);
   margin-top: 7px;
 }
@@ -860,7 +868,7 @@ tr:last-child td {
 }
 
 .resumo-item-stat-label {
-  font-size: 14px;
+  font-size: var(--fonte-base);
   font-weight: 600;
   color: var(--text-secondary);
   margin-bottom: 12px;
@@ -871,7 +879,7 @@ tr:last-child td {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  font-size: 32px;
+  font-size: var(--fonte-destaque);
   font-weight: 700;
   color: var(--text);
 }

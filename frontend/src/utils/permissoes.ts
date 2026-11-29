@@ -17,6 +17,10 @@ export const GRUPOS_PERMISSOES = [
   },
   { grupo: 'Contratos', permissoes: [{ id: 'CONTRATOS_GERENCIAR', rotulo: 'Gerenciar contratos' },
     { id: 'CONTRATOS_FINANCEIRO_CONSULTAR', rotulo: 'Consultar dotações, empenhos e aditivos' }] },
+  { grupo: 'Conversas', permissoes: [
+    { id: 'CONVERSAS_CIVIL_RECEBER', rotulo: 'Receber mensagens de Manutenção Civil' },
+    { id: 'CONVERSAS_EQUIPAMENTOS_RECEBER', rotulo: 'Receber mensagens de Manutenção de Equipamentos' },
+  ] },
   { grupo: 'Atas', permissoes: [{ id: 'ATAS_GERENCIAR', rotulo: 'Gerenciar atas' }] },
   { grupo: 'Estoque', permissoes: [{ id: 'ESTOQUE_GERENCIAR', rotulo: 'Gerenciar estoque' }] },
   { grupo: 'Relatórios', permissoes: [{ id: 'RELATORIOS_VISUALIZAR', rotulo: 'Visualizar relatórios' }] },

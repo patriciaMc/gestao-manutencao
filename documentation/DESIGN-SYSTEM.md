@@ -26,8 +26,8 @@ Tokens globais em `frontend/src/styles.css`; padrões das telas autenticadas em 
 - Fundo cinza neutro (`--bg`), superfície branca (`--surface`); o sistema tem um único tema, o claro.
 - Ação principal grafite (`#303030`); azul (`#005bd3`, a cor do ícone do sistema) na identidade (ícone, barra de carregamento, avatar) e em links de texto; verde só em estados positivos. O ícone do sistema é um cubo em três tons de azul com cantos arredondados: `frontend/public/favicon.svg` (favicon e `apple-touch-icon.png`) e o componente `LogoSistema`, que usa azuis mais claros para o cabeçalho escuro.
 - Raios de 8–12 px; sombras excepcionais; bordas finas.
-- Os campos mantêm a fonte de 12–14 px; para o iOS não dar zoom na tela ao focá-los, o viewport recebe `maximum-scale=1` **só enquanto um campo está em foco** (`utils/zoomCampos.ts`). Fora disso o zoom por pinça fica liberado (acessibilidade). Se o zoom voltar em algum aparelho, a alternativa é fonte de 16 px nos campos em telas de toque.
-- Tipografia: pilha nativa do sistema, sem fonte externa. Texto de tabela e campos em 12–13 px; rótulos de campo em 12 px cinza.
+- Os campos usam fonte de 16 px; para o iOS não dar zoom na tela ao focá-los, o viewport recebe `maximum-scale=1` **só enquanto um campo está em foco** (`utils/zoomCampos.ts`). Fora disso o zoom por pinça fica liberado (acessibilidade). Se o zoom voltar em algum aparelho, a alternativa é fonte de 16 px nos campos em telas de toque.
+- Tipografia: pilha nativa do sistema, sem fonte externa. A escala em rem fica nos tokens `--fonte-*` de `styles.css`. Texto principal e campos usam 16 px. Rótulos, filtros, botões e texto secundário usam 14 px. Datas, selos e legendas compactas usam 12 px. Títulos de seção usam 18 ou 20 px e títulos de página, 24 px. Indicadores em destaque usam 32 ou 40 px.
 - Rótulos em *sentence case* ("Novo equipamento", "Unidade de origem"), sem dois-pontos e sem asterisco de obrigatório.
 
 ## Padrão único de formulário e componentes

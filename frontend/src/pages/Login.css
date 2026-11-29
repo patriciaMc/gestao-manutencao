@@ -22,7 +22,7 @@
 }
 
 .login-formulario h1 {
-  font-size: 1.375rem;
+  font-size: var(--fonte-subtitulo);
 }
 
 .login-erro {

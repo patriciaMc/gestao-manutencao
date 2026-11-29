@@ -396,7 +396,7 @@ export function Layout() {
                   <IconeSino />
                   {naoLidas > 0 && <ContagemNaoLidas total={naoLidas} />}
                 </summary>
-                <div className="topbar-notificacoes-painel">
+                {sinoAberto && <div className="topbar-notificacoes-painel">
                   <strong>Mensagens não lidas</strong>
                   {erroConversas ? <p role="status">Não foi possível carregar as mensagens.</p>
                     : !conversasNaoLidas ? <p role="status">Carregando mensagens…</p>
@@ -417,7 +417,7 @@ export function Layout() {
                     const menu = e.currentTarget.closest('details');
                     if (menu) menu.open = false;
                   }}>Ver todas as conversas</Link>
-                </div>
+                </div>}
               </details>
             )}
             <div className="topbar-user" ref={donoMenuUsuario}>

@@ -317,3 +317,29 @@ describe('Mensagens não lidas', () => {
     expect((await request(app).post(`/solicitacoes/${ID}/mensagens/lida`).send({ ate: '2026-10-10T10:00:00.000Z' })).status).toBe(401);
   });
 });
+
+it('encontra chamado por número sem exigir mensagens anteriores e limita à unidade', async () => {
+  const unidade = auth('UNIDADE', { unidadeId: 'unidade-1' });
+  prismaMock.manutencao.findFirst.mockResolvedValue({ id: ID, numero: 1, tipo: 'CIVIL', titulo: 'Vazamento' } as never);
+  const res = await request(app).get('/conversas/buscar-chamado').query({ numero: 'MAN-0001' }).set(unidade);
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual([{ id: ID, contexto: 'manutencao', numero: 1, titulo: 'Vazamento', setor: 'Manutenção Civil' }]);
+  expect(prismaMock.manutencao.findFirst.mock.calls[0][0]?.where).toEqual({ numero: 1, unidadeId: 'unidade-1' });
+  expect(prismaMock.solicitacao.findFirst).not.toHaveBeenCalled();
+});
+
+it('avisa o setor de equipamentos quando a unidade envia a mensagem', async () => {
+  prismaMock.manutencao.findUnique.mockResolvedValue({ ...manutencao, numero: 5, tipo: 'EQUIPAMENTO' } as never);
+  prismaMock.mensagemChat.create.mockResolvedValue(mensagem as never);
+  prismaMock.usuario.findMany.mockResolvedValue([{ id: 'equipe-equipamentos' }] as never);
+  const res = await request(app).post(`/manutencoes/${ID}/mensagens`)
+    .set(auth('UNIDADE', { unidadeId: 'unidade-1' })).send({ texto: mensagem.texto });
+  expect(res.status).toBe(201);
+  expect(prismaMock.usuario.findMany).toHaveBeenCalledWith({
+    where: { perfil: 'OPERADOR', ativo: true, permissoes: { has: 'CONVERSAS_EQUIPAMENTOS_RECEBER' } },
+    select: { id: true },
+  });
+  expect(prismaMock.avisoUsuario.createMany.mock.calls[0][0]?.data).toMatchObject([{
+    usuarioId: 'equipe-equipamentos', tipo: 'MENSAGEM_CHAMADO', manutencaoId: ID, href: `/conversas/manutencao/${ID}`,
+  }]);
+});

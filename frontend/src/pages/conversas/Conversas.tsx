@@ -1,3 +1,4 @@
+import { type FormEvent, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { ChatConversa } from '../../components/ChatConversa';
 import { ContagemNaoLidas } from '../../components/ContagemNaoLidas';
@@ -24,7 +25,7 @@ export function ListaConversas({ conversas, erro, aoTentar }: { conversas: Conve
   if (conversas.length === 0) {
     return (
       <div className="conversa-vazio" role="status">
-        Nenhuma conversa ainda. Abra uma solicitação ou manutenção e use “Abrir conversa” para começar.
+        Nenhuma conversa ainda.
       </div>
     );
   }
@@ -51,6 +52,65 @@ export function ListaConversas({ conversas, erro, aoTentar }: { conversas: Conve
   );
 }
 
+interface ChamadoEncontrado {
+  id: string;
+  contexto: ContextoConversa;
+  numero: number;
+  titulo: string | null;
+  setor: string;
+}
+
+function BuscarChamado() {
+  const [numero, setNumero] = useState('');
+  const [resultados, setResultados] = useState<ChamadoEncontrado[] | null>(null);
+  const [buscando, setBuscando] = useState(false);
+  const [erro, setErro] = useState('');
+  async function buscar(evento: FormEvent) {
+    evento.preventDefault();
+    const codigo = numero.trim();
+    if (!codigo || buscando) return;
+    setBuscando(true);
+    setResultados(null);
+    setErro('');
+    try {
+      const query = new URLSearchParams({ numero: codigo });
+      setResultados(await api.get<ChamadoEncontrado[]>(`/conversas/buscar-chamado?${query}`));
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : 'Não foi possível buscar o chamado.');
+    } finally {
+      setBuscando(false);
+    }
+  }
+
+  return <section className="conversa-superficie conversa-buscar-chamado" aria-labelledby="conversa-buscar-titulo">
+    <h3 id="conversa-buscar-titulo">Iniciar conversa</h3>
+    <form onSubmit={buscar}>
+      <div className="field">
+        <label htmlFor="conversa-numero-chamado">Número do chamado</label>
+        <input id="conversa-numero-chamado" placeholder="Ex.: MAN-0001 ou SOL-0001" value={numero}
+          required maxLength={24} disabled={buscando} onChange={(evento) => {
+            setNumero(evento.target.value);
+            setResultados(null);
+            setErro('');
+          }} />
+      </div>
+      <button className="btn btn-primary" disabled={buscando || !numero.trim()} type="submit">
+        {buscando ? 'Buscando…' : 'Buscar chamado'}
+      </button>
+    </form>
+    {erro && <p role="alert">{erro}</p>}
+    {resultados?.length === 0 && <p role="status">Nenhum chamado disponível com esse número.</p>}
+    {resultados && resultados.length > 0 && <ul className="conversa-lista">
+      {resultados.map((item) => <li key={`${item.contexto}-${item.id}`}>
+        <Link to={caminhoConversa(item.contexto, item.id)}>
+          <strong>{codigoConversa(item)}{item.titulo && ` · ${item.titulo}`}</strong>
+          <span>Setor responsável · {item.setor}</span>
+        </Link>
+      </li>)}
+    </ul>}
+  </section>;
+}
+
 export function Conversas() {
   const { conversas, erro, recarregar } = useConversas();
   return (
@@ -60,6 +120,7 @@ export function Conversas() {
           <h2 id="conversas-titulo">Conversas</h2>
         </div>
       </div>
+      <BuscarChamado />
       {/* Celular: o menu lateral fica fechado, então a lista é o ponto de partida no corpo da página */}
       <div className="conversa-superficie conversa-indice-celular">
         <ListaConversas conversas={conversas} erro={erro} aoTentar={recarregar} />

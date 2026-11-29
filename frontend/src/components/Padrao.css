@@ -1,9 +1,9 @@
 /*
   Padrão único de formulário e componentes de página (SGP).
   Carregado por último. A base usa :where(), que não conta especificidade: vale onde nenhuma
-  regra de tela define o campo (por isso nenhum campo volta ao padrão de 15px do navegador),
+  regra de tela define o campo (por isso nenhuma tela depende do tamanho padrão do navegador),
   e qualquer regra mais específica de uma tela continua vencendo.
-  Escala: rótulo 11px cinza · campo e texto 12px · dado 13px · altura de campo 34px.
+  Escala: rótulos e botões em 14px, campos em 16px.
 */
 
 /* Campos de texto, seletores e áreas de texto (única definição; as telas só ajustam largura e posição) */
@@ -16,13 +16,13 @@
   background: var(--surface);
   color: var(--text);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--fonte-base);
   font-weight: 400;
 }
 :where(.app-shell) input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='range'])),
 :where(.app-shell) select {
-  height: 34px;
-  padding: 0 12px;
+  min-height: 36px;
+  padding: 4px 12px;
 }
 :where(.app-shell) select {
   padding-right: 36px;
@@ -47,12 +47,12 @@
   outline-offset: 0;
 }
 
-/* Botões: um só tamanho (32px, 12px) em todas as telas; o "link" de texto (.btn-link) fica de fora */
+/* Botões: altura mínima de 32px e texto de 14px. O link de texto usa seu próprio estilo. */
 .app-shell .btn:not(.btn-link) {
   min-height: 32px;
   padding: 6px 12px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--fonte-secundaria);
   font-weight: 600;
 }
 .app-shell .btn-outline {
@@ -69,13 +69,13 @@
 }
 
 /* Texto de apoio (complemento pequeno e cinza ao lado ou abaixo de um dado) */
-.dado-apoio { color: var(--text-secondary); font-size: 11px; font-weight: 400; }
+.dado-apoio { color: var(--text-secondary); font-size: var(--fonte-legenda); font-weight: 400; }
 
 /* Rótulo: padrão solto e, dentro de um campo (.field), o rótulo pequeno cinza */
 :where(.app-shell) label {
   display: block;
   margin-bottom: 6px;
-  font-size: 14px;
+  font-size: var(--fonte-secundaria);
   font-weight: 600;
 }
 :where(.app-shell .field, .app-shell .relatorios-filtros-gerais) label,
@@ -83,7 +83,7 @@
   display: block;
   margin-bottom: 6px;
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--fonte-secundaria);
   font-weight: 400;
 }
 
@@ -94,7 +94,7 @@
   gap: 8px;
   margin: 0;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fonte-secundaria);
   font-weight: 400;
   cursor: pointer;
 }
@@ -124,7 +124,7 @@
   border-radius: 8px;
   background: #fff;
   color: #303030;
-  font-size: 12px;
+  font-size: var(--fonte-secundaria);
   font-weight: 600;
   box-shadow: 0 1px 0 rgba(0, 0, 0, .05);
 }
@@ -163,7 +163,7 @@
 
 /* Adicionar outro problema (chamado civil): ação em texto, separada dos campos por uma divisória */
 .civil-adicionar { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
-.civil-adicionar .btn-link { min-height: 0; padding: 0; font-size: 12px; color: var(--text); }
+.civil-adicionar .btn-link { min-height: 0; padding: 0; font-size: var(--fonte-secundaria); color: var(--text); }
 .civil-adicionar .btn-link,
 .civil-adicionar .btn-link:hover { text-decoration: none; opacity: 1; }
 .civil-adicionar .btn-link span { text-decoration: none; }
@@ -171,7 +171,7 @@
 
 /* Outro problema do chamado civil: sem card, separado do anterior por uma divisória */
 .problema-extra { position: relative; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border); }
-.problema-extra-titulo { margin: 0 0 12px; color: var(--text); font-size: 13px; font-weight: 650; }
+.problema-extra-titulo { margin: 0 0 12px; color: var(--text); font-size: var(--fonte-secundaria); font-weight: 650; }
 .problema-extra-remover { position: absolute; top: 4px; right: 0; }
 
 /* Problemas adicionais no detalhe do chamado: fotos sob o texto e formulário sem card dentro do card */

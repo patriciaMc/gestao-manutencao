@@ -9,7 +9,7 @@ it('aplica a navegação do SGP e permite compartilhar, arquivar e desarquivar a
   window.history.replaceState(null, '', '/avaliacao-tecnica/agenda');
   const chamado = {
     id: 'm1', numero: 8, tipo: 'CIVIL', titulo: 'Revisar instalação', status: 'AGUARDANDO_VISTORIA',
-    unidade: { id: 'u1', nome: 'UBS Centro' }, vistoriaAgendadaEm: null,
+    unidade: { id: 'u1', nome: 'UBS Centro' }, vistoriaAgendadaEm: null, solicitante: { nome: 'Unidade' }, criadoEm: '2026-11-24T13:00:00Z',
   };
   const autor = { id: 'tecnica', nome: 'Técnica' };
   let texto = '';
@@ -31,6 +31,8 @@ it('aplica a navegação do SGP e permite compartilhar, arquivar e desarquivar a
       texto = JSON.parse(String(init.body)).texto;
       return { status: 201, body: nota() };
     },
+    '/manutencoes/m1/historico': { body: [] },
+    '/manutencoes/m1': { body: chamado },
     '/avaliacao-tecnica?': { body: { itens: [chamado], total: 1, porPagina: 25 } },
   });
   const { container } = render(<App />);
@@ -42,7 +44,8 @@ it('aplica a navegação do SGP e permite compartilhar, arquivar e desarquivar a
   expect(screen.getByLabelText('Situação')).toHaveValue('pendentes');
   expect(await screen.findByLabelText('Responsável pela visita')).toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole('button', { name: 'Anotações' }));
+  await userEvent.click(screen.getByRole('link', { name: /MAN-0008/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Expandir histórico' }));
   expect(screen.getByRole('checkbox', { name: 'Compartilhar com a equipe técnica' })).not.toBeChecked();
   await userEvent.type(screen.getByLabelText('Anotação técnica'), 'Levar multímetro.');
   await userEvent.click(screen.getByRole('button', { name: 'Salvar anotação' }));
@@ -50,7 +53,7 @@ it('aplica a navegação do SGP e permite compartilhar, arquivar e desarquivar a
   expect(JSON.parse(String(salvar?.init?.body))).toEqual({ texto: 'Levar multímetro.', compartilhada: false });
   await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar com a equipe' }));
   expect(await screen.findByText(/Compartilhada com a equipe/)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Arquivar' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Arquivar no histórico do chamado' }));
   expect(await screen.findByText('Nenhuma anotação ativa.')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Arquivadas' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Desarquivar' }));

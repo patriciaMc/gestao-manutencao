@@ -497,14 +497,14 @@ export function Solicitacoes() {
           </div>
         </div>
         {podeCriar && (
-          <div className="chamados-nova-demanda">
-            <h3><IconeCarta /> Nova demanda</h3>
+          <div className="chamados-novo-chamado">
+            <h3><IconeCarta /> Novo chamado</h3>
             <div>
               {podeCriarManutencao && (!modalidadeAtual || modalidadeAtual === 'CIVIL') &&
-                <Link to="/solicitacoes/nova?tipo=MANUTENCAO&natureza=CIVIL">Abrir chamado civil</Link>}
+                <Link to="/solicitacoes/nova?tipo=MANUTENCAO&natureza=CIVIL" className="btn btn-primary">Abrir chamado civil</Link>}
               {podeCriarManutencao && (!modalidadeAtual || modalidadeAtual === 'EQUIPAMENTO') &&
-                <Link to="/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&natureza=EQUIPAMENTO">Abrir chamado de equipamentos</Link>}
-              {!naTriagem && podeCriarPatrimonio && <Link to={patrimonial ? "/solicitacoes/nova?modulo=patrimonio" : "/solicitacoes/nova"}>Nova solicitação patrimonial</Link>}
+                <Link to="/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&natureza=EQUIPAMENTO" className="btn btn-primary">Abrir chamado de equipamentos</Link>}
+              {!naTriagem && podeCriarPatrimonio && <Link to={patrimonial ? "/solicitacoes/nova?modulo=patrimonio" : "/solicitacoes/nova"} className="btn btn-primary">Nova solicitação patrimonial</Link>}
               {podeProgramar && (!modalidadeAtual || modalidadeAtual === 'CIVIL') && <>
                 <Link to="/programacoes/preventivas/nova?modalidade=CIVIL">Preventiva civil</Link>
                 <Link to="/programacoes/layout/nova?modalidade=CIVIL">Alteração de layout civil</Link>

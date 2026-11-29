@@ -8,13 +8,13 @@
   border: 1px solid #c9cccf;
   border-radius: 8px;
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--fonte-secundaria);
   font-weight: 400;
 }
-.estoque-page .estoque-equipamento { color: #303030; font-size: 12px; font-weight: 500; }
+.estoque-page .estoque-equipamento { color: #303030; font-size: var(--fonte-secundaria); font-weight: 500; }
 .estoque-page .estoque-equipamento,
 .estoque-page .estoque-codigo { display: block; }
-.estoque-page .estoque-codigo { margin-top: 2px; color: var(--text-secondary); font-size: 11px; }
+.estoque-page .estoque-codigo { margin-top: 2px; color: var(--text-secondary); font-size: var(--fonte-legenda); }
 .estoque-page .estoque-acoes { text-align: right; white-space: nowrap; }
 .estoque-page .estoque-acoes .btn { margin-left: 6px; }
 .estoque-page .inventario-lista-acoes .btn[aria-disabled='true'] { pointer-events: none; opacity: .5; }
