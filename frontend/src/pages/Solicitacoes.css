@@ -180,22 +180,6 @@
 }
 
 .manutencao-categoria-nota { display: block; margin-top: 6px; color: var(--text-secondary); }
-.manutencao-categoria-ajuda { margin-top: 8px; font-size: var(--fonte-secundaria); }
-.manutencao-categoria-ajuda summary { width: fit-content; cursor: pointer; font-weight: 600; }
-.manutencao-categoria-ajuda dl {
-  max-height: 12rem;
-  overflow-y: auto;
-  margin: 8px 0 0;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-}
-.manutencao-categoria-ajuda dl > div { padding: 8px 0; }
-.manutencao-categoria-ajuda dl > div + div { border-top: 1px solid var(--border); }
-.manutencao-categoria-ajuda dt { font-weight: 600; }
-.manutencao-categoria-ajuda dd { margin: 2px 0 0; color: var(--text-secondary); }
-
 .app-shell--gestao .page:has(.nova-solicitacao--manutencao) { max-width: 1520px; }
 
 .nova-solicitacao--manutencao .manutencao-com-historico { gap: 24px; }
@@ -213,7 +197,6 @@
 }
 .nova-solicitacao--manutencao .field textarea { min-height: 100px; }
 .nova-solicitacao--manutencao .field.nova-solicitacao-campo-titulo { max-width: none; }
-.nova-solicitacao--manutencao .manutencao-categoria-ajuda,
 .nova-solicitacao--manutencao .manutencao-categoria-nota { font-size: var(--fonte-base); }
 
 @media (min-width: 1101px) {
@@ -221,3 +204,31 @@
     grid-template-columns: minmax(340px, 40%) minmax(0, 1fr);
   }
 }
+
+.manutencao-categoria-consultar { margin-top: 8px; }
+.manutencao-categorias-dialogo {
+  width: min(620px, calc(100% - 32px));
+  max-height: min(80vh, 650px);
+  padding: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+.manutencao-categorias-dialogo::backdrop { background: rgb(0 0 0 / 45%); }
+.manutencao-categorias-dialogo ul { list-style: none; padding: 0; margin: 12px 0 0; }
+.manutencao-categorias-dialogo li + li { border-top: 1px solid var(--border); }
+.manutencao-categorias-dialogo li button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font-size: var(--fonte-base);
+}
+.manutencao-categorias-dialogo li button:hover { background: var(--accent-soft); }
+.manutencao-categorias-dialogo li span { color: var(--text-secondary); font-size: var(--fonte-secundaria); }

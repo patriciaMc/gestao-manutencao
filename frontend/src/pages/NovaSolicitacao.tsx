@@ -1,5 +1,5 @@
 import { pode } from '../utils/permissoes';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -17,6 +17,7 @@ import { HistoricoTriagem } from '../components/HistoricoTriagem';
 import { useCategoriasCivis } from '../hooks/useCategoriasCivis';
 
 const JUSTIFICATIVA_MAX = 500;
+const SEM_CATEGORIA = 'sem-categoria';
 const PREFIXO_PREVENTIVA = 'Aviso de preventiva — ';
 
 // Manutenção é mais um tipo na tela, mas vira uma manutenção (MAN-0001), não uma solicitação (SOL-0001)
@@ -48,6 +49,7 @@ export function NovaSolicitacao() {
   const modulo = params.get('modulo');
   const noPatrimonio = modulo === 'patrimonio';
   const noModuloManutencao = modulo === 'civil' || modulo === 'equipamentos';
+  const dialogoCategorias = useRef<HTMLDialogElement>(null);
   const [avisoPreventiva, setAvisoPreventiva] = useState(false);
   const podeAbrirManutencao = !noPatrimonio && (operadorAbreManutencao || usuario?.perfil === 'UNIDADE');
   const listaDestino = noPatrimonio || noModuloManutencao ? `/solicitacoes?modulo=${modulo}` : '/solicitacoes';
@@ -240,7 +242,7 @@ export function NovaSolicitacao() {
     e.preventDefault();
     if (!tipo) return;
     setErro(null);
-    const sinalizarPreventiva = usuario?.perfil === 'UNIDADE' && avisoPreventiva;
+    const sinalizarPreventiva = tipo === 'MANUTENCAO_CIVIL' && usuario?.perfil === 'UNIDADE' && avisoPreventiva;
     const tituloManutencao = (sinalizarPreventiva ? PREFIXO_PREVENTIVA : '') + form.titulo.trim();
     try {
       if (tipo === 'MANUTENCAO_CIVIL') {
@@ -377,22 +379,44 @@ export function NovaSolicitacao() {
   // Itens emprestados à unidade aparecem no inventário, mas só a unidade dona abre manutenção
   const equipamentosDaUnidade = equipamentos.filter((eq) => eq.unidade.id === unidadeManutencao);
   const eManutencao = tipo === 'MANUTENCAO' || tipo === 'MANUTENCAO_CIVIL';
-  const equipamentoSelecionado = equipamentosDaUnidade.find((eq) => eq.id === form.equipamentoManutencaoId);
-  const filtroPatrimonio = form.buscaTombamento.trim().toLocaleLowerCase('pt-BR');
-  const categoriasDaUnidade = [...new Map(equipamentosDaUnidade.flatMap(({ tipoEquipamento }) => {
-    const categoriaId = tipoEquipamento.categoriaId;
-    const nome = tipoEquipamento.categoria?.nome ?? categorias.find((item) => item.id === categoriaId)?.nome;
-    return categoriaId && nome ? [[categoriaId, nome] as const] : [];
+  const codigoCategoria = (item: Equipamento) => item.tipoEquipamento.categoriaId || SEM_CATEGORIA;
+  const categoriasDaUnidade = [...new Map(equipamentosDaUnidade.map((item) => {
+    const id = codigoCategoria(item);
+    const nome = item.tipoEquipamento.categoria?.nome ?? categorias.find((categoria) => categoria.id === id)?.nome
+      ?? 'Equipamentos sem categoria';
+    return [id, nome] as const;
   })).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   const explicacoesCategorias = categoriasDaUnidade.map(([id, nome]) => {
     const cadastro = categorias.find((categoria) => categoria.id === id);
-    const exemplos = [...new Set(equipamentosDaUnidade.filter((item) => item.tipoEquipamento.categoriaId === id)
+    const exemplos = [...new Set(equipamentosDaUnidade.filter((item) => codigoCategoria(item) === id)
       .map((item) => item.tipoEquipamento.nome))].slice(0, 3);
     return { id, nome, descricao: cadastro?.descricao?.trim(), exemplos: exemplos.join(', ') };
   });
   const categoriaEscolhida = explicacoesCategorias.find((categoria) => categoria.id === form.categoriaEquipamentoId);
-  const equipamentosDaCategoria = equipamentosDaUnidade.filter(({ tipoEquipamento }) =>
-    !form.categoriaEquipamentoId || tipoEquipamento.categoriaId === form.categoriaEquipamentoId);
+  const [consultaEquipamentos, setConsultaEquipamentos] = useState<{ chave: string; itens?: Equipamento[]; falha?: boolean }>();
+  const categoriaId = form.categoriaEquipamentoId;
+  const chaveConsulta = tipo === 'MANUTENCAO' && unidadeManutencao && categoriaId ? `${unidadeManutencao}:${categoriaId}` : '';
+  useEffect(() => {
+    if (!chaveConsulta || !unidadeManutencao) return;
+    let ativa = true;
+    setConsultaEquipamentos(undefined);
+    const filtros = new URLSearchParams({ status: 'ATIVO', unidadeId: unidadeManutencao });
+    if (categoriaId !== SEM_CATEGORIA) filtros.set('categoriaId', categoriaId);
+    api.get<Equipamento[]>(`/equipamentos?${filtros}`)
+      .then((itens) => {
+        if (ativa) setConsultaEquipamentos({ chave: chaveConsulta, itens: itens.filter((item) =>
+          item.unidade.id === unidadeManutencao && (item.tipoEquipamento.categoriaId || SEM_CATEGORIA) === categoriaId) });
+      })
+      .catch(() => { if (ativa) setConsultaEquipamentos({ chave: chaveConsulta, falha: true }); });
+    return () => { ativa = false; };
+  }, [chaveConsulta, unidadeManutencao, categoriaId]);
+
+  const resultadoCategoria = consultaEquipamentos?.chave === chaveConsulta ? consultaEquipamentos : undefined;
+  const itemVindoDaFicha = !categoriaId && form.equipamentoManutencaoId === equipamentoInicial
+    ? equipamentosDaUnidade.find((item) => item.id === equipamentoInicial) : undefined;
+  const equipamentosDaCategoria = resultadoCategoria?.itens ?? (itemVindoDaFicha ? [itemVindoDaFicha] : []);
+  const equipamentoSelecionado = equipamentosDaCategoria.find((eq) => eq.id === form.equipamentoManutencaoId);
+  const filtroPatrimonio = form.buscaTombamento.trim().toLocaleLowerCase('pt-BR');
   const tiposDaCategoria = [...new Map(equipamentosDaCategoria.map(({ tipoEquipamento }) =>
     [tipoEquipamento.id, tipoEquipamento.nome] as const)).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   const equipamentosParaManutencao = equipamentosDaCategoria.filter((item) => item.id === form.equipamentoManutencaoId
@@ -412,7 +436,7 @@ export function NovaSolicitacao() {
   const caminhoHistorico = unidadeManutencao ? `/manutencoes/historico-triagem?${paramsHistorico}` : undefined;
   const manutencaoIncompleta =
     (eManutencao && operadorAbreManutencao && !unidadeTriagem) ||
-    (tipo === 'MANUTENCAO' && (!form.equipamentoManutencaoId || form.descricaoProblema.trim().length < 5 || !itemNaUnidade)) ||
+    (tipo === 'MANUTENCAO' && (!equipamentoSelecionado || form.descricaoProblema.trim().length < 5 || !itemNaUnidade)) ||
     (tipo === 'MANUTENCAO_CIVIL' && civilIncompleto(form, setoresCivil.length > 0, categoriasCivis, acrescentarEm !== null));
 
   const infoTipo = CATALOGO_TIPOS.find((item) => item.tipo === tipoBase);
@@ -494,7 +518,7 @@ export function NovaSolicitacao() {
               </select>
             </div>
           )}
-          {eManutencao && usuario?.perfil === 'UNIDADE' && (
+          {tipo === 'MANUTENCAO_CIVIL' && usuario?.perfil === 'UNIDADE' && (
             <div className="field">
               <label htmlFor="solicitacao-finalidade">O que você precisa?</label>
               <select id="solicitacao-finalidade" value={avisoPreventiva ? 'AVISO' : 'CONSERTO'}
@@ -517,7 +541,7 @@ export function NovaSolicitacao() {
               placeholder={tipo === 'MANUTENCAO' ? 'Ex.: Portão eletrônico não abre'
                 : tipo === 'MANUTENCAO_CIVIL' ? 'Ex.: Vazamento na sala de curativos'
                 : 'Ex.: Consultório novo da UBS Norte'}
-              maxLength={eManutencao && avisoPreventiva ? 80 - PREFIXO_PREVENTIVA.length : 80}
+              maxLength={tipo === 'MANUTENCAO_CIVIL' && avisoPreventiva ? 80 - PREFIXO_PREVENTIVA.length : 80}
               value={form.titulo}
               onChange={(e) => setForm({ ...form, titulo: e.target.value })}
               required
@@ -737,21 +761,32 @@ export function NovaSolicitacao() {
                 <label htmlFor="manutencao-categoria">Categoria do equipamento</label>
                 <select id="manutencao-categoria" value={form.categoriaEquipamentoId}
                   onChange={(e) => filtrarEquipamentos({ categoriaEquipamentoId: e.target.value, tipoEquipamentoManutencaoId: '' })}>
-                  <option value="">Todas as categorias</option>
+                  <option value="">Selecione a categoria</option>
                   {categoriasDaUnidade.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
                 </select>
                 {categoriaEscolhida && <small className="manutencao-categoria-nota">
                   {categoriaEscolhida.descricao && `${categoriaEscolhida.descricao} `}Exemplos: {categoriaEscolhida.exemplos}.
                 </small>}
-                <details className="manutencao-categoria-ajuda">
-                  <summary>Qual categoria escolher?</summary>
-                  <dl>
-                    {explicacoesCategorias.map((categoria) => <div key={categoria.id}>
-                      <dt>{categoria.nome}</dt>
-                      <dd>{categoria.descricao && `${categoria.descricao} `}Exemplos: {categoria.exemplos}.</dd>
-                    </div>)}
-                  </dl>
-                </details>
+                <button className="btn btn-outline manutencao-categoria-consultar" type="button"
+                  onClick={() => dialogoCategorias.current?.showModal()}>Consultar categorias</button>
+                <dialog ref={dialogoCategorias} className="manutencao-categorias-dialogo"
+                  aria-labelledby="manutencao-categorias-titulo">
+                  <div className="historico-cabecalho">
+                    <h3 id="manutencao-categorias-titulo">Categorias da unidade</h3>
+                    <button type="button" className="btn btn-outline" onClick={() => dialogoCategorias.current?.close()}>Fechar</button>
+                  </div>
+                  <ul>
+                    {explicacoesCategorias.map((categoria) => <li key={categoria.id}>
+                      <button type="button" onClick={() => {
+                        filtrarEquipamentos({ categoriaEquipamentoId: categoria.id, tipoEquipamentoManutencaoId: '' });
+                        dialogoCategorias.current?.close();
+                      }}>
+                        <strong>{categoria.nome}</strong>
+                        <span>{categoria.descricao && `${categoria.descricao} `}Exemplos: {categoria.exemplos}.</span>
+                      </button>
+                    </li>)}
+                  </ul>
+                </dialog>
               </div>}
               {form.categoriaEquipamentoId && tiposDaCategoria.length > 1 && <div className="field">
                 <label htmlFor="manutencao-tipo-equipamento">Tipo de equipamento</label>
@@ -765,11 +800,12 @@ export function NovaSolicitacao() {
                 <label htmlFor="manutencao-equipamento">Equipamento *</label>
                 <select
                   id="manutencao-equipamento"
+                  disabled={!resultadoCategoria?.itens || !equipamentosParaManutencao.length}
                   value={form.equipamentoManutencaoId}
                   onChange={(e) => setForm({ ...form, equipamentoManutencaoId: e.target.value })}
                   required
                 >
-                  <option value="">Selecione...</option>
+                  <option value="">{!categoriaId && !itemVindoDaFicha ? 'Selecione primeiro a categoria' : 'Selecione o equipamento'}</option>
                   {equipamentosParaManutencao.map((eq) => (
                     <option key={eq.id} value={eq.id}>
                       {eq.tipoEquipamento.nome} — {eq.tombamento}
@@ -777,7 +813,9 @@ export function NovaSolicitacao() {
                   ))}
                 </select>
               </div>
-              {!equipamentosParaManutencao.length && <p role="status">Nenhum equipamento encontrado. Confira o número ou limpe os filtros.</p>}
+              {chaveConsulta && !resultadoCategoria && <p role="status">Buscando equipamentos da unidade…</p>}
+              {resultadoCategoria?.falha && <p role="alert">Não foi possível buscar os equipamentos. Selecione novamente a categoria.</p>}
+              {resultadoCategoria?.itens && !equipamentosParaManutencao.length && <p role="status">Nenhum equipamento encontrado nesta seleção.</p>}
               {equipamentoSelecionado && <p>
                 {equipamentoSelecionado.unidade.nome}
                 {equipamentoSelecionado.setor && ` · ${equipamentoSelecionado.setor.nome}`}

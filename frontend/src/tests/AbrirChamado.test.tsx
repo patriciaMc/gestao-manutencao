@@ -85,6 +85,7 @@ describe('Formulários abertos a partir do item', () => {
       ...eu('UNIDADE'),
     });
     render(<App />);
+    await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'c1');
     await screen.findByRole('option', { name: /12345\/2024/ });
     expect(screen.getByRole('option', { name: /12345\/2024/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /99999/ })).not.toBeInTheDocument();
@@ -130,6 +131,7 @@ describe('"Não encontrou o item?"', () => {
 
   it('some quando não há contato configurado', async () => {
     abrirManutencao(null);
+    await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'c1');
     await screen.findByRole('option', { name: /12345\/2024/ });
     expect(screen.queryByText(/Não encontrou o item/)).not.toBeInTheDocument();
   });

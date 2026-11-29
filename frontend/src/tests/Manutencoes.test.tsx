@@ -283,6 +283,7 @@ describe('Manutenções', () => {
     expect(enviar).toBeDisabled();
 
     // só os itens da própria unidade (o emprestado de outra unidade não aparece)
+    await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'sem-categoria');
     await screen.findByRole('option', { name: /12345\/2024/ });
     expect(screen.queryByRole('option', { name: /99999/ })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Equipamento *'), 'e1');
@@ -734,7 +735,7 @@ it('abre o submódulo Civil com somente chamados de manutenção civil', async (
   expect(chamadas.some(({ url }) => url.includes('/solicitacoes?'))).toBe(false);
 });
 
-it('separa as três entradas da Unidade e envia o aviso de preventiva pela manutenção comum', async () => {
+it('habilita equipamentos da unidade somente após escolher a categoria', async () => {
   const itens = [
     { ...manutencao.equipamento, unidade: manutencao.unidade, status: 'ATIVO',
       tipoEquipamento: { id: 'tipo-autoclave', nome: 'Autoclave', categoriaId: 'odonto', categoria: { nome: 'Odontológicos' } } },
@@ -755,15 +756,17 @@ it('separa as três entradas da Unidade e envia o aviso de preventiva pela manut
   expect(within(painel).getByRole('link', { name: /Manutenção Civil/ })).toHaveAttribute('href', '/solicitacoes/nova?modulo=civil&tipo=MANUTENCAO&natureza=CIVIL');
   expect(within(painel).getByRole('link', { name: /Inventário da unidade/ })).toHaveAttribute('href', '/inventario');
   await userEvent.click(within(painel).getByRole('link', { name: /Manutenção de Equipamentos/ }));
-  await userEvent.selectOptions(screen.getByLabelText('O que você precisa?'), 'AVISO');
+  expect(screen.queryByLabelText('O que você precisa?')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Equipamento *')).toBeDisabled();
   const categoria = await screen.findByLabelText('Categoria do equipamento');
   await userEvent.selectOptions(categoria, 'vertical');
-  expect(screen.getByRole('option', { name: /55555\/2025/ })).toBeInTheDocument();
+  expect(await screen.findByRole('option', { name: /55555\/2025/ })).toBeInTheDocument();
   expect(screen.queryByRole('option', { name: /12345\/2024/ })).not.toBeInTheDocument();
   await userEvent.selectOptions(categoria, 'odonto');
   expect(screen.queryByLabelText('Tipo de equipamento')).not.toBeInTheDocument();
   expect(screen.queryByRole('option', { name: /55555\/2025/ })).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Natureza')).not.toBeInTheDocument();
+  await screen.findByRole('option', { name: /12345\/2024/ });
   await userEvent.selectOptions(screen.getByLabelText('Equipamento *'), 'e1');
   await userEvent.type(screen.getByLabelText('Título'), 'Revisar autoclave');
   await userEvent.type(screen.getByLabelText('Descrição do problema *'), 'Revisão necessária.');
@@ -771,7 +774,7 @@ it('separa as três entradas da Unidade e envia o aviso de preventiva pela manut
   await screen.findByRole('heading', { name: 'Manutenção de equipamentos' });
   const chamada = chamadas.find((item) => item.url.endsWith('/manutencoes') && item.init?.method === 'POST');
   expect(JSON.parse(String(chamada?.init?.body))).toEqual({
-    equipamentoId: 'e1', titulo: 'Aviso de preventiva — Revisar autoclave', descricaoProblema: 'Revisão necessária.',
+    equipamentoId: 'e1', titulo: 'Revisar autoclave', descricaoProblema: 'Revisão necessária.',
   });
   expect(chamadas.some((item) => item.url.includes('/programacoes-manutencao'))).toBe(false);
 });
