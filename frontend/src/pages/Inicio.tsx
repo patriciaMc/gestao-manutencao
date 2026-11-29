@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { ContagemNaoLidas } from '../components/ContagemNaoLidas';
-import { IconeChevron } from '../components/icons';
+import { IconeChevron, IconeInventario, IconeManutencoes, IconeSolicitacoes } from '../components/icons';
 import { useConversas } from '../hooks/useConversas';
 import type { Alerta, AvisoUsuario, ListaAvisos } from '../types';
 import { caminhoConversa, codigoConversa, tituloConversa } from '../utils/conversas';
@@ -107,6 +107,29 @@ export function Inicio() {
           <h2 id="inicio-titulo">Bem-vindo, {primeiroNome}</h2>
         </div>
       </header>
+
+      {usuario?.perfil === 'UNIDADE' && (
+        <section className="inicio-lista inicio-servicos-unidade" aria-labelledby="inicio-servicos-titulo">
+          <header className="inicio-lista-cabecalho">
+            <div className="inicio-lista-titulo">
+              <h3 id="inicio-servicos-titulo">Abrir chamado</h3>
+              <Link to="/inventario" className="btn btn-outline"><IconeInventario /> Inventário da unidade</Link>
+            </div>
+            {usuario.unidadeNome && <p>{usuario.unidadeNome}</p>}
+          </header>
+          <div className="inicio-servicos-opcoes">
+            <Link to="/solicitacoes/nova?modulo=patrimonio">
+              <IconeSolicitacoes /><strong>Patrimônio</strong><span>Solicitações e movimentações de bens</span>
+            </Link>
+            <Link to="/solicitacoes/nova?modulo=civil&tipo=MANUTENCAO&natureza=CIVIL">
+              <IconeManutencoes /><strong>Manutenção Civil</strong><span>Conserto ou aviso de necessidade de preventiva na unidade</span>
+            </Link>
+            <Link to="/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&natureza=EQUIPAMENTO">
+              <IconeManutencoes /><strong>Manutenção de Equipamentos</strong><span>Conserto ou aviso de necessidade de preventiva de um equipamento</span>
+            </Link>
+          </div>
+        </section>
+      )}
 
       <div className="inicio-caixa-entrada">
         <section className="inicio-lista inicio-lista--pendencias" aria-labelledby="inicio-alertas-titulo">

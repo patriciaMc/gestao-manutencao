@@ -399,3 +399,10 @@
     padding: 16px 14px;
   }
 }
+
+.inicio-servicos-unidade { margin-bottom: 16px; }
+.inicio-servicos-unidade .inicio-lista-titulo { justify-content: space-between; flex-wrap: wrap; }
+.inicio-servicos-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 10px; padding: 12px 16px 16px; }
+.inicio-servicos-opcoes a { display: grid; align-content: start; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; }
+.inicio-servicos-opcoes a:hover { background: var(--bg); }
+.inicio-servicos-opcoes a span { color: var(--text-secondary); font-size: 12px; }

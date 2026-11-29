@@ -733,3 +733,32 @@ it('abre o submódulo Civil com somente chamados de manutenção civil', async (
   expect(await screen.findByText('Reparo civil')).toBeInTheDocument();
   expect(chamadas.some(({ url }) => url.includes('/solicitacoes?'))).toBe(false);
 });
+
+it('separa as três entradas da Unidade e envia o aviso de preventiva pela manutenção comum', async () => {
+  const chamadas = mockFetch({
+    ...entrarComo('UNIDADE', '/'),
+    '/equipamentos?unidadeId=u1': { body: [{ ...manutencao.equipamento, unidade: manutencao.unidade, status: 'ATIVO' }] },
+    '/equipamentos': { body: [{ ...manutencao.equipamento, unidade: manutencao.unidade, status: 'ATIVO' }] },
+    '/manutencoes': (init) => init?.method === 'POST' ? { status: 201, body: { id: 'm1' } } : { body: [] },
+    '/unidades': { body: [] },
+    '/categorias': { body: [] },
+  });
+  render(<App />);
+  const painel = await screen.findByRole('region', { name: 'Abrir chamado' });
+  expect(within(painel).getByRole('link', { name: /Patrimônio/ })).toHaveAttribute('href', '/solicitacoes/nova?modulo=patrimonio');
+  expect(within(painel).getByRole('link', { name: /Manutenção Civil/ })).toHaveAttribute('href', '/solicitacoes/nova?modulo=civil&tipo=MANUTENCAO&natureza=CIVIL');
+  expect(within(painel).getByRole('link', { name: /Inventário da unidade/ })).toHaveAttribute('href', '/inventario');
+  await userEvent.click(within(painel).getByRole('link', { name: /Manutenção de Equipamentos/ }));
+  await userEvent.selectOptions(screen.getByLabelText('O que você precisa?'), 'AVISO');
+  await screen.findByRole('option', { name: /12345\/2024/ });
+  await userEvent.selectOptions(screen.getByLabelText('Equipamento *'), 'e1');
+  await userEvent.type(screen.getByLabelText('Título'), 'Revisar autoclave');
+  await userEvent.type(screen.getByLabelText('Descrição do problema *'), 'Revisão necessária.');
+  await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  await screen.findByRole('heading', { name: 'Manutenção de equipamentos' });
+  const chamada = chamadas.find((item) => item.url.endsWith('/manutencoes') && item.init?.method === 'POST');
+  expect(JSON.parse(String(chamada?.init?.body))).toEqual({
+    equipamentoId: 'e1', titulo: 'Aviso de preventiva — Revisar autoclave', descricaoProblema: 'Revisão necessária.',
+  });
+  expect(chamadas.some((item) => item.url.includes('/programacoes-manutencao'))).toBe(false);
+});
