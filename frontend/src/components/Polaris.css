@@ -449,6 +449,10 @@
 .inventario-status--tom-green { background: #eaf4ee; color: #274e3b; }
 .inventario-status--tom-yellow { background: #fff1d6; color: #5f4710; }
 .inventario-status--tom-gray { background: #e3e3e3; color: #4a4a4a; }
+.inventario-status--tom-purple { background: #efe5fa; color: #552779; }
+.inventario-status--tom-teal { background: #d9f1ef; color: #145650; }
+.inventario-status--tom-purple > span { background: #8148ae; }
+.inventario-status--tom-teal > span { background: #237c73; }
 .inventario-status--tom-blue { background: #e8f0fe; color: #244b75; }
 .inventario-status--tom-red { background: #fde8e6; color: #8e1f0b; }
 .inventario-status--tom-green > span { background: #2f855a; }

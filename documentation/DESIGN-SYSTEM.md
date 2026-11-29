@@ -76,12 +76,14 @@ Uma única regra para todas as telas, definida em `frontend/src/components/Statu
 | Cor | Regra | Exemplos |
 |---|---|---|
 | Verde | Terminou bem ou está disponível | Concluída, Ativo, Ata ativa, Estoque coberto, conservação Ótimo ou Bom |
-| Azul | Em andamento, sem ninguém travando | Em Andamento, Aguardando Orçamento (espera a empresa), Reservado, Emprestado |
+| Azul | Em andamento, sem ninguém travando | Em Andamento, Avaliado a encaminhar, Aguardando Orçamento (espera a empresa), Reservado, Emprestado |
 | Amarelo | Precisa de uma ação ou merece atenção | Pendente Aprovação, Orçamento Registrado (aguarda validação), Aguardando Saída/Recebimento/Retorno/Entrega, Reencaminhamento Solicitado, Em Manutenção, Regular, Vencendo, Estoque baixo |
 | Vermelho | Recusado ou com problema | Negada, Ata vencida, Contrato expirado, Estoque zero, Atrasado, Saldo baixo, conservação Ruim ou Péssimo |
 | Cinza | Encerrado ou inativo, sem juízo de valor | Baixado, Cedido, Expirada (SLA), Inativo |
+| Roxo | Avaliação técnica | Aguardando Avaliação Técnica |
+| Turquesa | Aguardando início da execução | Aguardando Execução |
 
-Roxo não é cor de status; fica só para etiquetas de classificação (`badge-purple`, ex.: "Emenda"). Os indicadores dos relatórios usam grafite e cinza de propósito (gráficos sóbrios) e não seguem esta tabela.
+Os indicadores dos relatórios usam grafite e cinza de propósito (gráficos sóbrios) e não seguem esta tabela.
 
 ## Listas (resource index)
 

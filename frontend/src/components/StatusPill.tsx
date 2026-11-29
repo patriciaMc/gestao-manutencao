@@ -6,8 +6,8 @@ import type { ReactNode } from 'react';
 //   amarelo  precisa de uma ação ou merece atenção
 //   vermelho recusado ou com problema
 //   cinza    encerrado ou inativo, sem juízo de valor (também é o padrão de um valor desconhecido)
-// Roxo não é cor de status: fica para etiquetas de classificação (Emenda).
-const CORES: Record<string, 'green' | 'blue' | 'yellow' | 'red' | 'gray'> = {
+// Roxo indica avaliação técnica; turquesa indica espera pela execução.
+const CORES: Record<string, 'green' | 'blue' | 'yellow' | 'red' | 'gray' | 'purple' | 'teal'> = {
   // Estado de conservação
   OTIMO: 'green',
   BOM: 'green',
@@ -22,12 +22,12 @@ const CORES: Record<string, 'green' | 'blue' | 'yellow' | 'red' | 'gray'> = {
   BAIXADO: 'gray',
   // Manutenção e solicitação
   PENDENTE_APROVACAO: 'yellow',
-  AGUARDANDO_AVALIACAO_TECNICA: 'yellow',
+  AGUARDANDO_AVALIACAO_TECNICA: 'purple',
   AGUARDANDO_VISTORIA: 'yellow',
   AVALIADO: 'blue',
   AGUARDANDO_ORCAMENTO: 'blue',
   ORCAMENTO_REGISTRADO: 'yellow',
-  AGUARDANDO_EXECUCAO: 'blue',
+  AGUARDANDO_EXECUCAO: 'teal',
   EM_EXECUCAO: 'blue',
   EXECUTADO: 'yellow',
   AGUARDANDO_RETORNO: 'yellow',
