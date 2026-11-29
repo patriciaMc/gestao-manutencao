@@ -193,3 +193,29 @@
 .manutencao-categoria-ajuda dl > div + div { border-top: 1px solid var(--border); }
 .manutencao-categoria-ajuda dt { font-weight: 600; }
 .manutencao-categoria-ajuda dd { margin: 2px 0 0; color: var(--text-secondary); }
+
+.app-shell--gestao .page:has(.nova-solicitacao--manutencao) { max-width: 1520px; }
+
+.nova-solicitacao--manutencao .manutencao-com-historico { gap: 24px; }
+.nova-solicitacao--manutencao .manutencao-historico-lateral,
+.nova-solicitacao--manutencao .equipamento-secao,
+.nova-solicitacao--manutencao .form-secao { padding: clamp(16px, 2vw, 26px); }
+.nova-solicitacao--manutencao .manutencao-historico-lateral { font-size: 16px; line-height: 1.55; }
+.nova-solicitacao--manutencao .manutencao-historico-lateral h3,
+.nova-solicitacao--manutencao .equipamento-secao h3,
+.nova-solicitacao--manutencao .form-secao-titulo { font-size: 17px; }
+.nova-solicitacao--manutencao .field > label { font-size: 14px; }
+.nova-solicitacao--manutencao .field :is(input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea) {
+  min-height: 44px;
+  font-size: 16px;
+}
+.nova-solicitacao--manutencao .field textarea { min-height: 100px; }
+.nova-solicitacao--manutencao .field.nova-solicitacao-campo-titulo { max-width: none; }
+.nova-solicitacao--manutencao .manutencao-categoria-ajuda,
+.nova-solicitacao--manutencao .manutencao-categoria-nota { font-size: 14px; }
+
+@media (min-width: 1101px) {
+  .nova-solicitacao--manutencao .manutencao-com-historico {
+    grid-template-columns: minmax(340px, 40%) minmax(0, 1fr);
+  }
+}

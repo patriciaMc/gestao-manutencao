@@ -418,7 +418,7 @@ export function NovaSolicitacao() {
   const infoTipo = CATALOGO_TIPOS.find((item) => item.tipo === tipoBase);
 
   return (
-    <section className="gestao-page equipamento-pagina nova-solicitacao" aria-labelledby="nova-solicitacao-titulo">
+    <section className={`gestao-page equipamento-pagina nova-solicitacao${eManutencao ? ' nova-solicitacao--manutencao' : ''}`} aria-labelledby="nova-solicitacao-titulo">
       <div className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
           <h2 id="nova-solicitacao-titulo">
