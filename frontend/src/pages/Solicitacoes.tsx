@@ -230,7 +230,10 @@ export function Solicitacoes() {
   const [params, setParams] = useSearchParams();
   const [linhas, setLinhas] = useState<LinhaLista[]>([]);
   const [busca, setBusca] = useState('');
-  const tipoDaUrl = params.get('tipo') ?? '';
+  const modulo = params.get('modulo');
+  const patrimonial = modulo === 'patrimonio';
+  const modalidadeModulo = modulo === 'civil' ? 'CIVIL' : modulo === 'equipamentos' ? 'EQUIPAMENTO' : '';
+  const tipoDaUrl = modalidadeModulo ? TIPO_MANUTENCAO : params.get('tipo') ?? '';
   const statusDaUrl = params.get('status') ?? '';
   const [filtroTipo, setFiltroTipo] = useState(
     tipoDaUrl === TIPO_MANUTENCAO || tipoDaUrl in ROTULO_TIPO_SOLICITACAO || (podeTriar && filaValida(tipoDaUrl)) ? tipoDaUrl : '',
@@ -274,14 +277,14 @@ export function Solicitacoes() {
     const extra = OPCOES_STATUS_EXTRA.find((o) => o.valor === filtroStatus);
     // Cada lado só é consultado quando o tipo e o status escolhidos existem nele
     const buscarSolicitacoes =
-      veSolicitacoes &&
+      veSolicitacoes && !modalidadeModulo &&
       !semInteracao &&
       !naTriagem &&
       filtroTipo !== TIPO_MANUTENCAO &&
       (!filtroStatus || Boolean(extra) || filtroStatus in ROTULO_STATUS_SOLICITACAO);
     const statusTodos = naTriagem && filtroStatus === TODOS_STATUS_TRIAGEM;
     const buscarManutencoes =
-      veManutencoes && (!filtroTipo || filtroTipo === TIPO_MANUTENCAO || naTriagem) && (!filtroStatus || statusTodos || filtroStatus in ROTULO_STATUS_MANUTENCAO);
+      veManutencoes && !patrimonial && (!filtroTipo || filtroTipo === TIPO_MANUTENCAO || naTriagem) && (!filtroStatus || statusTodos || filtroStatus in ROTULO_STATUS_MANUTENCAO);
     const consulta = (statusBackend: string, tipo = '') => {
       const p = new URLSearchParams();
       if (naTriagem && filtroUnidade) p.set('unidadeId', filtroUnidade);
@@ -298,7 +301,7 @@ export function Solicitacoes() {
     if (buscarManutencoes) {
       const status = naTriagem && !filtroStatus ? ['PENDENTE_APROVACAO', 'AVALIADO'] : [statusTodos ? '' : filtroStatus];
       for (const etapa of status) {
-        pedidos.push(api.get<Manutencao[]>(`/manutencoes?${consulta(etapa, tipoTriagem)}`).then((l) => l.map(daManutencao)));
+        pedidos.push(api.get<Manutencao[]>(`/manutencoes?${consulta(etapa, tipoTriagem || modalidadeModulo)}`).then((l) => l.map(daManutencao)));
       }
     }
     Promise.all(pedidos)
@@ -319,7 +322,7 @@ export function Solicitacoes() {
       .finally(() => {
         if (idRequisicao === requisicao.current) setCarregando(false);
       });
-  }, [filtroTipo, filtroStatus, semInteracao, veSolicitacoes, veManutencoes, naTriagem, tipoTriagem, filtroUnidade]);
+  }, [filtroTipo, filtroStatus, semInteracao, veSolicitacoes, veManutencoes, naTriagem, tipoTriagem, filtroUnidade, patrimonial, modalidadeModulo]);
 
   useEffect(() => {
     carregar();
@@ -342,7 +345,9 @@ export function Solicitacoes() {
     setFiltroSla('');
     setFiltroPrestador('');
     setFiltroSituacao('');
-  }, [tipoDaUrl, statusDaUrl, podeTriar]);
+      setFiltroUnidade('');
+    setSemInteracao(false);
+  }, [modulo, tipoDaUrl, statusDaUrl, podeTriar]);
 
   // Fecha os menus da barra ao clicar fora ou apertar Escape
   useEffect(() => {
@@ -394,9 +399,10 @@ export function Solicitacoes() {
       l.categoria, l.servico, l.prestador?.nome, l.statusTexto, l.tipoTexto, ...l.termosExtras].filter(Boolean).join(' '));
     return termos.every((termo) => indice.includes(termo));
   });
-  const indicadores = podeTriar ? [...situacoes, {
+  const indicadoresBase = situacoes.filter(({ id }) => id !== 'vencidos' || (!patrimonial && (tipoTriagem || modalidadeModulo) !== 'EQUIPAMENTO'));
+  const indicadores = podeTriar && !patrimonial ? [...indicadoresBase, {
     id: 'sem-cobertura', nome: 'Sem cobertura contratual', inclui: (linha: LinhaLista) => Boolean(linha.semCoberturaContrato),
-  }] : situacoes;
+  }] : indicadoresBase;
   const incluiSituacao = indicadores.find(({ id }) => id === filtroSituacao)?.inclui;
   const solicitacoesExibidas = incluiSituacao ? selecao.filter(incluiSituacao) : selecao;
 
@@ -437,11 +443,11 @@ export function Solicitacoes() {
     }
   }
 
-  const opcoesTipo: Array<[string, string]> = [
+  const opcoesTipo: Array<[string, string]> = modalidadeModulo ? [[TIPO_MANUTENCAO, modalidadeModulo === 'CIVIL' ? 'Civil' : 'Equipamentos']] : [
     ['', 'Todas'],
-    ...(podeTriar ? ([['TRIAGEM_CIVIL', 'Triagem Civil'], ['TRIAGEM_EQUIPAMENTOS', 'Triagem Equipamentos']] as Array<[string, string]>) : []),
+    ...(!patrimonial && podeTriar ? ([['TRIAGEM_CIVIL', 'Triagem Civil'], ['TRIAGEM_EQUIPAMENTOS', 'Triagem Equipamentos']] as Array<[string, string]>) : []),
     ...(veSolicitacoes ? TIPOS_DE_SOLICITACAO : []),
-    ...(veManutencoes ? ([[TIPO_MANUTENCAO, ROTULO_TIPO_SOLICITACAO[TIPO_MANUTENCAO]]] as Array<[string, string]>) : []),
+    ...(!patrimonial && veManutencoes ? ([[TIPO_MANUTENCAO, ROTULO_TIPO_SOLICITACAO[TIPO_MANUTENCAO]]] as Array<[string, string]>) : []),
   ];
   const visualizacaoAtual = opcoesTipo.find(([valor]) => valor === filtroTipo);
   // Status oferecidos conforme o tipo: de solicitação (por tipo), de manutenção, ou a soma dos dois em "Todas"
@@ -458,9 +464,10 @@ export function Solicitacoes() {
         ? statusDeSolicitacao.filter(([valor]) => STATUS_POR_TIPO[filtroTipo]?.includes(valor))
         : [...(veSolicitacoes ? statusDeSolicitacao : []), ...(veManutencoes ? STATUS_SO_DE_MANUTENCAO : [])];
   const totalFiltros = Number(Boolean(filtroStatus)) + Number(semInteracao);
-  const podeCriarManutencao = usuario?.perfil === 'UNIDADE' || pode(usuario, 'MANUTENCAO_ESCREVER');
-  const podeCriarPatrimonio = usuario?.perfil === 'UNIDADE' || pode(usuario, 'SOLICITACOES_GERENCIAR');
-  const podeProgramar = pode(usuario, 'MANUTENCAO_TRIAR');
+  const podeCriarManutencao = !patrimonial && (usuario?.perfil === 'UNIDADE' || pode(usuario, 'MANUTENCAO_ESCREVER'));
+  const podeCriarPatrimonio = !modalidadeModulo && (usuario?.perfil === 'UNIDADE' || pode(usuario, 'SOLICITACOES_GERENCIAR'));
+  const podeProgramar = !patrimonial && pode(usuario, 'MANUTENCAO_TRIAR');
+  const modalidadeAtual = tipoTriagem || modalidadeModulo;
   const podeCriar = podeProgramar || (naTriagem ? podeCriarManutencao : podeCriarManutencao || podeCriarPatrimonio);
 
   return (
@@ -470,7 +477,8 @@ export function Solicitacoes() {
     >
       <div className="page-header inventario-cabecalho">
         <div>
-          <h2 id="solicitacoes-titulo">Solicitações</h2>
+          <h2 id="solicitacoes-titulo">{patrimonial ? 'Solicitações patrimoniais' : modalidadeModulo === 'CIVIL'
+            ? 'Manutenção civil' : modalidadeModulo === 'EQUIPAMENTO' ? 'Manutenção de equipamentos' : 'Solicitações'}</h2>
         </div>
       </div>
 
@@ -492,16 +500,16 @@ export function Solicitacoes() {
           <div className="chamados-nova-demanda">
             <h3><IconeCarta /> Nova demanda</h3>
             <div>
-              {podeCriarManutencao && (!naTriagem || tipoTriagem === 'CIVIL') &&
+              {podeCriarManutencao && (!modalidadeAtual || modalidadeAtual === 'CIVIL') &&
                 <Link to="/solicitacoes/nova?tipo=MANUTENCAO&natureza=CIVIL">Abrir chamado civil</Link>}
-              {podeCriarManutencao && (!naTriagem || tipoTriagem === 'EQUIPAMENTO') &&
+              {podeCriarManutencao && (!modalidadeAtual || modalidadeAtual === 'EQUIPAMENTO') &&
                 <Link to="/solicitacoes/nova?tipo=MANUTENCAO&natureza=EQUIPAMENTO">Abrir chamado de equipamentos</Link>}
-              {!naTriagem && podeCriarPatrimonio && <Link to="/solicitacoes/nova">Nova solicitação patrimonial</Link>}
-              {podeProgramar && (!tipoTriagem || tipoTriagem === 'CIVIL') && <>
+              {!naTriagem && podeCriarPatrimonio && <Link to={patrimonial ? "/solicitacoes/nova?modulo=patrimonio" : "/solicitacoes/nova"}>Nova solicitação patrimonial</Link>}
+              {podeProgramar && (!modalidadeAtual || modalidadeAtual === 'CIVIL') && <>
                 <Link to="/programacoes/preventivas/nova?modalidade=CIVIL">Preventiva civil</Link>
                 <Link to="/programacoes/layout/nova?modalidade=CIVIL">Alteração de layout civil</Link>
               </>}
-              {podeProgramar && (!tipoTriagem || tipoTriagem === 'EQUIPAMENTO') && <>
+              {podeProgramar && (!modalidadeAtual || modalidadeAtual === 'EQUIPAMENTO') && <>
                 <Link to="/programacoes/preventivas/nova?modalidade=EQUIPAMENTO">Preventiva de equipamentos</Link>
                 <Link to="/programacoes/layout/nova?modalidade=EQUIPAMENTO">Alteração de layout de equipamentos</Link>
               </>}
@@ -624,9 +632,9 @@ export function Solicitacoes() {
                   {servicos.map((nome) => <option key={nome}>{nome}</option>)}
                 </select>
               </div>
-              {veManutencoes && (
+              {!patrimonial && veManutencoes && (
                 <>
-                  {tipoTriagem !== 'EQUIPAMENTO' && <div className="field">
+                  {modalidadeAtual !== 'EQUIPAMENTO' && <div className="field">
                     <label htmlFor="chamados-sla">SLA civil</label>
                     <select id="chamados-sla" value={filtroSla} onChange={(e) => setFiltroSla(e.target.value)}>
                       <option value="">Qualquer situação de SLA</option>
@@ -664,7 +672,7 @@ export function Solicitacoes() {
                   ))}
                 </select>
               </label>}
-              {veManutencoes && (
+              {!patrimonial && veManutencoes && (
                 <label className="gestao-filtro-select checkbox-linha interruptor-linha filtro-interruptor">
                   <input type="checkbox" role="switch" checked={semInteracao} onChange={(e) => setSemInteracao(e.target.checked)} />
                   <span>Chamados sem interação (sem mensagem nem mudança de status)</span>

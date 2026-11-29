@@ -44,7 +44,9 @@ export function NovaSolicitacao() {
   const equipamentoInicial = params.get('equipamento') ?? '';
   const naturezaInicial = params.get('natureza');
   const operadorAbreManutencao = (naturezaInicial === 'CIVIL' || naturezaInicial === 'EQUIPAMENTO') && pode(usuario, 'MANUTENCAO_ESCREVER');
-  const podeAbrirManutencao = operadorAbreManutencao || usuario?.perfil === 'UNIDADE';
+  const noPatrimonio = params.get('modulo') === 'patrimonio';
+  const podeAbrirManutencao = !noPatrimonio && (operadorAbreManutencao || usuario?.perfil === 'UNIDADE');
+  const listaDestino = noPatrimonio ? '/solicitacoes?modulo=patrimonio' : '/solicitacoes';
   const [unidadeTriagem, setUnidadeTriagem] = useState('');
   const unidadeManutencao = operadorAbreManutencao ? unidadeTriagem : usuario?.unidadeId;
   // Vindo do inventário ("Abrir manutenção"), o tipo já chega escolhido
@@ -167,7 +169,7 @@ export function NovaSolicitacao() {
     if (location.key !== 'default') {
       void navigate(-1);
     } else {
-      void navigate('/solicitacoes');
+      void navigate(listaDestino);
     }
   }
 
@@ -266,7 +268,7 @@ export function NovaSolicitacao() {
           void navigate(`/manutencoes/${criado.id}`);
           return;
         }
-        void navigate('/solicitacoes');
+        void navigate(listaDestino);
         return;
       }
       if (tipo === 'MANUTENCAO') {
@@ -275,7 +277,7 @@ export function NovaSolicitacao() {
           titulo: form.titulo.trim(),
           descricaoProblema: form.descricaoProblema,
         });
-        void navigate('/solicitacoes');
+        void navigate(listaDestino);
         return;
       }
       const { ids } = await api.post<{ ids: string[] }>('/solicitacoes', {
@@ -350,7 +352,7 @@ export function NovaSolicitacao() {
           }),
         );
       }
-      void navigate('/solicitacoes');
+      void navigate(listaDestino);
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Erro');
     }

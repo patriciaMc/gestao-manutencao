@@ -48,7 +48,7 @@ interface TabDef {
 const TABS: TabDef[] = [
   { para: '/', rotulo: 'Início', icone: <IconeInicio />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO', 'TERCEIRIZADA', 'SEM_ACESSO'] },
   { para: '/inventario', rotulo: 'Inventário', icone: <IconeInventario />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO'] },
-  { para: '/solicitacoes', rotulo: 'Solicitações', icone: <IconeSolicitacoes />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO', 'TERCEIRIZADA'], permissoes: ['SOLICITACOES_GERENCIAR', 'MANUTENCAO_CONSULTAR'] },
+  { para: '/solicitacoes', rotulo: 'Solicitações patrimoniais', icone: <IconeSolicitacoes />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO'], permissoes: ['SOLICITACOES_GERENCIAR'] },
   { para: '/avaliacao-tecnica', rotulo: 'Avaliação Técnica', icone: <IconeManutencoes />, perfis: ['OPERADOR'], permissoes: ['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'],
     sub: [{ para: '/avaliacao-tecnica/agenda', rotulo: 'Agenda de visitas' }] },
   { para: '/programacoes', rotulo: 'Preventivas e layout', icone: <IconeManutencoes />, perfis: ['OPERADOR'], permissoes: ['MANUTENCAO_TRIAR'],
@@ -263,43 +263,68 @@ export function Layout() {
         </nav>
         ) : (
         <nav className="sidebar-nav" aria-label="Navegação principal">
-          {tabs.map((tab) => (
-            <Fragment key={tab.para}>
-              <NavLink
-                to={tab.para}
-                // Itens com submenu não ficam marcados: quem fica ativo é o submenu
-                end={tab.para === '/' || Boolean(tab.sub)}
-                onClick={fecharSidebar}
-                // A manutenção é um tipo de solicitação: seu detalhe (/manutencoes/:id) mantém "Solicitações" marcado
-                className={({ isActive }) =>
-                  `sidebar-link${isActive || (tab.para === '/solicitacoes' && location.pathname.startsWith('/manutencoes')) ? ' active' : ''}`
-                }
-              >
-                {tab.icone} {tab.rotulo}
-              </NavLink>
-              {tab.para === '/solicitacoes' && pode(usuario, 'MANUTENCAO_CONSULTAR') && pode(usuario, 'MANUTENCAO_TRIAR') && (
-                <div className="sidebar-submenu" role="group" aria-label="Triagens de Solicitações">
-                  {([['TRIAGEM_CIVIL', 'Triagem Civil'], ['TRIAGEM_EQUIPAMENTOS', 'Triagem Equipamentos']] as const).map(([tipo, rotulo]) => {
-                    const ativa = location.pathname.replace(/\/$/, '') === '/solicitacoes' && new URLSearchParams(location.search).get('tipo') === tipo;
-                    return <Link key={tipo} to={`/solicitacoes?tipo=${tipo}`} onClick={fecharSidebar}
-                      className={`sidebar-sublink${ativa ? ' active' : ''}`} aria-current={ativa ? 'page' : undefined}>{rotulo}</Link>;
+          {tabs.filter((tab) => tab.para === '/').map((tab) => (
+            <NavLink key={tab.para} to={tab.para} end onClick={fecharSidebar}
+              className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone} {tab.rotulo}</NavLink>
+          ))}
+          {[
+            { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque', '/atas'] },
+            { nome: 'Manutenção', rotas: ['/avaliacao-tecnica', '/programacoes', '/contratos'] },
+          ].map((modulo) => {
+            const itens = modulo.rotas.flatMap((rota) => tabs.filter((tab) => tab.para === rota));
+            const veFilas = modulo.nome === 'Manutenção' && (pode(usuario, 'MANUTENCAO_CONSULTAR') ||
+              usuario.perfil === 'UNIDADE' || usuario.perfil === 'TERCEIRIZADA');
+            if (!itens.length && !veFilas) return null;
+            const busca = new URLSearchParams(location.search);
+            const listaSolicitacoes = location.pathname.replace(/\/$/, '') === '/solicitacoes';
+            return <div key={modulo.nome} className="sidebar-modulo" role="group" aria-label={modulo.nome}>
+              <span className="sidebar-modulo-titulo">{modulo.nome}</span>
+              {veFilas && (
+                <div className="sidebar-submenu" role="group" aria-label="Submódulos de Manutenção">
+                  {([['civil', 'Civil', 'TRIAGEM_CIVIL'], ['equipamentos', 'Equipamentos', 'TRIAGEM_EQUIPAMENTOS']] as const).map(([chave, nome, fila]) => {
+                    const ativo = listaSolicitacoes && busca.get('modulo') === chave;
+                    const triagemAtiva = listaSolicitacoes && busca.get('tipo') === fila;
+                    return <Fragment key={chave}>
+                      <Link to={`/solicitacoes?modulo=${chave}`} onClick={fecharSidebar}
+                        className={`sidebar-sublink${ativo ? ' active' : ''}`} aria-current={ativo ? 'page' : undefined}>{nome}</Link>
+                      {pode(usuario, 'MANUTENCAO_TRIAR') && <Link to={`/solicitacoes?tipo=${fila}`} onClick={fecharSidebar}
+                        className={`sidebar-sublink sidebar-triagem${triagemAtiva ? ' active' : ''}`}
+                        aria-current={triagemAtiva ? 'page' : undefined}>{`Triagem ${nome}`}</Link>}
+                    </Fragment>;
                   })}
                 </div>
               )}
-              {tab.sub && location.pathname.startsWith(tab.para) && (
-                <div className="sidebar-submenu" role="group" aria-label={`Submenus de ${tab.rotulo}`}>
-                  {tab.sub.map((item) => (
-                    <NavLink
-                      key={item.para}
-                      to={item.para}
-                      onClick={fecharSidebar}
-                      className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`}
-                    >
-                      {item.rotulo}
-                    </NavLink>
-                  ))}
-                </div>
-              )}
+              {itens.map((tab) => tab.para === '/solicitacoes' ? (
+                <Link key={tab.para} to="/solicitacoes?modulo=patrimonio" onClick={fecharSidebar}
+                  className={`sidebar-link${listaSolicitacoes && busca.get('modulo') === 'patrimonio' ? ' active' : ''}`}>
+                  {tab.icone} {tab.rotulo}
+                </Link>
+              ) : (
+                <Fragment key={tab.para}>
+                  <NavLink to={tab.para} end={Boolean(tab.sub)} onClick={fecharSidebar}
+                    className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
+                    {tab.icone} {tab.rotulo}
+                  </NavLink>
+                  {tab.sub && location.pathname.startsWith(tab.para) && (
+                    <div className="sidebar-submenu" role="group" aria-label={`Submenus de ${tab.rotulo}`}>
+                      {tab.sub.map((item) => (
+                        <NavLink key={item.para} to={item.para} onClick={fecharSidebar}
+                          className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`}>{item.rotulo}</NavLink>
+                      ))}
+                    </div>
+                  )}
+                </Fragment>
+              ))}
+            </div>;
+          })}
+          {tabs.filter((tab) => tab.para === '/relatorios').map((tab) => (
+            <Fragment key={tab.para}>
+              <NavLink to={tab.para} end onClick={fecharSidebar}
+                className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone} {tab.rotulo}</NavLink>
+              {location.pathname.startsWith(tab.para) && <div className="sidebar-submenu" role="group" aria-label="Submenus de Relatórios">
+                {tab.sub?.map((item) => <NavLink key={item.para} to={item.para} onClick={fecharSidebar}
+                  className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`}>{item.rotulo}</NavLink>)}
+              </div>}
             </Fragment>
           ))}
         </nav>

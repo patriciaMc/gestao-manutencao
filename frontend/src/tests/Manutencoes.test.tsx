@@ -399,7 +399,7 @@ describe('Manutenções', () => {
       expect(screen.getByText('2 solicitações')).toBeInTheDocument();
       const menu = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
       expect(menu.queryByRole('link', { name: 'Manutenções' })).not.toBeInTheDocument();
-      expect(menu.getByRole('link', { name: 'Solicitações' })).toBeInTheDocument();
+      expect(within(menu.getByRole('group', { name: 'Patrimônio' })).getByRole('link', { name: 'Solicitações patrimoniais' })).toHaveAttribute('href', '/solicitacoes?modulo=patrimonio');
     });
 
     it('o tipo Manutenção consulta só as manutenções, e um status de solicitação não consulta o lado das manutenções', async () => {
@@ -435,7 +435,8 @@ describe('Manutenções', () => {
       const itens = screen.getAllByRole('menuitemradio').map((i) => i.textContent?.trim());
       expect(itens).toEqual(['Todas', 'Manutenção']);
       const menu = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
-      expect(menu.getByRole('link', { name: 'Solicitações' })).toBeInTheDocument();
+      expect(within(menu.getByRole('group', { name: 'Manutenção' })).getByRole('link', { name: 'Civil' })).toBeInTheDocument();
+      expect(menu.queryByRole('link', { name: 'Solicitações patrimoniais' })).not.toBeInTheDocument();
       expect(menu.queryByRole('link', { name: 'Manutenções' })).not.toBeInTheDocument();
     });
 
@@ -720,4 +721,15 @@ it('arquiva uma anotação técnica sem sair do histórico do chamado', async ()
   expect(await within(historico).findByText('Anotação técnica arquivada · acesso restrito')).toBeVisible();
   expect(within(historico).getByText(nota.texto)).toBeVisible();
   expect(screen.queryByRole('link', { name: 'Anotações e pareceres' })).not.toBeInTheDocument();
+});
+
+it('abre o submódulo Civil com somente chamados de manutenção civil', async () => {
+  const chamadas = mockFetch({
+    ...entrarComo('UNIDADE', '/solicitacoes?modulo=civil'),
+    '/manutencoes?tipo=CIVIL': { body: [{ ...manutencao, tipo: 'CIVIL', titulo: 'Reparo civil' }] },
+  });
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'Manutenção civil' })).toBeInTheDocument();
+  expect(await screen.findByText('Reparo civil')).toBeInTheDocument();
+  expect(chamadas.some(({ url }) => url.includes('/solicitacoes?'))).toBe(false);
 });

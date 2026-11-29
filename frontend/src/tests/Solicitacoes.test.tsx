@@ -36,8 +36,9 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
       '/manutencoes': { body: [reparo, vazamento, ar] },
     });
     render(<App />);
-    await userEvent.click(await within(await screen.findByRole('navigation')).findByRole('link', { name: /solicitações/i }));
-    const submenus = screen.getByRole('group', { name: 'Triagens de Solicitações' });
+    const submenus = await screen.findByRole('group', { name: 'Submódulos de Manutenção' });
+    expect(within(submenus).getByRole('link', { name: 'Civil' })).toHaveAttribute('href', '/solicitacoes?modulo=civil');
+    expect(within(submenus).getByRole('link', { name: 'Equipamentos' })).toHaveAttribute('href', '/solicitacoes?modulo=equipamentos');
     await userEvent.click(within(submenus).getByRole('link', { name: 'Triagem Civil' }));
     await screen.findByText('Vazamento contínuo');
     expect(screen.getByRole('link', { name: 'Abrir chamado civil' })).toHaveAttribute(
@@ -132,7 +133,7 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Solicitações' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Solicitações patrimoniais' })).toBeInTheDocument();
     });
     const post = chamadas.find(
       (c) => c.url.includes('/solicitacoes') && c.init?.method === 'POST',

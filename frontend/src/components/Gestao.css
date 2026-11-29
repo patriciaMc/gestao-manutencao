@@ -371,3 +371,7 @@
 }
 .topbar-notificacoes-painel li small { grid-column: 1 / -1; color: var(--text-secondary); }
 .topbar-notificacoes-painel a { color: #005bd3; }
+
+.sidebar-modulo { display: grid; gap: 3px; margin: 8px 0; }
+.sidebar-modulo-titulo { padding: 6px 12px 2px; font-size: 12px; font-weight: 650; }
+.sidebar-triagem { margin-left: 10px; }
