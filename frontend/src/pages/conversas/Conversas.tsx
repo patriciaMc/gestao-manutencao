@@ -151,29 +151,40 @@ export function ConversaPagina() {
 function ConversaAberta({ contexto, id }: { contexto: ContextoConversa; id: string }) {
   const { conversas } = useConversas();
   const resumo = conversas?.find((c) => c.contexto === contexto && c.id === id);
-  // Uma conversa ainda sem mensagens não está na lista: o número vem do próprio registro de origem.
-  const { dados: registro } = useCarga<{ numero: number }>(
-    () => api.get<{ numero: number }>(caminhoOrigem(contexto, id)),
-    conversas !== null && !resumo,
-    'Não foi possível carregar a conversa.',
+  const { dados: registro } = useCarga<{
+    numero: number; titulo?: string | null; tipo?: string; unidade?: { nome: string }; unidadeOrigem?: { nome: string };
+  }>(
+    () => api.get(caminhoOrigem(contexto, id), { silencioso: true }),
+    conversas !== null && !resumo?.setor,
+    'Não foi possível carregar os dados do chamado.',
   );
 
   const numero = resumo?.numero ?? registro?.numero;
-  const titulo = numero === undefined ? 'Conversa' : codigoConversa({ contexto, numero });
+  const codigo = numero === undefined ? 'Conversa' : codigoConversa({ contexto, numero });
+  const assunto = resumo?.titulo ?? registro?.titulo ?? resumo?.item;
+  const unidade = resumo?.unidade ?? registro?.unidade?.nome ?? registro?.unidadeOrigem?.nome;
+  const setor = resumo?.setor ?? (contexto === 'solicitacao' ? 'Patrimônio'
+    : registro?.tipo === 'CIVIL' ? 'Manutenção Civil'
+      : registro?.tipo === 'EQUIPAMENTO' ? 'Manutenção de Equipamentos' : 'Manutenção');
   const origem = contexto === 'solicitacao' ? 'Ver solicitação' : 'Ver manutenção';
 
   return (
     <section className="gestao-page conversa-pagina" aria-labelledby="conversa-titulo">
-      <div className="page-header">
-        <div>
-          <h2 id="conversa-titulo">{titulo}</h2>
+      <header className="conversa-cabecalho">
+        <div className="conversa-assunto">
+          <h2 id="conversa-titulo">{codigo}</h2>
+          {assunto && <p>{assunto}</p>}
+          <dl className="conversa-partes">
+            {unidade && <div><dt>Unidade solicitante</dt><dd>{unidade}</dd></div>}
+            <div><dt>Setor responsável</dt><dd>{setor}</dd></div>
+          </dl>
         </div>
         <div className="inventario-lista-acoes">
           <Link className="btn btn-outline" to={caminhoOrigem(contexto, id)}>
             {origem}
           </Link>
         </div>
-      </div>
+      </header>
       <div className="conversa-superficie conversa-superficie--chat">
         <ChatConversa id="conversa-dedicada" caminho={caminhoMensagens(contexto, id)} />
       </div>

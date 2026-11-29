@@ -575,6 +575,7 @@ export interface MensagemChat {
 }
 
 export interface ConversaResumo {
+  setor?: string;
   contexto: 'solicitacao' | 'manutencao';
   id: string;
   numero: number;

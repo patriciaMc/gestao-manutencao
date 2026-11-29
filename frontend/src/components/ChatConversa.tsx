@@ -10,6 +10,10 @@ import { avisarConversasAtualizadas } from '../hooks/useConversas';
 const INTERVALO_ATUALIZACAO_MS = 10_000;
 const LIMITE_TEXTO = 2000;
 
+const perfilNaConversa: Record<MensagemChat['autor']['perfil'], string> = {
+  UNIDADE: 'Unidade', OPERADOR: 'Equipe interna', GALPAO: 'Galpão', TERCEIRIZADA: 'Prestador', SEM_ACESSO: 'Usuário',
+};
+
 interface ChatConversaProps {
   // Caminho da conversa na API, ex.: /solicitacoes/<id>/mensagens
   caminho: string;
@@ -171,7 +175,8 @@ export function ChatConversa({ caminho, id }: ChatConversaProps) {
             return (
               <li key={m.id} className={`chat-mensagem${minha ? ' chat-mensagem--minha' : ''}`}>
                 <div className="chat-meta">
-                  <strong>{minha ? 'Você' : m.autor.nome}</strong>
+                  <strong>{m.autor.nome}{minha && ' (você)'}</strong>
+                  <span className="chat-perfil">{perfilNaConversa[m.autor.perfil]}</span>
                   <time dateTime={m.criadoEm}>{formatarDataHora(m.criadoEm)}</time>
                 </div>
                 <p>{m.texto}</p>

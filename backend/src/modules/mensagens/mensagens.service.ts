@@ -168,6 +168,7 @@ export interface ConversaResumo {
   tipoSolicitacao: string | null;
   item: string | null;
   unidade: string | null;
+  setor: string;
   ultimaEm: Date;
   ultimoTexto: string;
   ultimoAutor: string;
@@ -290,6 +291,7 @@ export async function listarConversas(usuario: AuthPayload): Promise<ConversaRes
             titulo: true,
             unidade: { select: { nome: true } },
             localAfetado: true,
+            tipo: true,
             equipamento: { select: { descricao: true } },
             ...ultimas,
           },
@@ -319,6 +321,7 @@ export async function listarConversas(usuario: AuthPayload): Promise<ConversaRes
       tipoSolicitacao: s.tipo as string,
       item: s.tipoEquipamento?.nome ?? s.equipamento?.descricao ?? null,
       unidade: s.unidadeOrigem?.nome ?? null,
+      setor: 'Patrimônio',
       ...resumo(s.mensagens[0]),
       naoLidas: naoLidas.get(`solicitacao:${s.id}`) ?? 0,
     })),
@@ -330,6 +333,7 @@ export async function listarConversas(usuario: AuthPayload): Promise<ConversaRes
       tipoSolicitacao: null,
       item: m.equipamento?.descricao ?? m.localAfetado ?? null,
       unidade: m.unidade?.nome ?? null,
+      setor: m.tipo === 'CIVIL' ? 'Manutenção Civil' : 'Manutenção de Equipamentos',
       ...resumo(m.mensagens[0]),
       naoLidas: naoLidas.get(`manutencao:${m.id}`) ?? 0,
     })),

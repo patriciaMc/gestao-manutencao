@@ -98,3 +98,51 @@
 .conversa-buscar-chamado form .field { flex: 1 1 240px; margin: 0; }
 .conversa-buscar-chamado form button { min-height: 36px; }
 .conversa-buscar-chamado .conversa-lista { margin: 12px 0 0; }
+
+.conversa-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.conversa-assunto h2 { margin: 0; font-size: var(--fonte-titulo); }
+.conversa-assunto > p { margin: 4px 0 0; font-weight: 600; }
+.conversa-partes { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 10px 0 0; }
+.conversa-partes dt { font-size: var(--fonte-legenda); color: var(--text-secondary); }
+.conversa-partes dd { margin: 0; font-size: var(--fonte-secundaria); font-weight: 600; }
+.conversa-superficie--chat {
+  overflow: hidden;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.chat-lista { padding: 16px; gap: 12px; }
+.chat-mensagem {
+  max-width: min(82%, 720px);
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px 12px 12px;
+  background: var(--surface);
+  text-align: left;
+}
+.chat-mensagem--minha {
+  border-color: #bbd3f3;
+  border-radius: 12px 4px 12px 12px;
+  background: var(--accent-soft);
+}
+.chat-mensagem--minha .chat-meta { justify-content: flex-start; }
+.chat-perfil { padding: 1px 6px; border-radius: 5px; background: #e5ebf2; color: #334a60; }
+.chat-formulario { padding: 10px 14px 12px; border-top: 1px solid var(--border); background: var(--surface); }
+.chat-entrada { max-width: none; border-radius: 10px; }
+.chat-enviar { width: 34px; height: 34px; background: var(--primary); }
+
+@media (max-width: 600px) {
+  .conversa-cabecalho, .chat-lista { padding: 12px; }
+  .chat-mensagem { max-width: 94%; }
+}

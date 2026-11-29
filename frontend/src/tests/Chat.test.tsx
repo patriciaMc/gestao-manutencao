@@ -83,7 +83,10 @@ describe('Chat da manutenção', () => {
     const lista = await screen.findByRole('list', { name: 'Mensagens da conversa' });
     expect(within(lista).getByText('Podem enviar o orçamento?')).toBeInTheDocument();
     expect(within(lista).getByText('Carla Fiscal')).toBeInTheDocument();
-    expect(within(lista).getByText('Você')).toBeInTheDocument();
+    expect(within(lista).getByText('Ana Unidade (você)')).toBeInTheDocument();
+    expect(within(lista).getByText('Equipe interna')).toBeInTheDocument();
+    expect(within(lista).getByText('Unidade')).toBeInTheDocument();
+    expect(screen.getByText('Setor responsável')).toBeInTheDocument();
 
     const botao = screen.getByRole('button', { name: 'Enviar mensagem' });
     expect(botao).toBeDisabled();
