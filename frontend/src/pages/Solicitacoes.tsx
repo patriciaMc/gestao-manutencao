@@ -223,6 +223,7 @@ const situacoes = [
 
 export function Solicitacoes() {
   const { usuario } = useAuth();
+  const perfilUnidade = usuario?.perfil === 'UNIDADE';
   // A terceirizada só tem manutenções; Galpão só solicitações; Administrador e Unidade, as duas
   const veManutencoes = pode(usuario, 'MANUTENCAO_CONSULTAR') || usuario?.perfil === 'UNIDADE' || usuario?.perfil === 'TERCEIRIZADA';
   const podeTriar = veManutencoes && pode(usuario, 'MANUTENCAO_TRIAR');
@@ -596,7 +597,10 @@ export function Solicitacoes() {
             </div>
           </div>
           <div className="triagem-filtros chamados-filtros">
-              <div className="field">
+              {perfilUnidade ? <div className="field">
+                <label htmlFor="triagem-filtro-unidade">Sua unidade</label>
+                <input id="triagem-filtro-unidade" value={usuario.unidadeNome ?? 'Unidade vinculada ao perfil'} readOnly />
+              </div> : <div className="field">
                 <label htmlFor="triagem-filtro-unidade">Unidade</label>
                 <select id="triagem-filtro-unidade" value={filtroUnidade} disabled={naTriagem && (carregandoUnidades || Boolean(falhaUnidades))}
                   onChange={(evento) => {
@@ -610,7 +614,7 @@ export function Solicitacoes() {
                   {unidadesDisponiveis?.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
                 </select>
                 {falhaUnidades && <small role="status">Não foi possível carregar as unidades.</small>}
-              </div>
+              </div>}
               {naTriagem && <div className="field">
                 <label htmlFor="triagem-filtro-status">Status</label>
                 <select id="triagem-filtro-status" value={filtroStatus} onChange={(evento) => setFiltroStatus(evento.target.value)}>

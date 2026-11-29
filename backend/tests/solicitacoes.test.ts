@@ -1547,6 +1547,19 @@ describe('Solicitações — sinalização de disponibilidade (card avisa quando
     );
   });
 
+  it('combina busca textual com o vínculo de origem ou destino da unidade', async () => {
+    prismaMock.solicitacao.findMany.mockResolvedValue([] as never);
+    const res = await request(app).get('/solicitacoes?busca=cadeira')
+      .set(auth('UNIDADE', { unidadeId: 'unidade-1' }));
+    expect(res.status).toBe(200);
+    expect(prismaMock.solicitacao.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        OR: [{ unidadeOrigemId: 'unidade-1' }, { unidadeDestinoId: 'unidade-1' }],
+        AND: [{ OR: expect.arrayContaining([{ titulo: { contains: 'cadeira', mode: 'insensitive' } }]) }],
+      },
+    }));
+  });
+
   it('mantém mais recente primeiro nos demais filtros', async () => {
     prismaMock.solicitacao.findMany.mockResolvedValue([] as never);
     await request(app).get('/solicitacoes').set(auth('OPERADOR'));

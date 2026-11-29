@@ -21,7 +21,7 @@ export async function listar(usuario: AuthPayload, filtros: { tipo?: string; sta
     ...(filtros.status ? { status: filtros.status as never } : {}),
     ...(filtros.busca
       ? {
-          OR: [
+          AND: [{ OR: [
             ...(numeroDaBusca(filtros.busca, 'SOL') !== null ? [{ numero: numeroDaBusca(filtros.busca, 'SOL') as number }] : []),
             { justificativa: { contains: filtros.busca, mode: 'insensitive' as const } },
             { titulo: { contains: filtros.busca, mode: 'insensitive' as const } },
@@ -29,7 +29,7 @@ export async function listar(usuario: AuthPayload, filtros: { tipo?: string; sta
             { equipamento: { descricao: { contains: filtros.busca, mode: 'insensitive' as const } } },
             { tipoEquipamento: { nome: { contains: filtros.busca, mode: 'insensitive' as const } } },
             { unidadeOrigem: { nome: { contains: filtros.busca, mode: 'insensitive' as const } } },
-          ],
+          ] }],
         }
       : {}),
   };
