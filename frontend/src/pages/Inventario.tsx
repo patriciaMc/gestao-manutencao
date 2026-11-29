@@ -24,7 +24,7 @@ import { InventarioPainel } from './InventarioPainel';
 
 export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean }) {
   const { usuario } = useAuth();
-  const exibePainel = modoRelatorio && usuario?.perfil === 'OPERADOR';
+  const exibePainel = usuario?.perfil === 'OPERADOR';
   const podeEditar = !modoRelatorio && (usuario?.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR'));
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
@@ -179,7 +179,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
   const visualizacaoAtual = atalhosStatus.find((atalho) => atalho.valor === filtroStatus);
   const totalFiltros = Number(Boolean(filtroUnidade)) + Number(Boolean(filtroStatus && !visualizacaoAtual)) + Number(Boolean(ordenacao)) + Number(Boolean(filtroCategoria)) + Number(Boolean(filtroFamilia));
 
-  const painel = <InventarioPainel unidadesPainel={usuario?.perfil === 'OPERADOR' ? unidades : unidades.filter((unidade) => unidade.id === usuario?.unidadeId)} filtros={{ busca, unidadeId: filtroUnidade, categoriaId: filtroCategoria, tipoEquipamentoId: filtroFamilia, status: filtroStatus }} versao={versaoPainel}
+  const painel = <InventarioPainel compacto={!modoRelatorio} unidadesPainel={usuario?.perfil === 'OPERADOR' ? unidades : unidades.filter((unidade) => unidade.id === usuario?.unidadeId)} filtros={{ busca, unidadeId: filtroUnidade, categoriaId: filtroCategoria, tipoEquipamentoId: filtroFamilia, status: filtroStatus }} versao={versaoPainel}
         selecionar={(campo, id) => { if (campo === 'unidadeId') setFiltroUnidade(id); else if (campo === 'categoriaId') selecionarCategoria(id); else setFiltroFamilia(id); }} />;
 
   return (

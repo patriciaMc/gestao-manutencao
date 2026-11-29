@@ -48,7 +48,7 @@ it('combina os filtros visíveis da página e limpa o tipo de item ao trocar de 
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por categoria' }), 'c');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por tipo de item' }), 't');
   await userEvent.type(screen.getByRole('textbox', { name: 'Buscar equipamentos' }), 'Ar');
-  await waitFor(() => expect(chamadas.some(c => c.url.includes('/equipamentos?busca=Ar&unidadeId=u&categoriaId=c&tipoEquipamentoId=t'))).toBe(true));
+  await waitFor(() => expect(chamadas.some(c => c.url.includes('/equipamentos/painel?busca=Ar&unidadeId=u&categoriaId=c&tipoEquipamentoId=t'))).toBe(true));
   expect(chamadas.some(c => c.url.endsWith('/equipamentos?busca=Ar&unidadeId=u&categoriaId=c&tipoEquipamentoId=t'))).toBe(true);
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por categoria' }), '');
   expect(screen.getByRole('combobox', { name: 'Filtrar por tipo de item' })).toHaveValue('');
