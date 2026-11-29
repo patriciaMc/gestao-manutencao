@@ -735,10 +735,16 @@ it('abre o submódulo Civil com somente chamados de manutenção civil', async (
 });
 
 it('separa as três entradas da Unidade e envia o aviso de preventiva pela manutenção comum', async () => {
+  const itens = [
+    { ...manutencao.equipamento, unidade: manutencao.unidade, status: 'ATIVO',
+      tipoEquipamento: { id: 'tipo-autoclave', nome: 'Autoclave', categoriaId: 'odonto', categoria: { nome: 'Odontológicos' } } },
+    { id: 'e2', tombamento: '55555/2025', unidade: manutencao.unidade, status: 'ATIVO',
+      tipoEquipamento: { id: 'tipo-elevador', nome: 'Elevador', categoriaId: 'vertical', categoria: { nome: 'Transporte vertical' } } },
+  ];
   const chamadas = mockFetch({
     ...entrarComo('UNIDADE', '/'),
-    '/equipamentos?unidadeId=u1': { body: [{ ...manutencao.equipamento, unidade: manutencao.unidade, status: 'ATIVO' }] },
-    '/equipamentos': { body: [{ ...manutencao.equipamento, unidade: manutencao.unidade, status: 'ATIVO' }] },
+    '/equipamentos?unidadeId=u1': { body: itens },
+    '/equipamentos': { body: itens },
     '/manutencoes': (init) => init?.method === 'POST' ? { status: 201, body: { id: 'm1' } } : { body: [] },
     '/unidades': { body: [] },
     '/categorias': { body: [] },
@@ -750,7 +756,14 @@ it('separa as três entradas da Unidade e envia o aviso de preventiva pela manut
   expect(within(painel).getByRole('link', { name: /Inventário da unidade/ })).toHaveAttribute('href', '/inventario');
   await userEvent.click(within(painel).getByRole('link', { name: /Manutenção de Equipamentos/ }));
   await userEvent.selectOptions(screen.getByLabelText('O que você precisa?'), 'AVISO');
-  await screen.findByRole('option', { name: /12345\/2024/ });
+  const familia = await screen.findByLabelText('Família de equipamentos');
+  await userEvent.selectOptions(familia, 'vertical');
+  expect(screen.getByRole('option', { name: /55555\/2025/ })).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: /12345\/2024/ })).not.toBeInTheDocument();
+  await userEvent.selectOptions(familia, 'odonto');
+  await userEvent.selectOptions(screen.getByLabelText('Tipo de equipamento'), 'tipo-autoclave');
+  expect(screen.queryByRole('option', { name: /55555\/2025/ })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Natureza')).not.toBeInTheDocument();
   await userEvent.selectOptions(screen.getByLabelText('Equipamento *'), 'e1');
   await userEvent.type(screen.getByLabelText('Título'), 'Revisar autoclave');
   await userEvent.type(screen.getByLabelText('Descrição do problema *'), 'Revisão necessária.');

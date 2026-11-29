@@ -119,6 +119,8 @@ export function NovaSolicitacao() {
     // Manutenção: o equipamento da própria unidade e o que está acontecendo com ele
     equipamentoManutencaoId: equipamentoInicial,
     buscaTombamento: '',
+    familiaEquipamentoId: '',
+    tipoEquipamentoManutencaoId: '',
     descricaoProblema: '',
     // Manutenção civil: local e tipo do problema (a descrição é a mesma de cima)
     setorIds: [] as string[],
@@ -377,8 +379,21 @@ export function NovaSolicitacao() {
   const eManutencao = tipo === 'MANUTENCAO' || tipo === 'MANUTENCAO_CIVIL';
   const equipamentoSelecionado = equipamentosDaUnidade.find((eq) => eq.id === form.equipamentoManutencaoId);
   const filtroPatrimonio = form.buscaTombamento.trim().toLocaleLowerCase('pt-BR');
-  const equipamentosParaManutencao = equipamentosDaUnidade.filter((item) => item.id === form.equipamentoManutencaoId
-    || item.tombamento.toLocaleLowerCase('pt-BR').includes(filtroPatrimonio));
+  const familiasDaUnidade = [...new Map(equipamentosDaUnidade.flatMap(({ tipoEquipamento }) => {
+    const categoriaId = tipoEquipamento.categoriaId;
+    const nome = tipoEquipamento.categoria?.nome ?? categorias.find((item) => item.id === categoriaId)?.nome;
+    return categoriaId && nome ? [[categoriaId, nome] as const] : [];
+  })).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+  const equipamentosDaFamilia = equipamentosDaUnidade.filter(({ tipoEquipamento }) =>
+    !form.familiaEquipamentoId || tipoEquipamento.categoriaId === form.familiaEquipamentoId);
+  const tiposDaFamilia = [...new Map(equipamentosDaFamilia.map(({ tipoEquipamento }) =>
+    [tipoEquipamento.id, tipoEquipamento.nome] as const)).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+  const equipamentosParaManutencao = equipamentosDaFamilia.filter((item) => item.id === form.equipamentoManutencaoId
+    || ((!form.tipoEquipamentoManutencaoId || item.tipoEquipamento.id === form.tipoEquipamentoManutencaoId)
+      && item.tombamento.toLocaleLowerCase('pt-BR').includes(filtroPatrimonio)));
+  const filtrarEquipamentos = (filtros: Partial<typeof form>) => {
+    setForm((atual) => ({ ...atual, ...filtros, equipamentoManutencaoId: '' }));
+  };
   const categoriaHistorico = tipo === 'MANUTENCAO_CIVIL'
     ? categoriasCivis.find((item) => item.id === form.categoriaCivilId)
     : categorias.find((item) => item.id === equipamentoSelecionado?.tipoEquipamento.categoriaId);
@@ -424,8 +439,8 @@ export function NovaSolicitacao() {
       {eManutencao && <HistoricoTriagem key={caminhoHistorico ?? tipo ?? ''} caminho={caminhoHistorico} unidade={unidadeHistorico} categoria={categoriaHistorico?.nome} />}
       <form id="form-nova-solicitacao" onSubmit={aoEnviar}>
         <section className="equipamento-secao">
-          <h3>Tipo de solicitação</h3>
-          <div className="field nova-solicitacao-campo-tipo">
+          <h3>{noModuloManutencao ? 'Dados do chamado' : 'Tipo de solicitação'}</h3>
+          {!noModuloManutencao && <div className="field nova-solicitacao-campo-tipo">
             <label htmlFor="nova-solicitacao-tipo">Tipo</label>
             <select
               id="nova-solicitacao-tipo"
@@ -442,8 +457,8 @@ export function NovaSolicitacao() {
               ))}
             </select>
             {infoTipo?.descricao && <p className="nova-solicitacao-descricao">{infoTipo.descricao}</p>}
-          </div>
-          {tipoBase === 'MANUTENCAO' && (
+          </div>}
+          {!noModuloManutencao && tipoBase === 'MANUTENCAO' && (
             <div className="field nova-solicitacao-campo-tipo">
               <label htmlFor="nova-solicitacao-manutencao">Natureza</label>
               <select
@@ -465,7 +480,7 @@ export function NovaSolicitacao() {
                 setSetoresCivil([]);
                 setAbertos([]);
                 setAcrescentarEm(null);
-                setForm({ ...form, setorIds: [], localAfetado: '', equipamentoManutencaoId: '', buscaTombamento: '' });
+                setForm({ ...form, setorIds: [], localAfetado: '', equipamentoManutencaoId: '', buscaTombamento: '', familiaEquipamentoId: '', tipoEquipamentoManutencaoId: '' });
               }}>
                 <option value="">Selecione...</option>
                 {unidades.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
@@ -704,10 +719,26 @@ export function NovaSolicitacao() {
           {tipo === 'MANUTENCAO' && (
             <div className="form-secao">
               <div className="form-secao-titulo">Item a reparar</div>
+              {familiasDaUnidade.length > 0 && <div className="field">
+                <label htmlFor="manutencao-familia">Família de equipamentos</label>
+                <select id="manutencao-familia" value={form.familiaEquipamentoId}
+                  onChange={(e) => filtrarEquipamentos({ familiaEquipamentoId: e.target.value, tipoEquipamentoManutencaoId: '' })}>
+                  <option value="">Todas as famílias</option>
+                  {familiasDaUnidade.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+                </select>
+              </div>}
+              {tiposDaFamilia.length > 0 && <div className="field">
+                <label htmlFor="manutencao-tipo-equipamento">Tipo de equipamento</label>
+                <select id="manutencao-tipo-equipamento" value={form.tipoEquipamentoManutencaoId}
+                  onChange={(e) => filtrarEquipamentos({ tipoEquipamentoManutencaoId: e.target.value })}>
+                  <option value="">Todos os tipos</option>
+                  {tiposDaFamilia.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+                </select>
+              </div>}
               <div className="field">
                 <label htmlFor="manutencao-busca-tombamento">Buscar pelo número de patrimônio</label>
                 <input id="manutencao-busca-tombamento" value={form.buscaTombamento}
-                  onChange={(e) => setForm({ ...form, buscaTombamento: e.target.value })} />
+                  onChange={(e) => filtrarEquipamentos({ buscaTombamento: e.target.value })} />
               </div>
               <div className="field">
                 <label htmlFor="manutencao-equipamento">Equipamento *</label>

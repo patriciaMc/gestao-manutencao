@@ -66,7 +66,7 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
     await userEvent.click(within(submenus).getByRole('link', { name: 'Triagem Equipamentos' }));
     expect(await within(tabela).findByText('MAN-0003')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Abrir chamado de equipamentos' })).toHaveAttribute(
-      'href', '/solicitacoes/nova?tipo=MANUTENCAO&natureza=EQUIPAMENTO',
+      'href', '/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&natureza=EQUIPAMENTO',
     );
     expect(screen.queryByRole('link', { name: /nova triagem/i })).not.toBeInTheDocument();
     expect(within(tabela).queryByText('MAN-0002')).not.toBeInTheDocument();

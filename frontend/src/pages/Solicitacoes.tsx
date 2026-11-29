@@ -503,7 +503,7 @@ export function Solicitacoes() {
               {podeCriarManutencao && (!modalidadeAtual || modalidadeAtual === 'CIVIL') &&
                 <Link to="/solicitacoes/nova?tipo=MANUTENCAO&natureza=CIVIL">Abrir chamado civil</Link>}
               {podeCriarManutencao && (!modalidadeAtual || modalidadeAtual === 'EQUIPAMENTO') &&
-                <Link to="/solicitacoes/nova?tipo=MANUTENCAO&natureza=EQUIPAMENTO">Abrir chamado de equipamentos</Link>}
+                <Link to="/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&natureza=EQUIPAMENTO">Abrir chamado de equipamentos</Link>}
               {!naTriagem && podeCriarPatrimonio && <Link to={patrimonial ? "/solicitacoes/nova?modulo=patrimonio" : "/solicitacoes/nova"}>Nova solicitação patrimonial</Link>}
               {podeProgramar && (!modalidadeAtual || modalidadeAtual === 'CIVIL') && <>
                 <Link to="/programacoes/preventivas/nova?modalidade=CIVIL">Preventiva civil</Link>

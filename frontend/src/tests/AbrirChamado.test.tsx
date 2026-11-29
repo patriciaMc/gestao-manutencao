@@ -39,7 +39,7 @@ describe('Botões de abrir chamado no detalhe do equipamento', () => {
     mockFetch({ '/equipamentos/e1': { body: equipamento }, ...eu('UNIDADE') });
     render(<App />);
 
-    expect(await screen.findByRole('link', { name: 'Abrir manutenção' })).toHaveAttribute('href', '/solicitacoes/nova?tipo=MANUTENCAO&equipamento=e1');
+    expect(await screen.findByRole('link', { name: 'Abrir manutenção' })).toHaveAttribute('href', '/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&equipamento=e1');
     expect(screen.getByRole('link', { name: 'Abrir solicitação' })).toHaveAttribute('href', '/solicitacoes/nova?equipamento=e1');
   });
 
