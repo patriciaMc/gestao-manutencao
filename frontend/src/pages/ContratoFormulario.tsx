@@ -206,6 +206,9 @@ export function ContratoFormulario() {
   const opcoesPrestadores = somenteLeitura && contrato ? [contrato.prestador as PrestadorServico] : prestadores;
 
   const { saldoGlobal } = form;
+  const modalidadesNosItens = [...new Set(form.itens.flatMap((item) => item.modalidade ? [item.modalidade] : []))];
+  const modalidadeDoContrato = modalidade || (modalidadesNosItens.length === 1 ? modalidadesNosItens[0] : undefined);
+  const temCategoriaDefinida = form.itens.some((item) => item.categoriaId || item.categoriaManual?.trim());
   const total = saldoGlobal ? Number(form.valorGlobal) : (
     form.itens.length > 0 ? somarValores(form.itens) : Number(contrato?.valorTotal ?? 0)
   );
@@ -219,7 +222,7 @@ export function ContratoFormulario() {
   }
 
   function adicionarItem() {
-    setForm((atual) => ({ ...atual, itens: [...atual.itens, { ...ITEM_VAZIO, modalidade }] }));
+    setForm((atual) => ({ ...atual, itens: [...atual.itens, { ...ITEM_VAZIO, modalidade: atual.saldoGlobal ? modalidadeDoContrato : modalidade }] }));
   }
 
   function adicionarCategoria() {
@@ -228,7 +231,7 @@ export function ContratoFormulario() {
       itens: [
         ...atual.itens.filter((item) => item.id || item.servicoId || item.nomeServicoManual?.trim() ||
           item.categoriaId || item.categoriaManual?.trim() || item.valor || item.somenteCobertura),
-        { ...ITEM_VAZIO, manual: false, somenteCobertura: true, modalidade: modalidade || 'CIVIL' },
+        { ...ITEM_VAZIO, manual: false, somenteCobertura: true, modalidade: modalidadeDoContrato || 'CIVIL' },
       ],
     }));
   }
@@ -238,7 +241,7 @@ export function ContratoFormulario() {
       const existentes = atual.itens.filter((item) => item.id || item.categoriaId || item.categoriaManual ||
         item.servicoId || item.nomeServicoManual || item.valor);
       const novas = categoriasDoPrestador
-        .filter((categoria) => (!modalidade || categoria.modalidade === modalidade) &&
+        .filter((categoria) => (!modalidadeDoContrato || categoria.modalidade === modalidadeDoContrato) &&
           !existentes.some((item) => item.modalidade === categoria.modalidade && item.categoriaId === categoria.id && !item.tipoEquipamentoId))
         .map((categoria) => ({
           ...ITEM_VAZIO, manual: false, somenteCobertura: true, modalidade: categoria.modalidade, categoriaId: categoria.id,
@@ -331,12 +334,19 @@ export function ContratoFormulario() {
   }
 
   const bloqueado = carregando || Boolean(falha) || somenteLeitura;
-  const temItemCivil = form.itens.some((item) => item.modalidade === 'CIVIL');
+  const temItemCivil = modalidadesNosItens.includes('CIVIL');
   const permiteSinapi = prestadorDoContrato?.manutencaoPredial !== false;
   const categoriasDoPrestador = [
     ...(prestadorDoContrato?.categoriasCivisIds ?? []).map((id) => ({ id, modalidade: 'CIVIL' as const })),
     ...(prestadorDoContrato?.categoriasEquipamentosIds ?? []).map((id) => ({ id, modalidade: 'EQUIPAMENTO' as const })),
   ].filter(({ id, modalidade }) => categorias?.[modalidade].some((categoria) => categoria.id === id));
+
+  const acoesDePrecos = acoesContrato(temItemCivil, permiteSinapi).filter(({ id }) => id === 'SINAPI' || id === 'ORCAMENTO');
+  const botoesDePrecos = acoesDePrecos.map(({ id, rotulo }) => (
+    <button key={id} type="submit" form="form-contrato" name="etapa" value={id}
+      className="btn btn-outline" formNoValidate={Boolean(contrato) && semAlteracoes(inicial, form)}
+      disabled={enviando}>{rotulo}</button>
+  ));
 
   return (
     <section className="gestao-page equipamento-pagina novo-equipamento contrato-pagina" aria-labelledby="contrato-titulo">
@@ -376,15 +386,11 @@ export function ContratoFormulario() {
         <section className="equipamento-secao" aria-labelledby="cadastros-contrato">
           <h3 id="cadastros-contrato">Cadastros vinculados ao contrato</h3>
           <div className="inventario-lista-acoes prestador-acoes-civil">
-            {acoesContrato(temItemCivil, permiteSinapi).map(({ id, rotulo }) => id === 'ITENS' || id === 'CATEGORIAS' ? (
-              <a key={id} className="btn btn-outline" href={id === 'ITENS' ? '#ct-itens-titulo' : '#ct-categorias'}>{rotulo}</a>
-            ) : (
-              <button key={id} type="submit" form="form-contrato" name="etapa" value={id}
-                className="btn btn-outline" formNoValidate={Boolean(contrato) && semAlteracoes(inicial, form)}
-                disabled={!temItemCivil || enviando}>{rotulo}</button>
-            ))}
+            <a className="btn btn-outline" href="#ct-itens-titulo">Cadastrar itens do contrato</a>
+            <a className="btn btn-outline" href="#ct-categorias">Cadastrar categorias</a>
+            {!saldoGlobal && botoesDePrecos}
           </div>
-          {temItemCivil && <p>Ao abrir SINAPI ou orçamento, o sistema salva as alterações do contrato.</p>}
+          {temItemCivil && !saldoGlobal && <p>Ao abrir SINAPI ou orçamento, o sistema salva as alterações do contrato.</p>}
         </section>
       )}
 
@@ -509,6 +515,20 @@ export function ContratoFormulario() {
                 disabled={bloqueado} required />
             </label>}
           </div>
+          {saldoGlobal && !modalidade && modalidadesNosItens.length <= 1 && !temCategoriaDefinida &&
+            <label className="field">Área do contrato
+              <select value={modalidadeDoContrato ?? ''} disabled={bloqueado}
+                onChange={(e) => {
+                  const area = e.target.value as ItemForm['modalidade'];
+                  setForm({ ...form, itens: form.itens.map((item) => ({ ...item, modalidade: area })) });
+                }}>
+                <option value="">Selecione a área</option>
+                <option value="CIVIL">Civil</option>
+                <option value="EQUIPAMENTO">Equipamentos</option>
+              </select>
+            </label>}
+          {saldoGlobal && podeGerenciar && !bloqueado && temItemCivil &&
+            <div className="inventario-lista-acoes">{botoesDePrecos}</div>}
           {saldoGlobal && <p>Todos os itens compartilham o saldo do contrato. O valor é lançado uma única vez.</p>}
           {saldoGlobal && contrato?.saldoDisponivelGlobal != null &&
             <p>Saldo global disponível <strong>{formatarMoeda(contrato.saldoDisponivelGlobal)}</strong></p>}
@@ -613,14 +633,14 @@ export function ContratoFormulario() {
                   )}
                 </div>
                 {(!somenteLeitura || item.modalidade) && <div className="actions-row" style={{ gridColumn: '1 / -1', justifyContent: 'flex-start' }}>
-                  <label className="field">Modalidade
+                  {!saldoGlobal && <label className="field">Modalidade
                     <select value={item.modalidade ?? ''} required={Boolean(prestadorInicial) || item.somenteCobertura} disabled={bloqueado}
                       onChange={(e) => editarItem(i, { modalidade: e.target.value as ItemForm['modalidade'], categoriaId: '', categoriaManual: '', nomeCategoria: undefined, tipoEquipamentoId: '', tipoEquipamentoManual: '', nomeTipo: undefined, preventiva: undefined, corretiva: undefined, forneceMateriais: undefined })}>
                       <option value="">Sem classificação</option>
                       <option value="CIVIL">Civil</option>
                       <option value="EQUIPAMENTO">Equipamentos</option>
                     </select>
-                  </label>
+                  </label>}
                   {item.modalidade && <label className="field">Categoria do item
                     {item.manual ? <input value={item.categoriaManual ?? ''} disabled={bloqueado}
                       onChange={(e) => editarItem(i, { categoriaManual: e.target.value })} required minLength={2} maxLength={160} />
@@ -662,7 +682,7 @@ export function ContratoFormulario() {
             ))}
           </div>
           {!somenteLeitura && <div className="inventario-lista-acoes">
-            {categoriasDoPrestador.some((categoria) => !modalidade || categoria.modalidade === modalidade) &&
+            {categoriasDoPrestador.some((categoria) => !modalidadeDoContrato || categoria.modalidade === modalidadeDoContrato) &&
               <button type="button" className="btn btn-outline itens-adicionar" disabled={bloqueado || !saldoGlobal}
                 onClick={usarCategoriasDoPrestador}>Usar categorias do prestador</button>}
             <button type="button" className="btn btn-outline itens-adicionar" disabled={bloqueado} onClick={adicionarItem}>

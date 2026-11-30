@@ -270,6 +270,10 @@ describe('Contratos', () => {
     await userEvent.click(within(cobertura).getByLabelText('Preventiva'));
     await userEvent.click(within(cobertura).getByLabelText('Fornecimento de insumos'));
     expect(within(cobertura).queryByLabelText('Valor do item (R$)')).not.toBeInTheDocument();
+    expect(within(cobertura).queryByLabelText('Modalidade')).not.toBeInTheDocument();
+    const categoriasEItens = screen.getByRole('region', { name: 'Categorias e itens do contrato' });
+    expect(within(categoriasEItens).getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
+    expect(within(categoriasEItens).getByRole('button', { name: 'Cadastrar orçamento' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await screen.findByRole('heading', { name: 'Contratos' });
