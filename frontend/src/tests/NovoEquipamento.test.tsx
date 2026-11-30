@@ -62,6 +62,7 @@ describe('Novo equipamento (UC02)', () => {
     await userEvent.selectOptions(screen.getByLabelText(/tipo de equipamento/i), 't1');
     await userEvent.selectOptions(screen.getByLabelText(/unidade de destino/i), 'u1');
     await userEvent.type(screen.getByLabelText(/descrição/i), 'Cadeira nova');
+    await userEvent.type(screen.getByLabelText('Valor de aquisição (R$)'), '1500.25');
     await userEvent.click(cadastrar);
 
     expect(await screen.findByRole('heading', { name: 'Inventário' })).toBeInTheDocument();
@@ -72,6 +73,7 @@ describe('Novo equipamento (UC02)', () => {
       tipoEquipamentoId: 't1',
       unidadeId: 'u1',
       dataAquisicao: null,
+      valorAquisicao: 1500.25,
     });
   });
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -7,6 +7,7 @@ import { QrCodeEquipamento } from '../components/QrCodeEquipamento';
 import type { Equipamento } from '../types';
 import {
   formatarData,
+  formatarMoeda,
   ROTULO_ESTADO,
   ROTULO_MOVIMENTACAO,
   ROTULO_STATUS_EQUIPAMENTO,
@@ -21,6 +22,9 @@ export function EquipamentoDetalhe() {
   const { usuario } = useAuth();
   const [equipamento, setEquipamento] = useState<Equipamento | null>(null);
   const [editandoLocal, setEditandoLocal] = useState(false);
+  const [valorEmEdicao, setValorEmEdicao] = useState<string | null>(null);
+  const [salvandoValor, setSalvandoValor] = useState(false);
+  const [erroValor, setErroValor] = useState('');
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -41,6 +45,24 @@ export function EquipamentoDetalhe() {
 
   if (!equipamento) {
     return <EsqueletoDetalhe rotulo="Carregando equipamento…" />;
+  }
+
+  async function salvarValor(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (!id || valorEmEdicao === null || salvandoValor) return;
+    setSalvandoValor(true);
+    setErroValor('');
+    try {
+      const atualizado = await api.patch<Equipamento>(`/equipamentos/${id}`, {
+        valorAquisicao: valorEmEdicao === '' ? null : Number(valorEmEdicao),
+      });
+      setEquipamento((atual) => atual?.id === id ? { ...atual, valorAquisicao: atualizado.valorAquisicao } : atual);
+      setValorEmEdicao(null);
+    } catch (falha) {
+      setErroValor(falha instanceof Error ? falha.message : 'Não foi possível salvar o valor de aquisição.');
+    } finally {
+      setSalvandoValor(false);
+    }
   }
 
   return (
@@ -110,6 +132,33 @@ export function EquipamentoDetalhe() {
               <div>
                 <dt>Data de aquisição</dt>
                 <dd>{formatarData(equipamento.dataAquisicao)}</dd>
+              </div>
+              <div>
+                <dt>Valor de aquisição</dt>
+                <dd>
+                  {valorEmEdicao === null ? <>
+                    {formatarMoeda(equipamento.valorAquisicao)}
+                    {(usuario?.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR')) && (
+                      <div className="actions-row">
+                        <button type="button" className="btn btn-outline"
+                          onClick={() => setValorEmEdicao(String(equipamento.valorAquisicao ?? ''))}>
+                          Editar valor de aquisição
+                        </button>
+                      </div>
+                    )}
+                  </> : <form className="field" onSubmit={salvarValor}>
+                    <label htmlFor="equipamento-valor">Valor de aquisição (R$)</label>
+                    <input id="equipamento-valor" type="number" min="0" max="9999999999.99" step="0.01"
+                      inputMode="decimal" value={valorEmEdicao} disabled={salvandoValor}
+                      onChange={(e) => setValorEmEdicao(e.target.value)} />
+                    {erroValor && <p role="alert">{erroValor}</p>}
+                    <div className="actions-row">
+                      <button type="submit" className="btn btn-primary" disabled={salvandoValor}>Salvar valor</button>
+                      <button type="button" className="btn btn-outline" disabled={salvandoValor}
+                        onClick={() => { setErroValor(''); setValorEmEdicao(null); }}>Cancelar</button>
+                    </div>
+                  </form>}
+                </dd>
               </div>
               <div>
                 <dt>Origem do recurso</dt>

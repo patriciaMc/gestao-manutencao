@@ -354,6 +354,7 @@ model Equipamento {
   // RN10: flag de emenda parlamentar visível em relatórios e históricos
   emendaParlamentar      Boolean           @default(false) @map("emenda_parlamentar")
   dataAquisicao          DateTime?         @map("data_aquisicao")
+  valorAquisicao         Decimal?          @map("valor_aquisicao") @db.Decimal(12, 2)
   observacoes            String?
   // Ampliação/Substituição: solicitação que gerou este item (tombamento
   // capturado pelo Gestor ao marcar lançado no Branet) — permite listar os

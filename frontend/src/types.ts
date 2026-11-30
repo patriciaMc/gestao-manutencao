@@ -100,6 +100,7 @@ export interface Equipamento {
   motivoBaixa?: MotivoBaixa | null;
   emendaParlamentar: boolean;
   dataAquisicao: string | null;
+  valorAquisicao?: string | number | null;
   observacoes: string | null;
   tipoEquipamento: TipoEquipamento & { categoria?: { nome: string } };
   unidade: { id: string; nome: string };

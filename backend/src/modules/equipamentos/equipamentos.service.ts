@@ -128,6 +128,7 @@ export interface DadosCadastro {
   estadoConservacao: EstadoConservacao;
   emendaParlamentar: boolean;
   dataAquisicao?: Date | null;
+  valorAquisicao?: number | null;
   observacoes?: string | null;
   setorId?: string | null;
   nomenclaturaEpublica?: string | null;
@@ -168,7 +169,7 @@ export async function cadastrar(usuarioId: string, dados: DadosCadastro) {
         acao: 'CADASTRAR_EQUIPAMENTO',
         entidade: 'equipamento',
         entidadeId: criado.id,
-        dadosDepois: { tombamento: criado.tombamento, unidadeId: criado.unidadeId },
+        dadosDepois: { tombamento: criado.tombamento, unidadeId: criado.unidadeId, valorAquisicao: dados.valorAquisicao },
       },
       tx,
     );
@@ -178,6 +179,7 @@ export async function cadastrar(usuarioId: string, dados: DadosCadastro) {
 }
 
 export interface DadosAtualizacao {
+  valorAquisicao?: number | null;
   descricao?: string;
   estadoConservacao?: EstadoConservacao;
   observacoes?: string | null;
@@ -206,6 +208,7 @@ export async function atualizar(usuarioId: string, id: string, dados: DadosAtual
         entidadeId: id,
         dadosAntes: {
           descricao: antes.descricao,
+          valorAquisicao: antes.valorAquisicao?.toString() ?? null,
           setorId: antes.setorId,
           nomenclaturaEpublica: antes.nomenclaturaEpublica,
           estadoConservacao: antes.estadoConservacao,

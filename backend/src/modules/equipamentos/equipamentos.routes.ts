@@ -55,6 +55,8 @@ equipamentosRouter.get('/:id', async (req, res) => {
   res.json(equipamento);
 });
 
+const valorAquisicaoSchema = z.number().min(0).max(9_999_999_999.99).multipleOf(0.01).nullish();
+
 const cadastroSchema = z.object({
   tombamento: z.string().min(1, 'informe o número de tombamento'),
   descricao: z.string().min(2),
@@ -63,6 +65,7 @@ const cadastroSchema = z.object({
   estadoConservacao: z.nativeEnum(EstadoConservacao),
   emendaParlamentar: z.boolean().default(false),
   dataAquisicao: z.coerce.date().nullable().optional(),
+  valorAquisicao: valorAquisicaoSchema,
   observacoes: z.string().nullable().optional(),
   setorId: z.string().uuid().nullable().optional(),
   nomenclaturaEpublica: z.string().trim().min(1).max(200).nullable().optional(),
@@ -80,6 +83,7 @@ equipamentosRouter.post(
 );
 
 const atualizacaoSchema = z.object({
+  valorAquisicao: valorAquisicaoSchema,
   descricao: z.string().min(2).optional(),
   estadoConservacao: z.nativeEnum(EstadoConservacao).optional(),
   observacoes: z.string().nullable().optional(),

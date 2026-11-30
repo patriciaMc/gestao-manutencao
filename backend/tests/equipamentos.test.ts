@@ -140,10 +140,11 @@ describe('Inventário (RF06-RF10, RN01)', () => {
     const res = await request(app)
       .patch('/equipamentos/eq-1')
       .set(auth('OPERADOR'))
-      .send({ descricao: 'Nova descrição', tombamento: '99999/2099' });
+      .send({ descricao: 'Nova descrição', tombamento: '99999/2099', valorAquisicao: 1500.25 });
     expect(res.status).toBe(200);
     const dadosUpdate = prismaMock.equipamento.update.mock.calls[0][0].data as Record<string, unknown>;
     expect(dadosUpdate.tombamento).toBeUndefined();
+    expect(dadosUpdate.valorAquisicao).toBe(1500.25);
   });
 
   it('impede unidade de ver equipamento de outra unidade', async () => {

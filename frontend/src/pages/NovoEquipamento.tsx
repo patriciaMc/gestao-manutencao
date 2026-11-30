@@ -18,6 +18,7 @@ const inicial = {
   unidadeId: '',
   estadoConservacao: 'BOM',
   dataAquisicao: '',
+  valorAquisicao: '',
 };
 
 export function NovoEquipamento() {
@@ -89,6 +90,7 @@ export function NovoEquipamento() {
         setorId: form.setorId || undefined,
         nomenclaturaEpublica: form.nomenclaturaEpublica.trim() || undefined,
         dataAquisicao: form.dataAquisicao || null,
+        valorAquisicao: form.valorAquisicao === '' ? null : Number(form.valorAquisicao),
       });
       void navigate('/inventario', { replace: true });
     } catch (err) {
@@ -186,6 +188,12 @@ export function NovoEquipamento() {
                     value={form.dataAquisicao}
                     onChange={(e) => setForm({ ...form, dataAquisicao: e.target.value })}
                   />
+                </div>
+                <div className="field">
+                  <label htmlFor="ne-valor">Valor de aquisição (R$)</label>
+                  <input id="ne-valor" type="number" min="0" max="9999999999.99" step="0.01"
+                    inputMode="decimal" value={form.valorAquisicao} disabled={bloqueado}
+                    onChange={(e) => setForm({ ...form, valorAquisicao: e.target.value })} />
                 </div>
               </div>
             </section>
