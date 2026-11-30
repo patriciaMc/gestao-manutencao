@@ -155,8 +155,8 @@ export function CategoriaFormulario() {
             <h4>{rotulo}</h4>
             <ul>{categoria.tipos.filter((tipo) => (tipo.grupoChamado ?? 'EQUIPAMENTO') === grupo).map((tipo) => (
               <li key={tipo.id}><Link to={`/configuracoes/itens/tipos/${tipo.id}?voltarCategoria=${encodeURIComponent(categoria.id)}${emChamados ? '&origem=chamados' : ''}`}>{tipo.nome}</Link>
-                {emChamados && (tipo.requerHidraulica || tipo.requerEletrica || tipo.requerRede) && <small className="cadastro-sub">
-                  {' · '}{[tipo.requerHidraulica && 'Hidráulica', tipo.requerEletrica && 'Elétrica', tipo.requerRede && 'Rede / Tecnologia'].filter(Boolean).join(', ')}
+                {emChamados && (tipo.requerHidraulica || tipo.requerEletrica || tipo.requerRede || tipo.requerDrenoNovo) && <small className="cadastro-sub">
+                  {' · '}{[tipo.requerHidraulica && 'Hidráulica', tipo.requerEletrica && 'Elétrica', tipo.requerRede && 'Rede / Tecnologia', tipo.requerDrenoNovo && 'Dreno para equipamento novo'].filter(Boolean).join(', ')}
                 </small>}
               </li>
             ))}</ul>

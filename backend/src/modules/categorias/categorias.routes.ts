@@ -122,6 +122,7 @@ const tipoSchema = z.object({
   requerHidraulica: z.boolean().optional(),
   requerEletrica: z.boolean().optional(),
   requerRede: z.boolean().optional(),
+  requerDrenoNovo: z.boolean().optional(),
   categoriaId: z.string().uuid(),
 });
 

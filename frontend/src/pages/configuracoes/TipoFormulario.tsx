@@ -21,6 +21,7 @@ const VAZIO = {
   requerHidraulica: false,
   requerEletrica: false,
   requerRede: false,
+  requerDrenoNovo: false,
 };
 
 export function TipoFormulario() {
@@ -78,6 +79,7 @@ export function TipoFormulario() {
       requerHidraulica: encontrado.requerHidraulica ?? false,
       requerEletrica: encontrado.requerEletrica ?? false,
       requerRede: encontrado.requerRede ?? false,
+      requerDrenoNovo: encontrado.requerDrenoNovo ?? false,
     };
     setTipo(encontrado);
     setImagemAtual(encontrado.imagemUrl ?? null);
@@ -299,6 +301,11 @@ export function TipoFormulario() {
             <input type="checkbox" checked={form.requerRede} disabled={bloqueado || enviando}
               onChange={(e) => setForm({ ...form, requerRede: e.target.checked })} />
             Requer infraestrutura de rede / tecnologia
+          </label>
+          <label className="checkbox-linha">
+            <input type="checkbox" checked={form.requerDrenoNovo} disabled={bloqueado || enviando}
+              onChange={(e) => setForm({ ...form, requerDrenoNovo: e.target.checked })} />
+            Requer ponto de dreno apenas para equipamento novo
           </label>
         </div>
       </section>
