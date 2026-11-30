@@ -6,7 +6,7 @@ import type { ItemSinapi } from '../types';
 import { formatarMoeda } from '../utils/format';
 
 type Tabela = {
-  id: string; nome: string; origem: 'SINAPI' | 'ORCAMENTO'; dataBase: string; validaAte: string;
+  id: string; nome: string; origem: 'SINAPI' | 'ORCAMENTO'; dataBase: string; validaAte: string; ativo?: boolean;
   descontoPercentual: string; bdiPercentual: string; _count: { itens: number };
 };
 const ITEM_VAZIO = { codigo: '', descricao: '', unidade: '', tipo: 'SERVICO', preco: '' };
@@ -30,6 +30,10 @@ export function ContratoPrecos() {
   const [origem, setOrigem] = useState<Tabela['origem']>(params.get('origem') === 'ORCAMENTO' ? 'ORCAMENTO' : 'SINAPI');
   const [nome, setNome] = useState('');
   const [dataBase, setDataBase] = useState('');
+  const [validade, setValidade] = useState('');
+  const [edicaoValidade, setEdicaoValidade] = useState<{ id: string; data: string }>();
+  const [atualizando, setAtualizando] = useState('');
+  const [avisoTabela, setAvisoTabela] = useState<{ texto: string; erro?: boolean }>();
   const [bdi, setBdi] = useState('0');
   const [desconto, setDesconto] = useState('0');
   const [tipoPadrao, setTipoPadrao] = useState('');
@@ -61,7 +65,8 @@ export function ContratoPrecos() {
     setSucesso('');
     setEnviando(true);
     try {
-      const campos = { nome: nome.trim(), origem, dataBase, desconto, bdi };
+      const campos = { nome: nome.trim(), origem, dataBase, desconto, bdi,
+        ...(origem === 'SINAPI' && validade ? { validaAte: validade } : {}) };
       let corpo: FormData | Record<string, unknown>;
       if (arquivo) {
         const dadosArquivo = new FormData();
@@ -77,6 +82,7 @@ export function ContratoPrecos() {
       setArquivo(undefined);
       if (campoArquivo.current) campoArquivo.current.value = '';
       setNome('');
+      setValidade('');
       setItens([{ ...ITEM_VAZIO }]);
       setBusca('');
       setResultado({});
@@ -88,6 +94,24 @@ export function ContratoPrecos() {
       setEnviando(false);
     }
   }
+
+  async function atualizarTabela(tabela: Tabela, dados: { ativo?: boolean; validaAte?: string }) {
+    setAtualizando(tabela.id);
+    setAvisoTabela(undefined);
+    try {
+      await api.patch(`${rota}/${tabela.id}`, dados);
+      setEdicaoValidade(undefined);
+      setAvisoTabela({ texto: dados.ativo === undefined ? 'Validade atualizada.' :
+        dados.ativo ? 'Referência SINAPI ativada.' : 'Referência SINAPI desativada.' });
+      recarregar();
+    } catch (e) {
+      setAvisoTabela({ texto: e instanceof Error ? e.message : 'Não foi possível atualizar a referência.', erro: true });
+    } finally {
+      setAtualizando('');
+    }
+  }
+
+  const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
 
   const atualizarItem = (indice: number, campo: keyof typeof ITEM_VAZIO, valor: string) =>
     setItens((atuais) => atuais.map((item, i) => i === indice ? { ...item, [campo]: valor } : item));
@@ -107,6 +131,7 @@ export function ContratoPrecos() {
             <select value={origem} onChange={(e) => {
               setOrigem(e.target.value as Tabela['origem']);
               setDataBase('');
+              setValidade('');
               setArquivo(undefined);
               if (campoArquivo.current) campoArquivo.current.value = '';
             }}>
@@ -119,9 +144,14 @@ export function ContratoPrecos() {
           </label>
           <label className="field">{origem === 'SINAPI' ? 'Mês de referência' : 'Data de emissão'}
             <input type={origem === 'SINAPI' ? 'month' : 'date'} value={dataBase} onChange={(e) => setDataBase(e.target.value)} required />
-            <small>{origem === 'SINAPI' ? 'Válida até o fim do mesmo mês no ano seguinte.' : 'Válido por 90 dias corridos a partir da emissão.'}</small>
+            <small>{origem === 'SINAPI' ? 'A vigência começa no primeiro dia do mês de referência.' : 'Válido por 90 dias corridos a partir da emissão.'}</small>
           </label>
           {origem === 'SINAPI' && <>
+            <label className="field">Válida até
+              <input type="date" min={dataBase ? `${dataBase}-01` : undefined} value={validade}
+                onChange={(e) => setValidade(e.target.value)} />
+              <small>Se ficar em branco, vale até o fim do mesmo mês no ano seguinte.</small>
+            </label>
             <label className="field">Desconto contratual (%)
               <input value={desconto} onChange={(e) => setDesconto(e.target.value)} inputMode="decimal" required />
             </label>
@@ -166,17 +196,44 @@ export function ContratoPrecos() {
 
     <section className="equipamento-secao">
       <h3>Tabelas cadastradas</h3>
+      {avisoTabela && <p role={avisoTabela.erro ? 'alert' : 'status'}>{avisoTabela.texto}</p>}
       {carregando && <p role="status">Carregando tabelas…</p>}
       {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar novamente</button></p>}
       {dados?.length === 0 && <p>Nenhuma tabela cadastrada.</p>}
       {!!dados?.length && <div className="gestao-tabela-scroll"><table>
-        <thead><tr><th>Referência</th><th>Origem</th><th>Válida até</th><th>Desconto</th><th>BDI</th><th>Itens</th></tr></thead>
-        <tbody>{dados.map((tabela) => <tr key={tabela.id}>
-          <td>{tabela.nome}</td><td>{ORIGEM[tabela.origem]}</td><td>{data(tabela.validaAte)}</td>
-          <td>{Number(tabela.descontoPercentual).toLocaleString('pt-BR')}%</td><td>{Number(tabela.bdiPercentual).toLocaleString('pt-BR')}%</td>
-          <td><button type="button" className="btn btn-outline" aria-pressed={selecionada === tabela.id}
-            onClick={() => { setSelecionada(tabela.id); setBusca(''); setResultado({}); }}>Ver {tabela._count.itens} itens</button></td>
-        </tr>)}</tbody>
+        <thead><tr><th>Referência</th><th>Origem</th><th>Válida até</th><th>Situação</th><th>Desconto</th><th>BDI</th><th>Ações</th></tr></thead>
+        <tbody>{dados.map((tabela) => {
+          const vencida = tabela.validaAte.slice(0, 10) < hoje;
+          const ativa = tabela.ativo !== false;
+          const situacao = !ativa ? 'Desativada' : vencida ? 'Vencida' :
+            tabela.dataBase.slice(0, 10) > hoje ? 'Programada' : 'Vigente';
+          return <tr key={tabela.id}>
+            <td>{tabela.nome}</td><td>{ORIGEM[tabela.origem]}</td>
+            <td>{edicaoValidade?.id === tabela.id ? (
+              <form onSubmit={(e) => { e.preventDefault(); void atualizarTabela(tabela, { validaAte: edicaoValidade.data }); }}>
+                <input aria-label={`Validade de ${tabela.nome}`} type="date" min={tabela.dataBase.slice(0, 10)}
+                  value={edicaoValidade.data} onChange={(e) => setEdicaoValidade({ id: tabela.id, data: e.target.value })} required />
+                <button type="submit" className="btn btn-primary" disabled={Boolean(atualizando)}>Salvar validade</button>
+                <button type="button" className="btn btn-outline" disabled={Boolean(atualizando)}
+                  onClick={() => setEdicaoValidade(undefined)}>Cancelar</button>
+              </form>
+            ) : data(tabela.validaAte)}</td>
+            <td>{situacao}</td>
+            <td>{Number(tabela.descontoPercentual).toLocaleString('pt-BR')}%</td><td>{Number(tabela.bdiPercentual).toLocaleString('pt-BR')}%</td>
+            <td><div className="inventario-lista-acoes">
+              <button type="button" className="btn btn-outline" aria-pressed={selecionada === tabela.id}
+                onClick={() => { setSelecionada(tabela.id); setBusca(''); setResultado({}); }}>Ver {tabela._count.itens} itens</button>
+              {tabela.origem === 'SINAPI' && <>
+                <button type="button" className="btn btn-outline" disabled={Boolean(atualizando)}
+                  aria-label={`Editar validade de ${tabela.nome}`}
+                  onClick={() => setEdicaoValidade({ id: tabela.id, data: tabela.validaAte.slice(0, 10) })}>Editar validade</button>
+                <button type="button" className="btn btn-outline" disabled={Boolean(atualizando) || (!ativa && vencida)}
+                  aria-label={`${ativa ? 'Desativar' : 'Ativar'} ${tabela.nome}`}
+                  onClick={() => void atualizarTabela(tabela, { ativo: !ativa })}>{ativa ? 'Desativar' : 'Ativar'}</button>
+              </>}
+            </div></td>
+          </tr>;
+        })}</tbody>
       </table></div>}
       {selecionada && <div className="field">
         <label htmlFor="precos-busca">Buscar código ou descrição na tabela selecionada</label>

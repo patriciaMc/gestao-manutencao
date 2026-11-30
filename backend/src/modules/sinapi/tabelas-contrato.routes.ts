@@ -6,7 +6,9 @@ import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/AppError';
 import { registrarAuditoria } from '../../services/auditoria.service';
 import { limitarFrequencia } from '../../middlewares/rateLimit';
-import { calcularVigencia, itemPrecoSchema, lerItensPreco, numeroPreco } from './importar-precos';
+import { calcularVigencia, itemPrecoSchema, lerItensPreco, numeroPreco, validarValidadeSinapi } from './importar-precos';
+
+import { hojeCivil } from './precos';
 
 export const tabelasContratoRouter = Router({ mergeParams: true });
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, fields: 12 } });
@@ -16,6 +18,7 @@ const schema = z.object({
   nome: z.string().trim().min(2).max(120),
   origem: z.enum(['SINAPI', 'ORCAMENTO']),
   dataBase: z.string(),
+  validaAte: z.string().optional(),
   desconto: percentual,
   bdi: percentual,
   tipoPadrao: z.enum(['SERVICO', 'MATERIAL']).optional(),
@@ -45,6 +48,9 @@ tabelasContratoRouter.post<{ id: string }>('/', limite, upload.single('arquivo')
   const entrada = schema.parse(req.body);
   const contratoId = req.params.id;
   const vigencia = calcularVigencia(entrada.origem, entrada.dataBase);
+  if (entrada.origem === 'SINAPI' && entrada.validaAte !== undefined) {
+    vigencia.validaAte = validarValidadeSinapi(entrada.validaAte, vigencia.dataBase);
+  }
   const linhas = req.file ? lerItensPreco(req.file.buffer, entrada.tipoPadrao) : entrada.itens;
   if (!linhas?.length) throw new AppError('Inclua os itens da tabela de preços.', 422);
   if (entrada.origem === 'SINAPI' && !req.file) throw new AppError('Envie a planilha da referência SINAPI.', 422);
@@ -79,4 +85,36 @@ tabelasContratoRouter.post<{ id: string }>('/', limite, upload.single('arquivo')
     }
     throw erro;
   }
+});
+
+const editarSinapi = z.object({
+  ativo: z.boolean().optional(),
+  validaAte: z.string().optional(),
+}).strict().refine((dados) => dados.ativo !== undefined || dados.validaAte !== undefined);
+
+tabelasContratoRouter.patch<{ id: string; tabelaId: string }>('/:tabelaId', async (req, res) => {
+  const dados = editarSinapi.parse(req.body);
+  const atualizada = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM contrato WHERE id = ${req.params.id} FOR UPDATE`;
+    const antes = await tx.tabelaPrecoContrato.findFirst({
+      where: { id: req.params.tabelaId, contratoId: req.params.id, origem: 'SINAPI' },
+    });
+    if (!antes) throw new AppError('Referência SINAPI não encontrada neste contrato.', 404);
+    const validaAte = dados.validaAte === undefined
+      ? antes.validaAte : validarValidadeSinapi(dados.validaAte, antes.dataBase);
+    if (dados.ativo === true && validaAte < hojeCivil()) {
+      throw new AppError('Atualize a data de validade antes de ativar uma referência vencida.', 422);
+    }
+    const tabela = await tx.tabelaPrecoContrato.update({
+      where: { id: antes.id }, data: { ativo: dados.ativo, validaAte },
+      include: { _count: { select: { itens: true } } },
+    });
+    await registrarAuditoria({
+      usuarioId: req.usuario!.sub, acao: 'ATUALIZAR_VIGENCIA_SINAPI', entidade: 'contrato', entidadeId: req.params.id,
+      dadosAntes: { tabelaId: antes.id, ativo: antes.ativo, validaAte: antes.validaAte },
+      dadosDepois: { tabelaId: tabela.id, ativo: tabela.ativo, validaAte: tabela.validaAte },
+    }, tx);
+    return tabela;
+  });
+  res.json(atualizada);
 });

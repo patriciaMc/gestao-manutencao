@@ -550,6 +550,7 @@ model TabelaPrecoContrato {
   nome               String
   origem             OrigemTabelaPreco
   dataBase           DateTime @map("data_base") @db.Date
+  ativo              Boolean @default(true)
   validaAte          DateTime @map("valida_ate") @db.Date
   descontoPercentual Decimal @default(0) @map("desconto_percentual") @db.Decimal(5, 2)
   bdiPercentual      Decimal @default(0) @map("bdi_percentual") @db.Decimal(5, 2)

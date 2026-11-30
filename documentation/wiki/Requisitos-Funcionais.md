@@ -220,3 +220,5 @@ Os orçamentos da empresa aceitam itens manuais ou por arquivo. Cada orçamento 
 O contrato do prestador reúne os acessos para cadastrar itens, SINAPI e orçamentos. SINAPI e orçamentos exigem um item Civil e são gravados no próprio contrato. Nos novos itens, o preenchimento conforme o contrato é o padrão. O gestor pode usar os cadastros compartilhados de Configurações para selecionar serviço e categoria. Uma categoria em texto livre documenta o contrato. A correspondência de chamados na triagem usa categorias cadastradas.
 
 Os contratos podem usar **valor por item** ou **valor global do contrato**. No modo global, todos os itens compartilham um único saldo, abatido pelos orçamentos e custos de manutenção vinculados. O teto global também é a base para empenhos e dotações.
+
+A referência SINAPI pode ser ativada, desativada e ter sua validade ajustada no contrato. A busca em novos lançamentos civis considera referências habilitadas dentro da vigência e usa a competência mais recente disponível. Os preços já registrados permanecem no histórico.

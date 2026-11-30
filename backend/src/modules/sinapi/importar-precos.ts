@@ -75,3 +75,12 @@ export function calcularVigencia(origem: 'SINAPI' | 'ORCAMENTO', valor: string) 
   return { dataBase, validaAte };
 }
 
+
+export function validarValidadeSinapi(valor: string, dataBase: Date) {
+  const validade = new Date(`${valor}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(valor) || !Number.isFinite(validade.getTime()) ||
+      validade.toISOString().slice(0, 10) !== valor || validade < dataBase) {
+    throw new AppError('Informe uma validade igual ou posterior ao início da competência SINAPI.', 422);
+  }
+  return validade;
+}

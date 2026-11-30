@@ -7,11 +7,11 @@ export async function tabelasParaChamado(contratoId: string | null | undefined) 
   if (!contratoId) return null;
   const tabelas = await prisma.tabelaPrecoContrato.findMany({
     where: { contratoId }, orderBy: [{ dataBase: 'desc' }, { criadoEm: 'desc' }],
-    select: { id: true, origem: true, dataBase: true, validaAte: true },
+    select: { id: true, origem: true, dataBase: true, validaAte: true, ativo: true },
   });
   if (!tabelas.length) return null;
   const hoje = hojeCivil();
-  const vigentes = tabelas.filter((tabela) => tabela.dataBase <= hoje && tabela.validaAte >= hoje);
+  const vigentes = tabelas.filter((tabela) => tabela.ativo !== false && tabela.dataBase <= hoje && tabela.validaAte >= hoje);
   const competencia = vigentes.find((tabela) => tabela.origem === 'SINAPI')?.dataBase.getTime();
   return vigentes.filter((tabela) => tabela.origem === 'ORCAMENTO' || tabela.dataBase.getTime() === competencia)
     .map((tabela) => tabela.id);
