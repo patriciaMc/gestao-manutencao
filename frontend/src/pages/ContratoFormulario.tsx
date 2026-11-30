@@ -1,6 +1,6 @@
 import { acoesContrato } from './configuracoes/fluxoPrestador';
 import { pode } from '../utils/permissoes';
-import { CSSProperties, FormEvent, useEffect, useState } from 'react';
+import { CSSProperties, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -22,6 +22,7 @@ interface ItemForm {
   servicoId: string;
   manual?: boolean;
   somenteCobertura?: boolean;
+  herdadaDoPrestador?: boolean;
   nomeServicoManual?: string;
   categoriaManual?: string;
   tipoEquipamentoManual?: string;
@@ -57,6 +58,27 @@ const VAZIO = {
   valorGlobal: '',
   itens: [{ ...ITEM_VAZIO }] as ItemForm[],
 };
+
+type CategoriaDoPrestador = { id: string; modalidade: 'CIVIL' | 'EQUIPAMENTO' };
+
+function itemPreenchido(item: ItemForm) {
+  return Boolean(item.id || item.categoriaId || item.categoriaManual || item.servicoId || item.nomeServicoManual || item.valor);
+}
+
+function aproveitarCategorias(form: typeof VAZIO, categorias: CategoriaDoPrestador[], modalidade?: ItemForm['modalidade']) {
+  const existentes = form.itens.filter(itemPreenchido);
+  const novas = categorias
+    .filter((categoria) => (!modalidade || categoria.modalidade === modalidade) &&
+      !existentes.some((item) => item.modalidade === categoria.modalidade && item.categoriaId === categoria.id && !item.tipoEquipamentoId))
+    .map((categoria) => ({
+      ...ITEM_VAZIO, manual: false, somenteCobertura: true, herdadaDoPrestador: true,
+      modalidade: categoria.modalidade, categoriaId: categoria.id,
+      preventiva: form.escopoServicos.includes('PREVENTIVA'),
+      corretiva: !form.escopoServicos.length || form.escopoServicos.includes('CORRETIVA'),
+      forneceMateriais: form.escopoServicos.includes('INSUMOS') || form.escopoServicos.includes('PECAS'),
+    }));
+  return novas.length ? { ...form, itens: [...existentes, ...novas] } : form;
+}
 
 // Soma em centavos, igual ao servidor, para o total mostrado ser o que será gravado.
 function somarValores(itens: ItemForm[]) {
@@ -199,16 +221,31 @@ export function ContratoFormulario() {
     }
   }, [carregando, contrato, editando, location.hash]);
 
+  const { saldoGlobal } = form;
+  const modalidadesNosItens = [...new Set(form.itens.flatMap((item) => item.modalidade ? [item.modalidade] : []))];
+  const modalidadeDoContrato = modalidade || (modalidadesNosItens.length === 1 ? modalidadesNosItens[0] : undefined);
+  const temCategoriaDefinida = form.itens.some((item) => item.categoriaId || item.categoriaManual?.trim());
+  const categoriasDoPrestador = useMemo(() => [
+    ...(prestadorDoContrato?.categoriasCivisIds ?? []).map((id) => ({ id, modalidade: 'CIVIL' as const })),
+    ...(prestadorDoContrato?.categoriasEquipamentosIds ?? []).map((id) => ({ id, modalidade: 'EQUIPAMENTO' as const })),
+  ].filter(({ id, modalidade }) => categorias?.[modalidade].some((categoria) => categoria.id === id)), [categorias, prestadorDoContrato]);
+  const prestadorComCategoriasAplicadas = useRef<string>();
+
+  useEffect(() => {
+    if (editando || !podeGerenciar || !saldoGlobal || !categoriasDoPrestador.length ||
+        prestadorComCategoriasAplicadas.current === form.prestadorId || form.itens.some(itemPreenchido)) return;
+    const comCobertura = aproveitarCategorias(form, categoriasDoPrestador, modalidadeDoContrato);
+    if (comCobertura === form) return;
+    prestadorComCategoriasAplicadas.current = form.prestadorId;
+    setForm(comCobertura);
+  }, [categoriasDoPrestador, editando, form, modalidadeDoContrato, podeGerenciar, saldoGlobal]);
+
   if (!permitido) return <Navigate to="/" replace />;
   if (somenteLeitura && !editando) return <Navigate to="/contratos" replace />;
 
   // Em leitura, as opções dos selects são só o que o contrato já usa
   const opcoesPrestadores = somenteLeitura && contrato ? [contrato.prestador as PrestadorServico] : prestadores;
 
-  const { saldoGlobal } = form;
-  const modalidadesNosItens = [...new Set(form.itens.flatMap((item) => item.modalidade ? [item.modalidade] : []))];
-  const modalidadeDoContrato = modalidade || (modalidadesNosItens.length === 1 ? modalidadesNosItens[0] : undefined);
-  const temCategoriaDefinida = form.itens.some((item) => item.categoriaId || item.categoriaManual?.trim());
   const total = saldoGlobal ? Number(form.valorGlobal) : (
     form.itens.length > 0 ? somarValores(form.itens) : Number(contrato?.valorTotal ?? 0)
   );
@@ -237,19 +274,14 @@ export function ContratoFormulario() {
   }
 
   function usarCategoriasDoPrestador() {
+    setForm((atual) => aproveitarCategorias(atual, categoriasDoPrestador, modalidadeDoContrato));
+  }
+
+  function trocarPrestador(prestadorId: string) {
+    if (!editando) prestadorComCategoriasAplicadas.current = undefined;
     setForm((atual) => {
-      const existentes = atual.itens.filter((item) => item.id || item.categoriaId || item.categoriaManual ||
-        item.servicoId || item.nomeServicoManual || item.valor);
-      const novas = categoriasDoPrestador
-        .filter((categoria) => (!modalidadeDoContrato || categoria.modalidade === modalidadeDoContrato) &&
-          !existentes.some((item) => item.modalidade === categoria.modalidade && item.categoriaId === categoria.id && !item.tipoEquipamentoId))
-        .map((categoria) => ({
-          ...ITEM_VAZIO, manual: false, somenteCobertura: true, modalidade: categoria.modalidade, categoriaId: categoria.id,
-          preventiva: atual.escopoServicos.includes('PREVENTIVA'),
-          corretiva: !atual.escopoServicos.length || atual.escopoServicos.includes('CORRETIVA'),
-          forneceMateriais: atual.escopoServicos.includes('INSUMOS') || atual.escopoServicos.includes('PECAS'),
-        }));
-      return novas.length ? { ...atual, itens: [...existentes, ...novas] } : atual;
+      const itens = editando ? atual.itens : atual.itens.filter((item) => !item.herdadaDoPrestador);
+      return { ...atual, prestadorId, itens: itens.length ? itens : [{ ...ITEM_VAZIO, modalidade }] };
     });
   }
 
@@ -336,11 +368,6 @@ export function ContratoFormulario() {
   const bloqueado = carregando || Boolean(falha) || somenteLeitura;
   const temItemCivil = modalidadesNosItens.includes('CIVIL');
   const permiteSinapi = prestadorDoContrato?.manutencaoPredial !== false;
-  const categoriasDoPrestador = [
-    ...(prestadorDoContrato?.categoriasCivisIds ?? []).map((id) => ({ id, modalidade: 'CIVIL' as const })),
-    ...(prestadorDoContrato?.categoriasEquipamentosIds ?? []).map((id) => ({ id, modalidade: 'EQUIPAMENTO' as const })),
-  ].filter(({ id, modalidade }) => categorias?.[modalidade].some((categoria) => categoria.id === id));
-
   const acoesDePrecos = acoesContrato(temItemCivil, permiteSinapi).filter(({ id }) => id === 'SINAPI' || id === 'ORCAMENTO');
   const botoesDePrecos = acoesDePrecos.map(({ id, rotulo }) => (
     <button key={id} type="submit" form="form-contrato" name="etapa" value={id}
@@ -419,7 +446,7 @@ export function ContratoFormulario() {
               <select
                 id="ct-prestador"
                 value={form.prestadorId}
-                onChange={(e) => setForm({ ...form, prestadorId: e.target.value })}
+                onChange={(e) => trocarPrestador(e.target.value)}
                 disabled={bloqueado || Boolean(prestadorInicial)}
                 required
               >
@@ -529,6 +556,7 @@ export function ContratoFormulario() {
             </label>}
           {saldoGlobal && podeGerenciar && !bloqueado && temItemCivil &&
             <div className="inventario-lista-acoes">{botoesDePrecos}</div>}
+          {form.itens.some((item) => item.herdadaDoPrestador) && <p className="dado-apoio">Categorias preenchidas com o cadastro do prestador.</p>}
           {saldoGlobal && <p>Todos os itens compartilham o saldo do contrato. O valor é lançado uma única vez.</p>}
           {saldoGlobal && contrato?.saldoDisponivelGlobal != null &&
             <p>Saldo global disponível <strong>{formatarMoeda(contrato.saldoDisponivelGlobal)}</strong></p>}

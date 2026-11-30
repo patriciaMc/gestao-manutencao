@@ -287,6 +287,24 @@ describe('Contratos', () => {
     });
   });
 
+  it('preenche automaticamente o contrato global com as categorias ativas do prestador', async () => {
+    mockFetch({
+      ...entrarComo('OPERADOR', '/contratos/novo?prestadorId=pr1&modalidade=CIVIL#ct-categorias'),
+      '/prestadores': { body: prestadores.map((p) => p.id === 'pr1'
+        ? { ...p, categoriasCivisIds: ['hidraulica', 'eletrica', 'inativa'], categoriasEquipamentosIds: ['odonto'] }
+        : p) },
+      '/categorias-civis': { body: [{ id: 'hidraulica', nome: 'Hidráulica' }, { id: 'eletrica', nome: 'Elétrica' }] },
+      '/categorias': { body: [{ id: 'odonto', nome: 'Odontologia' }] },
+    });
+    render(<App />);
+
+    await screen.findByText('Categorias preenchidas com o cadastro do prestador.');
+    expect(screen.getAllByLabelText('Categoria do item').map((campo) => (campo as HTMLSelectElement).value))
+      .toEqual(['hidraulica', 'eletrica']);
+    await userEvent.click(screen.getByRole('button', { name: 'Remover item 2' }));
+    expect(screen.getAllByLabelText('Categoria do item')).toHaveLength(1);
+  });
+
   it('o Administrador exclui, e com confirmação', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const chamadas = mockFetch({
