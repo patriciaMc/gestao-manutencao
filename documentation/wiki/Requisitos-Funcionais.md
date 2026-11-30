@@ -222,3 +222,7 @@ O contrato do prestador reúne os acessos para cadastrar itens, SINAPI e orçame
 Os contratos podem usar **valor por item** ou **valor global do contrato**. No modo global, todos os itens compartilham um único saldo, abatido pelos orçamentos e custos de manutenção vinculados. O teto global também é a base para empenhos e dotações.
 
 A referência SINAPI pode ser ativada, desativada e ter sua validade ajustada no contrato. A busca em novos lançamentos civis considera referências habilitadas dentro da vigência e usa a competência mais recente disponível. Os preços já registrados permanecem no histórico.
+
+Em contratos de valor global, é possível configurar coberturas Civil ou Equipamentos por categoria, com preventiva, corretiva e fornecimento de insumos. Equipamentos podem incluir todos os tipos da categoria ou um tipo específico. Os formulários e a triagem reutilizam os cadastros de categorias. A triagem usa a cobertura corretiva do contrato para localizar o prestador.
+
+As tabelas SINAPI e os orçamentos têm acesso pelo contrato e por Configurações › Prestadores de serviço › SINAPI e orçamentos. As duas entradas editam a mesma tabela vinculada ao contrato. Os itens podem ser digitados ou importados por CSV, com a coluna opcional `categoria`, ou por arquivo PCI. Quando classificado, o item de preço só aparece nos chamados da categoria correspondente.

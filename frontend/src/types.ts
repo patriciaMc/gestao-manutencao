@@ -186,6 +186,7 @@ export interface Setor {
 }
 
 export interface ItemSinapi {
+  categoriaCivil?: { id: string; nome: string } | null;
   tabelaPreco?: { origem: 'SINAPI' | 'ORCAMENTO'; nome: string } | null;
   id: string;
   codigo: string;
@@ -526,6 +527,7 @@ export interface RelatorioCessoes {
 export type StatusContrato = 'ATIVO' | 'RENOVACAO_PENDENTE' | 'EXPIRADO';
 
 export interface ContratoItem {
+  somenteCobertura?: boolean;
   categoriaManual?: string | null;
   tipoEquipamentoManual?: string | null;
   tipoEquipamentoId?: string | null;

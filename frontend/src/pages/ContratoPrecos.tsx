@@ -1,15 +1,15 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
-import type { ItemSinapi } from '../types';
+import type { Contrato, ItemSinapi } from '../types';
 import { formatarMoeda } from '../utils/format';
 
 type Tabela = {
   id: string; nome: string; origem: 'SINAPI' | 'ORCAMENTO'; dataBase: string; validaAte: string; ativo?: boolean;
   descontoPercentual: string; bdiPercentual: string; _count: { itens: number };
 };
-const ITEM_VAZIO = { codigo: '', descricao: '', unidade: '', tipo: 'SERVICO', preco: '' };
+const ITEM_VAZIO = { codigo: '', descricao: '', unidade: '', tipo: 'SERVICO', preco: '', categoria: '' };
 const ORIGEM = { SINAPI: 'SINAPI', ORCAMENTO: 'Orçamento da empresa' };
 const data = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 
@@ -20,8 +20,35 @@ function valorComAjustes(preco: string, tabela: Tabela | undefined) {
   return Math.round(descontado * (1 + bdi / 100) * 100) / 100;
 }
 
+export function PrecosEmConfiguracoes() {
+  const { dados, carregando, falha, recarregar } = useCarga(
+    () => api.get<Contrato[]>('/contratos').then((contratos) =>
+      contratos.filter((contrato) => contrato.itens.some((item) => item.modalidade === 'CIVIL'))),
+    true, 'Não foi possível consultar os contratos civis.',
+  );
+  return <section className="gestao-page equipamento-pagina">
+    <h2>SINAPI e orçamentos</h2>
+    <section className="equipamento-secao">
+      <h3>Selecione o contrato civil</h3>
+      {carregando && <p role="status">Carregando…</p>}
+      {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar novamente</button></p>}
+      {dados?.length === 0 && <p>Cadastre as categorias de cobertura Civil de um contrato para começar.</p>}
+      {dados?.map((contrato) => <p key={contrato.id}>
+        <Link to={`/configuracoes/servicos/precos/${contrato.id}`}>{contrato.numero} · {contrato.prestador.nome}</Link>
+      </p>)}
+    </section>
+  </section>;
+}
+
 export function ContratoPrecos() {
   const { id } = useParams();
+  const emConfiguracoes = useLocation().pathname.startsWith('/configuracoes/');
+  const { dados: categorias } = useCarga(
+    () => api.get<Contrato[]>('/contratos').then((lista) => {
+      const contrato = Array.isArray(lista) ? lista.find((item) => item.id === id) : undefined;
+      return [...new Set(contrato?.itens.flatMap((item) => item.categoriaCivil ? [item.categoriaCivil.nome] : []) ?? [])];
+    }), Boolean(id), 'Não foi possível consultar as categorias de cobertura.',
+  );
   const rota = `/contratos/${id}/precos`;
   const { dados, carregando, falha, recarregar } = useCarga(
     () => api.get<Tabela[]>(rota), true, 'Não foi possível consultar as tabelas.',
@@ -37,6 +64,7 @@ export function ContratoPrecos() {
   const [bdi, setBdi] = useState('0');
   const [desconto, setDesconto] = useState('0');
   const [tipoPadrao, setTipoPadrao] = useState('');
+  const [categoriaPadrao, setCategoriaPadrao] = useState('');
   const [arquivo, setArquivo] = useState<File>();
   const campoArquivo = useRef<HTMLInputElement>(null);
   const [itens, setItens] = useState([{ ...ITEM_VAZIO }]);
@@ -66,7 +94,8 @@ export function ContratoPrecos() {
     setEnviando(true);
     try {
       const campos = { nome: nome.trim(), origem, dataBase, desconto, bdi,
-        ...(origem === 'SINAPI' && validade ? { validaAte: validade } : {}) };
+        ...(origem === 'SINAPI' && validade ? { validaAte: validade } : {}),
+        ...(categoriaPadrao ? { categoria: categoriaPadrao } : {}) };
       let corpo: FormData | Record<string, unknown>;
       if (arquivo) {
         const dadosArquivo = new FormData();
@@ -75,7 +104,7 @@ export function ContratoPrecos() {
         if (tipoPadrao) dadosArquivo.append('tipoPadrao', tipoPadrao);
         corpo = dadosArquivo;
       } else {
-        corpo = { ...campos, itens: itens.map((item) => ({ ...item, preco: Number(item.preco.replace(',', '.')) })) };
+        corpo = { ...campos, itens: itens.map((item) => ({ ...item, categoria: item.categoria || undefined, preco: Number(item.preco.replace(',', '.')) })) };
       }
       const tabela = await api.post<Tabela>(rota, corpo);
       setSucesso(`${tabela._count.itens} item(ns) cadastrados. Validade até ${data(tabela.validaAte)}.`);
@@ -121,7 +150,9 @@ export function ContratoPrecos() {
   return <section className="gestao-page equipamento-pagina" aria-labelledby="precos-titulo">
     <div className="page-header">
       <h2 id="precos-titulo">SINAPI e orçamentos</h2>
-      <Link to={`/contratos/${id}`} className="btn btn-outline">Voltar ao contrato</Link>
+      <Link to={emConfiguracoes ? '/configuracoes/servicos/precos' : `/contratos/${id}`} className="btn btn-outline">
+        {emConfiguracoes ? 'Voltar aos contratos civis' : 'Voltar ao contrato'}
+      </Link>
     </div>
     <form className="equipamento-secao" onSubmit={(evento) => void salvar(evento)}>
       <h3>Cadastrar tabela de preços</h3>
@@ -160,12 +191,19 @@ export function ContratoPrecos() {
             </label>
           </>}
           <label className="field">Importar itens
-            <input ref={campoArquivo} type="file" accept=".csv,.tsv,.txt" required={origem === 'SINAPI'}
+            <input ref={campoArquivo} type="file" accept=".csv,.tsv,.txt"
               onChange={(e) => setArquivo(e.target.files?.[0])} />
-            <small>CSV com código, descrição, unidade, tipo e valor, ou texto tabulado da planilha PCI.</small>
-            <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent('codigo;descricao;unidade;tipo;valor\nEX-01;Item de exemplo;UN;SERVICO;19,50\n')}
+            <small>CSV com código, descrição, unidade, tipo e valor. A coluna categoria é opcional. Também aceita texto tabulado da planilha PCI.</small>
+            <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent('codigo;descricao;unidade;tipo;valor;categoria\nEX-01;Item de exemplo;UN;SERVICO;19,50;\n')}
               download="modelo-tabela-precos.csv">Baixar modelo CSV</a>
           </label>
+          {!!categorias?.length && <label className="field">Categoria padrão dos itens
+            <select value={categoriaPadrao} onChange={(e) => setCategoriaPadrao(e.target.value)}>
+              <option value="">Sem categoria padrão</option>
+              {categorias.map((categoria) => <option key={categoria}>{categoria}</option>)}
+            </select>
+            <small>Usada quando o item não informa categoria.</small>
+          </label>}
           {arquivo && <label className="field">Tipo para arquivo sem coluna de classificação
             <select value={tipoPadrao} onChange={(e) => setTipoPadrao(e.target.value)}>
               <option value="">O arquivo informa o tipo de cada item</option>
@@ -174,8 +212,8 @@ export function ContratoPrecos() {
             </select>
           </label>}
         </div>
-        {origem === 'ORCAMENTO' && !arquivo && <div>
-          <h4>Itens do orçamento</h4>
+        {!arquivo && <div>
+          <h4>{origem === 'SINAPI' ? 'Itens da referência SINAPI' : 'Itens do orçamento'}</h4>
           {itens.map((item, indice) => <div key={indice} className="novo-equipamento-grade" role="group" aria-label={`Item ${indice + 1}`}>
             <label className="field">Código<input required maxLength={20} value={item.codigo} onChange={(e) => atualizarItem(indice, 'codigo', e.target.value)} /></label>
             <label className="field">Descrição<input required maxLength={1500} value={item.descricao} onChange={(e) => atualizarItem(indice, 'descricao', e.target.value)} /></label>
@@ -183,6 +221,12 @@ export function ContratoPrecos() {
             <label className="field">Tipo<select value={item.tipo} onChange={(e) => atualizarItem(indice, 'tipo', e.target.value)}>
               <option value="SERVICO">Serviço</option><option value="MATERIAL">Material</option>
             </select></label>
+            {!!categorias?.length && <label className="field">Categoria
+              <select value={item.categoria} onChange={(e) => atualizarItem(indice, 'categoria', e.target.value)}>
+                <option value="">Usar categoria padrão</option>
+                {categorias.map((categoria) => <option key={categoria}>{categoria}</option>)}
+              </select>
+            </label>}
             <label className="field">Valor unitário (R$)<input type="number" step="0.01" min="0" required value={item.preco} onChange={(e) => atualizarItem(indice, 'preco', e.target.value)} /></label>
             {itens.length > 1 && <button className="btn btn-outline" type="button" onClick={() => setItens((atuais) => atuais.filter((_, i) => i !== indice))}>Remover item {indice + 1}</button>}
           </div>)}
@@ -242,9 +286,9 @@ export function ContratoPrecos() {
         {!resultado.itens && !resultado.falha && <p role="status">Consultando itens…</p>}
         {resultado.itens?.length === 0 && <p>Nenhum item encontrado.</p>}
         {!!resultado.itens?.length && <div className="gestao-tabela-scroll"><table>
-          <thead><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th>Valor base</th><th>Valor aplicado</th></tr></thead>
+          <thead><tr><th>Código</th><th>Descrição</th><th>Categoria</th><th>Unidade</th><th>Valor base</th><th>Valor aplicado</th></tr></thead>
           <tbody>{resultado.itens.map((item) => <tr key={item.id}><td>{item.codigo}</td><td>{item.descricao}</td>
-            <td>{item.unidade}</td><td>{formatarMoeda(item.preco)}</td><td>{formatarMoeda(valorComAjustes(item.preco, tabelaSelecionada))}</td></tr>)}</tbody>
+            <td>{item.categoriaCivil?.nome ?? '—'}</td><td>{item.unidade}</td><td>{formatarMoeda(item.preco)}</td><td>{formatarMoeda(valorComAjustes(item.preco, tabelaSelecionada))}</td></tr>)}</tbody>
         </table></div>}
       </div>}
     </section>

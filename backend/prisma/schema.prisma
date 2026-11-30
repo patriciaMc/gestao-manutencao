@@ -577,6 +577,9 @@ model ItemSinapi {
   tabelaPrecoId String? @map("tabela_preco_id")
   tabelaPreco   TabelaPrecoContrato? @relation(fields: [tabelaPrecoId], references: [id], onDelete: Restrict)
 
+  categoriaCivilId String? @map("categoria_civil_id")
+  categoriaCivil CategoriaCivil? @relation(fields: [categoriaCivilId], references: [id], onDelete: SetNull)
+
   linhas LinhaRelatorioManutencao[]
 
   @@unique([tabelaPrecoId, codigo])
@@ -747,6 +750,7 @@ model ContratoItem {
   descontoPercentual Decimal         @default(0) @map("desconto_percentual") @db.Decimal(5, 2)
   criadoEm           DateTime        @default(now()) @map("criado_em")
 
+  somenteCobertura Boolean @default(false) @map("somente_cobertura")
   modalidade             TipoManutencao?
   categoriaCivilId       String? @map("categoria_civil_id")
   categoriaCivil         CategoriaCivil? @relation(fields: [categoriaCivilId], references: [id], onDelete: Restrict)
@@ -933,6 +937,7 @@ model CategoriaCivil {
   manutencoes Manutencao[]
 
   itensContrato ContratoItem[]
+  itensPreco ItemSinapi[]
 
   @@map("categoria_civil")
 }

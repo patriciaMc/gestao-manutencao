@@ -17,7 +17,7 @@ import { Estoque } from './pages/Estoque';
 import { Atas } from './pages/Atas';
 import { AtaFormulario } from './pages/AtaFormulario';
 import { Contratos } from './pages/Contratos';
-import { ContratoPrecos } from './pages/ContratoPrecos';
+import { ContratoPrecos, PrecosEmConfiguracoes } from './pages/ContratoPrecos';
 import { ContratoFinanceiro } from './pages/ContratoFinanceiro';
 import { ContratoFormulario } from './pages/ContratoFormulario';
 import { MovimentacaoEstoque } from './pages/MovimentacaoEstoque';
@@ -137,6 +137,8 @@ function RotasProtegidas() {
           <Route path="/configuracoes/itens/categorias" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><Categorias /></Restrita>} />
           <Route path="/configuracoes/itens/categorias/nova" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><CategoriaFormulario /></Restrita>} />
           <Route path="/configuracoes/itens/categorias/:id" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><CategoriaFormulario /></Restrita>} />
+          <Route path="/configuracoes/servicos/precos" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><PrecosEmConfiguracoes /></Restrita>} />
+          <Route path="/configuracoes/servicos/precos/:id" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><ContratoPrecos /></Restrita>} />
           <Route path="/configuracoes/servicos/prestadores" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><Prestadores /></Restrita>} />
           <Route path="/configuracoes/servicos/prestadores/novo" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><PrestadorFormulario /></Restrita>} />
           <Route path="/configuracoes/servicos/prestadores/:id" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><PrestadorFormulario /></Restrita>} />

@@ -7,6 +7,7 @@ export const itemPrecoSchema = z.object({
   codigo: z.string().trim().min(1).max(20),
   descricao: z.string().trim().min(1).max(1500),
   unidade: z.string().trim().min(1).max(20),
+  categoria: z.string().trim().min(1).max(160).optional(),
   tipo: z.enum(['SERVICO', 'MATERIAL']),
   preco: z.number().min(0).max(999_999_999.99),
 });
@@ -40,6 +41,7 @@ export function lerItensPreco(csv: Buffer | string, tipoPadrao?: TipoLinhaRelato
   const unidade = cabecalho.indexOf('unidade');
   const preco = cabecalho.indexOf(layoutPci ? 'custo total' : 'valor');
   const tipo = cabecalho.indexOf('tipo');
+  const categoria = cabecalho.indexOf('categoria');
   if ([descricao, unidade, preco].includes(-1)) throw new AppError('Informe código, descrição, unidade e valor no arquivo.', 422);
   if (tipo < 0 && !tipoPadrao) throw new AppError('O arquivo não informa o tipo. Use um CSV com a coluna tipo ou separe os itens em serviços e materiais.', 422);
   const itens: ItemPreco[] = [];
@@ -49,7 +51,8 @@ export function lerItensPreco(csv: Buffer | string, tipoPadrao?: TipoLinhaRelato
     if (!linha.some(Boolean)) continue;
     const tipoItem = tipo >= 0 ? chave(linha[tipo] ?? '').toUpperCase() : tipoPadrao;
     const item = itemPrecoSchema.safeParse({ codigo: linha[0], descricao: linha[descricao], unidade: linha[unidade],
-      preco: numeroPreco(linha[preco] ?? ''), tipo: tipoItem });
+      preco: numeroPreco(linha[preco] ?? ''), tipo: tipoItem,
+      ...(categoria >= 0 && linha[categoria]?.trim() ? { categoria: linha[categoria] } : {}) });
     if (!item.success) throw new AppError(`Registro ${inicio + indice + 2} incompleto. Confira código, descrição, unidade, tipo e custo base.`, 422);
     const codigo = item.data.codigo.toUpperCase();
     if (codigos.has(codigo)) throw new AppError(`Código duplicado no arquivo: ${codigo}.`, 422);

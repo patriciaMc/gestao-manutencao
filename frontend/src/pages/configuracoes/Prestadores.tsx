@@ -21,6 +21,7 @@ export function Prestadores() {
       }}
       acoes={
         <>
+          <Link to="/configuracoes/servicos/precos" className="btn btn-outline">SINAPI e orçamentos</Link>
           <Link to="/configuracoes/servicos/prestadores/tipos" className="btn btn-outline">Tipos de serviço</Link>
           <Link to="/configuracoes/servicos/prestadores/novo" className="btn btn-primary">
             Novo prestador

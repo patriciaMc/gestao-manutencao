@@ -21,6 +21,7 @@ interface ItemForm {
   forneceMateriais?: boolean;
   servicoId: string;
   manual?: boolean;
+  somenteCobertura?: boolean;
   nomeServicoManual?: string;
   categoriaManual?: string;
   tipoEquipamentoManual?: string;
@@ -84,7 +85,7 @@ export function ContratoFormulario() {
   const [prestadores, setPrestadores] = useState<PrestadorServico[]>([]);
   const [servicos, setServicos] = useState<ServicoContrato[] | null>(null);
   const [categorias, setCategorias] = useState<{ CIVIL: Array<{ id: string; nome: string }>; EQUIPAMENTO: Categoria[] } | null>(null);
-  const precisaServicos = form.itens.some((item) => !item.manual && !item.id);
+  const precisaServicos = form.itens.some((item) => !item.manual && !item.somenteCobertura && !item.id);
   const precisaCategorias = form.itens.some((item) => item.modalidade && !item.manual);
   useEffect(() => {
     if (!podeGerenciar || !precisaCategorias || categorias) return;
@@ -147,7 +148,8 @@ export function ContratoFormulario() {
             corretiva: i.corretiva ?? undefined,
             forneceMateriais: i.forneceMateriais ?? undefined,
             servicoId: i.servicoId,
-            manual: Boolean(i.servico.escopo && i.servico.escopo !== 'CATALOGO'),
+            somenteCobertura: i.somenteCobertura,
+            manual: !i.somenteCobertura && Boolean(i.servico.escopo && i.servico.escopo !== 'CATALOGO'),
             nomeServicoManual: i.servico.nome,
             categoriaManual: i.categoriaManual ?? '',
             tipoEquipamentoManual: i.tipoEquipamentoManual ?? '',
@@ -203,6 +205,17 @@ export function ContratoFormulario() {
     setForm((atual) => ({ ...atual, itens: [...atual.itens, { ...ITEM_VAZIO, modalidade }] }));
   }
 
+  function adicionarCategoria() {
+    setForm((atual) => ({
+      ...atual,
+      itens: [
+        ...atual.itens.filter((item) => item.id || item.servicoId || item.nomeServicoManual?.trim() ||
+          item.categoriaId || item.categoriaManual?.trim() || item.valor || item.somenteCobertura),
+        { ...ITEM_VAZIO, manual: false, somenteCobertura: true, modalidade: modalidade || 'CIVIL' },
+      ],
+    }));
+  }
+
   function removerItem(indice: number) {
     setForm((atual) => ({ ...atual, itens: atual.itens.filter((_, j) => j !== indice) }));
   }
@@ -242,13 +255,14 @@ export function ContratoFormulario() {
         ...(i.id && { id: i.id }),
         ...(i.tipoEquipamentoId && { tipoEquipamentoId: i.tipoEquipamentoId }),
         ...(i.modalidade && { preventiva: i.preventiva ?? false, corretiva: i.corretiva ?? true, forneceMateriais: i.forneceMateriais ?? false }),
-        ...(i.manual && !i.id ? { nomeServicoManual: i.nomeServicoManual?.trim() } : { servicoId: i.servicoId }),
+        ...(i.somenteCobertura ? { somenteCobertura: true, ...(i.id && { servicoId: i.servicoId }) } :
+          i.manual && !i.id ? { nomeServicoManual: i.nomeServicoManual?.trim() } : { servicoId: i.servicoId }),
         ...(i.manual && i.modalidade ? {
           categoriaManual: i.categoriaManual?.trim(),
           tipoEquipamentoManual: i.tipoEquipamentoManual?.trim() || null,
         } : {}),
         valor: saldoGlobal ? 0 : Number(i.valor),
-        descontoPercentual: Number(i.descontoPercentual) || 0,
+        descontoPercentual: i.somenteCobertura ? 0 : Number(i.descontoPercentual) || 0,
         ...((i.modalidade || inicial.itens.some((item) => item.servicoId === i.servicoId && item.modalidade))
           && { modalidade: i.modalidade || null, categoriaId: i.manual ? null : i.categoriaId || null }),
       })),
@@ -430,12 +444,12 @@ export function ContratoFormulario() {
         </section>
 
         <section className="equipamento-secao" aria-labelledby="ct-itens-titulo">
-          <h3 id="ct-itens-titulo">Itens do contrato</h3>
+          <h3 id="ct-itens-titulo">Categorias e itens do contrato</h3>
           <div className="novo-equipamento-grade">
             <label className="field">Como o valor está definido no contrato?
               <select value={saldoGlobal ? 'GLOBAL' : 'POR_ITEM'} disabled={bloqueado}
                 onChange={(e) => setForm({ ...form, saldoGlobal: e.target.value === 'GLOBAL' })}>
-                <option value="POR_ITEM">Valor por item</option>
+                <option value="POR_ITEM" disabled={form.itens.some((item) => item.somenteCobertura)}>Valor por item</option>
                 <option value="GLOBAL">Valor global do contrato</option>
               </select>
             </label>
@@ -469,7 +483,7 @@ export function ContratoFormulario() {
             )}
             {form.itens.map((item, i) => (
               <div key={i} className="itens-linha" role="group" aria-label={`Item ${i + 1}`}>
-                {!item.id && !somenteLeitura && <label className="field" style={{ gridColumn: '1 / -1' }}>Origem dos dados do item
+                {!item.id && !item.somenteCobertura && !somenteLeitura && <label className="field" style={{ gridColumn: '1 / -1' }}>Origem dos dados do item
                   <select value={item.manual ? 'MANUAL' : 'CATALOGO'} disabled={bloqueado}
                     onChange={(e) => editarItem(i, { manual: e.target.value === 'MANUAL', servicoId: '', nomeServicoManual: '',
                       categoriaId: '', categoriaManual: '', tipoEquipamentoId: '', tipoEquipamentoManual: '' })}>
@@ -478,7 +492,7 @@ export function ContratoFormulario() {
                   </select>
                 </label>}
                 <div className="itens-celula" data-rotulo="Tipo de serviço">
-                  {item.manual ? <input aria-label="Tipo de serviço" placeholder="Nome do serviço no contrato"
+                  {item.somenteCobertura ? <strong>Cobertura por categoria</strong> : item.manual ? <input aria-label="Tipo de serviço" placeholder="Nome do serviço no contrato"
                     value={item.nomeServicoManual ?? ''} onChange={(e) => editarItem(i, { nomeServicoManual: e.target.value })}
                     disabled={bloqueado || Boolean(item.id)} required minLength={2} maxLength={160} /> : <select
                     aria-label="Tipo de serviço"
@@ -510,7 +524,7 @@ export function ContratoFormulario() {
                   />
                 </div>}
                 <div className="itens-celula" data-rotulo="Desconto SINAPI (%)">
-                  <input
+                  {item.somenteCobertura ? <span>—</span> : <input
                     aria-label="Desconto sobre a tabela SINAPI (%)"
                     type="number"
                     step="0.01"
@@ -520,7 +534,7 @@ export function ContratoFormulario() {
                     value={item.descontoPercentual}
                     onChange={(e) => editarItem(i, { descontoPercentual: e.target.value })}
                     disabled={bloqueado}
-                  />
+                  />}
                 </div>
                 {editando && !saldoGlobal && (
                   <div className="itens-celula" data-rotulo="Saldo (R$)">
@@ -550,7 +564,7 @@ export function ContratoFormulario() {
                 </div>
                 {(!somenteLeitura || item.modalidade) && <div className="actions-row" style={{ gridColumn: '1 / -1', justifyContent: 'flex-start' }}>
                   <label className="field">Modalidade
-                    <select value={item.modalidade ?? ''} required={Boolean(prestadorInicial)} disabled={bloqueado}
+                    <select value={item.modalidade ?? ''} required={Boolean(prestadorInicial) || item.somenteCobertura} disabled={bloqueado}
                       onChange={(e) => editarItem(i, { modalidade: e.target.value as ItemForm['modalidade'], categoriaId: '', categoriaManual: '', nomeCategoria: undefined, tipoEquipamentoId: '', tipoEquipamentoManual: '', nomeTipo: undefined, preventiva: undefined, corretiva: undefined, forneceMateriais: undefined })}>
                       <option value="">Sem classificação</option>
                       <option value="CIVIL">Civil</option>
@@ -584,7 +598,7 @@ export function ContratoFormulario() {
                   {item.modalidade && <fieldset disabled={bloqueado}>
                     <legend>Cobertura do item</legend>
                     {([['preventiva', 'Preventiva'], ['corretiva', 'Corretiva'],
-                      ...(item.modalidade === 'CIVIL' ? [['forneceMateriais', 'Fornecimento de materiais']] : [])] as
+                      ['forneceMateriais', 'Fornecimento de insumos']] as
                       Array<['preventiva' | 'corretiva' | 'forneceMateriais', string]>).map(([campo, nome]) => (
                       <label key={campo} className="checkbox-linha">
                         <input type="checkbox" checked={item[campo] ?? (campo === 'corretiva')}
@@ -597,11 +611,14 @@ export function ContratoFormulario() {
               </div>
             ))}
           </div>
-          {!somenteLeitura && (
+          {!somenteLeitura && <div className="inventario-lista-acoes">
             <button type="button" className="btn btn-outline itens-adicionar" disabled={bloqueado} onClick={adicionarItem}>
               + Adicionar item
             </button>
-          )}
+            <button type="button" className="btn btn-outline itens-adicionar" disabled={bloqueado || !saldoGlobal}
+              onClick={adicionarCategoria}>+ Adicionar categoria de cobertura</button>
+          </div>}
+          {!saldoGlobal && !somenteLeitura && <p>Selecione valor global para cadastrar categorias sem valores individuais.</p>}
           <p className="itens-total" role="status" aria-live="polite">
             Valor total do contrato: <span>{formatarMoeda(total)}</span>
           </p>

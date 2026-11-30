@@ -247,6 +247,8 @@ describe('Contratos', () => {
     const chamadas = mockFetch({
       ...entrarComo('OPERADOR', '/contratos/novo'),
       ...catalogos,
+      '/categorias-civis': { body: [{ id: 'hidraulica', nome: 'Hidráulica' }] },
+      '/categorias': { body: [] },
       '/contratos': (init) => (init?.method === 'POST' ? { status: 201, body: {} } : { body: [] }),
     });
     render(<App />);
@@ -261,13 +263,23 @@ describe('Contratos', () => {
     expect(screen.queryByLabelText('Valor do item (R$)')).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Valor global do contrato (R$)'), '15000');
     await userEvent.type(screen.getByLabelText('Tipo de serviço'), 'Manutenção predial');
+    await userEvent.click(screen.getByRole('button', { name: '+ Adicionar categoria de cobertura' }));
+    const cobertura = screen.getByRole('group', { name: 'Item 2' });
+    await within(cobertura).findByRole('option', { name: 'Hidráulica' });
+    await userEvent.selectOptions(within(cobertura).getByLabelText('Categoria do item'), 'hidraulica');
+    await userEvent.click(within(cobertura).getByLabelText('Preventiva'));
+    await userEvent.click(within(cobertura).getByLabelText('Fornecimento de insumos'));
+    expect(within(cobertura).queryByLabelText('Valor do item (R$)')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await screen.findByRole('heading', { name: 'Contratos' });
     const post = chamadas.find((c) => c.init?.method === 'POST' && c.url.endsWith('/contratos'));
     expect(JSON.parse(String(post?.init?.body))).toMatchObject({
       valorGlobal: 15000,
-      itens: [{ nomeServicoManual: 'Manutenção predial', valor: 0 }],
+      itens: [
+        { nomeServicoManual: 'Manutenção predial', valor: 0 },
+        { somenteCobertura: true, categoriaId: 'hidraulica', preventiva: true, corretiva: true, forneceMateriais: true, valor: 0 },
+      ],
     });
   });
 

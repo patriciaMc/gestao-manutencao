@@ -17,12 +17,15 @@ export async function tabelasParaChamado(contratoId: string | null | undefined) 
     .map((tabela) => tabela.id);
 }
 
-export async function valoresDoItemCivil(itemId: string, contratoId: string | null | undefined, descontoLegado: number) {
+export async function valoresDoItemCivil(itemId: string, contratoId: string | null | undefined, descontoLegado: number, categoriaCivilId?: string | null) {
   const item = await prisma.itemSinapi.findUnique({ where: { id: itemId }, include: { tabelaPreco: true } });
   if (!item || !item.ativo) throw new AppError('Item da tabela de preços não encontrado.', 404);
   const tabelas = await tabelasParaChamado(contratoId);
   if (tabelas ? !item.tabelaPrecoId || !tabelas.includes(item.tabelaPrecoId) : Boolean(item.tabelaPrecoId)) {
     throw new AppError('O item não pertence a uma tabela vigente deste contrato.', 422);
+  }
+  if (item.categoriaCivilId && item.categoriaCivilId !== categoriaCivilId) {
+    throw new AppError('O item de preço não pertence à categoria civil deste chamado.', 422);
   }
   const tabela = item.tabelaPreco;
   const precoBase = Number(item.preco);

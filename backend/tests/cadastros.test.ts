@@ -584,6 +584,25 @@ describe('Contratos de terceirizadas', () => {
     });
   });
 
+  it('grava cobertura de equipamentos por categoria e tipo sem preço individual', async () => {
+    prismaMock.contrato.findUnique.mockResolvedValue(null);
+    referenciasValidas();
+    prismaMock.categoria.count.mockResolvedValue(1);
+    prismaMock.tipoEquipamento.findFirst.mockResolvedValue({ id: S2 } as never);
+    prismaMock.servicoContrato.create.mockResolvedValue({ id: S1 } as never);
+    prismaMock.contrato.create.mockResolvedValue({ id: 'c-cobertura', itens: [] } as never);
+    const res = await request(app).post('/contratos').set(auth('OPERADOR')).send({
+      ...base, valorGlobal: 50000,
+      itens: [{ somenteCobertura: true, modalidade: 'EQUIPAMENTO', categoriaId: PREST,
+        tipoEquipamentoId: S2, valor: 0, preventiva: true, corretiva: true, forneceMateriais: true }],
+    });
+    expect(res.status).toBe(201);
+    expect(prismaMock.contrato.create.mock.calls[0][0].data).toMatchObject({
+      itens: { create: [{ somenteCobertura: true, categoriaEquipamentoId: PREST, tipoEquipamentoId: S2,
+        valor: 0, preventiva: true, corretiva: true, forneceMateriais: true }] },
+    });
+  });
+
   it('grava um item manual sem usar o catálogo de tipos ou categorias', async () => {
     prismaMock.contrato.findUnique.mockResolvedValue(null);
     referenciasValidas();

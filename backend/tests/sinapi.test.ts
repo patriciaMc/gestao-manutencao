@@ -42,6 +42,26 @@ describe('Preços do contrato civil', () => {
     ]);
   });
 
+  it('importa a categoria do item pelo CSV', () => {
+    const itens = lerItensPreco('codigo;descricao;unidade;tipo;valor;categoria\nP1;Sifão;UN;MATERIAL;19,50;Hidráulica');
+    expect(itens).toEqual([{ codigo: 'P1', descricao: 'Sifão', unidade: 'UN', tipo: 'MATERIAL', preco: 19.5, categoria: 'Hidráulica' }]);
+  });
+
+  it('cadastra itens SINAPI manualmente e vincula a categoria ao contrato', async () => {
+    prismaMock.contrato.findFirst.mockResolvedValue({
+      id: 'contrato-1', itens: [{ categoriaCivil: { id: 'hidraulica', nome: 'Hidráulica' } }],
+    } as never);
+    prismaMock.tabelaPrecoContrato.create.mockResolvedValue({ id: 't1', origem: 'SINAPI' } as never);
+    const res = await request(app).post('/contratos/contrato-1/precos').set(auth('OPERADOR')).send({
+      nome: 'Referência', origem: 'SINAPI', dataBase: '2026-08', desconto: '0', bdi: '0',
+      itens: [{ codigo: 'P1', descricao: 'Sifão', unidade: 'UN', tipo: 'MATERIAL', preco: 19.5, categoria: 'Hidráulica' }],
+    });
+    expect(res.status).toBe(201);
+    expect(prismaMock.itemSinapi.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ codigo: 'P1', categoriaCivilId: 'hidraulica', tabelaPrecoId: 't1' })],
+    });
+  });
+
   it('calcula as validades a partir da competência ou emissão', () => {
     expect(calcularVigencia('SINAPI', '2026-08').validaAte.toISOString()).toBe('2027-08-31T00:00:00.000Z');
     expect(calcularVigencia('ORCAMENTO', '2026-09-11').validaAte.toISOString()).toBe('2026-12-10T00:00:00.000Z');

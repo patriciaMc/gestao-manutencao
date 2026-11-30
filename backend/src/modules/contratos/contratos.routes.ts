@@ -30,6 +30,7 @@ const selecaoItens = {
     id: true,
     servicoId: true,
     modalidade: true,
+    somenteCobertura: true,
     categoriaManual: true,
     tipoEquipamentoManual: true,
     tipoEquipamentoId: true,
@@ -96,6 +97,7 @@ contratosRouter.get('/', async (req, res) => {
 const itemSchema = z.object({
   id: z.string().uuid().optional(),
   servicoId: z.string().uuid().optional(),
+  somenteCobertura: z.boolean().optional(),
   nomeServicoManual: z.string().trim().min(2).max(160).optional(),
   categoriaManual: z.string().trim().min(2).max(160).nullable().optional(),
   tipoEquipamentoManual: z.string().trim().min(2).max(160).nullable().optional(),
@@ -107,7 +109,7 @@ const itemSchema = z.object({
   preventiva: z.boolean().optional(),
   corretiva: z.boolean().optional(),
   forneceMateriais: z.boolean().optional(),
-}).refine((item) => Boolean(item.servicoId) !== Boolean(item.nomeServicoManual), 'Informe um tipo de serviço.')
+}).refine((item) => Number(Boolean(item.servicoId)) + Number(Boolean(item.nomeServicoManual)) + Number(Boolean(item.somenteCobertura && !item.id)) === 1, 'Informe um tipo de serviço.')
   .refine((item) => !item.id || !item.nomeServicoManual, 'O serviço de um item existente deve ser preservado.')
   .refine((item) => Boolean(item.modalidade) === Boolean(item.categoriaId || item.categoriaManual)
     && !(item.categoriaId && item.categoriaManual), 'Informe a modalidade e uma categoria do item.')
@@ -116,11 +118,11 @@ const itemSchema = z.object({
   .refine((item) => !item.tipoEquipamentoId || item.modalidade === 'EQUIPAMENTO', 'O tipo de equipamento exige a modalidade Equipamentos.')
   .refine((item) => item.preventiva === undefined && item.corretiva === undefined && item.forneceMateriais === undefined ||
     Boolean(item.modalidade && (item.preventiva || item.corretiva || item.forneceMateriais)), 'Marque ao menos uma opção para a cobertura classificada.')
-  .refine((item) => !item.forneceMateriais || item.modalidade === 'CIVIL', 'Fornecimento de materiais está disponível para Civil.');
+  .refine((item) => !item.somenteCobertura || Boolean(item.modalidade && item.categoriaId), 'Selecione uma categoria cadastrada para a cobertura.');
 
 const listaItens = z.array(itemSchema).max(200);
 const semRepetidos = (itens: ItemEntrada[]) =>
-  new Set(itens.map((i) => JSON.stringify([i.servicoId ?? i.nomeServicoManual?.toLocaleLowerCase('pt-BR'), i.modalidade ?? null, i.categoriaId ?? i.categoriaManual ?? null, i.tipoEquipamentoId ?? i.tipoEquipamentoManual ?? null]))).size === itens.length &&
+  new Set(itens.map((i) => JSON.stringify([(i.somenteCobertura ? 'COBERTURA' : i.servicoId) ?? i.nomeServicoManual?.toLocaleLowerCase('pt-BR'), i.modalidade ?? null, i.categoriaId ?? i.categoriaManual ?? null, i.tipoEquipamentoId ?? i.tipoEquipamentoManual ?? null]))).size === itens.length &&
   new Set(itens.flatMap((i) => i.id ? [i.id] : [])).size === itens.filter((i) => i.id).length;
 const MSG_REPETIDO = { message: 'o mesmo serviço não pode aparecer duas vezes para a mesma cobertura' };
 
@@ -147,9 +149,10 @@ function somarItens(itens: ItemEntrada[]) {
 async function dadosItens(tx: Prisma.TransactionClient, itens: ItemEntrada[], saldoGlobal: boolean) {
   return Promise.all(itens.map(async (i) => ({
     servicoId: i.servicoId ?? (await tx.servicoContrato.create({
-      data: { nome: i.nomeServicoManual!, escopo: randomUUID() },
+      data: { nome: i.somenteCobertura ? 'Cobertura contratual' : i.nomeServicoManual!, escopo: randomUUID() },
       select: { id: true },
     })).id,
+    somenteCobertura: i.somenteCobertura,
     preventiva: i.modalidade === null ? null : i.preventiva,
     corretiva: i.modalidade === null ? null : i.corretiva,
     forneceMateriais: i.modalidade === null ? null : i.forneceMateriais,
@@ -201,6 +204,9 @@ contratosRouter.post('/', validarBody(contratoSchema), async (req, res) => {
   const contrato = await prisma.$transaction(async (tx) => {
     await validarReferencias(tx, dados.prestadorId, itens);
     const saldoGlobal = valorGlobal != null;
+    if (!saldoGlobal && itens.some((item) => item.somenteCobertura)) {
+      throw new AppError('Use valor global para cadastrar categorias sem valor individual.', 422);
+    }
     const criado = await tx.contrato.create({
       data: { ...dados, saldoGlobal, valorTotal: saldoGlobal ? Math.round(valorGlobal * 100) / 100 : somarItens(itens),
         itens: { create: await dadosItens(tx, itens, saldoGlobal) } },
@@ -239,7 +245,7 @@ contratosRouter.patch(
       await tx.$queryRaw`SELECT id FROM contrato WHERE id = ${req.params.id} FOR UPDATE`;
       const antes = await tx.contrato.findUnique({
         where: { id: req.params.id },
-        include: { itens: { select: { id: true, servicoId: true, descontoPercentual: true } } },
+        include: { itens: { select: { id: true, servicoId: true, descontoPercentual: true, somenteCobertura: true } } },
       });
       if (!antes) throw new AppError('Contrato não encontrado.', 404);
       if ((dados.vigenciaFim ?? antes.vigenciaFim) < (dados.vigenciaInicio ?? antes.vigenciaInicio)) {
@@ -254,6 +260,10 @@ contratosRouter.patch(
       }
 
       const saldoGlobal = valorGlobal === undefined ? Boolean(antes.saldoGlobal) : valorGlobal !== null;
+      const coberturasExistentes = new Set(antes.itens.filter((item) => item.somenteCobertura).map((item) => item.id));
+      if (!saldoGlobal && (itens ?? antes.itens).some((item) => item.somenteCobertura || (item.id && coberturasExistentes.has(item.id)))) {
+        throw new AppError('Use valor global para cadastrar categorias sem valor individual.', 422);
+      }
       const mudouModo = saldoGlobal !== Boolean(antes.saldoGlobal);
       if (mudouModo && antes.itens.length > 0 && !itens?.length) {
         throw new AppError('Informe os itens ao mudar a forma de controle do saldo.', 422);
@@ -280,6 +290,10 @@ contratosRouter.patch(
       }
       // Lista vazia em contrato legado: mantém o valor total que já existia.
       const substituir = itens !== undefined && itens.length > 0;
+      if (substituir && itens.some((item) => item.id && Boolean(item.somenteCobertura) !== coberturasExistentes.has(item.id)
+        && item.somenteCobertura !== undefined)) {
+        throw new AppError('O tipo de um item já cadastrado deve ser preservado.', 422);
+      }
       await validarReferencias(tx, dados.prestadorId, substituir ? itens : [],
         new Map(antes.itens.map((item) => [item.id, item.servicoId])));
       if (substituir) {

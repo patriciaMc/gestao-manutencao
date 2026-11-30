@@ -18,6 +18,7 @@ const schema = z.object({
   nome: z.string().trim().min(2).max(120),
   origem: z.enum(['SINAPI', 'ORCAMENTO']),
   dataBase: z.string(),
+  categoria: z.string().trim().min(1).max(160).optional(),
   validaAte: z.string().optional(),
   desconto: percentual,
   bdi: percentual,
@@ -38,8 +39,9 @@ tabelasContratoRouter.get<{ id: string; tabelaId: string }>('/:tabelaId/itens', 
   res.json(await prisma.itemSinapi.findMany({
     where: {
       tabelaPrecoId: req.params.tabelaId, tabelaPreco: { contratoId: req.params.id },
-      ...(busca && { OR: [{ codigo: { contains: busca, mode: 'insensitive' } }, { descricao: { contains: busca, mode: 'insensitive' } }] }),
+      ...(busca && { OR: [{ codigo: { contains: busca, mode: 'insensitive' } }, { descricao: { contains: busca, mode: 'insensitive' } }, { categoriaCivil: { nome: { contains: busca, mode: 'insensitive' } } }] }),
     },
+    include: { categoriaCivil: { select: { id: true, nome: true } } },
     orderBy: { codigo: 'asc' }, take: 50,
   }));
 });
@@ -53,22 +55,29 @@ tabelasContratoRouter.post<{ id: string }>('/', limite, upload.single('arquivo')
   }
   const linhas = req.file ? lerItensPreco(req.file.buffer, entrada.tipoPadrao) : entrada.itens;
   if (!linhas?.length) throw new AppError('Inclua os itens da tabela de preços.', 422);
-  if (entrada.origem === 'SINAPI' && !req.file) throw new AppError('Envie a planilha da referência SINAPI.', 422);
   if (new Set(linhas.map((item) => item.codigo.toUpperCase())).size !== linhas.length) throw new AppError('Há códigos duplicados.', 422);
   try {
     const criada = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM contrato WHERE id = ${contratoId} FOR UPDATE`;
       const contrato = await tx.contrato.findFirst({
-        where: { id: contratoId, itens: { some: { modalidade: 'CIVIL' } } }, select: { id: true },
+        where: { id: contratoId, itens: { some: { modalidade: 'CIVIL' } } }, select: { id: true, itens: { where: { modalidade: 'CIVIL' }, select: { categoriaCivil: { select: { id: true, nome: true } } } } },
       });
       if (!contrato) throw new AppError('Cadastre um item de cobertura Civil no contrato antes de importar os preços.', 422);
+      const categorias = new Map((contrato.itens ?? []).flatMap(({ categoriaCivil }) =>
+        categoriaCivil ? [[categoriaCivil.nome.toLocaleLowerCase('pt-BR'), categoriaCivil.id]] : []));
+      const classificadas = linhas.map(({ categoria, ...item }) => {
+        const nome = categoria ?? entrada.categoria;
+        const categoriaCivilId = nome ? categorias.get(nome.toLocaleLowerCase('pt-BR')) : undefined;
+        if (nome && !categoriaCivilId) throw new AppError(`A categoria “${nome}” não está configurada para este contrato.`, 422);
+        return { ...item, categoriaCivilId };
+      });
       const tabela = await tx.tabelaPrecoContrato.create({
         data: { contratoId, nome: entrada.nome, origem: entrada.origem, ...vigencia,
           descontoPercentual: entrada.origem === 'SINAPI' ? entrada.desconto : 0,
           bdiPercentual: entrada.origem === 'SINAPI' ? entrada.bdi : 0 },
       });
       for (let i = 0; i < linhas.length; i += 1000) {
-        await tx.itemSinapi.createMany({ data: linhas.slice(i, i + 1000).map((item) => ({
+        await tx.itemSinapi.createMany({ data: classificadas.slice(i, i + 1000).map((item) => ({
           ...item, codigo: item.codigo.toUpperCase(), tabelaPrecoId: tabela.id, referencia: entrada.dataBase.slice(0, 7),
         })) });
       }

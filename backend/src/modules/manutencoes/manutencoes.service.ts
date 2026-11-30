@@ -749,7 +749,7 @@ export async function adicionarMaterialAvaliacao(usuario: AuthPayload, id: strin
   exigirCivil(manutencao, 'A lista de materiais');
   if (!manutencao.contratoItem) throw new AppError('Escolha o item de contrato antes: é dele o desconto aplicado.', 422);
   const { item: itemSinapi, precoBase: precoSinapi, desconto, valorUnitario } = await valoresDoItemCivil(
-    dados.itemSinapiId, manutencao.contratoItem.contratoId ?? manutencao.contratoId, Number(manutencao.contratoItem.descontoPercentual),
+    dados.itemSinapiId, manutencao.contratoItem.contratoId ?? manutencao.contratoId, Number(manutencao.contratoItem.descontoPercentual), manutencao.categoriaCivilId,
   );
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
@@ -1534,7 +1534,7 @@ export async function adicionarLinhaRelatorio(
     throw new AppError('O chamado ainda não tem item de contrato; não há desconto a aplicar.', 422);
   }
   const { item: itemSinapi, precoBase: precoSinapi, desconto, valorUnitario } = await valoresDoItemCivil(
-    dados.itemSinapiId, manutencao.contratoItem.contratoId ?? manutencao.contratoId, Number(manutencao.contratoItem.descontoPercentual),
+    dados.itemSinapiId, manutencao.contratoItem.contratoId ?? manutencao.contratoId, Number(manutencao.contratoItem.descontoPercentual), manutencao.categoriaCivilId,
   );
   return prisma.$transaction(async (tx) => {
     // Trava o chamado: finalização concorrente não pode deixar linha entrar depois do custoFinal

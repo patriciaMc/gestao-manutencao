@@ -25,6 +25,9 @@ sinapiRouter.get('/', permitirCom(['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR',
     where: {
       ativo: true,
       tabelaPrecoId: tabelas ? { in: tabelas } : null,
+      ...(chamado && {
+        AND: [{ OR: [{ categoriaCivilId: null }, { categoriaCivilId: chamado.categoriaCivilId ?? null }] }],
+      }),
       ...(busca
         ? { OR: [{ codigo: { contains: busca, mode: 'insensitive' } }, { descricao: { contains: busca, mode: 'insensitive' } }] }
         : {}),

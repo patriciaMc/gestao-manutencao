@@ -7,7 +7,7 @@ export function contratosParaChamado(contratos: Contrato[], chamado: Manutencao)
       (!contrato.vigenciaInicio || contrato.vigenciaInicio.slice(0, 10) <= hoje) &&
       (!contrato.vigenciaFim || contrato.vigenciaFim.slice(0, 10) >= hoje))
     .map((contrato) => ({ ...contrato, itens: contrato.itens.filter((item) => {
-      if (item.corretiva === false) return false;
+      if (item.categoriaManual || item.corretiva === false) return false;
       if (!item.modalidade) return true;
       if (item.modalidade !== chamado.tipo) return false;
       if (item.modalidade === 'CIVIL') return item.categoriaCivilId === chamado.categoriaCivilId;
@@ -19,6 +19,6 @@ export function contratosParaChamado(contratos: Contrato[], chamado: Manutencao)
 }
 
 export function rotuloItemContrato(item: ContratoItem) {
-  return [item.servico.nome, item.categoriaCivil?.nome ?? item.categoriaEquipamento?.nome,
+  return [item.somenteCobertura ? null : item.servico.nome, item.categoriaCivil?.nome ?? item.categoriaEquipamento?.nome,
     item.tipoEquipamento?.nome].filter(Boolean).join(' · ');
 }
