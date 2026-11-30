@@ -54,7 +54,7 @@ export function Usuarios() {
         erro={erro}
         onRecarregar={carregar}
         chave={(u) => u.id}
-        textoBusca={(u) => [u.nome, u.email, u.matricula]}
+        textoBusca={(u) => [u.nome, u.email, u.matricula, u.numeroUsuarioPrefeitura]}
         visualizacoes={VISUALIZACOES}
         correspondeVisualizacao={(u, valor) => (valor === 'ativo' ? u.ativo : !u.ativo)}
         colunas={[

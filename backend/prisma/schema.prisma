@@ -200,9 +200,14 @@ model Usuario {
   permissoes       String[]           @default([])
   unidadeId        String?            @map("unidade_id")
   unidade          Unidade?           @relation(fields: [unidadeId], references: [id])
+  numeroUsuarioPrefeitura String? @unique @map("numero_usuario_prefeitura")
+  setorId          String?            @map("setor_id")
+  setor            Setor?             @relation(fields: [setorId], references: [id], onDelete: SetNull)
+  funcao           String?
+  usuarioSei       String?            @map("usuario_sei")
   // Só para o perfil TERCEIRIZADA: o prestador de serviço que o usuário representa
   prestadorId      String?            @map("prestador_id")
-  prestador        PrestadorServico?  @relation(fields: [prestadorId], references: [id])
+  prestador        PrestadorServico?  @relation(fields: [prestadorId], references: [id], onDelete: Restrict)
   criadoEm         DateTime           @default(now()) @map("criado_em")
 
   movimentacoes          Movimentacao[]
@@ -222,6 +227,7 @@ model Usuario {
   problemasCriados       ManutencaoProblema[]  @relation("ProblemaCriadoPor")
 
   @@index([prestadorId])
+  @@index([setorId])
   @@map("usuario")
 }
 
@@ -235,6 +241,7 @@ model Setor {
   criadoEm  DateTime @default(now()) @map("criado_em")
 
   manutencoes ManutencaoSetor[]
+  usuarios Usuario[]
 
   equipamentos Equipamento[]
 

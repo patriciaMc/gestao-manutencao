@@ -74,7 +74,7 @@ afterEach(() => {
 
 describe('Formulário de usuário', () => {
   it('o cadastro permite definir a senha inicial; a unidade aparece quando o perfil exige', async () => {
-    const chamadas = rotas();
+    const chamadas = rotas({ '/setores?unidadeId=un1': { body: [{ id: 's1', nome: 'Recepção', unidadeId: 'un1', ativo: true }] } });
     abrir('/configuracoes/usuarios/novo');
 
     await userEvent.type(await campo('E-mail'), 'maria@joinville.sc.gov.br');
@@ -87,6 +87,10 @@ describe('Formulário de usuário', () => {
     await userEvent.selectOptions(screen.getByLabelText('Perfil de acesso'), 'UNIDADE');
     expect(screen.getByLabelText('Unidade')).toBeRequired();
     await userEvent.selectOptions(screen.getByLabelText('Unidade'), 'un1');
+    await userEvent.selectOptions(await screen.findByLabelText('Setor'), 's1');
+    await userEvent.type(screen.getByLabelText('Número de usuário da Prefeitura'), '000123');
+    await userEvent.type(screen.getByLabelText('Função'), 'Fiscal do contrato');
+    await userEvent.type(screen.getByLabelText('Usuário SEI'), 'fiscal.teste');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/configuracoes/usuarios'));
@@ -98,6 +102,7 @@ describe('Formulário de usuário', () => {
       unidadeId: 'un1',
       prestadorId: null,
       usuarioTeste: false,
+      numeroUsuarioPrefeitura: '000123', setorId: 's1', funcao: 'Fiscal do contrato', usuarioSei: 'fiscal.teste',
     });
   });
 
@@ -115,14 +120,14 @@ describe('Formulário de usuário', () => {
     expect(JSON.parse(String(post?.init?.body))).toMatchObject({ usuarioTeste: true });
   });
 
-  it('perfil de gestor não pede unidade', async () => {
+  it('permite informar unidade opcional no perfil de gestor', async () => {
     rotas();
     abrir('/configuracoes/usuarios/novo');
 
     await campo('E-mail');
     await userEvent.selectOptions(screen.getByLabelText('Perfil de acesso'), 'OPERADOR');
 
-    expect(screen.queryByLabelText('Unidade')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Unidade')).not.toBeRequired();
   });
 
   it('edita o usuário sem reenviar e-mail nem matrícula e não envia senha', async () => {

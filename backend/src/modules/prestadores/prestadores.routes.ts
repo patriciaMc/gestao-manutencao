@@ -84,12 +84,13 @@ prestadoresRouter.patch(
 prestadoresRouter.delete('/:id', permitirCom('CONTRATOS_GERENCIAR'), async (req, res) => {
   const prestador = await prisma.prestadorServico.findUnique({
     where: { id: req.params.id },
-    include: { _count: { select: { contratos: true } } },
+    include: { _count: { select: { contratos: true, usuarios: true } } },
   });
   if (!prestador) throw new AppError('Prestador não encontrado.', 404);
   if (prestador._count.contratos > 0) {
     throw new AppError('O prestador possui contratos vinculados e não pode ser excluído.', 422);
   }
+  if (prestador._count.usuarios > 0) throw new AppError('O prestador tem contas de terceiros vinculadas e não pode ser excluído.', 422);
   const ata = await prisma.ata.findFirst({ where: { prestadorId: prestador.id }, select: { id: true } });
   if (ata) throw new AppError('O fornecedor está vinculado a uma ata e não pode ser excluído.', 422);
   await prisma.prestadorServico.delete({ where: { id: prestador.id } });

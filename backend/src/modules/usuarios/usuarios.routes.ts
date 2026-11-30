@@ -1,6 +1,6 @@
-import { Router } from 'express';
+import { Request, Response, Router } from 'express';
 import { z } from 'zod';
-import { Perfil } from '@prisma/client';
+import { Perfil, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -22,6 +22,10 @@ const usuarioSelect = {
   nome: true,
   email: true,
   matricula: true,
+  numeroUsuarioPrefeitura: true,
+  setorId: true,
+  funcao: true,
+  usuarioSei: true,
   perfil: true,
   ativo: true,
   usuarioTeste: true,
@@ -43,7 +47,29 @@ usuariosRouter.get('/', async (_req, res) => {
 
 const permissoesSchema = z.array(z.enum(TODAS_PERMISSOES)).transform((l) => [...new Set(l)]);
 
+const textoFuncional = (max: number) => z.string().trim().min(1).max(max).nullable().optional();
+const cadastroFuncional = {
+  numeroUsuarioPrefeitura: textoFuncional(80),
+  setorId: z.string().uuid().nullable().optional(),
+  funcao: textoFuncional(150),
+  usuarioSei: textoFuncional(100),
+};
+
+function conflitoDeUsuario(erro: unknown): never {
+  if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2002') {
+    throw new AppError('Já existe usuário com este e-mail, matrícula ou número da Prefeitura.', 409);
+  }
+  throw erro;
+}
+
+async function conferirSetorDoUsuario(setorId: string, unidadeId: string | null | undefined) {
+  if (!unidadeId || !await prisma.setor.findFirst({ where: { id: setorId, unidadeId, ativo: true }, select: { id: true } })) {
+    throw new AppError('Selecione um setor ativo da unidade do usuário.', 422);
+  }
+}
+
 const criarSchema = z.object({
+  ...cadastroFuncional,
   // Nome e matrícula têm valores provisórios se forem omitidos no cadastro.
   nome: z.string().min(3).optional(),
   senha: schemaNovaSenha.optional(),
@@ -68,7 +94,7 @@ async function validarPrestador(perfil: Perfil, prestadorId: string | null | und
   }
 }
 
-usuariosRouter.post('/', validarBody(criarSchema), async (req, res) => {
+async function criarUsuario(req: Request, res: Response) {
   const { email, perfil, unidadeId, prestadorId } = req.body;
   const permissoes: Permissao[] = perfil === Perfil.OPERADOR ? (req.body.permissoes ?? []) : [];
   const nome: string = req.body.nome ?? email.split('@')[0];
@@ -83,6 +109,8 @@ usuariosRouter.post('/', validarBody(criarSchema), async (req, res) => {
     throw new AppError('Usuários de unidade ou galpão devem estar vinculados a uma unidade.', 422);
   }
   await validarPrestador(perfil, prestadorId);
+  const { numeroUsuarioPrefeitura, setorId, funcao, usuarioSei } = req.body;
+  if (perfil !== Perfil.TERCEIRIZADA && setorId) await conferirSetorDoUsuario(setorId, unidadeId);
   const usuario = await prisma.usuario.create({
     data: {
       nome,
@@ -90,13 +118,14 @@ usuariosRouter.post('/', validarBody(criarSchema), async (req, res) => {
       matricula,
       perfil,
       permissoes,
-      unidadeId: unidadeId ?? null,
+      unidadeId: perfil === Perfil.TERCEIRIZADA ? null : unidadeId ?? null,
       prestadorId: prestadorId ?? null,
       usuarioTeste: req.body.usuarioTeste ?? false,
+      ...(perfil !== Perfil.TERCEIRIZADA && { numeroUsuarioPrefeitura, setorId, funcao, usuarioSei }),
       ...(req.body.senha !== undefined ? { senhaHash: await gerarHashSenha(req.body.senha) } : {}),
     },
     select: usuarioSelect,
-  });
+  }).catch(conflitoDeUsuario);
   await registrarAuditoria({
     usuarioId: req.usuario!.sub,
     acao: 'CRIAR_USUARIO',
@@ -105,9 +134,27 @@ usuariosRouter.post('/', validarBody(criarSchema), async (req, res) => {
     dadosDepois: usuario,
   });
   res.status(201).json(usuario);
+}
+
+usuariosRouter.post('/', validarBody(criarSchema), criarUsuario);
+
+usuariosRouter.get('/prestador/:prestadorId', async (req, res) => {
+  const prestadorId = z.string().uuid().parse(req.params.prestadorId);
+  res.json(await prisma.usuario.findMany({
+    where: { perfil: Perfil.TERCEIRIZADA, prestadorId },
+    select: { id: true, email: true, ativo: true, perfil: true },
+    orderBy: { email: 'asc' },
+  }));
+});
+
+usuariosRouter.post('/prestador/:prestadorId', validarBody(criarSchema.pick({ email: true, senha: true })), async (req, res) => {
+  const prestadorId = z.string().uuid().parse(req.params.prestadorId);
+  req.body = { ...req.body, perfil: Perfil.TERCEIRIZADA, prestadorId };
+  await criarUsuario(req, res);
 });
 
 const atualizarSchema = z.object({
+  ...cadastroFuncional,
   nome: z.string().min(3).optional(),
   senha: schemaNovaSenha.optional(),
   perfil: z.nativeEnum(Perfil).optional(),
@@ -128,8 +175,16 @@ usuariosRouter.patch('/:id', validarBody(atualizarSchema), async (req, res) => {
 
   // Perfil e prestador precisam continuar coerentes depois da edição
   const perfilFinal = (dados.perfil ?? antes.perfil) as Perfil;
+  if ((perfilFinal === Perfil.TERCEIRIZADA) !== (antes.perfil === Perfil.TERCEIRIZADA)) {
+    throw new AppError('Uma conta de terceiros deve ser cadastrada no prestador e mantém seu tipo de acesso.', 422);
+  }
   if (perfilFinal === Perfil.TERCEIRIZADA) {
     await validarPrestador(perfilFinal, dados.prestadorId !== undefined ? dados.prestadorId : antes.prestadorId);
+    dados.unidadeId = null;
+    delete dados.numeroUsuarioPrefeitura;
+    delete dados.setorId;
+    delete dados.funcao;
+    delete dados.usuarioSei;
   } else {
     await validarPrestador(perfilFinal, dados.prestadorId);
     if (antes.prestadorId) dados.prestadorId = null;
@@ -139,6 +194,10 @@ usuariosRouter.patch('/:id', validarBody(atualizarSchema), async (req, res) => {
   // primeiro é preciso definir outro responsável para a unidade.
   const desativando = dados.ativo === false && antes.ativo !== false;
   const mudandoUnidade = dados.unidadeId !== undefined && dados.unidadeId !== antes.unidadeId;
+  if (mudandoUnidade && dados.setorId === undefined) dados.setorId = null;
+  if (dados.setorId && (mudandoUnidade || dados.setorId !== antes.setorId)) {
+    await conferirSetorDoUsuario(dados.setorId, dados.unidadeId === undefined ? antes.unidadeId : dados.unidadeId);
+  }
   if (desativando || mudandoUnidade) {
     const unidadeResponsavel = await prisma.unidade.findFirst({
       where: { responsavelId: req.params.id },
@@ -195,6 +254,6 @@ usuariosRouter.patch('/:id', validarBody(atualizarSchema), async (req, res) => {
       tx,
     );
     return atualizado;
-  });
+  }).catch(conflitoDeUsuario);
   res.json(usuario);
 });

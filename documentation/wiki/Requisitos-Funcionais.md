@@ -196,3 +196,11 @@ Itens explicitamente excluídos do escopo deste projeto (seção 2.6 do RFC):
 O comando `npm --prefix backend run prisma:seed:inventario-ficticio` carrega a base sintética em um PostgreSQL de testes com as migrações aplicadas. A base usa unidades, setores, categorias e tipos relacionados. Cada bem possui patrimônio exclusivo com prefixo `FIC-`. Reexecutar o comando preserva bens já cadastrados e as mudanças de localização.
 
 Na manutenção de equipamentos, o número completo do patrimônio consulta o cadastro da unidade e seleciona o bem ativo quando encontrado. A API define a unidade do solicitante de perfil Unidade pela sessão autenticada. Um operador com permissão de gerenciar inventário pode alterar a localização de um bem ativo na ficha. O sistema mantém seu patrimônio e registra a alteração no histórico.
+
+### Cadastro municipal e contas de prestadores
+
+Em Configurações › Serviços › Prestadores, quem administra usuários pode vincular uma conta pelo e-mail. O tipo Terceiros e a empresa vêm do cadastro do prestador. A conta mantém o tipo Terceiros e usa a senha definida em Configurações › Usuários para entrar no SGP.
+
+No cadastro municipal, o número do usuário da Prefeitura é um identificador opcional e único, guardado como texto. A unidade e o setor são referências ao cadastro compartilhado com Patrimônio. Função e usuário SEI são informados manualmente. Esses campos são dados cadastrais. As permissões do sistema são atribuídas no perfil de acesso.
+
+Na versão de origem com Keycloak, a identidade informava `sub`, e-mail, nome e `preferred_username`. Uma integração de consulta cadastral futura depende do endereço autorizado, das credenciais de serviço e da confirmação do vínculo entre o identificador municipal, a unidade e o setor. Os campos manuais permitem registrar esses dados enquanto a consulta não está disponível.

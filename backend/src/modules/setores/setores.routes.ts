@@ -18,7 +18,7 @@ const select = { id: true, nome: true, ativo: true, unidadeId: true, unidade: { 
 // A lista também serve a quem avalia chamados, para escolher o setor
 setoresRouter.get(
   '/',
-  permitirCom(['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_ESCREVER', 'INVENTARIO_GERENCIAR'], Perfil.UNIDADE, Perfil.GALPAO),
+  permitirCom(['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_ESCREVER', 'INVENTARIO_GERENCIAR', 'USUARIOS_ADMINISTRAR'], Perfil.UNIDADE, Perfil.GALPAO),
   async (req, res) => {
     // A Unidade só vê os setores ativos da própria unidade (vem do token, nunca da query)
     const daUnidade = req.usuario!.perfil === Perfil.UNIDADE;
@@ -68,8 +68,9 @@ setoresRouter.patch('/:id', permitirCom('CONFIGURACOES_GERENCIAR'), validarBody(
   const antes = await prisma.setor.findUnique({ where: { id: req.params.id } });
   if (!antes) throw new AppError('Setor não encontrado.', 404);
   if (req.body.unidadeId && req.body.unidadeId !== antes.unidadeId &&
-    await prisma.equipamento.count({ where: { setorId: antes.id } })) {
-    throw new AppError('Este setor tem equipamentos vinculados. Cadastre um setor na unidade de destino.', 422);
+    (await prisma.equipamento.count({ where: { setorId: antes.id } }) ||
+     await prisma.usuario.count({ where: { setorId: antes.id } }))) {
+    throw new AppError('Este setor tem equipamentos ou usuários vinculados. Cadastre um setor na unidade de destino.', 422);
   }
   await validar(req.body, antes);
   const setor = await prisma.setor.update({ where: { id: antes.id }, data: req.body, select });

@@ -106,7 +106,7 @@ export const ROTULO_PERFIL: Record<string, string> = {
   OPERADOR: 'Operador',
   UNIDADE: 'Unidade de Atendimento',
   GALPAO: 'Galpão',
-  TERCEIRIZADA: 'Terceirizada',
+  TERCEIRIZADA: 'Terceiros',
   SEM_ACESSO: 'Sem acesso',
 };
 

@@ -1,3 +1,6 @@
+import { useAuth } from '../../auth/AuthContext';
+import { pode } from '../../utils/permissoes';
+import { UsuariosDoPrestador } from './UsuariosDoPrestador';
 import { PaginaCadastro } from '../../components/PaginaCadastro';
 import { useFormularioCadastro } from '../../hooks/useCadastro';
 import type { PrestadorServico } from '../../types';
@@ -5,6 +8,7 @@ import type { PrestadorServico } from '../../types';
 const VAZIO = { nome: '', cnpj: '', telefone: '', email: '' };
 
 export function PrestadorFormulario() {
+  const { usuario } = useAuth();
   const c = useFormularioCadastro<PrestadorServico, typeof VAZIO>({
     rotaApi: '/prestadores',
     rotaLista: '/configuracoes/servicos/prestadores',
@@ -34,6 +38,7 @@ export function PrestadorFormulario() {
       aoExibirErro={() => c.setErro(null)}
       carregando={c.carregando}
       falha={c.falha}
+      aposFormulario={c.item && pode(usuario, 'USUARIOS_ADMINISTRAR') && <UsuariosDoPrestador key={c.item.id} prestadorId={c.item.id} />}
       acoesExtras={
         c.item && (
           <button type="button" className="btn btn-outline" disabled={c.enviando} onClick={c.excluir}>

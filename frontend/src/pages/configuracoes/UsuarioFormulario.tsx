@@ -4,7 +4,7 @@ import { api } from '../../api/client';
 import { PaginaCadastro } from '../../components/PaginaCadastro';
 import { useCarga } from '../../hooks/useCarga';
 import { useMensagemTemporaria } from '../../hooks/useMensagemTemporaria';
-import type { PrestadorServico, Unidade } from '../../types';
+import type { PrestadorServico, Setor, Unidade } from '../../types';
 import { semAlteracoes } from '../../utils/form';
 import { ROTULO_PERFIL } from '../../utils/format';
 import { GRUPOS_PERMISSOES } from '../../utils/permissoes';
@@ -26,7 +26,7 @@ const FUNCOES_MANUTENCAO = [
   { nome: 'Conferir medição', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_CONFERIR'] },
 ];
 
-const VAZIO = { senha: '', nome: '', email: '', matricula: '', perfil: '', unidadeId: '', prestadorId: '', ativo: true, usuarioTeste: false, permissoes: [] as string[] };
+const VAZIO = { numeroUsuarioPrefeitura: '', setorId: '', funcao: '', usuarioSei: '', senha: '', nome: '', email: '', matricula: '', perfil: '', unidadeId: '', prestadorId: '', ativo: true, usuarioTeste: false, permissoes: [] as string[] };
 
 export function UsuarioFormulario() {
   const { id } = useParams();
@@ -66,6 +66,10 @@ export function UsuarioFormulario() {
       nome: encontrado.nome,
       email: encontrado.email,
       matricula: encontrado.matricula,
+      numeroUsuarioPrefeitura: encontrado.numeroUsuarioPrefeitura ?? '',
+      setorId: encontrado.setorId ?? '',
+      funcao: encontrado.funcao ?? '',
+      usuarioSei: encontrado.usuarioSei ?? '',
       perfil: encontrado.perfil,
       unidadeId: encontrado.unidadeId ?? '',
       prestadorId: encontrado.prestadorId ?? '',
@@ -78,6 +82,21 @@ export function UsuarioFormulario() {
     setForm(valores);
   }, [dados, editando, id]);
 
+  const contaTerceiros = form.perfil === 'TERCEIRIZADA';
+  const cadastroMunicipal = Boolean(form.perfil && !contaTerceiros);
+  const [setores, setSetores] = useState<Setor[]>([]);
+  const [falhaSetores, setFalhaSetores] = useState(false);
+
+  useEffect(() => {
+    if (!form.unidadeId || !cadastroMunicipal) return;
+    let ativo = true;
+    setFalhaSetores(false);
+    api.get<Setor[]>(`/setores?unidadeId=${encodeURIComponent(form.unidadeId)}`)
+      .then((itens) => { if (ativo) setSetores(itens); })
+      .catch(() => { if (ativo) setFalhaSetores(true); });
+    return () => { ativo = false; };
+  }, [form.unidadeId, cadastroMunicipal]);
+
   function voltar() {
     if (location.key !== 'default') void navigate(-1);
     else void navigate('/configuracoes/usuarios');
@@ -88,9 +107,16 @@ export function UsuarioFormulario() {
     if (enviando) return;
     setErro(null);
     setEnviando(true);
+    const dadosMunicipais = cadastroMunicipal ? {
+      numeroUsuarioPrefeitura: form.numeroUsuarioPrefeitura.trim() || null,
+      setorId: form.setorId || null,
+      funcao: form.funcao.trim() || null,
+      usuarioSei: form.usuarioSei.trim() || null,
+    } : {};
     try {
       if (usuario) {
         await api.patch(`/usuarios/${usuario.id}`, {
+          ...dadosMunicipais,
           nome: form.nome,
           perfil: form.perfil,
           unidadeId: form.unidadeId || null,
@@ -103,9 +129,11 @@ export function UsuarioFormulario() {
       } else {
         // Unidade ou prestador são informados conforme o perfil.
         await api.post('/usuarios', {
+          ...dadosMunicipais,
+          ...(form.nome.trim() ? { nome: form.nome.trim() } : {}),
           email: form.email,
           perfil: form.perfil,
-          unidadeId: form.perfil === 'UNIDADE' || form.perfil === 'GALPAO' ? form.unidadeId || null : null,
+          unidadeId: cadastroMunicipal ? form.unidadeId || null : null,
           prestadorId: form.perfil === 'TERCEIRIZADA' ? form.prestadorId || null : null,
           usuarioTeste: form.usuarioTeste,
           ...(form.senha ? { senha: form.senha } : {}),
@@ -146,7 +174,7 @@ export function UsuarioFormulario() {
       <section className="equipamento-secao">
         <h3>Dados do usuário</h3>
         <div className="novo-equipamento-grade">
-          {editando && (
+          {(editando || cadastroMunicipal) && (
             <div className="field">
               <label htmlFor="usuario-nome">Nome completo</label>
               <input
@@ -154,7 +182,8 @@ export function UsuarioFormulario() {
                 value={form.nome}
                 onChange={(e) => setForm({ ...form, nome: e.target.value })}
                 disabled={bloqueado}
-                required
+                minLength={3}
+                required={editando}
               />
             </div>
           )}
@@ -198,14 +227,14 @@ export function UsuarioFormulario() {
             <select
               id="usuario-perfil"
               value={form.perfil}
-              onChange={(e) => setForm({ ...form, perfil: e.target.value })}
-              disabled={bloqueado}
+              onChange={(e) => setForm({ ...form, perfil: e.target.value, unidadeId: '', setorId: '' })}
+              disabled={bloqueado || usuario?.perfil === 'TERCEIRIZADA'}
               required
             >
               {!editando && <option value="">Selecione…</option>}
               {/* Pré-cadastrar sem acesso não faz sentido; "Sem acesso" só aparece na edição, para revogar */}
               {Object.entries(ROTULO_PERFIL)
-                .filter(([valor]) => editando || valor !== 'SEM_ACESSO')
+                .filter(([valor]) => (editando || valor !== 'SEM_ACESSO') && (valor !== 'TERCEIRIZADA' || !editando || usuario?.perfil === 'TERCEIRIZADA'))
                 .map(([valor, rotulo]) => (
                   <option key={valor} value={valor}>
                     {rotulo}
@@ -214,13 +243,13 @@ export function UsuarioFormulario() {
             </select>
           </div>
           {/* No cadastro novo a unidade só aparece quando o perfil exige */}
-          {(editando || form.perfil === 'UNIDADE' || form.perfil === 'GALPAO') && (
+          {cadastroMunicipal && (
           <div className="field">
             <label htmlFor="usuario-unidade">Unidade</label>
             <select
               id="usuario-unidade"
               value={form.unidadeId}
-              onChange={(e) => setForm({ ...form, unidadeId: e.target.value })}
+              onChange={(e) => { setSetores([]); setForm({ ...form, unidadeId: e.target.value, setorId: '' }); }}
               disabled={bloqueado}
               required={form.perfil === 'UNIDADE' || form.perfil === 'GALPAO'}
             >
@@ -233,6 +262,35 @@ export function UsuarioFormulario() {
             </select>
           </div>
           )}
+          {cadastroMunicipal && <>
+            <div className="field">
+              <label htmlFor="usuario-numero-prefeitura">Número de usuário da Prefeitura</label>
+              <input id="usuario-numero-prefeitura" maxLength={80} value={form.numeroUsuarioPrefeitura} disabled={bloqueado}
+                onChange={(e) => setForm({ ...form, numeroUsuarioPrefeitura: e.target.value })} />
+            </div>
+            {form.unidadeId && <div className="field">
+              <label htmlFor="usuario-setor">Setor</label>
+              <select id="usuario-setor" value={form.setorId} disabled={bloqueado || falhaSetores}
+                onChange={(e) => setForm({ ...form, setorId: e.target.value })}>
+                <option value="">Selecione…</option>
+                {form.setorId && !setores.some((setor) => setor.id === form.setorId && setor.ativo) &&
+                  <option value={form.setorId}>Setor cadastrado</option>}
+                {setores.filter((setor) => setor.ativo && setor.unidadeId === form.unidadeId)
+                  .map((setor) => <option value={setor.id} key={setor.id}>{setor.nome}</option>)}
+              </select>
+              {falhaSetores && <small role="status">Não foi possível carregar os setores da unidade.</small>}
+            </div>}
+            <div className="field">
+              <label htmlFor="usuario-funcao">Função</label>
+              <input id="usuario-funcao" maxLength={150} value={form.funcao} disabled={bloqueado}
+                onChange={(e) => setForm({ ...form, funcao: e.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="usuario-sei">Usuário SEI</label>
+              <input id="usuario-sei" maxLength={100} value={form.usuarioSei} disabled={bloqueado}
+                onChange={(e) => setForm({ ...form, usuarioSei: e.target.value })} />
+            </div>
+          </>}
           {form.perfil === 'TERCEIRIZADA' && (
             <div className="field">
               <label htmlFor="usuario-prestador">Prestador de serviço</label>

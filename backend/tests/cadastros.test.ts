@@ -116,7 +116,7 @@ describe('Usuários (RF02)', () => {
     expect(prismaMock.usuario.create.mock.calls[0][0].data).toMatchObject({ perfil: 'TERCEIRIZADA', prestadorId: UUID });
   });
 
-  it('ao trocar um terceirizado para outro perfil, o vínculo com o prestador é removido', async () => {
+  it('impede mudar o tipo da conta de terceiros', async () => {
     prismaMock.usuario.findUnique.mockResolvedValue({
       id: 'u-1',
       perfil: 'TERCEIRIZADA',
@@ -130,8 +130,36 @@ describe('Usuários (RF02)', () => {
       .patch('/usuarios/u-1')
       .set(auth('OPERADOR'))
       .send({ perfil: 'OPERADOR' });
-    expect(res.status).toBe(200);
-    expect(prismaMock.usuario.update.mock.calls[0][0].data).toMatchObject({ prestadorId: null });
+    expect(res.status).toBe(422);
+    expect(prismaMock.usuario.update).not.toHaveBeenCalled();
+  });
+
+  it('cadastra pelo e-mail com empresa e perfil fixos no cadastro do prestador', async () => {
+    mockUsuarioFindFirst(prismaMock.usuario.findFirst);
+    prismaMock.prestadorServico.findUnique.mockResolvedValue({ id: UUID } as never);
+    prismaMock.usuario.create.mockResolvedValue({ id: 'terceiro-1' } as never);
+    const res = await request(app).post(`/usuarios/prestador/${UUID}`).set(auth('OPERADOR'))
+      .send({ email: 'Teste@exemplo.org', perfil: 'OPERADOR', prestadorId: 'ignorado', numeroUsuarioPrefeitura: '321' });
+    expect(res.status).toBe(201);
+    const dados = prismaMock.usuario.create.mock.calls[0][0].data;
+    expect(dados).toMatchObject({ email: 'teste@exemplo.org', perfil: 'TERCEIRIZADA', prestadorId: UUID, unidadeId: null, permissoes: [] });
+    expect(dados).not.toHaveProperty('numeroUsuarioPrefeitura');
+  });
+
+  it('valida o setor municipal pela unidade antes de gravar os dados funcionais', async () => {
+    mockUsuarioFindFirst(prismaMock.usuario.findFirst);
+    prismaMock.setor.findFirst.mockResolvedValue(null);
+    const dados = { email: 'servidor@exemplo.org', perfil: 'UNIDADE', unidadeId: UUID, setorId: UUID,
+      numeroUsuarioPrefeitura: '00123', funcao: 'Triagem', usuarioSei: 'servidor.teste' };
+    const enviar = () => request(app).post('/usuarios').set(auth('OPERADOR')).send(dados);
+    expect((await enviar()).status).toBe(422);
+    prismaMock.setor.findFirst.mockResolvedValue({ id: UUID } as never);
+    prismaMock.usuario.create.mockResolvedValue({ id: 'servidor-1' } as never);
+    expect((await enviar()).status).toBe(201);
+    expect(prismaMock.setor.findFirst).toHaveBeenCalledWith({
+      where: { id: UUID, unidadeId: UUID, ativo: true }, select: { id: true },
+    });
+    expect(prismaMock.usuario.create.mock.calls[0][0].data).toMatchObject(dados);
   });
 
   it('rejeita e-mail ou matrícula duplicados', async () => {

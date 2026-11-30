@@ -9,6 +9,10 @@ export interface Usuario {
   nome: string;
   email: string;
   matricula: string;
+  numeroUsuarioPrefeitura?: string | null;
+  setorId?: string | null;
+  funcao?: string | null;
+  usuarioSei?: string | null;
   perfil: Perfil;
   unidadeId: string | null;
   unidadeNome?: string | null;

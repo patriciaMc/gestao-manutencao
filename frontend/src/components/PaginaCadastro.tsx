@@ -18,6 +18,7 @@ interface Props {
   // Texto do botão principal (padrão: Salvar)
   rotuloSalvar?: string;
   children: ReactNode;
+  aposFormulario?: ReactNode;
   onEnviar: (e: React.FormEvent) => void;
 }
 
@@ -36,6 +37,7 @@ export function PaginaCadastro({
   acoesExtras,
   rotuloSalvar = 'Salvar',
   children,
+  aposFormulario,
   onEnviar,
 }: Props) {
   useAlertaNativo(erro, aoExibirErro);
@@ -67,6 +69,7 @@ export function PaginaCadastro({
       <form id={formId} onSubmit={onEnviar}>
         {children}
       </form>
+      {aposFormulario}
     </section>
   );
 }
