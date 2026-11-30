@@ -3,7 +3,7 @@ import { api } from '../../api/client';
 import { normalizarNomeSetor, setoresSugeridos } from './setoresSugeridos';
 import type { Setor, Unidade } from '../../types';
 
-// Cadastro, edição e exclusão de setores compartilhados com Patrimônio e Manutenção.
+// Cadastro e edição de setores compartilhados com Patrimônio e Manutenção.
 // Fica dentro do formulário da unidade, então todo botão é type="button" e o Enter não envia o formulário.
 export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId: string; tipoUnidade: Unidade['tipo']; onErro: (mensagem: string) => void }) {
   const [setores, setSetores] = useState<Setor[] | null>(null);
@@ -43,11 +43,6 @@ export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId
       if (nome === novo) setNovo('');
       setSugestao('');
     });
-
-  const excluir = (s: Setor) => {
-    if (!window.confirm(`Excluir o setor "${s.nome}"?`)) return;
-    void executar(() => api.delete(`/setores/${s.id}`));
-  };
 
   function salvarNome() {
     if (!edicao || edicao.nome.trim().length < 2 || setores?.find((setor) => setor.id === edicao.id)?.nome === edicao.nome.trim()) return;
@@ -134,8 +129,6 @@ export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId
                 <div className="setores-edicao-acoes">
                   <button type="button" className="btn btn-outline" disabled={ocupado || Boolean(edicao)}
                     aria-label={`Editar setor ${s.nome}`} onClick={() => setEdicao({ id: s.id, nome: s.nome })}>Editar</button>
-                  <button type="button" className="avaliacao-remover" disabled={ocupado || Boolean(edicao)}
-                    aria-label={`Excluir o setor ${s.nome}`} onClick={() => excluir(s)}>Excluir</button>
                 </div>
               </>}
             </li>

@@ -84,22 +84,6 @@ setoresRouter.patch('/:id', permitirCom('CONFIGURACOES_GERENCIAR'), validarBody(
   res.json(setor);
 });
 
-setoresRouter.delete('/:id', permitirCom('CONFIGURACOES_GERENCIAR'), async (req, res) => {
-  const setor = await prisma.setor.findUnique({
-    where: { id: req.params.id },
-    include: { _count: { select: { manutencoes: true } } },
-  });
-  if (!setor) throw new AppError('Setor não encontrado.', 404);
-  if (setor._count.manutencoes > 0) {
-    throw new AppError('O setor está em chamados e não pode ser excluído. Desative-o.', 422);
-  }
-  await prisma.setor.delete({ where: { id: setor.id } });
-  await registrarAuditoria({
-    usuarioId: req.usuario!.sub,
-    acao: 'EXCLUIR_SETOR',
-    entidade: 'setor',
-    entidadeId: setor.id,
-    dadosAntes: { nome: setor.nome },
-  });
-  res.status(204).end();
+setoresRouter.delete('/:id', permitirCom('CONFIGURACOES_GERENCIAR'), (_req, res) => {
+  res.set('Allow', 'PATCH').status(405).json({ mensagem: 'Setores devem ser preservados. A exclusão não é permitida.' });
 });
