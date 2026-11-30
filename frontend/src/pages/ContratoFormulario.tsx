@@ -1,4 +1,4 @@
-import { ACOES_CIVIL } from './configuracoes/fluxoPrestador';
+import { acoesContrato } from './configuracoes/fluxoPrestador';
 import { pode } from '../utils/permissoes';
 import { CSSProperties, FormEvent, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -67,7 +67,7 @@ export function ContratoFormulario() {
   const modalidadeInicial = parametros.get('modalidade');
   const modalidade: ItemForm['modalidade'] = prestadorInicial && (modalidadeInicial === 'CIVIL' || modalidadeInicial === 'EQUIPAMENTO') ? modalidadeInicial : undefined;
   const precos = modalidade === 'CIVIL' ? parametros.get('precos') : null;
-  const destino = prestadorInicial ? `/configuracoes/servicos/prestadores/${encodeURIComponent(prestadorInicial)}${modalidade === 'CIVIL' ? '?modalidade=CIVIL' : ''}` : '/contratos';
+  const destino = prestadorInicial ? `/configuracoes/servicos/prestadores/${encodeURIComponent(prestadorInicial)}${modalidade ? `?modalidade=${modalidade}` : ''}` : '/contratos';
   // A terceirizada vê o contrato do próprio prestador exatamente como o gestor, com tudo bloqueado
   const podeGerenciar = pode(usuario, 'CONTRATOS_GERENCIAR');
   const somenteLeitura = usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !podeGerenciar);
@@ -80,8 +80,12 @@ export function ContratoFormulario() {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useMensagemTemporaria(8000);
   useAlertaNativo(erro, () => setErro(null));
-  const [inicial, setInicial] = useState<typeof VAZIO>({ ...VAZIO, prestadorId: prestadorInicial, itens: [{ ...ITEM_VAZIO, modalidade }] });
-  const [form, setForm] = useState<typeof VAZIO>({ ...VAZIO, prestadorId: prestadorInicial, itens: [{ ...ITEM_VAZIO, modalidade }] });
+  const iniciarPorCategoria = !editando && location.hash === '#ct-categorias';
+  const [inicial, setInicial] = useState<typeof VAZIO>(() => ({
+    ...VAZIO, prestadorId: prestadorInicial, saldoGlobal: iniciarPorCategoria,
+    itens: [{ ...ITEM_VAZIO, modalidade, ...(iniciarPorCategoria && { manual: false, somenteCobertura: true }) }],
+  }));
+  const [form, setForm] = useState<typeof VAZIO>(inicial);
   const [prestadores, setPrestadores] = useState<PrestadorServico[]>([]);
   const [servicos, setServicos] = useState<ServicoContrato[] | null>(null);
   const [categorias, setCategorias] = useState<{ CIVIL: Array<{ id: string; nome: string }>; EQUIPAMENTO: Categoria[] } | null>(null);
@@ -177,10 +181,11 @@ export function ContratoFormulario() {
   }, [permitido, editando, id]);
 
   useEffect(() => {
-    if (!carregando && contrato && location.hash === '#ct-itens-titulo') {
-      document.getElementById('ct-itens-titulo')?.scrollIntoView?.({ block: 'start' });
+    if (!carregando && (!editando || contrato) &&
+        ['#ct-itens-titulo', '#ct-categorias'].includes(location.hash)) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView?.({ block: 'start' });
     }
-  }, [carregando, contrato, location.hash]);
+  }, [carregando, contrato, editando, location.hash]);
 
   if (!permitido) return <Navigate to="/" replace />;
   if (somenteLeitura && !editando) return <Navigate to="/contratos" replace />;
@@ -336,17 +341,15 @@ export function ContratoFormulario() {
         <section className="equipamento-secao" aria-labelledby="cadastros-contrato">
           <h3 id="cadastros-contrato">Cadastros vinculados ao contrato</h3>
           <div className="inventario-lista-acoes prestador-acoes-civil">
-            {ACOES_CIVIL.map(({ id, rotulo }) => id === 'ITENS' ? (
-              <a key={id} className="btn btn-primary" href="#ct-itens-titulo">{rotulo}</a>
+            {acoesContrato(temItemCivil).map(({ id, rotulo }) => id === 'ITENS' || id === 'CATEGORIAS' ? (
+              <a key={id} className="btn btn-outline" href={id === 'ITENS' ? '#ct-itens-titulo' : '#ct-categorias'}>{rotulo}</a>
             ) : (
               <button key={id} type="submit" form="form-contrato" name="etapa" value={id}
                 className="btn btn-outline" formNoValidate={Boolean(contrato) && semAlteracoes(inicial, form)}
                 disabled={!temItemCivil || enviando}>{rotulo}</button>
             ))}
           </div>
-          <p>{temItemCivil
-            ? 'Ao abrir SINAPI ou orçamentos, o sistema salva as alterações do contrato.'
-            : 'Classifique um item como Civil para habilitar SINAPI e orçamentos.'}</p>
+          {temItemCivil && <p>Ao abrir SINAPI ou orçamento, o sistema salva as alterações do contrato.</p>}
         </section>
       )}
 
@@ -445,7 +448,7 @@ export function ContratoFormulario() {
 
         <section className="equipamento-secao" aria-labelledby="ct-itens-titulo">
           <h3 id="ct-itens-titulo">Categorias e itens do contrato</h3>
-          <div className="novo-equipamento-grade">
+          <div id="ct-categorias" className="novo-equipamento-grade">
             <label className="field">Como o valor está definido no contrato?
               <select value={saldoGlobal ? 'GLOBAL' : 'POR_ITEM'} disabled={bloqueado}
                 onChange={(e) => setForm({ ...form, saldoGlobal: e.target.value === 'GLOBAL' })}>

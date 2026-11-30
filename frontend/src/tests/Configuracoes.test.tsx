@@ -394,7 +394,8 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Ver contratos de TecSaúde Ltda.' }));
     const contratos = await screen.findByRole('region', { name: 'Contratos e serviços' });
     expect(await within(contratos).findByRole('link', { name: 'Contrato C-01' })).toHaveAttribute('href', '/contratos/c1');
-    expect(within(contratos).getByRole('link', { name: 'SINAPI e orçamentos' })).toHaveAttribute('href', '/contratos/c1/precos');
+    expect(within(contratos).getByRole('link', { name: 'Cadastrar SINAPI' })).toHaveAttribute('href', '/contratos/c1/precos?origem=SINAPI');
+    expect(within(contratos).getByRole('link', { name: 'Cadastrar categorias' })).toHaveAttribute('href', '/contratos/c1#ct-categorias');
     expect(within(contratos).queryByRole('link', { name: 'Contrato C-02' })).not.toBeInTheDocument();
   });
 
@@ -413,10 +414,14 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     window.history.replaceState(null, '', '/configuracoes/servicos/prestadores/novo');
     render(<App />);
     await userEvent.type(await screen.findByLabelText('Nome da empresa'), 'Empresa Teste');
+    await userEvent.selectOptions(screen.getByLabelText('Modalidade'), 'EQUIPAMENTO');
+    expect(screen.getByRole('button', { name: 'Cadastrar categorias' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Cadastrar SINAPI' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cadastrar orçamento' })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Modalidade'), 'CIVIL');
     expect(screen.getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Cadastrar itens do contrato' })).toBeEnabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamentos' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamento' }));
     expect(await screen.findByRole('heading', { name: 'Novo contrato' })).toBeVisible();
     expect(screen.getByLabelText('Modalidade')).toHaveValue('CIVIL');
     await userEvent.selectOptions(screen.getByLabelText('Origem dos dados do item'), 'CATALOGO');
@@ -432,7 +437,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     expect(screen.getByRole('link', { name: 'Cadastrar itens do contrato' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Novo tipo de serviço' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamentos' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamento' }));
     expect(await screen.findByRole('heading', { name: 'SINAPI e orçamentos' })).toBeVisible();
     expect(screen.getByLabelText('Origem dos preços')).toHaveValue('ORCAMENTO');
     const post = chamadas.find((item) => item.url.endsWith('/contratos') && item.init?.method === 'POST');

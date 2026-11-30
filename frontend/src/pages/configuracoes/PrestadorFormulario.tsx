@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { ACOES_CIVIL, novoContratoDoPrestador } from './fluxoPrestador';
+import { acoesContrato, novoContratoDoPrestador } from './fluxoPrestador';
 import { useAuth } from '../../auth/AuthContext';
 import { pode } from '../../utils/permissoes';
 import { ContratosDoPrestador } from './ContratosDoPrestador';
@@ -15,7 +15,10 @@ export function PrestadorFormulario() {
   const { usuario } = useAuth();
   const { hash } = useLocation();
   const [params] = useSearchParams();
-  const [modalidade, setModalidade] = useState(params.get('modalidade') === 'CIVIL' ? 'CIVIL' : '');
+  const [modalidade, setModalidade] = useState(() => {
+    const inicial = params.get('modalidade');
+    return inicial === 'CIVIL' || inicial === 'EQUIPAMENTO' ? inicial : '';
+  });
   const civil = modalidade === 'CIVIL';
   const c = useFormularioCadastro<PrestadorServico, typeof VAZIO>({
     rotaApi: '/prestadores',
@@ -32,7 +35,7 @@ export function PrestadorFormulario() {
     nomeDoItem: (p) => p.nome,
     destinoAposCriar: (p, etapa) => etapa
       ? novoContratoDoPrestador(p.id, modalidade, etapa)
-      : civil ? `/configuracoes/servicos/prestadores/${encodeURIComponent(p.id)}?modalidade=CIVIL`
+      : modalidade ? `/configuracoes/servicos/prestadores/${encodeURIComponent(p.id)}?modalidade=${modalidade}`
         : '/configuracoes/servicos/prestadores',
   });
   const { form, setForm, bloqueado } = c;
@@ -127,10 +130,10 @@ export function PrestadorFormulario() {
             <option value="EQUIPAMENTO">Equipamentos</option>
           </select>
         </div>
-        {civil && !c.editando && <>
-          <p>Ao escolher uma opção, o sistema salva a empresa e abre o contrato civil. SINAPI e orçamentos serão vinculados ao contrato.</p>
+        {modalidade && !c.editando && <>
+          <p>Ao escolher uma opção, o sistema salva a empresa e abre um contrato na modalidade selecionada.</p>
           <div className="inventario-lista-acoes prestador-acoes-civil">
-            {ACOES_CIVIL.map(({ id, rotulo }) => <button key={id} type="submit" name="etapa" value={id}
+            {acoesContrato(civil).map(({ id, rotulo }) => <button key={id} type="submit" name="etapa" value={id}
               className="btn btn-outline" disabled={bloqueado || c.enviando || form.nome.trim().length < 2}>{rotulo}</button>)}
           </div>
         </>}

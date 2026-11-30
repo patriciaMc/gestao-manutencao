@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useCarga } from '../../hooks/useCarga';
 import type { Contrato } from '../../types';
-import { ACOES_CIVIL, novoContratoDoPrestador } from './fluxoPrestador';
+import { acoesContrato, cadastroDoContrato, novoContratoDoPrestador } from './fluxoPrestador';
 import { formatarData } from '../../utils/format';
 
 export function ContratosDoPrestador({ prestadorId, modalidade }: { prestadorId: string; modalidade: string }) {
@@ -19,17 +19,16 @@ export function ContratosDoPrestador({ prestadorId, modalidade }: { prestadorId:
     {carregando && <p role="status">Carregando contratos…</p>}
     {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar novamente</button></p>}
     {dados?.length === 0 && <p>Nenhum contrato vinculado.</p>}
-    {modalidade === 'CIVIL' && contratosCivis?.length === 0 && <div className="inventario-lista-acoes prestador-acoes-civil">
-      {ACOES_CIVIL.map(({ id, rotulo }) => <Link key={id} to={novoContratoDoPrestador(prestadorId, 'CIVIL', id)} className="btn btn-outline">{rotulo}</Link>)}
+    {modalidade && dados && !dados.some((contrato) => contrato.itens.some((item) => item.modalidade === modalidade)) && <div className="inventario-lista-acoes prestador-acoes-civil">
+      {acoesContrato(modalidade === 'CIVIL').map(({ id, rotulo }) => <Link key={id} to={novoContratoDoPrestador(prestadorId, modalidade, id)} className="btn btn-outline">{rotulo}</Link>)}
     </div>}
     {dados?.map((contrato) => <div className="field" key={contrato.id}>
       <Link to={`/contratos/${contrato.id}`}>Contrato {contrato.numero}</Link>
       <p>{contrato.objeto} · {formatarData(contrato.vigenciaInicio)} a {formatarData(contrato.vigenciaFim)}</p>
       <div className="inventario-lista-acoes prestador-acoes-civil">
-        <Link className="btn btn-outline" to={`/contratos/${contrato.id}#ct-itens-titulo`}>Categorias e itens</Link>
-        {contratosCivis?.includes(contrato) && (
-          <Link className="btn btn-outline" to={`/contratos/${contrato.id}/precos`}>SINAPI e orçamentos</Link>
-        )}
+        {acoesContrato(Boolean(contratosCivis?.includes(contrato))).map(({ id, rotulo }) => (
+          <Link key={id} className="btn btn-outline" to={cadastroDoContrato(contrato.id, id)}>{rotulo}</Link>
+        ))}
       </div>
       <ul>{contrato.itens.map((item) => {
         const cobertura = [item.preventiva && 'Preventiva', item.corretiva && 'Corretiva', item.forneceMateriais && 'Insumos'].filter(Boolean);
