@@ -556,10 +556,12 @@ export function NovaSolicitacao() {
           )}
           {!acrescentarEm && (
           <div className="field nova-solicitacao-campo-titulo">
-            <label htmlFor="nova-solicitacao-titulo-campo">Título</label>
+            <label htmlFor="nova-solicitacao-titulo-campo">{tipo === 'MANUTENCAO' ? 'Título do chamado de equipamento' : 'Título'}</label>
             <input
               id="nova-solicitacao-titulo-campo"
-              placeholder={tipo === 'MANUTENCAO' ? 'Ex.: Portão eletrônico não abre'
+              aria-describedby={tipo === 'MANUTENCAO' ? 'titulo-equipamento-ajuda' : undefined}
+              placeholder={tipo === 'MANUTENCAO'
+                ? (equipamentoSelecionado ? `${equipamentoSelecionado.tipoEquipamento.nome} — descreva o problema` : 'Ex.: Bomba de infusão desliga sozinha')
                 : tipo === 'MANUTENCAO_CIVIL' ? 'Ex.: Vazamento na sala de curativos'
                 : 'Ex.: Consultório novo da UBS Norte'}
               maxLength={tipo === 'MANUTENCAO_CIVIL' && avisoPreventiva ? 80 - PREFIXO_PREVENTIVA.length : 80}
@@ -567,6 +569,7 @@ export function NovaSolicitacao() {
               onChange={(e) => setForm({ ...form, titulo: e.target.value })}
               required
             />
+            {tipo === 'MANUTENCAO' && <small id="titulo-equipamento-ajuda">Informe o nome do equipamento e o que aconteceu.</small>}
           </div>
           )}
         </section>

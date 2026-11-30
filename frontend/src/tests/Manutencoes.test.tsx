@@ -291,7 +291,7 @@ describe('Manutenções', () => {
     expect(screen.queryByLabelText('Justificativa *')).not.toBeInTheDocument();
     // sem título o envio fica bloqueado: ele é obrigatório
     expect(enviar).toBeDisabled();
-    await userEvent.type(screen.getByLabelText('Título'), '  Autoclave da sala 2  ');
+    await userEvent.type(screen.getByLabelText('Título do chamado de equipamento'), '  Autoclave da sala 2  ');
     // vem marcado que o item está na unidade; desmarcar bloqueia o envio
     const naUnidade = screen.getByRole('switch', { name: /O item está na minha unidade/ });
     expect(naUnidade).toBeChecked();
@@ -768,7 +768,7 @@ it('habilita equipamentos da unidade somente após escolher a categoria', async 
   expect(screen.queryByLabelText('Natureza')).not.toBeInTheDocument();
   await screen.findByRole('option', { name: /12345\/2024/ });
   await userEvent.selectOptions(screen.getByLabelText('Equipamento *'), 'e1');
-  await userEvent.type(screen.getByLabelText('Título'), 'Revisar autoclave');
+  await userEvent.type(screen.getByLabelText('Título do chamado de equipamento'), 'Revisar autoclave');
   await userEvent.type(screen.getByLabelText('Descrição do problema *'), 'Revisão necessária.');
   await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
   await screen.findByRole('heading', { name: 'Manutenção de equipamentos' });
