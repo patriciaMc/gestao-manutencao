@@ -38,3 +38,11 @@
 .preventiva-equipamentos summary { padding: 10px 12px; cursor: pointer; font-weight: 650; }
 .preventiva-equipamentos ul { margin: 0; padding: 0 12px; list-style: none; max-height: 20rem; overflow: auto; }
 .preventiva-equipamentos li { display: grid; gap: 3px; padding: 8px 0; border-top: 1px solid var(--border, #d6d9dd); }
+
+.cronograma-identificacao { min-width: 0; }
+.cronograma-identificacao p { color: var(--text-muted); margin: 5px 0 0; }
+.cronograma-situacao { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.cronograma-situacao time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cronograma-acoes { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border, #d6d9dd); }
+.cronograma-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.cronograma-acoes .field { max-width: 28rem; }

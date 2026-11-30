@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, baixarArquivoProtegido } from '../api/client';
+import { StatusPill } from '../components/StatusPill';
 import { useCarga } from '../hooks/useCarga';
 import type { CategoriaCivil, Equipamento, Setor, Unidade } from '../types';
 import { caminhoConversa } from '../utils/conversas';
@@ -142,14 +143,25 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
     {erro && <p role="alert">{erro} <button className="btn btn-outline" type="button" onClick={() => setAtualizar((valor) => valor + 1)}>Atualizar cronograma</button></p>}
     {!carregando && dados && <>
       {!erro && dados.itens.length === 0 && <p>Nenhuma programação para os filtros selecionados.</p>}
-      <div className="planejamento-lista">{dados.itens.map((item) => <article className="equipamento-secao planejamento-item" key={item.id}>
+      <div className="planejamento-lista">{dados.itens.map((item) => {
+        const podeAtivar = tipo === 'PREVENTIVA' && item.modalidade === 'CIVIL' && !item.iniciadaEm && !item.concluidaEm;
+        const confirmando = podeAtivar && ativando === item.id;
+        const status = item.concluidaEm ? { valor: 'CONCLUIDA', texto: 'Concluída' }
+          : !item.iniciadaEm ? { valor: 'PROGRAMADA', texto: 'Programada' }
+          : item.chamadoPreventiva?.status === 'AGUARDANDO_AVALIACAO_TECNICA' ? { valor: 'AGUARDANDO_AVALIACAO_TECNICA', texto: 'Estudo de preventiva' }
+          : item.chamadoPreventiva?.status === 'PENDENTE_APROVACAO' ? { valor: 'PENDENTE_APROVACAO', texto: 'Preventiva agendada' }
+          : { valor: 'EM_EXECUCAO', texto: 'Ativa' };
+        return <article className="equipamento-secao planejamento-item cronograma-cartao" key={item.id}>
         <div className="planejamento-item-topo">
-          <h3>{item.titulo}{item.etapa ? ` · Etapa ${item.etapa}` : ''}</h3><span>{item.concluidaEm ? 'Concluída' : item.iniciadaEm ? (
-            item.chamadoPreventiva?.status === 'AGUARDANDO_AVALIACAO_TECNICA' ? 'Estudo de preventiva'
-              : item.chamadoPreventiva?.status === 'PENDENTE_APROVACAO' ? 'Preventiva agendada' : 'Ativa'
-          ) : 'Programada'} · {formatarDia(item.dataPrevista)}</span>
+          <div className="cronograma-identificacao">
+            <h3>{item.titulo}{item.etapa ? ` · Etapa ${item.etapa}` : ''}</h3>
+            <p>{item.unidade.nome} · {item.modalidade ? modalidades[item.modalidade] : 'Modalidade não informada'}</p>
+          </div>
+          <div className="cronograma-situacao">
+            <StatusPill valor={status.valor}>{status.texto}</StatusPill>
+            <time dateTime={item.dataPrevista.slice(0, 10)}>{formatarDia(item.dataPrevista)}</time>
+          </div>
         </div>
-        <p>{item.unidade.nome} · {item.modalidade ? modalidades[item.modalidade] : 'Modalidade não informada'}</p>
         {!!item.setoresLayout?.length && <p><strong>Setores</strong> · {item.setoresLayout.join(', ')}</p>}
         {!!item.servicosLayout?.length && <p><strong>Serviços</strong> · {item.servicosLayout.join(', ')}</p>}
         {item.processoSei && <p><strong>Processo SEI</strong> · {item.processoSei}</p>}
@@ -162,8 +174,7 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
           <Link to={`/manutencoes/${item.chamadoPreventiva.id}`}>{codigoManutencao(item.chamadoPreventiva.numero)}</Link>
           {' · '}<Link to={caminhoConversa('manutencao', item.chamadoPreventiva.id)}>Conversar sobre a preventiva</Link>
         </p>}
-        {tipo === 'PREVENTIVA' && item.modalidade === 'CIVIL' && !item.iniciadaEm && !item.concluidaEm && (
-          ativando === item.id ? <form className="planejamento-formulario" onSubmit={(evento) => void ativar(evento, item.id)}>
+        {confirmando ? <form className="planejamento-formulario cronograma-acoes" onSubmit={(evento) => void ativar(evento, item.id)}>
             <label className="field">Situação inicial
               <select value={fase} onChange={(e) => setFase(e.target.value === 'AGENDADA' ? 'AGENDADA' : 'ESTUDO')}>
                 <option value="ESTUDO">Estudo de preventiva · avaliação técnica</option>
@@ -174,11 +185,14 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
               <button type="submit" className="btn btn-primary" disabled={gravandoAtivacao}>Confirmar ativação</button>
               <button type="button" className="btn btn-outline" disabled={gravandoAtivacao} onClick={() => setAtivando('')}>Cancelar</button>
             </div>
-          </form> : <button type="button" className="btn btn-outline"
-            onClick={() => { setAtivando(item.id); setFase('ESTUDO'); }}>Ativar preventiva</button>
-        )}
-        {!item.concluidaEm && <button className="btn btn-outline" type="button" disabled={concluindo !== null} onClick={() => void concluir(item.id)}>Marcar como concluída</button>}
-      </article>)}</div>
+          </form> : !item.concluidaEm && <div className="cronograma-acoes cronograma-botoes">
+            {podeAtivar && <button type="button" className="btn btn-primary"
+              onClick={() => { setAtivando(item.id); setFase('ESTUDO'); }}>Ativar preventiva</button>}
+            <button className="btn btn-outline" type="button" disabled={concluindo !== null || gravandoAtivacao}
+              onClick={() => void concluir(item.id)}>Marcar como concluída</button>
+          </div>}
+        </article>;
+      })}</div>
       {dados.total > dados.porPagina && <div className="planejamento-paginacao">
         <button className="btn btn-outline" type="button" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Anterior</button>
         <span>Página {pagina} de {Math.ceil(dados.total / dados.porPagina)}</span>
