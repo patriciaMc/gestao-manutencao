@@ -256,6 +256,10 @@ export function Layout() {
             <NavLink key={tab.para} to={tab.para} end onClick={fecharSidebar}
               className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone} {tab.rotulo}</NavLink>
           ))}
+          {usuario.perfil === 'UNIDADE' && <NavLink to="/minha-unidade" onClick={fecharSidebar}
+            className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
+            <IconeUnidades /> Minha unidade
+          </NavLink>}
           {[
             { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque', '/atas'] },
             { nome: 'Manutenção', rotas: ['/contratos'] },

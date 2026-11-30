@@ -250,6 +250,16 @@ describe('Usuários (RF02)', () => {
 });
 
 describe('Unidades (RNF12)', () => {
+  it('limita os dados de gestão à unidade do perfil logado', async () => {
+    const credencial = auth('UNIDADE', { unidadeId: UUID });
+    expect((await request(app).get('/unidades/outra/gestao').set(credencial)).status).toBe(403);
+    prismaMock.unidade.findUnique.mockResolvedValue({ id: UUID, nome: 'UBS', setores: [], documentosGestao: [] } as never);
+    const resultado = await request(app).get('/unidades/minha/gestao').set(credencial);
+    expect(resultado.status).toBe(200);
+    expect(resultado.body.id).toBe(UUID);
+    expect(prismaMock.unidade.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: UUID } }));
+  });
+
   it('lista unidades ativas para qualquer perfil autenticado', async () => {
     prismaMock.unidade.findMany.mockResolvedValue([] as never);
     const res = await request(app)

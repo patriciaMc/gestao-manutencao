@@ -83,6 +83,8 @@ export function Unidades() {
             <StatusPill valor={u.ativo ? 'ATIVA' : 'INATIVA'}>{u.ativo ? 'Ativa' : 'Inativa'}</StatusPill>
           ),
         },
+        { titulo: 'Gestão', celula: (u) => <Link className="btn btn-outline"
+          to={`/configuracoes/unidades/${u.id}/gestao`}>Dados e documentos</Link> },
         {
           titulo: 'Setores',
           celula: (u) => <button type="button" className="btn btn-outline" aria-label={`Ver setores de ${u.nome}`}

@@ -270,6 +270,9 @@ model Unidade {
   ativo         Boolean     @default(true)
   criadoEm      DateTime    @default(now()) @map("criado_em")
 
+  dadosGestao Json? @map("dados_gestao")
+  documentosGestao DocumentoGestaoUnidade[]
+
   usuarios                Usuario[]
   equipamentos            Equipamento[]         @relation("EquipamentoUnidade")
   equipamentosEmprestados Equipamento[]         @relation("EquipamentoUnidadeTemporaria")
@@ -285,6 +288,22 @@ model Unidade {
   programacoesManutencao  ProgramacaoManutencao[]
 
   @@map("unidade")
+}
+
+model DocumentoGestaoUnidade {
+  id         String   @id @default(uuid())
+  unidadeId  String   @map("unidade_id")
+  unidade    Unidade  @relation(fields: [unidadeId], references: [id], onDelete: Restrict)
+  tipo       String
+  titulo     String
+  referencia String?
+  data       DateTime @db.Date
+  formato    String
+  arquivo    Bytes
+  criadoEm   DateTime @default(now()) @map("criado_em")
+
+  @@index([unidadeId, data])
+  @@map("documento_gestao_unidade")
 }
 
 model Categoria {

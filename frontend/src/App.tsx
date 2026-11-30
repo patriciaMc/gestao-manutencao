@@ -23,6 +23,7 @@ import { ContratoFormulario } from './pages/ContratoFormulario';
 import { MovimentacaoEstoque } from './pages/MovimentacaoEstoque';
 import { Conversas, ConversaPagina } from './pages/conversas/Conversas';
 import { Relatorios } from './pages/Relatorios';
+import { GestaoUnidade } from './pages/GestaoUnidade';
 import { MedicaoContratual } from './pages/MedicaoContratual';
 import { AvaliacaoTecnicaFila } from './pages/AvaliacaoTecnicaFila';
 import { CronogramaManutencao, NovaProgramacaoManutencao } from './pages/CronogramaManutencao';
@@ -137,6 +138,8 @@ function RotasProtegidas() {
           <Route path="/configuracoes/usuarios/novo" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><UsuarioFormulario /></Restrita>} />
           <Route path="/configuracoes/usuarios/:id" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><UsuarioFormulario /></Restrita>} />
           <Route path="/configuracoes/unidades" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><Unidades /></Restrita>} />
+          <Route path="/minha-unidade" element={<RotaRestrita perfis={['UNIDADE']}><GestaoUnidade minha /></RotaRestrita>} />
+          <Route path="/configuracoes/unidades/:id/gestao" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR']}><GestaoUnidade /></Restrita>} />
           <Route path="/configuracoes/unidades/nova" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><UnidadeFormulario /></Restrita>} />
           <Route path="/configuracoes/unidades/:id/setores" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><GerenciarSetores /></Restrita>} />
           <Route path="/configuracoes/unidades/:id" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><UnidadeFormulario /></Restrita>} />

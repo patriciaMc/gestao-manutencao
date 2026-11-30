@@ -1,6 +1,8 @@
+import multer from 'multer';
+import { detectarFormato } from '../../lib/uploads';
 import { Router } from 'express';
 import { z } from 'zod';
-import { ComplexidadeUnidade, TipoUnidade } from '@prisma/client';
+import { ComplexidadeUnidade, TipoUnidade, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -21,7 +23,94 @@ unidadesRouter.get('/', async (req, res) => {
     include: { responsavel: { select: { id: true, nome: true } } },
     orderBy: { nome: 'asc' },
   });
-  res.json(unidades);
+  res.json(unidades.map(({ dadosGestao: _dadosGestao, ...unidade }) => unidade));
+});
+
+const acessoGestao = permitirCom(['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'], 'UNIDADE');
+const cadastroGestao = z.object({
+  hidrantes: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
+  bombasIncendio: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
+  modeloBombas: z.string().trim().max(240),
+  sprinklers: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
+  reservatorios: z.array(z.number().positive().max(10_000_000)).max(30),
+  residuos: z.array(z.enum(['COMUM', 'RECICLAVEL', 'PERFUROCORTANTE', 'MEDICAMENTOS'])).max(4),
+});
+const metadadosDocumento = {
+  id: true, tipo: true, titulo: true, referencia: true, data: true, formato: true,
+} as const;
+const anexoGestao = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 4 } });
+const entradaDocumento = z.object({
+  tipo: z.enum(['PBA', 'LAUDO']),
+  titulo: z.string().trim().min(2).max(160),
+  referencia: z.string().trim().max(100).optional(),
+  data: z.iso.date(),
+});
+
+function unidadeDaGestao(usuario: NonNullable<import('express').Request['usuario']>, id: string) {
+  if (usuario.perfil === 'UNIDADE') {
+    if (!usuario.unidadeId || (id !== 'minha' && id !== usuario.unidadeId)) throw new AppError('Acesso restrito à sua unidade.', 403);
+    return usuario.unidadeId;
+  }
+  return id;
+}
+
+unidadesRouter.get('/:id/gestao', acessoGestao, async (req, res) => {
+  const id = unidadeDaGestao(req.usuario!, req.params.id);
+  const unidade = await prisma.unidade.findUnique({
+    where: { id },
+    select: { id: true, nome: true, tipo: true, dadosGestao: true,
+      setores: { where: { ativo: true }, select: { id: true, nome: true }, orderBy: { nome: 'asc' } },
+      documentosGestao: { select: metadadosDocumento, orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }] },
+    },
+  });
+  if (!unidade) throw new AppError('Unidade não encontrada.', 404);
+  res.json(unidade);
+});
+
+unidadesRouter.patch('/:id/gestao', acessoGestao, validarBody(cadastroGestao), async (req, res) => {
+  const id = unidadeDaGestao(req.usuario!, req.params.id);
+  const dados = req.body as z.infer<typeof cadastroGestao>;
+  const atual = await prisma.$transaction(async (tx) => {
+    const unidade = await tx.unidade.findUnique({ where: { id }, select: { dadosGestao: true } });
+    if (!unidade) throw new AppError('Unidade não encontrada.', 404);
+    await tx.unidade.update({ where: { id }, data: { dadosGestao: dados } });
+    await registrarAuditoria({ usuarioId: req.usuario!.sub, acao: 'ATUALIZAR_GESTAO_UNIDADE', entidade: 'unidade', entidadeId: id,
+      dadosAntes: unidade.dadosGestao as Prisma.InputJsonValue, dadosDepois: dados }, tx);
+    return dados;
+  });
+  res.json(atual);
+});
+
+unidadesRouter.post('/:id/gestao/documentos', acessoGestao, anexoGestao.single('arquivo'), validarBody(entradaDocumento), async (req, res) => {
+  const id = unidadeDaGestao(req.usuario!, req.params.id);
+  const dados = req.body as z.infer<typeof entradaDocumento>;
+  if (dados.tipo === 'PBA' && (req.usuario!.perfil === 'UNIDADE' || !dados.referencia)) {
+    throw new AppError('O PBA aprovado é registrado pela equipe responsável com a referência da aprovação.', 422);
+  }
+  const formato = req.file && detectarFormato(req.file.buffer);
+  if (!formato || !req.file) throw new AppError('Envie PDF, JPEG, PNG ou WebP de até 2 MB.', 422);
+  const arquivo = req.file.buffer;
+  const salvo = await prisma.$transaction(async (tx) => {
+    if (!await tx.unidade.findUnique({ where: { id }, select: { id: true } })) throw new AppError('Unidade não encontrada.', 404);
+    const documento = await tx.documentoGestaoUnidade.create({
+      data: { ...dados, unidadeId: id, data: new Date(`${dados.data}T00:00:00Z`), formato, arquivo }, select: metadadosDocumento,
+    });
+    await registrarAuditoria({ usuarioId: req.usuario!.sub, acao: 'ANEXAR_DOCUMENTO_UNIDADE', entidade: 'unidade',
+      entidadeId: id, dadosDepois: { documentoId: documento.id, tipo: dados.tipo } }, tx);
+    return documento;
+  });
+  res.status(201).json(salvo);
+});
+
+unidadesRouter.get('/:id/gestao/documentos/:documentoId', acessoGestao, async (req, res) => {
+  const id = unidadeDaGestao(req.usuario!, req.params.id);
+  const documento = await prisma.documentoGestaoUnidade.findFirst({
+    where: { id: req.params.documentoId, unidadeId: id }, select: { arquivo: true, formato: true },
+  });
+  if (!documento) throw new AppError('Documento não encontrado.', 404);
+  res.set('Cache-Control', 'private, no-store');
+  res.set('Content-Disposition', `attachment; filename="documento.${documento.formato}"`);
+  res.type(documento.formato).send(documento.arquivo);
 });
 
 const unidadeSchema = z.object({
@@ -141,15 +230,15 @@ unidadesRouter.delete('/:id', permitirCom('CONFIGURACOES_GERENCIAR'), async (req
     where: { id: req.params.id },
     include: {
       _count: {
-        select: { equipamentos: true, solicitacoesOrigem: true, manutencoes: true },
+        select: { equipamentos: true, solicitacoesOrigem: true, manutencoes: true, documentosGestao: true },
       },
     },
   });
   if (!unidade) throw new AppError('Unidade não encontrada.', 404);
   const vinculos = unidade._count;
-  if (vinculos.equipamentos > 0 || vinculos.solicitacoesOrigem > 0 || vinculos.manutencoes > 0) {
+  if (vinculos.equipamentos > 0 || vinculos.solicitacoesOrigem > 0 || vinculos.manutencoes > 0 || vinculos.documentosGestao > 0) {
     throw new AppError(
-      'A unidade possui equipamentos ou movimentações vinculados e não pode ser excluída. Desative-a em vez disso.',
+      'A unidade possui equipamentos, movimentações ou documentos vinculados e não pode ser excluída. Desative-a em vez disso.',
       422,
     );
   }
