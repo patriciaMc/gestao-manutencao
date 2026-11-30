@@ -232,6 +232,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const equipamentoInicial = layout ? params.get('equipamentoId') ?? '' : '';
   const unidadeInicial = equipamentoInicial ? params.get('unidadeId') ?? '' : '';
   const [form, setForm] = useState({ modalidade: modalidadeInicial, unidadeId: unidadeInicial, titulo: '', etapa: '', dataPrevista: '', observacoes: '' });
+  const preventivaEquipamentos = !layout && form.modalidade === 'EQUIPAMENTO';
   const [setores, setSetores] = useState<Setor[]>([]);
   const [erroSetores, setErroSetores] = useState('');
   const [setoresIds, setSetoresIds] = useState<string[]>([]);
@@ -277,7 +278,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
     setGravando(true);
     setErro('');
     try {
-      const dados = { ...form, etapa: form.etapa ? Number(form.etapa) : undefined, tipo, ...(layout && { setoresIds, servicosIds, processoSei,
+      const dados = { ...form, titulo: preventivaEquipamentos ? 'Preventiva de equipamentos' : form.titulo, etapa: form.etapa ? Number(form.etapa) : undefined, tipo, ...(layout && { setoresIds, servicosIds, processoSei,
         ...(vaiInstalar && { equipamentoInstalacaoId }),
       }) };
       if (pba) {
@@ -297,8 +298,8 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
   return <section className="gestao-page" aria-labelledby="titulo-programacao">
     <header className="page-header"><h2 id="titulo-programacao">{tipo === 'PREVENTIVA' ? 'Nova preventiva' : 'Nova alteração de layout'}</h2></header>
     <form className="equipamento-secao planejamento-formulario" onSubmit={salvar}>
-      <div className="field"><label htmlFor="programacao-titulo">Título</label>
-        <input id="programacao-titulo" value={form.titulo} required minLength={3} maxLength={120} onChange={(evento) => setForm({ ...form, titulo: evento.target.value })} /></div>
+      {!preventivaEquipamentos && <div className="field"><label htmlFor="programacao-titulo">Título</label>
+        <input id="programacao-titulo" value={form.titulo} required minLength={3} maxLength={120} onChange={(evento) => setForm({ ...form, titulo: evento.target.value })} /></div>}
       <div className="field"><label htmlFor="programacao-etapa">Etapa</label>
         <select id="programacao-etapa" value={form.etapa} onChange={(e) => setForm({ ...form, etapa: e.target.value })}>
           <option value="">Sem etapa</option>
@@ -321,7 +322,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
           <option value="">{unidades.carregando ? 'Carregando unidades…' : 'Selecione uma unidade'}</option>
           {unidades.dados?.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
         </select></div>
-      {!layout && form.modalidade === 'EQUIPAMENTO' &&
+      {preventivaEquipamentos &&
         <EquipamentosDaPreventiva key={form.unidadeId} unidadeId={form.unidadeId} />}
       <div className="field"><label htmlFor="programacao-data">Data prevista</label>
         <input id="programacao-data" type="date" required value={form.dataPrevista} onChange={(evento) => setForm({ ...form, dataPrevista: evento.target.value })} /></div>
