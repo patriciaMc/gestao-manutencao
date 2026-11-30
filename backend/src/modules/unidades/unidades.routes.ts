@@ -1,4 +1,5 @@
 import multer from 'multer';
+import { dadosSimplesSchema, dadosVisiveisUnidade, edificacoesSchema, objetoGestao } from './gestao-unidade.schema';
 import { detectarFormato } from '../../lib/uploads';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -40,7 +41,7 @@ const cadastroGestao = z.object({
   sprinklers: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
   reservatorios: z.array(z.union([reservatorio, capacidadeReservatorio])).max(30),
   residuos: z.array(z.enum(['COMUM', 'RECICLAVEL', 'PERFUROCORTANTE', 'MEDICAMENTOS'])).max(4),
-});
+}).extend(dadosSimplesSchema.shape).extend({ edificacoes: edificacoesSchema.optional() }).partial().strict();
 const metadadosDocumento = {
   id: true, tipo: true, titulo: true, referencia: true, data: true, formato: true,
 } as const;
@@ -64,25 +65,30 @@ unidadesRouter.get('/:id/gestao', acessoGestao, async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
   const unidade = await prisma.unidade.findUnique({
     where: { id },
-    select: { id: true, nome: true, tipo: true, dadosGestao: true,
+    select: { id: true, nome: true, tipo: true, endereco: true, emailBase: true, responsavel: { select: { nome: true } }, dadosGestao: true,
       setores: { where: { ativo: true }, select: { id: true, nome: true }, orderBy: { nome: 'asc' } },
-      documentosGestao: { select: metadadosDocumento, orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }] },
+      documentosGestao: { where: req.usuario!.perfil === 'UNIDADE' ? { tipo: 'PBA' } : undefined, select: metadadosDocumento, orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }] },
     },
   });
   if (!unidade) throw new AppError('Unidade não encontrada.', 404);
-  res.json(unidade);
+  res.json(req.usuario!.perfil === 'UNIDADE' ? { ...unidade, dadosGestao: dadosVisiveisUnidade(unidade.dadosGestao) } : unidade);
 });
 
-unidadesRouter.patch('/:id/gestao', acessoGestao, validarBody(cadastroGestao), async (req, res) => {
+unidadesRouter.patch('/:id/gestao', acessoGestao, async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
-  const dados = req.body as z.infer<typeof cadastroGestao>;
+  const simples = req.usuario!.perfil === 'UNIDADE';
+  const resultado = (simples ? dadosSimplesSchema : cadastroGestao).safeParse(req.body);
+  if (!resultado.success) throw new AppError('Campos inválidos ou não autorizados para este perfil.', 422);
+  const dados = resultado.data;
   const atual = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM unidade WHERE id = ${id} FOR UPDATE`;
     const unidade = await tx.unidade.findUnique({ where: { id }, select: { dadosGestao: true } });
     if (!unidade) throw new AppError('Unidade não encontrada.', 404);
-    await tx.unidade.update({ where: { id }, data: { dadosGestao: dados } });
+    const mesclado = { ...objetoGestao(unidade.dadosGestao), ...dados } as Prisma.InputJsonObject;
+    await tx.unidade.update({ where: { id }, data: { dadosGestao: mesclado } });
     await registrarAuditoria({ usuarioId: req.usuario!.sub, acao: 'ATUALIZAR_GESTAO_UNIDADE', entidade: 'unidade', entidadeId: id,
-      dadosAntes: unidade.dadosGestao as Prisma.InputJsonValue, dadosDepois: dados }, tx);
-    return dados;
+      dadosAntes: unidade.dadosGestao as Prisma.InputJsonValue, dadosDepois: mesclado }, tx);
+    return simples ? dadosVisiveisUnidade(mesclado) : mesclado;
   });
   res.json(atual);
 });
@@ -90,6 +96,7 @@ unidadesRouter.patch('/:id/gestao', acessoGestao, validarBody(cadastroGestao), a
 unidadesRouter.post('/:id/gestao/documentos', acessoGestao, anexoGestao.single('arquivo'), validarBody(entradaDocumento), async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
   const dados = req.body as z.infer<typeof entradaDocumento>;
+  if (req.usuario!.perfil === 'UNIDADE' && dados.tipo !== 'PBA') throw new AppError('Documento restrito à gestão técnica.', 403);
   if (dados.tipo === 'PBA' && !dados.referencia) {
     throw new AppError('Informe a referência da aprovação do PBA.', 422);
   }
@@ -111,7 +118,7 @@ unidadesRouter.post('/:id/gestao/documentos', acessoGestao, anexoGestao.single('
 unidadesRouter.get('/:id/gestao/documentos/:documentoId', acessoGestao, async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
   const documento = await prisma.documentoGestaoUnidade.findFirst({
-    where: { id: req.params.documentoId, unidadeId: id }, select: { arquivo: true, formato: true },
+    where: { id: req.params.documentoId, unidadeId: id, ...(req.usuario!.perfil === 'UNIDADE' ? { tipo: 'PBA' } : {}) }, select: { arquivo: true, formato: true },
   });
   if (!documento) throw new AppError('Documento não encontrado.', 404);
   res.set('Cache-Control', 'private, no-store');

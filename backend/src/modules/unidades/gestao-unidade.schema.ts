@@ -1,0 +1,45 @@
+import { z } from 'zod';
+
+const presenca = z.enum(['SIM', 'NAO', 'DESCONHECIDO']);
+const texto = z.string().trim().max(240);
+export const dadosSimplesSchema = z.object({
+  telefone: texto, coordenacao: texto, contatoCoordenacao: texto,
+  apoio: texto, contatoApoio: texto,
+  vilaSaude: presenca, splash: presenca, elevador: presenca,
+  plataformaElevatoria: presenca, escadaRolante: presenca,
+}).partial().strict();
+
+const documento = z.object({
+  existencia: z.enum(['SIM', 'NAO', 'DESCONHECIDO', 'NAO_LOCALIZADO', 'NAO_APLICAVEL']),
+  emissor: z.enum(['CBVJ', 'CBMSC', 'DESCONHECIDO']),
+  processo: texto, numero: texto, re: texto,
+  aprovacao: z.enum(['DESCONHECIDO', 'APROVADO', 'EM_ANALISE', 'PENDENTE', 'REPROVADO']),
+  emissao: z.union([z.iso.date(), z.literal('')]),
+  validade: z.union([z.iso.date(), z.literal('')]),
+  observacoes: z.string().max(2000),
+}).refine(d => !d.emissao || !d.validade || d.validade >= d.emissao, {message: 'Validade anterior à emissão.'});
+const sistema = z.object({
+  tipo: z.string().min(1).max(100),
+  existencia: presenca,
+  previsto: z.number().nonnegative().nullable(),
+  instalado: z.number().nonnegative().nullable(),
+  condicao: z.enum(['DESCONHECIDO', 'OPERANTE', 'INOPERANTE', 'PARCIAL']),
+});
+export const edificacoesSchema = z.array(z.object({
+  id: z.string().uuid(), nome: z.string().trim().min(1).max(160),
+  ppci: documento, rpci: documento, habiteSe: documento, atestado: documento,
+  reforma: documento,
+  documentacaoCBVJ: presenca,
+  migracao: z.enum(['DESCONHECIDO', 'NAO_INICIADA', 'SOLICITADA', 'EM_ANDAMENTO', 'CONCLUIDA', 'NAO_APLICAVEL']),
+  processoCBVJ: texto, processoESCI: texto,
+  sistemas: z.array(sistema).max(50),
+  observacoes: z.string().max(2000),
+})).max(50).refine(a => new Set(a.map(e => e.id)).size === a.length, 'Edificações duplicadas.');
+
+export function objetoGestao(valor: unknown): Record<string, unknown> {
+  return valor && typeof valor === 'object' && !Array.isArray(valor) ? valor as Record<string, unknown> : {};
+}
+export function dadosVisiveisUnidade(valor: unknown) {
+  const origem = objetoGestao(valor);
+  return Object.fromEntries(Object.keys(dadosSimplesSchema.shape).filter(k => Object.prototype.hasOwnProperty.call(origem, k)).map(k => [k, origem[k]]));
+}

@@ -4,6 +4,8 @@ import { api, baixarArquivoProtegido } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import { ROTULO_TIPO_UNIDADE } from '../utils/format';
 import './GestaoUnidade.css';
+import { DadosSimplesUnidade, type DadosSimples } from './gestao-unidade/DadosSimplesUnidade';
+import { SegurancaIncendio, type Edificacao } from './gestao-unidade/SegurancaIncendio';
 
 const TIPOS_RESIDUO = [
   ['COMUM', 'Lixo comum'], ['RECICLAVEL', 'Reciclável'],
@@ -19,7 +21,8 @@ type Presenca = keyof typeof PRESENCA;
 type Reservatorio = { tipo: 'CAIXA_DAGUA' | 'CISTERNA'; quantidade: number; capacidadeLitros: number };
 const TIPOS_RESERVATORIO = { CAIXA_DAGUA: 'Caixa-d’água', CISTERNA: 'Cisterna' } as const;
 
-interface Infraestrutura {
+interface Infraestrutura extends DadosSimples {
+  edificacoes?: Edificacao[];
   hidrantes: Presenca;
   bombasIncendio: Presenca;
   modeloBombas: string;
@@ -28,7 +31,7 @@ interface Infraestrutura {
   residuos: Array<(typeof TIPOS_RESIDUO)[number][0]>;
 }
 type Documento = { id: string; tipo: 'PBA' | 'LAUDO'; titulo: string; data: string; formato: string; referencia?: string };
-type Unidade = { id: string; nome: string; tipo: string; setores: { id: string; nome: string }[]; dadosGestao: Infraestrutura | null; documentosGestao: Documento[] };
+type Unidade = { id: string; nome: string; tipo: string; endereco?: string | null; emailBase?: string | null; responsavel?: { nome: string } | null; setores: { id: string; nome: string }[]; dadosGestao: Infraestrutura | null; documentosGestao: Documento[] };
 const INICIAL: Infraestrutura = {
   hidrantes: 'DESCONHECIDO', bombasIncendio: 'DESCONHECIDO', modeloBombas: '',
   sprinklers: 'DESCONHECIDO', reservatorios: [], residuos: [],
@@ -68,7 +71,7 @@ export function GestaoUnidade({ minha, embutida }: { minha?: boolean; embutida?:
 }
 
 function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; rota: string; minha: boolean; embutida: boolean }) {
-  const [infra, setInfra] = useState(unidade.dadosGestao ?? INICIAL);
+  const [infra, setInfra] = useState({ ...INICIAL, ...unidade.dadosGestao });
   const [reservatorios, setReservatorios] = useState<Reservatorio[]>(() =>
     (unidade.dadosGestao?.reservatorios ?? []).map((item) => typeof item === 'number'
       ? { tipo: 'CAIXA_DAGUA', quantidade: 1, capacidadeLitros: item } : item),
@@ -89,7 +92,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
     setMensagem('');
     setSalvando(true);
     try {
-      const salvo = await api.patch<Infraestrutura>(rota, { ...infra,
+      const salvo = await api.patch<Infraestrutura>(rota, { hidrantes: infra.hidrantes, bombasIncendio: infra.bombasIncendio, sprinklers: infra.sprinklers, residuos: infra.residuos,
         modeloBombas: infra.bombasIncendio === 'SIM' ? infra.modeloBombas : '',
         reservatorios,
       });
@@ -165,7 +168,8 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
         ? 'Nenhuma sala ou setor encontrado para essa busca.'
         : 'Nenhuma sala ou setor cadastrado no Inventário.'}</p>}
     </section>
-    <form className="equipamento-secao" onSubmit={salvarInfra}>
+    <DadosSimplesUnidade unidade={unidade} rota={rota} inicial={unidade.dadosGestao ?? {}} />
+    {!minha && <form className="equipamento-secao" onSubmit={salvarInfra}>
       <h3>Infraestrutura e resíduos</h3>
       <fieldset className="unidade-grupo">
         <legend>Proteção contra incêndio</legend>
@@ -214,8 +218,9 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
         </div>
       </fieldset>
       <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar dados da unidade</button>
-    </form>
-    {(['PBA', 'LAUDO'] as const).map((tipo) => {
+    </form>}
+    {!minha && <SegurancaIncendio rota={rota} inicial={unidade.dadosGestao?.edificacoes ?? []} />}
+    {(['PBA', 'LAUDO'] as const).filter(tipo => !minha || tipo === 'PBA').map((tipo) => {
       const pba = tipo === 'PBA';
       const registrados = documentos.filter((item) => item.tipo === tipo);
       return <section key={tipo} className="equipamento-secao unidade-documentos" aria-labelledby={`unidade-documento-${tipo}`}>

@@ -1,0 +1,61 @@
+import { useState, type FormEvent } from 'react';
+import { api } from '../../api/client';
+
+type Presenca = 'SIM' | 'NAO' | 'DESCONHECIDO';
+type Documento = { existencia: string; emissor: string; processo: string; numero: string; re: string; aprovacao: string; emissao: string; validade: string; observacoes: string };
+type Sistema = { tipo: string; existencia: Presenca; previsto: number | null; instalado: number | null; condicao: string };
+const DOCUMENTOS = [['ppci','PPCI'],['rpci','RPCI'],['habiteSe','Habite-se'],['atestado','Atestado de Funcionamento'],['reforma','Atestado de construção, reforma ou ampliação']] as const;
+type ChaveDoc = typeof DOCUMENTOS[number][0];
+export type Edificacao = Record<ChaveDoc,Documento> & { id: string; nome: string; documentacaoCBVJ: Presenca; migracao: string; processoCBVJ: string; processoESCI: string; sistemas: Sistema[]; observacoes: string };
+const SISTEMAS = ['Extintores','Hidrantes','Mangueiras','Bombas de incêndio','Detectores de fumaça','Detectores térmicos','Central de alarme','Acionadores manuais','Sirenes','Iluminação de emergência','Sinalização de emergência','Sprinklers','Portas corta-fogo','Reserva técnica (litros)','Brigadistas','Mangotinhos','Abrigos','Esguichos','Chaves Storz','Barras antipânico'];
+const novoDoc = (): Documento => ({existencia:'DESCONHECIDO',emissor:'DESCONHECIDO',processo:'',numero:'',re:'',aprovacao:'DESCONHECIDO',emissao:'',validade:'',observacoes:''});
+const novaEdificacao = (): Edificacao => ({id:crypto.randomUUID(),nome:'',ppci:novoDoc(),rpci:novoDoc(),habiteSe:novoDoc(),atestado:novoDoc(),reforma:novoDoc(),documentacaoCBVJ:'DESCONHECIDO',migracao:'DESCONHECIDO',processoCBVJ:'',processoESCI:'',observacoes:'',sistemas:SISTEMAS.map(tipo=>({tipo,existencia:'DESCONHECIDO',previsto:null,instalado:null,condicao:'DESCONHECIDO'}))});
+const rotulos: Record<string,string> = {SIM:'Sim',NAO:'Não',DESCONHECIDO:'Não informado',NAO_LOCALIZADO:'Não localizado',NAO_APLICAVEL:'Não aplicável (com justificativa)',CBVJ:'Bombeiros Voluntários de Joinville',CBMSC:'Bombeiros Militar de SC',APROVADO:'Aprovado',EM_ANALISE:'Em análise',PENDENTE:'Pendente',REPROVADO:'Reprovado',NAO_INICIADA:'Não iniciada',SOLICITADA:'Solicitada',EM_ANDAMENTO:'Em andamento',CONCLUIDA:'Concluída',OPERANTE:'Operante',INOPERANTE:'Inoperante',PARCIAL:'Parcial'};
+function Opcoes({valor, valores, alterar}:{valor:string;valores:string[];alterar:(v:string)=>void}) {return <select value={valor} onChange={e=>alterar(e.target.value)}>{valores.map(v=><option key={v} value={v}>{rotulos[v]??v}</option>)}</select>}
+const PRESENCA=['DESCONHECIDO','SIM','NAO'];
+function validade(d:Documento) {
+  if(d.existencia!=='SIM') return rotulos[d.existencia];
+  if(!d.validade) return 'Validade não informada';
+  const hoje=new Date(); const dataLocal=[hoje.getFullYear(),String(hoje.getMonth()+1).padStart(2,'0'),String(hoje.getDate()).padStart(2,'0')].join('-');
+  const dias=Math.round((Date.parse(d.validade)-Date.parse(dataLocal))/86400000);
+  return dias<0?'Vencido há '+(-dias)+' dias':dias===0?'Vence hoje':dias<=30?'Vence em '+dias+' dias':'Vigente — '+dias+' dias restantes';
+}
+export function SegurancaIncendio({rota,inicial}:{rota:string;inicial:Edificacao[]}) {
+  const [lista,setLista]=useState(inicial); const [mensagem,setMensagem]=useState('');const [salvando,setSalvando]=useState(false);
+  function editar(id:string, campos:Partial<Edificacao>){setLista(a=>a.map(x=>x.id===id?{...x,...campos}:x))}
+  async function salvar(e:FormEvent){e.preventDefault();setSalvando(true);setMensagem('');try{await api.patch(rota,{edificacoes:lista});setMensagem('Segurança contra incêndio: dados salvos.')}catch(err){setMensagem(err instanceof Error?err.message:'Falha ao salvar.')}finally{setSalvando(false)}}
+  return <form className="equipamento-secao" onSubmit={salvar}><h3>Segurança Contra Incêndio — acesso técnico</h3>
+    <p>Cadastro preliminar por edificação. A ausência de PPCI não implica irregularidade automática. Quantitativo desconhecido deve permanecer em branco.</p>
+    {lista.map(ed=><fieldset key={ed.id} className="unidade-grupo"><legend>{ed.nome || 'Nova edificação'}</legend>
+      <label className="field">Identificação da edificação<input required maxLength={160} value={ed.nome} onChange={e=>editar(ed.id,{nome:e.target.value})}/></label>
+      {DOCUMENTOS.map(([k,n])=>{const d=ed[k];const mudar=(p:Partial<Documento>)=>editar(ed.id,{[k]:{...d,...p}});return <details key={k}><summary>{n} — {rotulos[d.existencia]}{k==='atestado'?' · '+validade(d):''}</summary>
+        <div className="unidade-campos">
+          <label className="field">Possui {n}?<Opcoes valor={d.existencia} valores={[...PRESENCA,'NAO_LOCALIZADO','NAO_APLICAVEL']} alterar={v=>mudar({existencia:v})}/></label>
+          {d.existencia==='SIM'&&<>
+            <label className="field">Órgão emissor<Opcoes valor={d.emissor} valores={['DESCONHECIDO','CBVJ','CBMSC']} alterar={v=>mudar({emissor:v})}/></label>
+            {([['processo','Processo'],['numero','Número do documento'],['re','RE do imóvel']] as const).map(([c,r])=><label key={c} className="field">{r}<input maxLength={240} value={d[c]} onChange={e=>mudar({[c]:e.target.value})}/></label>)}
+            <label className="field">Aprovação<Opcoes valor={d.aprovacao} valores={['DESCONHECIDO','APROVADO','EM_ANALISE','PENDENTE','REPROVADO']} alterar={v=>mudar({aprovacao:v})}/></label>
+            <label className="field">Emissão / aprovação<input type="date" value={d.emissao} onChange={e=>mudar({emissao:e.target.value})}/></label>
+            <label className="field">Válido até<input type="date" min={d.emissao||undefined} value={d.validade} onChange={e=>mudar({validade:e.target.value})}/></label>
+          </>}
+          <label className="field">Observações / justificativa<textarea maxLength={2000} required={d.existencia==='NAO_APLICAVEL'} value={d.observacoes} onChange={e=>mudar({observacoes:e.target.value})}/></label>
+        </div></details>})}
+      <h4>Documentação histórica CBVJ</h4><div className="unidade-campos">
+      <label className="field">Possui documentos dos Bombeiros Voluntários?<Opcoes valor={ed.documentacaoCBVJ} valores={PRESENCA} alterar={v=>editar(ed.id,{documentacaoCBVJ:v as Presenca})}/></label>
+      <label className="field">Migração para e-SCI<Opcoes valor={ed.migracao} valores={['DESCONHECIDO','NAO_INICIADA','SOLICITADA','EM_ANDAMENTO','CONCLUIDA','NAO_APLICAVEL']} alterar={v=>editar(ed.id,{migracao:v})}/></label>
+      <label className="field">Processo CBVJ<input maxLength={240} value={ed.processoCBVJ} onChange={e=>editar(ed.id,{processoCBVJ:e.target.value})}/></label>
+      <label className="field">Processo e-SCI<input maxLength={240} value={ed.processoESCI} onChange={e=>editar(ed.id,{processoESCI:e.target.value})}/></label></div>
+      <h4>Quantitativo dos sistemas</h4>
+      {ed.sistemas.map((s,i)=>{const mudar=(p:Partial<Sistema>)=>editar(ed.id,{sistemas:ed.sistemas.map((x,j)=>i===j?{...x,...p}:x)});return <details key={s.tipo}><summary>{s.tipo} — {rotulos[s.existencia]}</summary><div className="unidade-campos">
+        <label className="field">Existe?<Opcoes valor={s.existencia} valores={PRESENCA} alterar={v=>mudar({existencia:v as Presenca})}/></label>
+        <label className="field">Previsto<input type="number" min="0" step={s.tipo.includes('litros')?'any':'1'} value={s.previsto??''} onChange={e=>mudar({previsto:e.target.value===''?null:Number(e.target.value)})}/></label>
+        <label className="field">Instalado<input type="number" min="0" step={s.tipo.includes('litros')?'any':'1'} value={s.instalado??''} onChange={e=>mudar({instalado:e.target.value===''?null:Number(e.target.value)})}/></label>
+        <label className="field">Condição<Opcoes valor={s.condicao} valores={['DESCONHECIDO','OPERANTE','INOPERANTE','PARCIAL']} alterar={v=>mudar({condicao:v})}/></label>
+        <p>Faltante: {s.previsto===null||s.instalado===null?'Não definido':Math.max(0,s.previsto-s.instalado)}</p>
+      </div></details>})}
+      <label className="field">Observações gerais<textarea maxLength={2000} value={ed.observacoes} onChange={e=>editar(ed.id,{observacoes:e.target.value})}/></label>
+    </fieldset>)}
+    <button type="button" className="btn btn-outline" disabled={lista.length>=50||salvando} onClick={()=>setLista(a=>[...a,novaEdificacao()])}>Adicionar edificação</button>
+    <button className="btn btn-primary" disabled={salvando}>Salvar dados SCI</button>{mensagem&&<p role="status">{mensagem}</p>}
+  </form>
+}
