@@ -1,21 +1,33 @@
 import multer from 'multer';
 import { detectarFormato } from '../../lib/uploads';
+import { Perfil } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../errors/AppError';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
-import { permitirCom } from '../../middlewares/rbac';
+import { permitir, permitirCom } from '../../middlewares/rbac';
 import { validarBody } from '../../middlewares/validate';
 import { registrarAuditoria } from '../../services/auditoria.service';
 
 export const programacoesRouter = Router();
-programacoesRouter.use(autenticar, permitirCom('MANUTENCAO_TRIAR'));
+programacoesRouter.use(autenticar);
+
+programacoesRouter.get('/preventiva-ativa', permitir(Perfil.UNIDADE), async (req, res) => {
+  const unidadeId = req.usuario!.unidadeId;
+  if (!unidadeId) return res.json(null);
+  res.json(await prisma.programacaoManutencao.findFirst({
+    where: { unidadeId, tipo: 'PREVENTIVA', modalidade: 'CIVIL', iniciadaEm: { not: null }, concluidaEm: null },
+    select: { titulo: true, chamadoPreventiva: { select: { id: true, numero: true } } },
+  }));
+});
+
+programacoesRouter.use(permitirCom('MANUTENCAO_TRIAR'));
 
 const tipoSchema = z.enum(['PREVENTIVA', 'ALTERACAO_LAYOUT']);
 const modalidadeSchema = z.enum(['CIVIL', 'EQUIPAMENTO']);
 const select = {
-  id: true, tipo: true, modalidade: true, titulo: true, etapa: true, observacoes: true, dataPrevista: true, concluidaEm: true,
+  id: true, tipo: true, modalidade: true, titulo: true, etapa: true, iniciadaEm: true, chamadoPreventiva: { select: { id: true, numero: true } }, observacoes: true, dataPrevista: true, concluidaEm: true,
   equipamentoInstalacao: { select: { id: true, tombamento: true, descricao: true } },
   setoresLayout: true, servicosLayout: true, processoSei: true, pbaFormato: true,
   unidade: { select: { id: true, nome: true } },
@@ -120,6 +132,43 @@ programacoesRouter.get('/:id/pba', async (req, res) => {
   res.set('Cache-Control', 'private, no-store');
   res.set('Content-Disposition', `attachment; filename="pba.${item.pbaFormato}"`);
   res.type(item.pbaFormato).send(item.pbaArquivo);
+});
+
+programacoesRouter.patch('/:id/ativar', validarBody(z.object({ numeroChamado: z.number().int().positive() })), async (req, res) => {
+  const resultado = await prisma.$transaction(async (tx) => {
+    const programacao = await tx.programacaoManutencao.findUnique({
+      where: { id: req.params.id }, select: { id: true, unidadeId: true, tipo: true, modalidade: true },
+    });
+    if (programacao?.tipo !== 'PREVENTIVA' || programacao.modalidade !== 'CIVIL') {
+      throw new AppError('Selecione uma preventiva civil.', 422);
+    }
+    await tx.$queryRaw`SELECT id FROM unidade WHERE id = ${programacao.unidadeId} FOR UPDATE`;
+    const ativa = await tx.programacaoManutencao.findFirst({
+      where: { unidadeId: programacao.unidadeId, tipo: 'PREVENTIVA', modalidade: 'CIVIL', iniciadaEm: { not: null }, concluidaEm: null },
+      select: { id: true },
+    });
+    if (ativa) throw new AppError('Já existe uma preventiva civil ativa nesta unidade.', 409);
+    const chamado = await tx.manutencao.findFirst({
+      where: {
+        numero: req.body.numeroChamado, tipo: 'CIVIL', unidadeId: programacao.unidadeId,
+        status: { notIn: ['CONCLUIDA', 'NEGADA', 'ENCERRADA', 'BAIXADO'] },
+        solicitante: { perfil: 'OPERADOR' },
+      },
+      select: { id: true },
+    });
+    if (!chamado) throw new AppError('Informe um chamado civil em aberto, criado pela equipe de manutenção para esta unidade.', 422);
+    const alterada = await tx.programacaoManutencao.updateMany({
+      where: { id: programacao.id, iniciadaEm: null, concluidaEm: null },
+      data: { iniciadaEm: new Date(), chamadoPreventivaId: chamado.id },
+    });
+    if (!alterada.count) throw new AppError('A preventiva já foi iniciada ou concluída.', 409);
+    await registrarAuditoria({
+      usuarioId: req.usuario!.sub, acao: 'ATIVAR_PREVENTIVA_CIVIL', entidade: 'manutencao', entidadeId: chamado.id,
+      dadosDepois: { programacaoId: programacao.id },
+    }, tx);
+    return tx.programacaoManutencao.findUniqueOrThrow({ where: { id: programacao.id }, select });
+  });
+  res.json(resultado);
 });
 
 programacoesRouter.patch('/:id/concluir', async (req, res) => {

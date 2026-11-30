@@ -46,6 +46,13 @@ describe('Abertura de chamado civil: perguntas da categoria', () => {
     prismaMock.manutencao.create.mockResolvedValue(chamado());
   };
 
+  it('bloqueia a corretiva da unidade enquanto a preventiva civil está ativa', async () => {
+    preparar();
+    prismaMock.programacaoManutencao.findFirst.mockResolvedValue({ id: 'preventiva' } as never);
+    expect((await abrir({ [P1]: 'Sim' })).status).toBe(409);
+    expect(prismaMock.manutencao.create).not.toHaveBeenCalled();
+  });
+
   it('guarda as respostas com o texto da pergunta da época', async () => {
     preparar();
 

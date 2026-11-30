@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, baixarArquivoProtegido } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import type { CategoriaCivil, Equipamento, Setor, Unidade } from '../types';
+import { caminhoConversa } from '../utils/conversas';
+import { codigoManutencao } from '../utils/format';
 import './PlanejamentoManutencao.css';
 
 export type TipoProgramacao = 'PREVENTIVA' | 'ALTERACAO_LAYOUT';
@@ -20,6 +22,8 @@ type EquipamentoInstalavel = Pick<Equipamento, 'id' | 'tombamento' | 'descricao'
 interface Programacao {
   modalidade?: Modalidade | null;
   etapa?: number | null;
+  iniciadaEm?: string | null;
+  chamadoPreventiva?: { id: string; numero: number } | null;
   id: string; titulo: string; observacoes?: string; unidade: { nome: string };
   equipamentoInstalacao?: EquipamentoInstalavel | null;
   setoresLayout?: string[]; servicosLayout?: string[]; processoSei?: string; pbaFormato?: string;
@@ -28,7 +32,7 @@ interface Programacao {
 interface Resultado { itens: Programacao[]; total: number; porPagina: number }
 
 export const caminhoCronograma = (tipo: TipoProgramacao) => `/programacoes/${tipo === 'PREVENTIVA' ? 'preventivas' : 'layout'}`;
-const titulo = (tipo: TipoProgramacao) => tipo === 'PREVENTIVA' ? 'Cronograma de preventivas' : 'Cronograma de alterações de layout';
+const titulo = (tipo: TipoProgramacao) => tipo === 'PREVENTIVA' ? 'Cronograma de Preventivas' : 'Cronograma de alterações de layout';
 const formatarDia = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 
 export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
@@ -41,6 +45,9 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const [dados, setDados] = useState<Resultado | null>(null);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
+  const [ativando, setAtivando] = useState('');
+  const [numeroChamado, setNumeroChamado] = useState('');
+  const [gravandoAtivacao, setGravandoAtivacao] = useState(false);
   const [concluindo, setConcluindo] = useState<string | null>(null);
   const unidades = useCarga(() => api.get<Unidade[]>('/unidades'), true, 'Não foi possível carregar as unidades.');
 
@@ -72,6 +79,23 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
     }
   }
 
+  async function ativar(evento: FormEvent<HTMLFormElement>, id: string) {
+    evento.preventDefault();
+    const numero = /^(?:MAN[ -]?)?(\d+)$/i.exec(numeroChamado.trim());
+    if (!numero || !Number(numero[1])) { setErro('Informe o número do chamado, como MAN-0012.'); return; }
+    setGravandoAtivacao(true);
+    setErro('');
+    try {
+      await api.patch(`/programacoes-manutencao/${id}/ativar`, { numeroChamado: Number(numero[1]) });
+      setAtivando('');
+      setAtualizar((valor) => valor + 1);
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : 'Não foi possível ativar a preventiva.');
+    } finally {
+      setGravandoAtivacao(false);
+    }
+  }
+
   async function baixarPba(item: Programacao) {
     try {
       const url = await baixarArquivoProtegido(`/programacoes-manutencao/${item.id}/pba`);
@@ -88,7 +112,7 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
   return <section className="gestao-page" aria-labelledby="titulo-cronograma">
     <header className="page-header">
       <h2 id="titulo-cronograma">{titulo(tipo)}</h2>
-      <Link className="btn btn-primary" to={`${caminhoCronograma(tipo)}/nova${consultaModalidade(modalidade)}`}>Nova programação</Link>
+      <Link className="btn btn-primary" to={`${caminhoCronograma(tipo)}/nova${consultaModalidade(modalidade)}`}>{tipo === 'PREVENTIVA' ? 'Nova preventiva' : 'Nova alteração de layout'}</Link>
     </header>
     <section className="equipamento-secao planejamento-filtros" aria-label="Filtros do cronograma">
       <div className="field"><label htmlFor="cronograma-unidade">Unidade</label>
@@ -119,7 +143,7 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
       {!erro && dados.itens.length === 0 && <p>Nenhuma programação para os filtros selecionados.</p>}
       <div className="planejamento-lista">{dados.itens.map((item) => <article className="equipamento-secao planejamento-item" key={item.id}>
         <div className="planejamento-item-topo">
-          <h3>{item.titulo}{item.etapa ? ` · Etapa ${item.etapa}` : ''}</h3><span>{item.concluidaEm ? 'Concluída' : 'Programada'} · {formatarDia(item.dataPrevista)}</span>
+          <h3>{item.titulo}{item.etapa ? ` · Etapa ${item.etapa}` : ''}</h3><span>{item.concluidaEm ? 'Concluída' : item.iniciadaEm ? 'Ativa' : 'Programada'} · {formatarDia(item.dataPrevista)}</span>
         </div>
         <p>{item.unidade.nome} · {item.modalidade ? modalidades[item.modalidade] : 'Modalidade não informada'}</p>
         {!!item.setoresLayout?.length && <p><strong>Setores</strong> · {item.setoresLayout.join(', ')}</p>}
@@ -130,6 +154,22 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
         </p>}
         {item.pbaFormato && <button className="btn btn-outline" type="button" onClick={() => void baixarPba(item)}>Baixar planta ou foto</button>}
         {item.observacoes && <p>{item.observacoes}</p>}
+        {item.chamadoPreventiva && <p>
+          <Link to={`/manutencoes/${item.chamadoPreventiva.id}`}>{codigoManutencao(item.chamadoPreventiva.numero)}</Link>
+          {' · '}<Link to={caminhoConversa('manutencao', item.chamadoPreventiva.id)}>Conversar sobre a preventiva</Link>
+        </p>}
+        {tipo === 'PREVENTIVA' && item.modalidade === 'CIVIL' && !item.iniciadaEm && !item.concluidaEm && (
+          ativando === item.id ? <form className="planejamento-formulario" onSubmit={(evento) => void ativar(evento, item.id)}>
+            <label className="field">Número do chamado civil da unidade
+              <input value={numeroChamado} onChange={(e) => setNumeroChamado(e.target.value)} placeholder="MAN-0012" required />
+            </label>
+            <div className="actions-row">
+              <button type="submit" className="btn btn-primary" disabled={gravandoAtivacao}>Confirmar ativação</button>
+              <button type="button" className="btn btn-outline" disabled={gravandoAtivacao} onClick={() => setAtivando('')}>Cancelar</button>
+            </div>
+          </form> : <button type="button" className="btn btn-outline"
+            onClick={() => { setAtivando(item.id); setNumeroChamado(''); }}>Ativar preventiva</button>
+        )}
         {!item.concluidaEm && <button className="btn btn-outline" type="button" disabled={concluindo !== null} onClick={() => void concluir(item.id)}>Marcar como concluída</button>}
       </article>)}</div>
       {dados.total > dados.porPagina && <div className="planejamento-paginacao">

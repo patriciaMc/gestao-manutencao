@@ -1,6 +1,8 @@
 import type { EventoManutencao } from '../types';
 
 const ROTULO_EVENTO: Record<string, string> = {
+  ATIVAR_PREVENTIVA_CIVIL: 'Preventiva civil ativada',
+  MENSAGEM_UNIDADE_PREVENTIVA: 'Mensagem da unidade durante a preventiva',
   ABRIR_MANUTENCAO: 'Manutenção solicitada',
   ABRIR_MANUTENCAO_CIVIL: 'Chamado de manutenção civil aberto',
   AGUARDAR_PROVIDENCIAS: 'Chamado aguardando providências',

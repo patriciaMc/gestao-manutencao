@@ -185,4 +185,21 @@ describe('Avaliação, agenda e programação de manutenção', () => {
     expect(download.status).toBe(200);
     expect(download.headers['content-type']).toMatch(/^application\/pdf/);
   });
+  it('ativa a preventiva civil com chamado da mesma unidade e informa a referência à unidade logada', async () => {
+    const item = { id: 'preventiva', tipo: 'PREVENTIVA', modalidade: 'CIVIL', unidadeId };
+    const ativa = { ...item, titulo: 'Preventiva', iniciadoEm: new Date(), chamadoPreventiva: { id: chamadoId, numero: 8 } };
+    prismaMock.programacaoManutencao.findUnique.mockResolvedValue(item as never);
+    prismaMock.programacaoManutencao.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(ativa as never);
+    prismaMock.manutencao.findFirst.mockResolvedValue({ id: chamadoId } as never);
+    prismaMock.programacaoManutencao.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.programacaoManutencao.findUniqueOrThrow.mockResolvedValue(ativa as never);
+    expect((await request(app).patch('/programacoes-manutencao/preventiva/ativar').set(administrador)
+      .send({ numeroChamado: 8 })).status).toBe(200);
+    expect(prismaMock.manutencao.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ numero: 8, unidadeId, tipo: 'CIVIL', solicitante: { perfil: 'OPERADOR' } }),
+    }));
+    const resposta = await request(app).get('/programacoes-manutencao/preventiva-ativa').set(auth('UNIDADE', { unidadeId }));
+    expect(resposta.status).toBe(200);
+    expect(resposta.body.chamadoPreventiva).toEqual({ id: chamadoId, numero: 8 });
+  });
 });

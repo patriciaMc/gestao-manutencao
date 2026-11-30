@@ -1,12 +1,13 @@
 import { pode } from '../utils/permissoes';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../api/client';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ApiError, api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { useMensagemTemporaria } from '../hooks/useMensagemTemporaria';
 import { semAlteracoes } from '../utils/form';
 import type { Categoria, ChamadoAberto, Equipamento, Setor, TipoSolicitacao as TipoSolicitacaoValor, Unidade } from '../types';
-import { ROTULO_ESTADO, ROTULO_TIPO_SOLICITACAO } from '../utils/format';
+import { caminhoConversa } from '../utils/conversas';
+import { codigoManutencao, ROTULO_ESTADO, ROTULO_TIPO_SOLICITACAO } from '../utils/format';
 import { CampoAnexo } from '../components/CampoAnexo';
 import { IconeFechar } from '../components/icons';
 import { SelectEquipamento, SelectTipoEquipamento } from '../components/SelectItem';
@@ -14,6 +15,7 @@ import { ItemAusente } from '../components/ItemAusente';
 import { CamposManutencaoCivil, civilIncompleto, type DadosCivil } from '../components/CamposManutencaoCivil';
 import { useAlertaNativo } from '../hooks/useAlertaNativo';
 import { HistoricoTriagem } from '../components/HistoricoTriagem';
+import { useCarga } from '../hooks/useCarga';
 import { useCategoriasCivis } from '../hooks/useCategoriasCivis';
 
 const JUSTIFICATIVA_MAX = 500;
@@ -62,6 +64,12 @@ export function NovaSolicitacao() {
   );
   const [manutencaoCivil, setManutencaoCivil] = useState(modulo === 'civil' || (modulo !== 'equipamentos' && naturezaInicial === 'CIVIL'));
   const tipo: TipoNovo | null = tipoBase === 'MANUTENCAO' && manutencaoCivil ? 'MANUTENCAO_CIVIL' : tipoBase;
+  const consultaPreventiva = usuario?.perfil === 'UNIDADE' && tipo === 'MANUTENCAO_CIVIL';
+  const { dados: preventiva, carregando: verificandoPreventiva, falha: falhaPreventiva, recarregar: reverPreventiva } = useCarga(
+    () => api.get<{ titulo: string; chamadoPreventiva: { id: string; numero: number } | null } | null>('/programacoes-manutencao/preventiva-ativa'),
+    consultaPreventiva, 'Não foi possível consultar a preventiva da unidade.',
+  );
+  const bloqueioPreventiva = consultaPreventiva && Boolean(preventiva);
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -242,7 +250,7 @@ export function NovaSolicitacao() {
 
   async function aoEnviar(e: FormEvent) {
     e.preventDefault();
-    if (!tipo || (tipo === 'MANUTENCAO' && !equipamentoSelecionado)) return;
+    if (!tipo || bloqueioPreventiva || (consultaPreventiva && verificandoPreventiva) || (tipo === 'MANUTENCAO' && !equipamentoSelecionado)) return;
     setErro(null);
     try {
       if (tipo === 'MANUTENCAO_CIVIL') {
@@ -373,6 +381,7 @@ export function NovaSolicitacao() {
       }
       void navigate(listaDestino);
     } catch (err) {
+      if (consultaPreventiva && err instanceof ApiError && err.status === 409) reverPreventiva();
       setErro(err instanceof Error ? err.message : 'Erro');
     }
   }
@@ -491,13 +500,24 @@ export function NovaSolicitacao() {
             type="submit"
             form="form-nova-solicitacao"
             className="btn btn-primary"
-            disabled={!tipo || (!eManutencao && !form.titulo.trim()) || manutencaoIncompleta || semAlteracoes(inicial, form)}
+            disabled={!tipo || bloqueioPreventiva || (consultaPreventiva && verificandoPreventiva) || (!eManutencao && !form.titulo.trim()) || manutencaoIncompleta || semAlteracoes(inicial, form)}
           >
             Enviar
           </button>
         </div>
       </div>
 
+
+      {bloqueioPreventiva && preventiva && <div className="error-banner" role="alert">
+        <p><strong>Sua unidade está em preventiva civil.</strong> Comunique o que precisa pelo chat do chamado da preventiva.</p>
+        {preventiva.chamadoPreventiva && <Link className="btn btn-outline"
+          to={caminhoConversa('manutencao', preventiva.chamadoPreventiva.id)}>
+          Conversar no chamado {codigoManutencao(preventiva.chamadoPreventiva.numero)}
+        </Link>}
+      </div>}
+      {consultaPreventiva && falhaPreventiva && <p role="status">
+        {falhaPreventiva} <button type="button" className="btn btn-outline" onClick={reverPreventiva}>Consultar novamente</button>
+      </p>}
 
       <div className={eManutencao ? 'manutencao-com-historico' : undefined}>
       {eManutencao && <HistoricoTriagem key={caminhoHistorico ?? tipo ?? ''} caminho={caminhoHistorico} unidade={unidadeHistorico} categoria={categoriaHistorico?.nome} />}

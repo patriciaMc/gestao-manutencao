@@ -394,6 +394,7 @@ model Movimentacao {
 }
 
 model Manutencao {
+  programacoesPreventivas ProgramacaoManutencao[]
   id                           String               @id @default(uuid())
   // Número sequencial legível para referenciar a manutenção (MAN-0001)
   numero                       Int                  @unique @default(autoincrement())
@@ -1147,6 +1148,9 @@ model ProgramacaoManutencao {
   setoresLayout  String[]                 @default([]) @map("setores_layout")
   servicosLayout String[]                 @default([]) @map("servicos_layout")
   processoSei    String?                  @map("processo_sei")
+  iniciadaEm     DateTime?                @map("iniciada_em")
+  chamadoPreventivaId String?             @map("chamado_preventiva_id")
+  chamadoPreventiva Manutencao?           @relation(fields: [chamadoPreventivaId], references: [id], onDelete: Restrict)
   equipamentoInstalacaoId String?          @map("equipamento_instalacao_id")
   equipamentoInstalacao   Equipamento?      @relation(fields: [equipamentoInstalacaoId], references: [id], onDelete: SetNull)
   pbaFormato     String?                  @map("pba_formato")

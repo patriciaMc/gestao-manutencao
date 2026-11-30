@@ -195,7 +195,23 @@ export async function historico(usuario: AuthPayload, id: string) {
     usuario: nota.autor.nome,
     textoAnotacao: nota.texto,
   }] : []);
-  const eventos = [...eventosAuditoria, ...eventosAnotacao].sort((a, b) => a.criadoEm.getTime() - b.criadoEm.getTime());
+  const periodosPreventiva = logs.some((log) => log.acao === 'ATIVAR_PREVENTIVA_CIVIL')
+    ? await prisma.programacaoManutencao.findMany({
+      where: { chamadoPreventivaId: id, iniciadaEm: { not: null } },
+      select: { iniciadaEm: true, concluidaEm: true },
+    }) : [];
+  const intervalos = periodosPreventiva.flatMap(({ iniciadaEm, concluidaEm }) =>
+    iniciadaEm ? [{ criadoEm: { gte: iniciadaEm, ...(concluidaEm && { lte: concluidaEm }) } }] : []);
+  const mensagens = intervalos.length ? await prisma.mensagemChat.findMany({
+    where: { manutencaoId: id, autor: { perfil: 'UNIDADE' }, OR: intervalos },
+    orderBy: { criadoEm: 'desc' }, take: 100,
+    select: { id: true, criadoEm: true, autor: { select: { nome: true } } },
+  }) : [];
+  const eventosChat = mensagens.map((mensagem) => ({
+    id: `mensagem-${mensagem.id}`, acao: 'MENSAGEM_UNIDADE_PREVENTIVA',
+    criadoEm: mensagem.criadoEm, usuario: mensagem.autor.nome,
+  }));
+  const eventos = [...eventosAuditoria, ...eventosAnotacao, ...eventosChat].sort((a, b) => a.criadoEm.getTime() - b.criadoEm.getTime());
   return [
     {
       id: 'abertura',
@@ -1414,6 +1430,15 @@ export async function abertosDaCategoria(usuario: AuthPayload, categoriaCivilId:
   return abertos.map((m) => ({ ...m, aceitaProblemas: STATUS_QUE_ACEITAM_PROBLEMA.includes(m.status) }));
 }
 
+async function impedirCorretivaDurantePreventiva(tx: Prisma.TransactionClient, unidadeId: string) {
+  await tx.$queryRaw`SELECT id FROM unidade WHERE id = ${unidadeId} FOR UPDATE`;
+  const ativa = await tx.programacaoManutencao.findFirst({
+    where: { unidadeId, tipo: 'PREVENTIVA', modalidade: 'CIVIL', iniciadaEm: { not: null }, concluidaEm: null },
+    select: { id: true },
+  });
+  if (ativa) throw new AppError('Sua unidade está em preventiva civil. Comunique a necessidade pelo chat do chamado vinculado.', 409);
+}
+
 const MAX_PROBLEMAS_EXTRAS = 20;
 
 // Acrescenta outro problema da mesma categoria a um chamado civil que ainda não foi ao prestador
@@ -1424,6 +1449,7 @@ export async function adicionarProblema(usuario: AuthPayload, id: string, dados:
     throw new AppError('Este chamado já foi encaminhado ao prestador. Abra um novo chamado.', 422);
   }
   return prisma.$transaction(async (tx) => {
+    if (usuario.perfil === 'UNIDADE') await impedirCorretivaDurantePreventiva(tx, manutencao.unidadeId);
     // Trava o chamado: a decisão da triagem não pode correr junto com a inclusão
     await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
     const atual = await tx.manutencao.findUniqueOrThrow({
@@ -1485,6 +1511,7 @@ export async function solicitarCivil(
   localAfetado = localAfetado.slice(0, 200);
   const respostas = await validarRespostas(dados.categoriaCivilId, dados.respostas ?? {});
   const manutencao = await prisma.$transaction(async (tx) => {
+    if (usuario.perfil === 'UNIDADE') await impedirCorretivaDurantePreventiva(tx, unidadeId);
     const criada = await tx.manutencao.create({
       data: {
         tipo: 'CIVIL',

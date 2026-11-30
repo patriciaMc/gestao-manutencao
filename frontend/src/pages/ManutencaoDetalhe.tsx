@@ -858,6 +858,9 @@ function ConteudoManutencao({
                       {evento.usuario ? `${evento.usuario} · ` : ''}
                       <time dateTime={evento.criadoEm}>{formatarDataHora(evento.criadoEm)}</time>
                     </p>
+                    {evento.acao === 'MENSAGEM_UNIDADE_PREVENTIVA' && (
+                      <Link to={caminhoConversa('manutencao', m.id)}>Abrir conversa da preventiva</Link>
+                    )}
                     {evento.textoAnotacao && <p className="historico-anotacao-texto">{evento.textoAnotacao}</p>}
                   </div>
                 </li>
