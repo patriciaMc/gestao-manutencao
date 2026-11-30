@@ -124,6 +124,7 @@ export interface PerguntaCategoria {
 
 // Categoria do chamado civil, cadastrada em Configurações, com as perguntas feitas na abertura
 export interface CategoriaCivil {
+  significado?: string | null;
   id: string;
   nome: string;
   ativo: boolean;

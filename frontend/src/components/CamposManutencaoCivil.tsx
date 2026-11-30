@@ -163,6 +163,9 @@ export function CamposManutencaoCivil({ setores, categorias, abertos, acrescenta
                 </option>
               ))}
             </select>
+            {categoria?.significado && (
+              <small className="dado-apoio">{categoria?.significado}</small>
+            )}
           </div>
 
           {abertos.length > 0 && (

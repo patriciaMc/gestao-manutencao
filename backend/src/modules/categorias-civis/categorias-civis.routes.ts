@@ -17,6 +17,7 @@ categoriasCivisRouter.use(autenticar);
 const selecao = {
   id: true,
   nome: true,
+  significado: true,
   ativo: true,
   ordem: true,
   perguntas: {
@@ -42,6 +43,7 @@ const perguntaSchema = z
 
 const categoriaSchema = z.object({
   nome: z.string().trim().min(2, 'informe o nome da categoria').max(60),
+  significado: z.string().trim().max(500).nullable().optional(),
   ativo: z.boolean().optional(),
   perguntas: z.array(perguntaSchema).max(30, 'No máximo 30 perguntas por categoria.').optional(),
 });

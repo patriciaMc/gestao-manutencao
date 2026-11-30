@@ -19,17 +19,19 @@ interface PerguntaForm {
 
 interface Form {
   nome: string;
+  significado: string;
   ativo: boolean;
   perguntas: PerguntaForm[];
 }
 
-const VAZIO: Form = { nome: '', ativo: true, perguntas: [] };
+const VAZIO: Form = { nome: '', significado: '', ativo: true, perguntas: [] };
 const PERGUNTA_NOVA: PerguntaForm = { texto: '', tipo: 'OPCOES', opcoes: '', obrigatoria: true };
 
 const listaDeOpcoes = (texto: string) => texto.split('\n').map((o) => o.trim()).filter(Boolean);
 
 const doCadastro = (c: CategoriaCivil): Form => ({
   nome: c.nome,
+  significado: c.significado ?? '',
   ativo: c.ativo,
   perguntas: c.perguntas
     .filter((p) => p.ativo)
@@ -82,6 +84,7 @@ export function CategoriaCivilFormulario() {
     setEnviando(true);
     const payload = {
       nome: form.nome.trim(),
+      ...(form.significado.trim() || inicial.significado ? { significado: form.significado.trim() || null } : {}),
       ativo: form.ativo,
       perguntas: form.perguntas.map((p) => ({
         ...(p.id ? { id: p.id } : {}),
@@ -153,6 +156,11 @@ export function CategoriaCivilFormulario() {
               disabled={bloqueado}
               required
             />
+          </div>
+          <div className="field novo-equipamento-largura-total">
+            <label htmlFor="categoria-civil-significado">O que esta categoria inclui?</label>
+            <textarea id="categoria-civil-significado" rows={3} maxLength={500} value={form.significado}
+              onChange={(e) => setForm({ ...form, significado: e.target.value })} disabled={bloqueado} />
           </div>
         </div>
       </section>

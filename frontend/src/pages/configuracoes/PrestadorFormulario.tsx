@@ -48,7 +48,7 @@ export function PrestadorFormulario() {
   });
   const { form, setForm, bloqueado } = c;
   const categoriasCivis = useCarga(
-    () => api.get<Array<{ id: string; nome: string }>>('/categorias-civis'), civil, 'Não foi possível carregar as categorias civis.',
+    () => api.get<Array<{ id: string; nome: string; significado?: string | null }>>('/categorias-civis'), civil, 'Não foi possível carregar as categorias civis.',
   );
   const categoriasEquipamentos = useCarga(
     () => api.get<Array<{ id: string; nome: string }>>('/categorias'), modalidade === 'EQUIPAMENTO',
@@ -169,7 +169,11 @@ export function PrestadorFormulario() {
               onChange={(e) => setForm({ ...form, [campoCategorias]: e.target.checked
                 ? [...form[campoCategorias], categoria.id]
                 : form[campoCategorias].filter((id) => id !== categoria.id) })} />
-            {categoria.nome}
+            <span>{categoria.nome}
+              {('significado' in categoria && typeof categoria.significado === 'string' && categoria.significado) && <small className="dado-apoio" style={{ display: 'block' }}>
+                {categoria.significado}
+              </small>}
+            </span>
           </label>)}
         </fieldset>}
         {modalidade && !c.editando && <>
