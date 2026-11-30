@@ -20,9 +20,12 @@ export function Prestadores() {
         nenhumEncontrado: 'Nenhum prestador encontrado',
       }}
       acoes={
-        <Link to="/configuracoes/servicos/prestadores/novo" className="btn btn-primary">
-          Novo prestador
-        </Link>
+        <>
+          <Link to="/configuracoes/servicos/prestadores/tipos" className="btn btn-outline">Tipos de serviço</Link>
+          <Link to="/configuracoes/servicos/prestadores/novo" className="btn btn-primary">
+            Novo prestador
+          </Link>
+        </>
       }
       itens={prestadores}
       carregando={carregando}

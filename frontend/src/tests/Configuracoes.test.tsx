@@ -447,14 +447,11 @@ describe('Prestadores de serviço e serviços de contrato', () => {
       '/servicos-contrato': (init) => (init?.method === 'POST' ? { status: 201, body: {} } : { body: [] }),
       '/dashboard/alertas': { body: [] },
     });
-    window.history.replaceState(null, '', '/configuracoes/servicos/tipos/novo');
+    window.history.replaceState(null, '', '/configuracoes/servicos/prestadores');
     render(<App />);
 
-    // Menu Serviços aberto com seus submenus
-    const submenu = await screen.findByRole('group', { name: 'Submenus de Serviços' });
-    expect(within(submenu).getByRole('link', { name: 'Prestadores' })).toBeInTheDocument();
-    expect(within(submenu).getByRole('link', { name: 'Tipos' })).toBeInTheDocument();
-    expect(within(submenu).queryByRole('link', { name: 'Escopos' })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('link', { name: 'Tipos de serviço' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Novo tipo de serviço' }));
     await userEvent.type(
       await screen.findByLabelText('Nome do tipo de serviço'),
       'Serviço de manutenção preventiva e corretiva',

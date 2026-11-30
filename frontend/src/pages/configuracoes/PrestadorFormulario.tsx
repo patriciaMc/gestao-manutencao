@@ -1,3 +1,4 @@
+import { NovoTipoServico } from './NovoTipoServico';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ACOES_CIVIL, novoContratoDoPrestador } from './fluxoPrestador';
@@ -54,11 +55,14 @@ export function PrestadorFormulario() {
         <ContratosDoPrestador key={c.item.id} prestadorId={c.item.id} modalidade={modalidade} />
       </>}
       acoesExtras={
-        c.item && (
-          <button type="button" className="btn btn-outline" disabled={c.enviando} onClick={c.excluir}>
-            Excluir
-          </button>
-        )
+        <>
+          <NovoTipoServico />
+          {c.item && (
+            <button type="button" className="btn btn-outline" disabled={c.enviando} onClick={c.excluir}>
+              Excluir
+            </button>
+          )}
+        </>
       }
     >
       <section className="equipamento-secao">

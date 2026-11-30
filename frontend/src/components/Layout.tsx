@@ -91,15 +91,11 @@ const SECOES_CONFIGURACOES: SecaoConfiguracoes[] = [
     ],
   },
   {
-    para: '/configuracoes/servicos',
+    para: '/configuracoes/servicos/prestadores',
     prefixo: '/configuracoes/servicos',
-    rotulo: 'Serviços',
+    rotulo: 'Prestadores de serviço',
     icone: <IconeContratos />,
     permissoes: ['CONTRATOS_GERENCIAR'],
-    sub: [
-      { para: '/configuracoes/servicos/prestadores', rotulo: 'Prestadores' },
-      { para: '/configuracoes/servicos/tipos', rotulo: 'Tipos' },
-    ],
   },
   {
     para: '/configuracoes/chamados',

@@ -1,3 +1,4 @@
+import { NovoTipoServico } from './configuracoes/NovoTipoServico';
 import { pode } from '../utils/permissoes';
 import { CSSProperties, FormEvent, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -191,6 +192,18 @@ export function ContratoFormulario() {
 
   function removerItem(indice: number) {
     setForm((atual) => ({ ...atual, itens: atual.itens.filter((_, j) => j !== indice) }));
+  }
+
+  function incluirServicoCadastrado(servico: ServicoContrato) {
+    setServicos((lista) => [...lista, servico]);
+    setForm((atual) => {
+      const indice = atual.itens.findIndex((item) => !item.id && !item.servicoId);
+      if (indice < 0) return atual;
+      return {
+        ...atual,
+        itens: atual.itens.map((item, i) => i === indice ? { ...item, servicoId: servico.id } : item),
+      };
+    });
   }
 
   function voltar() {
@@ -392,6 +405,7 @@ export function ContratoFormulario() {
 
         <section className="equipamento-secao" aria-labelledby="ct-itens-titulo">
           <h3 id="ct-itens-titulo">Itens do contrato</h3>
+          {podeGerenciar && !bloqueado && <NovoTipoServico onCriado={incluirServicoCadastrado} />}
           {precos && <p>Salve ao menos um item Civil para continuar para {precos === 'SINAPI' ? 'o cadastro SINAPI' : 'o cadastro de orçamentos'}.</p>}
           {catalogosFalha && (
             <div className="error-banner" role="alert">
