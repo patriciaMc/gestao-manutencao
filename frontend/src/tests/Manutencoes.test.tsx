@@ -289,9 +289,7 @@ describe('Manutenções', () => {
     await userEvent.selectOptions(screen.getByLabelText('Equipamento *'), 'e1');
     await userEvent.type(screen.getByLabelText('Descrição do problema *'), 'Não aquece');
     expect(screen.queryByLabelText('Justificativa *')).not.toBeInTheDocument();
-    // sem título o envio fica bloqueado: ele é obrigatório
-    expect(enviar).toBeDisabled();
-    await userEvent.type(screen.getByLabelText('Título do chamado de equipamento'), '  Autoclave da sala 2  ');
+    expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
     // vem marcado que o item está na unidade; desmarcar bloqueia o envio
     const naUnidade = screen.getByRole('switch', { name: /O item está na minha unidade/ });
     expect(naUnidade).toBeChecked();
@@ -305,7 +303,7 @@ describe('Manutenções', () => {
     const post = chamadas.find((c) => c.init?.method === 'POST' && c.url.endsWith('/manutencoes'));
     expect(JSON.parse(String(post?.init?.body))).toEqual({
       equipamentoId: 'e1',
-      titulo: 'Autoclave da sala 2',
+      titulo: 'Autoclave Vertical — Não aquece',
       descricaoProblema: 'Não aquece',
     });
     // nenhuma solicitação (SOL-) é criada: a manutenção segue o próprio fluxo
@@ -768,13 +766,12 @@ it('habilita equipamentos da unidade somente após escolher a categoria', async 
   expect(screen.queryByLabelText('Natureza')).not.toBeInTheDocument();
   await screen.findByRole('option', { name: /12345\/2024/ });
   await userEvent.selectOptions(screen.getByLabelText('Equipamento *'), 'e1');
-  await userEvent.type(screen.getByLabelText('Título do chamado de equipamento'), 'Revisar autoclave');
   await userEvent.type(screen.getByLabelText('Descrição do problema *'), 'Revisão necessária.');
   await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
   await screen.findByRole('heading', { name: 'Manutenção de equipamentos' });
   const chamada = chamadas.find((item) => item.url.endsWith('/manutencoes') && item.init?.method === 'POST');
   expect(JSON.parse(String(chamada?.init?.body))).toEqual({
-    equipamentoId: 'e1', titulo: 'Revisar autoclave', descricaoProblema: 'Revisão necessária.',
+    equipamentoId: 'e1', titulo: 'Autoclave — Revisão necessária.', descricaoProblema: 'Revisão necessária.',
   });
   expect(chamadas.some((item) => item.url.includes('/programacoes-manutencao'))).toBe(false);
 });

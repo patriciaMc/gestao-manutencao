@@ -286,7 +286,7 @@ export function NovaSolicitacao() {
       if (tipo === 'MANUTENCAO') {
         await api.post('/manutencoes', {
           equipamentoId: equipamentoSelecionado!.id,
-          titulo: tituloManutencao,
+          titulo: `${equipamentoSelecionado!.tipoEquipamento.nome} — ${form.descricaoProblema.trim().replace(/\s+/g, ' ')}`.slice(0, 80).trimEnd(),
           descricaoProblema: form.descricaoProblema,
         });
         void navigate(listaDestino);
@@ -479,7 +479,7 @@ export function NovaSolicitacao() {
             type="submit"
             form="form-nova-solicitacao"
             className="btn btn-primary"
-            disabled={!tipo || (!form.titulo.trim() && !acrescentarEm) || manutencaoIncompleta || semAlteracoes(inicial, form)}
+            disabled={!tipo || (tipo !== 'MANUTENCAO' && !form.titulo.trim() && !acrescentarEm) || manutencaoIncompleta || semAlteracoes(inicial, form)}
           >
             Enviar
           </button>
@@ -490,7 +490,7 @@ export function NovaSolicitacao() {
       <div className={eManutencao ? 'manutencao-com-historico' : undefined}>
       {eManutencao && <HistoricoTriagem key={caminhoHistorico ?? tipo ?? ''} caminho={caminhoHistorico} unidade={unidadeHistorico} categoria={categoriaHistorico?.nome} />}
       <form id="form-nova-solicitacao" onSubmit={aoEnviar}>
-        <section className="equipamento-secao">
+        {(tipo !== 'MANUTENCAO' || !noModuloManutencao || operadorAbreManutencao) && <section className="equipamento-secao">
           <h3>{noModuloManutencao ? 'Dados do chamado' : 'Tipo de solicitação'}</h3>
           {!noModuloManutencao && <div className="field nova-solicitacao-campo-tipo">
             <label htmlFor="nova-solicitacao-tipo">Tipo</label>
@@ -554,25 +554,21 @@ export function NovaSolicitacao() {
               {avisoPreventiva && <small>O aviso segue para a fila de manutenção corretiva. A equipe de manutenção faz a programação preventiva.</small>}
             </div>
           )}
-          {!acrescentarEm && (
+          {!acrescentarEm && tipo !== 'MANUTENCAO' && (
           <div className="field nova-solicitacao-campo-titulo">
-            <label htmlFor="nova-solicitacao-titulo-campo">{tipo === 'MANUTENCAO' ? 'Título do chamado de equipamento' : 'Título'}</label>
+            <label htmlFor="nova-solicitacao-titulo-campo">Título</label>
             <input
               id="nova-solicitacao-titulo-campo"
-              aria-describedby={tipo === 'MANUTENCAO' ? 'titulo-equipamento-ajuda' : undefined}
-              placeholder={tipo === 'MANUTENCAO'
-                ? (equipamentoSelecionado ? `${equipamentoSelecionado.tipoEquipamento.nome} — descreva o problema` : 'Ex.: Bomba de infusão desliga sozinha')
-                : tipo === 'MANUTENCAO_CIVIL' ? 'Ex.: Vazamento na sala de curativos'
+              placeholder={tipo === 'MANUTENCAO_CIVIL' ? 'Ex.: Vazamento na sala de curativos'
                 : 'Ex.: Consultório novo da UBS Norte'}
               maxLength={tipo === 'MANUTENCAO_CIVIL' && avisoPreventiva ? 80 - PREFIXO_PREVENTIVA.length : 80}
               value={form.titulo}
               onChange={(e) => setForm({ ...form, titulo: e.target.value })}
               required
             />
-            {tipo === 'MANUTENCAO' && <small id="titulo-equipamento-ajuda">Informe o nome do equipamento e o que aconteceu.</small>}
           </div>
           )}
-        </section>
+        </section>}
 
         {tipo && (
           <>
