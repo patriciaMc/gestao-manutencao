@@ -30,11 +30,10 @@ interface Props<T> {
   colunas: Array<ColunaCadastro<T>>;
   chave: (item: T) => string;
   textoBusca: (item: T) => Array<string | null | undefined>;
+  porPagina?: number;
   visualizacoes?: Visualizacao[];
   correspondeVisualizacao?: (item: T, valor: string) => boolean;
 }
-
-const POR_PAGINA = 10;
 
 // Índice de cadastros no mesmo padrão do Inventário: visualizações, busca, tabela e paginação.
 export function ListaCadastro<T>({
@@ -49,6 +48,7 @@ export function ListaCadastro<T>({
   colunas,
   chave,
   textoBusca,
+  porPagina = 10,
   visualizacoes,
   correspondeVisualizacao,
 }: Props<T>) {
@@ -74,9 +74,9 @@ export function ListaCadastro<T>({
     setPagina(1);
   }, [busca, filtro]);
 
-  const totalPaginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
+  const totalPaginas = Math.max(1, Math.ceil(visiveis.length / porPagina));
   const paginaAtual = Math.min(pagina, totalPaginas);
-  const inicio = (paginaAtual - 1) * POR_PAGINA;
+  const inicio = (paginaAtual - 1) * porPagina;
   const filtrando = Boolean(busca) || filtro !== filtroPadrao;
 
   return (
@@ -117,7 +117,7 @@ export function ListaCadastro<T>({
               {carregando && <EsqueletoTabela colunas={colunas.length} />}
               {!carregando &&
                 !falha &&
-                visiveis.slice(inicio, inicio + POR_PAGINA).map((item) => (
+                visiveis.slice(inicio, inicio + porPagina).map((item) => (
                   <tr key={chave(item)}>
                     {colunas.map((c, indice) => (
                       <td
@@ -177,7 +177,7 @@ export function ListaCadastro<T>({
                 {visiveis.length > 0 && (
                   <span>
                     {' '}
-                    · Mostrando {inicio + 1}–{Math.min(inicio + POR_PAGINA, visiveis.length)}
+                    · Mostrando {inicio + 1}–{Math.min(inicio + porPagina, visiveis.length)}
                   </span>
                 )}
               </>

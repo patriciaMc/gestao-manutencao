@@ -17,7 +17,7 @@ export function CategoriasCivis() {
     api
       .get<CategoriaCivil[]>('/categorias-civis?todas=true')
       .then(setCategorias)
-      .catch((e) => setErro(e instanceof Error ? e.message : 'Não foi possível carregar os categorias civis.'))
+      .catch((e) => setErro(e instanceof Error ? e.message : 'Não foi possível carregar as categorias civis.'))
       .finally(() => setCarregando(false));
   }
 
@@ -27,6 +27,7 @@ export function CategoriasCivis() {
     <ListaCadastro
       id="categorias-civis"
       titulo="Categorias civis"
+      porPagina={50}
       nomes={{
         singular: 'categoria',
         plural: 'categorias civis',

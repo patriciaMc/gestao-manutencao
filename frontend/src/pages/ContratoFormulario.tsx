@@ -125,7 +125,7 @@ export function ContratoFormulario() {
   const prestadorTemCategorias = Boolean(prestadorDoContrato?.categoriasCivisIds?.length ||
     prestadorDoContrato?.categoriasEquipamentosIds?.length);
   const precisaServicos = form.itens.some((item) => !item.manual && !item.somenteCobertura && !item.id);
-  const precisaCategorias = prestadorTemCategorias || form.itens.some((item) => item.modalidade && !item.manual);
+  const precisaCategorias = form.saldoGlobal || prestadorTemCategorias || form.itens.some((item) => item.modalidade && !item.manual);
   useEffect(() => {
     if (!podeGerenciar || !precisaCategorias || categorias) return;
     let ativo = true;
@@ -233,6 +233,7 @@ export function ContratoFormulario() {
     ...(prestadorDoContrato?.categoriasEquipamentosIds ?? []).map((id) => ({ id, modalidade: 'EQUIPAMENTO' as const })),
   ].filter(({ id, modalidade }) => categorias?.[modalidade].some((categoria) => categoria.id === id)), [categorias, prestadorDoContrato]);
   const prestadorComCategoriasAplicadas = useRef<string>();
+  const coberturaCivilEditada = useRef(false);
   const predialCivilGlobal = saldoGlobal && prestadorDoContrato?.manutencaoPredial === true &&
     (modalidadeDoContrato === 'CIVIL' || (!modalidadeDoContrato && modalidadesNosItens.length === 0));
   const areaGlobal = predialCivilGlobal ? 'CIVIL' : modalidadeDoContrato;
@@ -269,12 +270,30 @@ export function ContratoFormulario() {
     }));
   }
 
+  function alterarCategoriaCivil(id: string, marcada: boolean) {
+    coberturaCivilEditada.current = true;
+    prestadorComCategoriasAplicadas.current = form.prestadorId;
+    setForm((atual) => {
+      if (!marcada) {
+        return { ...atual, itens: atual.itens.filter((item) =>
+          !(item.somenteCobertura && item.modalidade === 'CIVIL' && item.categoriaId === id)) };
+      }
+      const original = inicial.itens.find((item) => item.somenteCobertura && item.modalidade === 'CIVIL' && item.categoriaId === id);
+      return original
+        ? { ...atual, itens: [...atual.itens.filter(itemPreenchido), original] }
+        : aproveitarCategorias(atual, [{ id, modalidade: 'CIVIL' }]);
+    });
+  }
+
   function adicionarItem() {
     setForm((atual) => ({ ...atual, itens: [...atual.itens, { ...ITEM_VAZIO, modalidade: atual.saldoGlobal ? modalidadeDoContrato : modalidade }] }));
   }
 
   function alterarFormaDoValor(global: boolean) {
-    if (!global) prestadorComCategoriasAplicadas.current = undefined;
+    if (!global) {
+      prestadorComCategoriasAplicadas.current = undefined;
+      coberturaCivilEditada.current = false;
+    }
     setForm((atual) => {
       const itens = atual.itens.filter((item) => global || !item.somenteCobertura || item.id).map((item) => {
         if (global && inicial.itens.some((original) => original.id === item.id && original.somenteCobertura)) {
@@ -290,6 +309,7 @@ export function ContratoFormulario() {
   }
 
   function trocarPrestador(prestadorId: string) {
+    coberturaCivilEditada.current = false;
     if (!editando) prestadorComCategoriasAplicadas.current = undefined;
     setForm((atual) => {
       const itens = editando ? atual.itens : atual.itens.filter((item) => !item.herdadaDoPrestador);
@@ -315,11 +335,12 @@ export function ContratoFormulario() {
     if (enviando) return;
     const etapa = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') || precos;
     const cadastrarPrecos = etapa === 'SINAPI' || etapa === 'ORCAMENTO';
-    const dadosContrato = saldoGlobal && (!temCategoriaDefinida || (cadastrarPrecos && !temCoberturaCivil))
+    const dadosContrato = saldoGlobal && !coberturaCivilEditada.current &&
+      (!temCategoriaDefinida || (cadastrarPrecos && !temCoberturaCivil))
       ? aproveitarCategorias(form, categoriasDoPrestador, cadastrarPrecos ? 'CIVIL' : areaGlobal)
       : form;
-    if (precisaConfigurarCobertura || (saldoGlobal && cadastrarPrecos && !coberturaCivilDisponivel)) {
-      setErro('Defina as categorias na ficha do prestador antes de continuar.');
+    if (precisaConfigurarCobertura || (saldoGlobal && cadastrarPrecos && !dadosContrato.itens.some((item) => item.modalidade === 'CIVIL' && (item.categoriaId || item.categoriaManual?.trim())))) {
+      setErro('Selecione as categorias de atendimento do contrato antes de continuar.');
       return;
     }
     const semMudancas = semAlteracoes(inicial, dadosContrato);
@@ -440,7 +461,7 @@ export function ContratoFormulario() {
           <h3 id="cadastros-contrato">Cadastros vinculados ao contrato</h3>
           <div className="inventario-lista-acoes prestador-acoes-civil">
             {saldoGlobal ? (
-              <a className="btn btn-outline" href="#ct-categorias">Valor global do contrato</a>
+              <a className="btn btn-outline" href={areaGlobal === 'EQUIPAMENTO' && !temCoberturaCivil ? '#ct-categorias' : '#ct-cobertura-civil'}>{areaGlobal === 'EQUIPAMENTO' && !temCoberturaCivil ? 'Valor global do contrato' : 'Categorias de atendimento'}</a>
             ) : <>
               <a className="btn btn-outline" href="#ct-itens-titulo">Cadastrar itens do contrato</a>
               <a className="btn btn-outline" href="#ct-categorias">Cadastrar categorias</a>
@@ -584,6 +605,30 @@ export function ContratoFormulario() {
                 <option value="EQUIPAMENTO">Equipamentos</option>
               </select>
             </label>}
+          {saldoGlobal && (areaGlobal !== 'EQUIPAMENTO' || temCoberturaCivil) && (
+            <section id="ct-cobertura-civil" className="precos-bloco" aria-labelledby="ct-cobertura-civil-titulo">
+              <h4 id="ct-cobertura-civil-titulo">Categorias de atendimento civil</h4>
+              <p className="dado-apoio">Selecione as categorias cobertas por este contrato. Todas compartilham o valor global.</p>
+              {podeGerenciar && !categorias && !catalogosFalha && <p role="status">Carregando categorias…</p>}
+              <details open>
+                <summary>{form.itens.filter((item) => item.modalidade === 'CIVIL' && (item.categoriaId || item.categoriaManual)).length} categorias vinculadas · Consultar categorias</summary>
+                <div className="prestador-categorias-grade">
+                  {(categorias?.CIVIL ?? []).map((categoria) => {
+                    const vinculadas = form.itens.filter((item) => item.modalidade === 'CIVIL' && item.categoriaId === categoria.id);
+                    return <label key={categoria.id} className="checkbox-linha">
+                      <input type="checkbox" checked={vinculadas.length > 0}
+                        disabled={bloqueado || vinculadas.some((item) => !item.somenteCobertura)}
+                        onChange={(e) => alterarCategoriaCivil(categoria.id, e.target.checked)} />
+                      {categoria.nome}
+                    </label>;
+                  })}
+                  {form.itens.filter((item) => item.modalidade === 'CIVIL' &&
+                    (item.categoriaManual || (item.categoriaId && !categorias?.CIVIL.some(({ id }) => id === item.categoriaId))))
+                    .map((item) => <span key={item.id ?? item.categoriaId ?? item.categoriaManual}>{item.nomeCategoria ?? item.categoriaManual}</span>)}
+                </div>
+              </details>
+            </section>
+          )}
           {saldoGlobal && podeGerenciar && !bloqueado && temItemCivil &&
             <div className="inventario-lista-acoes">{botoesDePrecos}</div>}
           {form.itens.some((item) => item.herdadaDoPrestador) && <p className="dado-apoio">Categorias preenchidas com o cadastro do prestador.</p>}
@@ -600,7 +645,7 @@ export function ContratoFormulario() {
             </div>
           )}
           {(precisaConfigurarCobertura || (predialCivilGlobal && !coberturaCivilDisponivel)) && (
-            <p>Defina as categorias na <Link to={`/contratos/prestadores/${encodeURIComponent(form.prestadorId)}${areaGlobal ? `?modalidade=${areaGlobal}` : ''}`}>ficha do prestador</Link>.</p>
+            <p>Selecione as categorias neste contrato ou revise a cobertura padrão na <Link to={`/contratos/prestadores/${encodeURIComponent(form.prestadorId)}${areaGlobal ? `?modalidade=${areaGlobal}` : ''}`}>ficha do prestador</Link>.</p>
           )}
           {!saldoGlobal && <>
           <div

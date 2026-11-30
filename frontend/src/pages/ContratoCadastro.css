@@ -108,3 +108,19 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+#ct-cobertura-civil details {
+  margin-block: 12px;
+}
+
+#ct-cobertura-civil summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+#ct-cobertura-civil .prestador-categorias-grade {
+  max-height: 18rem;
+  overflow: auto;
+  margin-top: 12px;
+  padding: 4px;
+}

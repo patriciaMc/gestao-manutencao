@@ -269,7 +269,7 @@ describe('Contratos', () => {
       ...entrarComo('OPERADOR', '/contratos/novo'),
       ...catalogos,
       '/prestadores': { body: prestadores.map((p) => p.id === 'pr1' ? { ...p, categoriasCivisIds: ['hidraulica'] } : p) },
-      '/categorias-civis': { body: [{ id: 'hidraulica', nome: 'Hidráulica' }] },
+      '/categorias-civis': { body: [{ id: 'hidraulica', nome: 'Hidráulica' }, { id: 'eletrica', nome: 'Elétrica' }] },
       '/categorias': { body: [] },
       '/contratos': (init) => (init?.method === 'POST' ? { status: 201, body: {} } : { body: [] }),
     });
@@ -291,6 +291,8 @@ describe('Contratos', () => {
     expect(within(painel).queryByRole('button', { name: '+ Adicionar item' })).not.toBeInTheDocument();
     expect(within(painel).getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
     expect(within(painel).getByRole('button', { name: 'Cadastrar orçamento' })).toBeEnabled();
+    expect(within(painel).getByRole('checkbox', { name: 'Hidráulica' })).toBeChecked();
+    await userEvent.click(within(painel).getByRole('checkbox', { name: 'Elétrica' }));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await screen.findByRole('heading', { name: 'Contratos' });
@@ -299,6 +301,7 @@ describe('Contratos', () => {
       valorGlobal: 15000,
       itens: [
         { somenteCobertura: true, categoriaId: 'hidraulica', corretiva: true, valor: 0 },
+        { somenteCobertura: true, categoriaId: 'eletrica', corretiva: true, valor: 0 },
       ],
     });
   });
