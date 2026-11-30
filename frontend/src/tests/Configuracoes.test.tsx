@@ -379,6 +379,43 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     expect(JSON.parse(String(post?.init?.body))).toEqual({ email: 'tecnico@exemplo.org' });
   });
 
+  it('mostra as três opções civis e continua direto para o orçamento após salvar prestador e contrato', async () => {
+    const chamadas = mockFetch({
+      ...usuarioLogado('OPERADOR'),
+      '/prestadores': (init) => init?.method === 'POST'
+        ? { status: 201, body: { id: 'pr1', nome: 'Empresa Teste' } }
+        : { body: [{ id: 'pr1', nome: 'Empresa Teste' }] },
+      '/servicos-contrato': { body: [{ id: 'sv1', nome: 'Manutenção predial' }] },
+      '/categorias-civis': { body: [{ id: 'cat-1', nome: 'Hidráulica' }] },
+      '/categorias': { body: [] },
+      '/contratos/c1/precos': { body: [] },
+      '/contratos': (init) => init?.method === 'POST' ? { status: 201, body: { id: 'c1' } } : { body: [] },
+    });
+    window.history.replaceState(null, '', '/configuracoes/servicos/prestadores/novo');
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText('Nome da empresa'), 'Empresa Teste');
+    await userEvent.selectOptions(screen.getByLabelText('Modalidade'), 'CIVIL');
+    expect(screen.getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Cadastrar itens do contrato' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamentos' }));
+    expect(await screen.findByRole('heading', { name: 'Novo contrato' })).toBeVisible();
+    expect(screen.getByLabelText('Modalidade')).toHaveValue('CIVIL');
+    await screen.findByRole('option', { name: 'Hidráulica' });
+    expect(screen.getByLabelText('Prestador de serviço')).toHaveValue('pr1');
+    await userEvent.type(screen.getByLabelText('Número do contrato'), 'CONT-TESTE');
+    await userEvent.type(screen.getByLabelText('Descrição'), 'Manutenção predial');
+    await userEvent.type(screen.getByLabelText('Início da vigência'), '2026-01-01');
+    await userEvent.type(screen.getByLabelText('Término da vigência'), '2027-12-31');
+    await userEvent.selectOptions(screen.getByLabelText('Categoria do item'), 'cat-1');
+    await userEvent.selectOptions(screen.getByLabelText('Tipo de serviço'), 'sv1');
+    await userEvent.type(screen.getByLabelText('Valor do item (R$)'), '100');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByRole('heading', { name: 'SINAPI e orçamentos' })).toBeVisible();
+    expect(screen.getByLabelText('Origem dos preços')).toHaveValue('ORCAMENTO');
+    const post = chamadas.find((item) => item.url.endsWith('/contratos') && item.init?.method === 'POST');
+    expect(JSON.parse(String(post?.init?.body))).toMatchObject({ prestadorId: 'pr1', itens: [{ modalidade: 'CIVIL', categoriaId: 'cat-1' }] });
+  });
+
   it('cadastra um prestador em página própria', async () => {
     const chamadas = mockFetch({
       ...usuarioLogado('OPERADOR'),

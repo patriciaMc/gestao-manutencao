@@ -2,24 +2,33 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useCarga } from '../../hooks/useCarga';
 import type { Contrato } from '../../types';
+import { ACOES_CIVIL, novoContratoDoPrestador } from './fluxoPrestador';
 import { formatarData } from '../../utils/format';
 
-export function ContratosDoPrestador({ prestadorId }: { prestadorId: string }) {
+export function ContratosDoPrestador({ prestadorId, modalidade }: { prestadorId: string; modalidade: string }) {
   const { dados, carregando, falha, recarregar } = useCarga(
     () => api.get<Contrato[]>('/contratos').then((itens) => itens.filter((c) => c.prestadorId === prestadorId)),
     true, 'Não foi possível consultar os contratos.',
   );
+  const contratosCivis = dados?.filter((contrato) => contrato.itens.some((item) => item.modalidade === 'CIVIL'));
   return <section className="equipamento-secao" aria-labelledby="prestador-contratos-titulo">
     <div className="page-header">
       <h3 id="prestador-contratos-titulo">Contratos e serviços</h3>
-      <Link to={`/contratos/novo?prestadorId=${encodeURIComponent(prestadorId)}`} className="btn btn-primary">Novo contrato</Link>
+      <Link to={novoContratoDoPrestador(prestadorId, modalidade)} className="btn btn-primary">Novo contrato</Link>
     </div>
     {carregando && <p role="status">Carregando contratos…</p>}
     {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar novamente</button></p>}
     {dados?.length === 0 && <p>Nenhum contrato vinculado.</p>}
+    {modalidade === 'CIVIL' && contratosCivis?.length === 0 && <div className="inventario-lista-acoes prestador-acoes-civil">
+      {ACOES_CIVIL.map(({ id, rotulo }) => <Link key={id} to={novoContratoDoPrestador(prestadorId, 'CIVIL', id)} className="btn btn-outline">{rotulo}</Link>)}
+    </div>}
     {dados?.map((contrato) => <div className="field" key={contrato.id}>
       <Link to={`/contratos/${contrato.id}`}>Contrato {contrato.numero}</Link>
       <p>{contrato.objeto} · {formatarData(contrato.vigenciaInicio)} a {formatarData(contrato.vigenciaFim)}</p>
+      {modalidade === 'CIVIL' && contratosCivis?.includes(contrato) && <div className="inventario-lista-acoes prestador-acoes-civil">
+        {ACOES_CIVIL.map(({ id, rotulo }) => <Link key={id} className="btn btn-outline"
+          to={id === 'ITENS' ? `/contratos/${contrato.id}#ct-itens-titulo` : `/contratos/${contrato.id}/precos?origem=${id}`}>{rotulo}</Link>)}
+      </div>}
       <ul>{contrato.itens.map((item) => {
         const cobertura = [item.preventiva && 'Preventiva', item.corretiva && 'Corretiva', item.forneceMateriais && 'Materiais'].filter(Boolean);
         return <li key={item.id}>{[item.modalidade === 'CIVIL' ? 'Civil' : item.modalidade === 'EQUIPAMENTO' ? 'Equipamentos' : null,

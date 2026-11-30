@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ACOES_CIVIL, novoContratoDoPrestador } from './fluxoPrestador';
 import { useAuth } from '../../auth/AuthContext';
 import { pode } from '../../utils/permissoes';
 import { ContratosDoPrestador } from './ContratosDoPrestador';
@@ -10,6 +13,9 @@ const VAZIO = { nome: '', cnpj: '', telefone: '', email: '' };
 
 export function PrestadorFormulario() {
   const { usuario } = useAuth();
+  const [params] = useSearchParams();
+  const [modalidade, setModalidade] = useState(params.get('modalidade') === 'CIVIL' ? 'CIVIL' : '');
+  const civil = modalidade === 'CIVIL';
   const c = useFormularioCadastro<PrestadorServico, typeof VAZIO>({
     rotaApi: '/prestadores',
     rotaLista: '/configuracoes/servicos/prestadores',
@@ -23,6 +29,10 @@ export function PrestadorFormulario() {
       email: f.email.trim() || null,
     }),
     nomeDoItem: (p) => p.nome,
+    destinoAposCriar: (p, etapa) => etapa
+      ? novoContratoDoPrestador(p.id, modalidade, etapa)
+      : civil ? `/configuracoes/servicos/prestadores/${encodeURIComponent(p.id)}?modalidade=CIVIL`
+        : '/configuracoes/servicos/prestadores',
   });
   const { form, setForm, bloqueado } = c;
 
@@ -41,7 +51,7 @@ export function PrestadorFormulario() {
       falha={c.falha}
       aposFormulario={c.item && <>
         {pode(usuario, 'USUARIOS_ADMINISTRAR') && <UsuariosDoPrestador key={c.item.id} prestadorId={c.item.id} />}
-        <ContratosDoPrestador key={c.item.id} prestadorId={c.item.id} />
+        <ContratosDoPrestador key={c.item.id} prestadorId={c.item.id} modalidade={modalidade} />
       </>}
       acoesExtras={
         c.item && (
@@ -97,6 +107,25 @@ export function PrestadorFormulario() {
             />
           </div>
         </div>
+      </section>
+      <section className="equipamento-secao" aria-labelledby="prestador-modalidade-titulo">
+        <h3 id="prestador-modalidade-titulo">Configurar atendimento</h3>
+        <div className="field">
+          <label htmlFor="prestador-modalidade">Modalidade</label>
+          <select id="prestador-modalidade" value={modalidade} disabled={bloqueado || c.enviando}
+            onChange={(evento) => setModalidade(evento.target.value)}>
+            <option value="">Selecione a modalidade</option>
+            <option value="CIVIL">Civil</option>
+            <option value="EQUIPAMENTO">Equipamentos</option>
+          </select>
+        </div>
+        {civil && !c.editando && <>
+          <p>Ao escolher uma opção, o sistema salva a empresa e abre o contrato civil. SINAPI e orçamentos serão vinculados ao contrato.</p>
+          <div className="inventario-lista-acoes prestador-acoes-civil">
+            {ACOES_CIVIL.map(({ id, rotulo }) => <button key={id} type="submit" name="etapa" value={id}
+              className="btn btn-outline" disabled={bloqueado || c.enviando || form.nome.trim().length < 2}>{rotulo}</button>)}
+          </div>
+        </>}
       </section>
     </PaginaCadastro>
   );

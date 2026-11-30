@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import type { ItemSinapi } from '../types';
@@ -26,7 +26,8 @@ export function ContratoPrecos() {
   const { dados, carregando, falha, recarregar } = useCarga(
     () => api.get<Tabela[]>(rota), true, 'Não foi possível consultar as tabelas.',
   );
-  const [origem, setOrigem] = useState<Tabela['origem']>('SINAPI');
+  const [params] = useSearchParams();
+  const [origem, setOrigem] = useState<Tabela['origem']>(params.get('origem') === 'ORCAMENTO' ? 'ORCAMENTO' : 'SINAPI');
   const [nome, setNome] = useState('');
   const [dataBase, setDataBase] = useState('');
   const [bdi, setBdi] = useState('0');

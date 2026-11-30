@@ -37,6 +37,7 @@ interface OpcoesFormulario<T extends { id: string }, F> {
   doItem: (item: T) => F;
   paraPayload: (form: F) => unknown;
   nomeDoItem: (item: T) => string;
+  destinoAposCriar?: (item: T, etapa: string | undefined) => string;
 }
 
 // Formulário de cadastro/edição em página própria: carrega o item pela lista, salva (POST/PATCH), exclui com confirmação e volta.
@@ -86,10 +87,17 @@ export function useFormularioCadastro<T extends { id: string }, F>(opcoes: Opcoe
     if (enviando) return;
     setErro(null);
     setEnviando(true);
+    const botao = (e.nativeEvent as SubmitEvent).submitter;
+    const etapa = botao instanceof HTMLButtonElement && botao.name === 'etapa' ? botao.value : undefined;
     try {
-      if (item) await api.patch(`${rotaApi}/${item.id}`, paraPayload(form));
-      else await api.post(rotaApi, paraPayload(form));
-      concluir();
+      if (item) {
+        await api.patch(`${rotaApi}/${item.id}`, paraPayload(form));
+        concluir();
+      } else {
+        const criado = await api.post<T>(rotaApi, paraPayload(form));
+        const destino = criado?.id ? opcoes.destinoAposCriar?.(criado, etapa) : undefined;
+        void navigate(destino ?? rotaLista, { replace: true });
+      }
     } catch (err) {
       setErro(err instanceof Error ? err.message : `Erro ao salvar ${rotulo}.`);
       setEnviando(false);

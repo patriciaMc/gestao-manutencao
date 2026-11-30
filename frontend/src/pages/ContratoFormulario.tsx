@@ -54,8 +54,12 @@ export function ContratoFormulario() {
   const { usuario } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const prestadorInicial = editando ? '' : new URLSearchParams(location.search).get('prestadorId') ?? '';
-  const destino = prestadorInicial ? `/configuracoes/servicos/prestadores/${encodeURIComponent(prestadorInicial)}` : '/contratos';
+  const parametros = new URLSearchParams(location.search);
+  const prestadorInicial = editando ? '' : parametros.get('prestadorId') ?? '';
+  const modalidadeInicial = parametros.get('modalidade');
+  const modalidade: ItemForm['modalidade'] = prestadorInicial && (modalidadeInicial === 'CIVIL' || modalidadeInicial === 'EQUIPAMENTO') ? modalidadeInicial : undefined;
+  const precos = modalidade === 'CIVIL' ? parametros.get('precos') : null;
+  const destino = prestadorInicial ? `/configuracoes/servicos/prestadores/${encodeURIComponent(prestadorInicial)}${modalidade === 'CIVIL' ? '?modalidade=CIVIL' : ''}` : '/contratos';
   // A terceirizada vê o contrato do próprio prestador exatamente como o gestor, com tudo bloqueado
   const podeGerenciar = pode(usuario, 'CONTRATOS_GERENCIAR');
   const somenteLeitura = usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !podeGerenciar);
@@ -68,8 +72,8 @@ export function ContratoFormulario() {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useMensagemTemporaria(8000);
   useAlertaNativo(erro, () => setErro(null));
-  const [inicial, setInicial] = useState({ ...VAZIO, prestadorId: prestadorInicial });
-  const [form, setForm] = useState({ ...VAZIO, prestadorId: prestadorInicial });
+  const [inicial, setInicial] = useState<typeof VAZIO>({ ...VAZIO, prestadorId: prestadorInicial, itens: [{ ...ITEM_VAZIO, modalidade }] });
+  const [form, setForm] = useState<typeof VAZIO>({ ...VAZIO, prestadorId: prestadorInicial, itens: [{ ...ITEM_VAZIO, modalidade }] });
   const [prestadores, setPrestadores] = useState<PrestadorServico[]>([]);
   const [servicos, setServicos] = useState<ServicoContrato[]>([]);
   const [categorias, setCategorias] = useState<{ CIVIL: Array<{ id: string; nome: string }>; EQUIPAMENTO: Categoria[] } | null>(null);
@@ -158,6 +162,12 @@ export function ContratoFormulario() {
     };
   }, [permitido, editando, id]);
 
+  useEffect(() => {
+    if (!carregando && contrato && location.hash === '#ct-itens-titulo') {
+      document.getElementById('ct-itens-titulo')?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [carregando, contrato, location.hash]);
+
   if (!permitido) return <Navigate to="/" replace />;
   if (somenteLeitura && !editando) return <Navigate to="/contratos" replace />;
 
@@ -176,7 +186,7 @@ export function ContratoFormulario() {
   }
 
   function adicionarItem() {
-    setForm((atual) => ({ ...atual, itens: [...atual.itens, { ...ITEM_VAZIO }] }));
+    setForm((atual) => ({ ...atual, itens: [...atual.itens, { ...ITEM_VAZIO, modalidade }] }));
   }
 
   function removerItem(indice: number) {
@@ -222,7 +232,11 @@ export function ContratoFormulario() {
         await api.patch(`/contratos/${contrato.id}`, payload);
         concluir();
       } else {
-        await api.post('/contratos', payload);
+        const criado = await api.post<Contrato>('/contratos', payload);
+        if (criado?.id && (precos === 'SINAPI' || precos === 'ORCAMENTO') && payload.itens.some((item) => item.modalidade === 'CIVIL')) {
+          void navigate(`/contratos/${criado.id}/precos?origem=${precos}`, { replace: true });
+          return;
+        }
         concluir();
       }
     } catch (err) {
@@ -378,6 +392,7 @@ export function ContratoFormulario() {
 
         <section className="equipamento-secao" aria-labelledby="ct-itens-titulo">
           <h3 id="ct-itens-titulo">Itens do contrato</h3>
+          {precos && <p>Salve ao menos um item Civil para continuar para {precos === 'SINAPI' ? 'o cadastro SINAPI' : 'o cadastro de orçamentos'}.</p>}
           {catalogosFalha && (
             <div className="error-banner" role="alert">
               Não foi possível carregar prestadores e serviços. Recarregue a página para tentar novamente.
