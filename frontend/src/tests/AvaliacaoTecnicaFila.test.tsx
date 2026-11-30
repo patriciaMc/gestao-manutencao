@@ -6,7 +6,7 @@ import { mockFetch } from './mock-fetch';
 
 it('aplica a navegação do SGP e permite compartilhar, arquivar e desarquivar anotações', async () => {
   localStorage.setItem('sgp_token', 'sessao-teste');
-  window.history.replaceState(null, '', '/avaliacao-tecnica/agenda');
+  window.history.replaceState(null, '', '/avaliacao-tecnica/agenda?tipo=CIVIL');
   const chamado = {
     id: 'm1', numero: 8, tipo: 'CIVIL', titulo: 'Revisar instalação', status: 'AGUARDANDO_VISTORIA',
     unidade: { id: 'u1', nome: 'UBS Centro' }, vistoriaAgendadaEm: null, solicitante: { nome: 'Unidade' }, criadoEm: '2026-11-24T13:00:00Z',
@@ -36,10 +36,12 @@ it('aplica a navegação do SGP e permite compartilhar, arquivar e desarquivar a
     '/avaliacao-tecnica?': { body: { itens: [chamado], total: 1, porPagina: 25 } },
   });
   const { container } = render(<App />);
-  expect(await screen.findByRole('heading', { name: 'Agenda de visitas' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Agenda de visitas · Civil' })).toBeInTheDocument();
   expect(container.querySelector('.app-shell--gestao')).not.toBeNull();
-  const sub = screen.getByRole('group', { name: 'Submenus de Avaliação Técnica' });
-  expect(within(sub).getByRole('link', { name: 'Agenda de visitas' })).toHaveClass('sidebar-sublink', 'active');
+  const sub = screen.getByRole('group', { name: 'Submódulos de Manutenção' });
+  expect(within(sub).getByRole('link', { name: 'Agenda de visitas civil' })).toHaveClass('sidebar-sublink', 'active');
+  expect(within(sub).getByRole('link', { name: 'Avaliação técnica de equipamentos' }))
+    .toHaveAttribute('href', '/avaliacao-tecnica?tipo=EQUIPAMENTO');
   expect(screen.getByLabelText('Data prevista')).toBeInTheDocument();
   expect(screen.getByLabelText('Situação')).toHaveValue('pendentes');
   expect(await screen.findByLabelText('Responsável pela visita')).toBeInTheDocument();

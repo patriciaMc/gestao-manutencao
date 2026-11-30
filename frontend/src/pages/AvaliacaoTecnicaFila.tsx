@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { StatusPill } from '../components/StatusPill';
 import { useCarga } from '../hooks/useCarga';
@@ -54,7 +54,14 @@ function Agendamento({ chamado, aoGravar }: { chamado: Chamado; aoGravar: () => 
 }
 
 export function AvaliacaoTecnicaFila({ visao }: { visao: Visao }) {
-  const [filtros, setFiltros] = useState({ busca: '', unidadeId: '', tipo: '', data: '', situacao: 'pendentes' });
+  const [params] = useSearchParams();
+  const tipo = params.get('tipo');
+  const modalidade = tipo === 'CIVIL' || tipo === 'EQUIPAMENTO' ? tipo : '';
+  return <ListaAvaliacaoTecnica key={modalidade} visao={visao} modalidade={modalidade} />;
+}
+
+function ListaAvaliacaoTecnica({ visao, modalidade }: { visao: Visao; modalidade: Manutencao['tipo'] | '' }) {
+  const [filtros, setFiltros] = useState({ busca: '', unidadeId: '', tipo: modalidade as string, data: '', situacao: 'pendentes' });
   const [pagina, setPagina] = useState(1);
   const [atualizacao, setAtualizacao] = useState(0);
   const [dados, setDados] = useState<Resultado | null>(null);
@@ -96,7 +103,7 @@ export function AvaliacaoTecnicaFila({ visao }: { visao: Visao }) {
   const recarregar = () => setAtualizacao((valor) => valor + 1);
 
   return <section className="gestao-page" aria-labelledby="titulo-avaliacao">
-    <header className="page-header"><h2 id="titulo-avaliacao">{titulacao[visao]}</h2></header>
+    <header className="page-header"><h2 id="titulo-avaliacao">{titulacao[visao]}{modalidade && (modalidade === 'CIVIL' ? ' · Civil' : ' · Equipamentos')}</h2></header>
     <section className="equipamento-secao planejamento-filtros" aria-label="Filtros da avaliação técnica">
       <div className="field"><label htmlFor="avaliacao-busca">Buscar chamado</label>
         <input id="avaliacao-busca" placeholder="Número MAN, unidade ou categoria" value={filtros.busca} maxLength={120} onChange={(evento) => filtrar('busca', evento.target.value)} /></div>
@@ -105,10 +112,10 @@ export function AvaliacaoTecnicaFila({ visao }: { visao: Visao }) {
           <option value="">Todas as unidades</option>
           {unidades.dados?.map((unidade) => <option value={unidade.id} key={unidade.id}>{unidade.nome}</option>)}
         </select></div>
-      <div className="field"><label htmlFor="avaliacao-tipo">Modalidade</label>
+      {!modalidade && <div className="field"><label htmlFor="avaliacao-tipo">Modalidade</label>
         <select id="avaliacao-tipo" value={filtros.tipo} onChange={(evento) => filtrar('tipo', evento.target.value)}>
           <option value="">Todas</option><option value="CIVIL">Civil</option><option value="EQUIPAMENTO">Equipamentos</option>
-        </select></div>
+        </select></div>}
       {visao === 'agenda' && <>
         <div className="field"><label htmlFor="agenda-data">Data prevista</label>
           <input id="agenda-data" type="date" value={filtros.data} disabled={filtros.situacao === 'sem-data'}

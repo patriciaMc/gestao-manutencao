@@ -50,8 +50,6 @@ const TABS: TabDef[] = [
   { para: '/', rotulo: 'Início', icone: <IconeInicio />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO', 'TERCEIRIZADA', 'SEM_ACESSO'] },
   { para: '/inventario', rotulo: 'Inventário', icone: <IconeInventario />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO'] },
   { para: '/solicitacoes', rotulo: 'Solicitações patrimoniais', icone: <IconeSolicitacoes />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO'], permissoes: ['SOLICITACOES_GERENCIAR'] },
-  { para: '/avaliacao-tecnica', rotulo: 'Avaliação Técnica', icone: <IconeManutencoes />, perfis: ['OPERADOR'], permissoes: ['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'],
-    sub: [{ para: '/avaliacao-tecnica/agenda', rotulo: 'Agenda de visitas' }] },
   { para: '/estoque', rotulo: 'Estoque', icone: <IconeEstoque />, perfis: ['OPERADOR', 'GALPAO'], permissoes: ['ESTOQUE_GERENCIAR'] },
   { para: '/atas', rotulo: 'Atas', icone: <IconeAtas />, perfis: ['OPERADOR'], permissoes: ['ATAS_GERENCIAR'] },
   { para: '/contratos', rotulo: 'Contratos', icone: <IconeContratos />, perfis: ['OPERADOR', 'TERCEIRIZADA'], permissoes: ['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR'] },
@@ -117,7 +115,7 @@ export function Layout() {
 
   if (!usuario) return null;
 
-  const tabs = TABS.filter((t) => (t.para !== '/avaliacao-tecnica' || pode(usuario, 'MANUTENCAO_CONSULTAR')) && t.perfis.includes(usuario.perfil) && (!t.permissoes || usuario.perfil !== 'OPERADOR' || pode(usuario, ...t.permissoes)));
+  const tabs = TABS.filter((t) => t.perfis.includes(usuario.perfil) && (!t.permissoes || usuario.perfil !== 'OPERADOR' || pode(usuario, ...t.permissoes)));
   const secoesConfiguracoes = SECOES_CONFIGURACOES.filter((item) => pode(usuario, ...item.permissoes));
   const emConfiguracoes = location.pathname.startsWith('/configuracoes');
   const emConversas = location.pathname.startsWith('/conversas');
@@ -261,7 +259,7 @@ export function Layout() {
           ))}
           {[
             { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque', '/atas'] },
-            { nome: 'Manutenção', rotas: ['/avaliacao-tecnica', '/contratos'] },
+            { nome: 'Manutenção', rotas: ['/contratos'] },
           ].map((modulo) => {
             const itens = modulo.rotas.flatMap((rota) => tabs.filter((tab) => tab.para === rota));
             const veFilas = modulo.nome === 'Manutenção' && (pode(usuario, 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR') ||
@@ -276,6 +274,9 @@ export function Layout() {
                   {([['civil', 'Civil', 'TRIAGEM_CIVIL'], ['equipamentos', 'Equipamentos', 'TRIAGEM_EQUIPAMENTOS']] as const).map(([chave, nome, fila]) => {
                     const ativo = listaSolicitacoes && busca.get('modulo') === chave;
                     const triagemAtiva = listaSolicitacoes && busca.get('tipo') === fila;
+                    const modalidadeAvaliacao = chave === 'civil' ? 'CIVIL' : 'EQUIPAMENTO';
+                    const podeAvaliar = usuario.perfil === 'OPERADOR' && pode(usuario, 'MANUTENCAO_CONSULTAR') &&
+                      pode(usuario, 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR');
                     return <Fragment key={chave}>
                       <Link to={`/solicitacoes?modulo=${chave}`} onClick={fecharSidebar}
                         className={`sidebar-sublink sidebar-sublink--com-icone${ativo ? ' active' : ''}`}
@@ -286,6 +287,17 @@ export function Layout() {
                       {pode(usuario, 'MANUTENCAO_TRIAR') && <Link to={`/solicitacoes?tipo=${fila}`} onClick={fecharSidebar}
                         className={`sidebar-sublink sidebar-triagem${triagemAtiva ? ' active' : ''}`}
                         aria-current={triagemAtiva ? 'page' : undefined}>{`Triagem ${nome}`}</Link>}
+                      {podeAvaliar && [
+                        ['/avaliacao-tecnica', `Avaliação técnica ${nome === 'Civil' ? 'civil' : 'de equipamentos'}`],
+                        ['/avaliacao-tecnica/agenda', `Agenda de visitas ${nome === 'Civil' ? 'civil' : 'de equipamentos'}`],
+                      ].map(([rota, rotulo]) => {
+                        const selecionada = location.pathname === rota && busca.get('tipo') === modalidadeAvaliacao;
+                        return <Link key={rota} to={`${rota}?tipo=${modalidadeAvaliacao}`} onClick={fecharSidebar}
+                          aria-current={selecionada ? 'page' : undefined}
+                          className={`sidebar-sublink sidebar-triagem${selecionada ? ' active' : ''}`}>
+                          {rotulo}
+                        </Link>;
+                      })}
                       {chave === 'civil' && pode(usuario, 'MANUTENCAO_TRIAR') && (
                         [['/programacoes/preventivas', 'Preventivas'], ['/programacoes/layout', 'Alteração de layout']].map(([rota, rotulo]) =>
                           <Link key={rota} to={`${rota}?modalidade=CIVIL`} onClick={fecharSidebar}
