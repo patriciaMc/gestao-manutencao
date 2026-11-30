@@ -280,7 +280,7 @@ export function TipoFormulario() {
         </div>
       </section>
       <section className="equipamento-secao">
-        <h3>Infraestrutura para instalação</h3>
+        <h3>Preparação de infraestrutura para instalação</h3>
         <p className="dado-apoio">Marque os pontos que a unidade precisa ter para instalar este tipo de equipamento.</p>
         <div className="novo-equipamento-grade">
           <label className="checkbox-linha">

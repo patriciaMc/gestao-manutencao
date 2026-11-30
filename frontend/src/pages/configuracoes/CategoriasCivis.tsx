@@ -26,7 +26,7 @@ export function CategoriasCivis() {
   return (
     <ListaCadastro
       id="categorias-civis"
-      titulo="Categorias civis"
+      titulo="Chamados civis"
       porPagina={50}
       nomes={{
         singular: 'categoria',

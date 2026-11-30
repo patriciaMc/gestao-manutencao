@@ -166,7 +166,7 @@ export function CategoriaCivilFormulario() {
       </section>
 
       <section className="equipamento-secao">
-        <h3>Questionário</h3>
+        <h3>Perguntas do formulário civil</h3>
         {form.perguntas.length === 0 && <p className="dado-apoio">Nenhuma pergunta: o chamado desse tipo só pede a descrição do problema.</p>}
         {form.perguntas.map((p, i) => (
           <div key={p.id ?? `nova-${i}`} className="pergunta-bloco" role="group" aria-label={`Pergunta ${i + 1}`}>

@@ -139,22 +139,26 @@ export function CategoriaFormulario() {
         </div>
       </section>
       <section className="equipamento-secao">
-        <h3>Perguntas do chamado</h3>
+        <h3>Perguntas do formulário de equipamento</h3>
         <div className="field">
           <label htmlFor="categoria-perguntas">Uma pergunta por linha</label>
           <textarea id="categoria-perguntas" rows={4} value={form.perguntasChamado}
             onChange={(e) => setForm({ ...form, perguntasChamado: e.target.value })} disabled={bloqueado} />
-          <small>As respostas são opcionais e ficam na descrição do chamado.</small>
+          <small>As perguntas aparecem quando o equipamento selecionado pertence a esta categoria. As respostas opcionais ficam na descrição do chamado.</small>
         </div>
       </section>
       {categoria && <section className="equipamento-secao">
-        <h3>Tipos desta categoria</h3>
-        {emChamados && <p className="dado-apoio">Abra um tipo abaixo para configurar a infraestrutura de instalação.</p>}
+        <h3>{emChamados ? 'Instalação e preparação de infraestrutura' : 'Tipos desta categoria'}</h3>
+        {emChamados && <p className="dado-apoio">Abra um tipo abaixo para definir os pontos hidráulicos e elétricos necessários à instalação.</p>}
         {([['EQUIPAMENTO', 'Equipamentos'], ['PERIFERICO', 'Periféricos']] as const).map(([grupo, rotulo]) => (
           <div key={grupo} className="field">
             <h4>{rotulo}</h4>
             <ul>{categoria.tipos.filter((tipo) => (tipo.grupoChamado ?? 'EQUIPAMENTO') === grupo).map((tipo) => (
-              <li key={tipo.id}><Link to={`/configuracoes/itens/tipos/${tipo.id}?voltarCategoria=${encodeURIComponent(categoria.id)}${emChamados ? '&origem=chamados' : ''}`}>{tipo.nome}</Link></li>
+              <li key={tipo.id}><Link to={`/configuracoes/itens/tipos/${tipo.id}?voltarCategoria=${encodeURIComponent(categoria.id)}${emChamados ? '&origem=chamados' : ''}`}>{tipo.nome}</Link>
+                {emChamados && (tipo.requerHidraulica || tipo.requerEletrica) && <small className="cadastro-sub">
+                  {' · '}{[tipo.requerHidraulica && 'Hidráulica', tipo.requerEletrica && 'Elétrica'].filter(Boolean).join(' e ')}
+                </small>}
+              </li>
             ))}</ul>
             <Link className="btn btn-outline" to={`/configuracoes/itens/tipos/novo?categoriaId=${encodeURIComponent(categoria.id)}&grupo=${grupo}&voltarCategoria=${encodeURIComponent(categoria.id)}${emChamados ? '&origem=chamados' : ''}`}>
               Adicionar {grupo === 'PERIFERICO' ? 'periférico' : 'equipamento'}
