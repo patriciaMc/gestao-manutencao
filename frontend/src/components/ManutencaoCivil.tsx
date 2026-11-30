@@ -320,7 +320,7 @@ export function AcoesCivil({
           <optgroup key={c.id} label={`${c.numero} · ${c.prestador.nome}`}>
             {c.itens.map((i) => (
               <option key={i.id} value={i.id}>
-                {rotuloItemContrato(i)} — saldo {formatarMoeda(i.saldo)}
+                {rotuloItemContrato(i)} — {c.saldoGlobal ? 'saldo global' : 'saldo'} {formatarMoeda(c.saldoGlobal ? c.saldoDisponivelGlobal : i.saldo)}
               </option>
             ))}
           </optgroup>

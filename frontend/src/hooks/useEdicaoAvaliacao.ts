@@ -110,8 +110,12 @@ export function useEdicaoAvaliacao(m: Manutencao, ativo: boolean) {
     .filter((c) => c.prestador.id === prestadorId)
     .flatMap((c) =>
       c.itens
-        .filter((i) => i.saldo > 0 || i.id === original.contratoItemId)
-        .map((i) => ({ id: i.id, servico: rotuloItemContrato(i), rotulo: `Contrato ${c.numero}`, saldo: i.saldo })),
+        .map((i) => ({
+          id: i.id, servico: rotuloItemContrato(i), rotulo: `Contrato ${c.numero}`,
+          saldo: c.saldoGlobal ? c.saldoDisponivelGlobal ?? null : i.saldo,
+          saldoGlobal: c.saldoGlobal,
+        }))
+        .filter((i) => (i.saldo ?? 0) > 0 || i.id === original.contratoItemId),
     );
 
   const buscarEquipamento = async () => {

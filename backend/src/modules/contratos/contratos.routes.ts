@@ -9,7 +9,7 @@ import { validarBody } from '../../middlewares/validate';
 import { AppError } from '../../errors/AppError';
 import { registrarAuditoria } from '../../services/auditoria.service';
 import { tabelasContratoRouter } from '../sinapi/tabelas-contrato.routes';
-import { comprometidoPorItem, saldoDoItem } from './saldo';
+import { comprometidoPorItem, saldoDoItem, totalComprometido } from './saldo';
 
 // Contratos de manutenção, garantia e serviços (Configurações do Sistema)
 export const contratosRouter = Router();
@@ -85,7 +85,10 @@ contratosRouter.get('/', async (req, res) => {
     contratos.map((c) => ({
       ...c,
       ...(req.usuario!.perfil === Perfil.TERCEIRIZADA ? { processoSei: undefined } : {}),
-      itens: c.itens.map((i) => ({ ...i, saldo: saldoDoItem(i.valor, comprometido.get(i.id) ?? 0) })),
+      saldoDisponivelGlobal: c.saldoGlobal
+        ? saldoDoItem(c.valorTotal ?? 0, totalComprometido(c.itens.map((i) => i.id), comprometido))
+        : null,
+      itens: c.itens.map((i) => ({ ...i, saldo: c.saldoGlobal ? null : saldoDoItem(i.valor, comprometido.get(i.id) ?? 0) })),
     })),
   );
 });
@@ -130,6 +133,7 @@ const contratoSchema = z.object({
   status: z.nativeEnum(StatusContrato).default('ATIVO'),
   vigenciaInicio: z.coerce.date(),
   vigenciaFim: z.coerce.date(),
+  valorGlobal: z.number().nonnegative().max(999_999_999_999.99).nullable().optional(),
   itens: listaItens.min(1, 'informe ao menos um item').refine(semRepetidos, MSG_REPETIDO),
 });
 
@@ -140,7 +144,7 @@ function somarItens(itens: ItemEntrada[]) {
   return itens.reduce((total, i) => total + Math.round(i.valor * 100), 0) / 100;
 }
 
-async function dadosItens(tx: Prisma.TransactionClient, itens: ItemEntrada[]) {
+async function dadosItens(tx: Prisma.TransactionClient, itens: ItemEntrada[], saldoGlobal: boolean) {
   return Promise.all(itens.map(async (i) => ({
     servicoId: i.servicoId ?? (await tx.servicoContrato.create({
       data: { nome: i.nomeServicoManual!, escopo: randomUUID() },
@@ -149,7 +153,7 @@ async function dadosItens(tx: Prisma.TransactionClient, itens: ItemEntrada[]) {
     preventiva: i.modalidade === null ? null : i.preventiva,
     corretiva: i.modalidade === null ? null : i.corretiva,
     forneceMateriais: i.modalidade === null ? null : i.forneceMateriais,
-    valor: Math.round(i.valor * 100) / 100,
+    valor: saldoGlobal ? 0 : Math.round(i.valor * 100) / 100,
     descontoPercentual: Math.round(i.descontoPercentual * 100) / 100,
     ...(i.modalidade !== undefined && {
       modalidade: i.modalidade,
@@ -190,14 +194,16 @@ async function validarReferencias(tx: Prisma.TransactionClient, prestadorId: str
 }
 
 contratosRouter.post('/', validarBody(contratoSchema), async (req, res) => {
-  const { itens, ...dados } = req.body as z.infer<typeof contratoSchema>;
+  const { itens, valorGlobal, ...dados } = req.body as z.infer<typeof contratoSchema>;
   if (dados.vigenciaFim < dados.vigenciaInicio) throw new AppError('O fim da vigência deve ser igual ou posterior ao início.', 422);
   const existe = await prisma.contrato.findUnique({ where: { numero: dados.numero } });
   if (existe) throw new AppError('Já existe contrato com este número.', 409);
   const contrato = await prisma.$transaction(async (tx) => {
     await validarReferencias(tx, dados.prestadorId, itens);
+    const saldoGlobal = valorGlobal != null;
     const criado = await tx.contrato.create({
-      data: { ...dados, valorTotal: somarItens(itens), itens: { create: await dadosItens(tx, itens) } },
+      data: { ...dados, saldoGlobal, valorTotal: saldoGlobal ? Math.round(valorGlobal * 100) / 100 : somarItens(itens),
+        itens: { create: await dadosItens(tx, itens, saldoGlobal) } },
       include: { prestador: { select: { id: true, nome: true } }, itens: selecaoItens },
     });
     await registrarAuditoria(
@@ -225,32 +231,40 @@ contratosRouter.patch(
     }),
   ),
   async (req, res) => {
-    const { itens, ...dados } = req.body as Partial<z.infer<typeof contratoSchema>> & {
+    const { itens, valorGlobal, ...dados } = req.body as Partial<z.infer<typeof contratoSchema>> & {
       ativo?: boolean;
       itens?: ItemEntrada[];
     };
-    const antes = await prisma.contrato.findUnique({
-      where: { id: req.params.id },
-      include: { itens: { select: { id: true, servicoId: true, descontoPercentual: true } } },
-    });
-    if (!antes) throw new AppError('Contrato não encontrado.', 404);
-    if ((dados.vigenciaFim ?? antes.vigenciaFim) < (dados.vigenciaInicio ?? antes.vigenciaInicio)) {
-      throw new AppError('O fim da vigência deve ser igual ou posterior ao início.', 422);
-    }
-    if (dados.numero && dados.numero !== antes.numero) {
-      const duplicado = await prisma.contrato.findUnique({ where: { numero: dados.numero } });
-      if (duplicado) throw new AppError('Já existe contrato com este número.', 409);
-    }
-    if (itens && itens.length === 0 && antes.itens.length > 0) {
-      throw new AppError('O contrato precisa ter ao menos um item.', 422);
-    }
-
     const contrato = await prisma.$transaction(async (tx) => {
-      const mudaBase = (itens?.length && somarItens(itens) !== Number(antes.valorTotal))
+      await tx.$queryRaw`SELECT id FROM contrato WHERE id = ${req.params.id} FOR UPDATE`;
+      const antes = await tx.contrato.findUnique({
+        where: { id: req.params.id },
+        include: { itens: { select: { id: true, servicoId: true, descontoPercentual: true } } },
+      });
+      if (!antes) throw new AppError('Contrato não encontrado.', 404);
+      if ((dados.vigenciaFim ?? antes.vigenciaFim) < (dados.vigenciaInicio ?? antes.vigenciaInicio)) {
+        throw new AppError('O fim da vigência deve ser igual ou posterior ao início.', 422);
+      }
+      if (dados.numero && dados.numero !== antes.numero) {
+        const duplicado = await prisma.contrato.findUnique({ where: { numero: dados.numero } });
+        if (duplicado) throw new AppError('Já existe contrato com este número.', 409);
+      }
+      if (itens && itens.length === 0 && antes.itens.length > 0) {
+        throw new AppError('O contrato precisa ter ao menos um item.', 422);
+      }
+
+      const saldoGlobal = valorGlobal === undefined ? Boolean(antes.saldoGlobal) : valorGlobal !== null;
+      const mudouModo = saldoGlobal !== Boolean(antes.saldoGlobal);
+      if (mudouModo && antes.itens.length > 0 && !itens?.length) {
+        throw new AppError('Informe os itens ao mudar a forma de controle do saldo.', 422);
+      }
+      const novoTotal = saldoGlobal
+        ? (valorGlobal == null ? Number(antes.valorTotal ?? 0) : Math.round(valorGlobal * 100) / 100)
+        : (itens?.length ? somarItens(itens) : Number(antes.valorTotal ?? 0));
+      const mudaBase = novoTotal !== Number(antes.valorTotal)
         || (dados.vigenciaInicio && dados.vigenciaInicio.getTime() !== antes.vigenciaInicio?.getTime())
         || (dados.vigenciaFim && dados.vigenciaFim.getTime() !== antes.vigenciaFim?.getTime());
       if (mudaBase) {
-        await tx.$queryRaw`SELECT id FROM contrato WHERE id = ${antes.id} FOR UPDATE`;
         if (await tx.contratoMovimento.count({ where: { contratoId: antes.id } })) {
           throw new AppError('O contrato tem lançamentos. Registre um aditivo para alterar a base financeira ou a vigência.', 422);
         }
@@ -272,7 +286,7 @@ contratosRouter.patch(
         // Itens mantidos são atualizados no lugar (manutenções podem apontar para eles); só saem os removidos
         const idsInformados = new Set(itens.flatMap((item) => item.id ? [item.id] : []));
         const existentesPorId = new Map(antes.itens.map((item) => [item.id, item]));
-        const novos = (await dadosItens(tx, itens)).map((item, indice) => {
+        const novos = (await dadosItens(tx, itens, saldoGlobal)).map((item, indice) => {
           const id = itens[indice].id;
           const candidatosLegados = antes.itens.filter((anterior) => anterior.servicoId === item.servicoId && !idsInformados.has(anterior.id));
           const idLegado = !idsInformados.size && itens.filter((novo) => novo.servicoId === item.servicoId).length === 1 &&
@@ -288,14 +302,12 @@ contratosRouter.patch(
           }
           await tx.contratoItem.deleteMany({ where: { id: { in: removidos.map((i) => i.id) } } });
         }
-        // O valor de um item nunca pode ficar abaixo do que as manutenções vinculadas já comprometeram
-        // Trava os itens mantidos: uma aprovação ou um orçamento simultâneo não pode gastar saldo entre a conferência e a gravação
         const idsMantidos = antes.itens.filter((item) => mantidos.has(item.id)).map((item) => item.id);
-        if (idsMantidos.length > 0) {
-          await tx.$queryRaw`SELECT id FROM contrato_item WHERE id IN (${Prisma.join(idsMantidos)}) FOR UPDATE`;
-        }
         const comprometido = await comprometidoPorItem(tx, idsMantidos);
-        for (const { item, id } of novos) {
+        if (saldoGlobal && novoTotal < totalComprometido(idsMantidos, comprometido)) {
+          throw new AppError('O valor global não pode ser menor que o total já comprometido por manutenções.', 422);
+        }
+        if (!saldoGlobal) for (const { item, id } of novos) {
           const gasto = id ? (comprometido.get(id) ?? 0) : 0;
           if (id && item.valor < gasto) {
             throw new AppError(
@@ -327,9 +339,15 @@ contratosRouter.patch(
           else await tx.contratoItem.create({ data: { ...campos, servicoId, contratoId: antes.id } });
         }
       }
+      if (saldoGlobal && !substituir && valorGlobal != null) {
+        const ids = antes.itens.map((item) => item.id);
+        if (novoTotal < totalComprometido(ids, await comprometidoPorItem(tx, ids))) {
+          throw new AppError('O valor global não pode ser menor que o total já comprometido por manutenções.', 422);
+        }
+      }
       const atualizado = await tx.contrato.update({
         where: { id: antes.id },
-        data: { ...dados, ...(substituir ? { valorTotal: somarItens(itens) } : {}) },
+        data: { ...dados, ...(substituir || valorGlobal !== undefined ? { saldoGlobal, valorTotal: novoTotal } : {}) },
         include: { prestador: { select: { id: true, nome: true } }, itens: selecaoItens },
       });
       await registrarAuditoria(
@@ -343,12 +361,14 @@ contratosRouter.patch(
             status: antes.status,
             itens: antes.itens.length,
             valorTotal: antes.valorTotal,
+            saldoGlobal: antes.saldoGlobal,
             descontos: antes.itens.map((i) => ({ servicoId: i.servicoId, descontoPercentual: Number(i.descontoPercentual) })),
           },
           dadosDepois: {
             ...dados,
             itens: atualizado.itens.length,
             valorTotal: atualizado.valorTotal,
+            saldoGlobal: atualizado.saldoGlobal,
             descontos: atualizado.itens.map((i) => ({ servicoId: i.servicoId, descontoPercentual: Number(i.descontoPercentual) })),
           },
         },

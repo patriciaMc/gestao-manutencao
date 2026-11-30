@@ -569,6 +569,21 @@ describe('Contratos de terceirizadas', () => {
     prismaMock.servicoContrato.count.mockResolvedValue(2 as never);
   }
 
+  it('grava o valor global uma vez e cadastra os itens sem verba individual', async () => {
+    prismaMock.contrato.findUnique.mockResolvedValue(null);
+    referenciasValidas();
+    prismaMock.contrato.create.mockResolvedValue({ id: 'c-global', itens: [] } as never);
+    const res = await request(app)
+      .post('/contratos')
+      .set(auth('OPERADOR'))
+      .send({ ...base, valorGlobal: 50000, itens });
+    expect(res.status).toBe(201);
+    expect(prismaMock.contrato.create.mock.calls[0][0].data).toMatchObject({
+      saldoGlobal: true, valorTotal: 50000,
+      itens: { create: [{ servicoId: S1, valor: 0 }, { servicoId: S2, valor: 0 }] },
+    });
+  });
+
   it('grava um item manual sem usar o catálogo de tipos ou categorias', async () => {
     prismaMock.contrato.findUnique.mockResolvedValue(null);
     referenciasValidas();

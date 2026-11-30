@@ -544,7 +544,7 @@ export interface ContratoItem {
   // Desconto da proposta sobre a tabela SINAPI, em %
   descontoPercentual: string;
   // Valor do item menos o já comprometido pelas manutenções vinculadas
-  saldo: number;
+  saldo: number | null;
   servico: { id: string; nome: string; escopo?: string; exigeAvaliacaoTecnica?: boolean; exigeOrcamentoPrevio?: boolean };
 }
 
@@ -555,7 +555,9 @@ export interface Contrato {
   prestadorId: string;
   prestador: { id: string; nome: string };
   objeto: string;
-  // Soma dos itens (calculada pelo servidor); em contrato antigo sem itens, o valor que já existia
+  saldoGlobal?: boolean;
+  saldoDisponivelGlobal?: number | null;
+  // Valor global informado ou soma dos itens
   valorTotal: string | null;
   status: StatusContrato;
   itens: ContratoItem[];

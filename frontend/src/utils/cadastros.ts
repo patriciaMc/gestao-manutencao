@@ -36,11 +36,14 @@ export const ROTULO_STATUS_CONTRATO: Record<string, string> = {
   EXPIRADO: 'Expirado',
 };
 
-// Números da listagem de contratos: valor total e saldo (soma do saldo dos itens). Contrato antigo, sem
-// itens, não tem como calcular saldo nem uso.
+// Números da listagem de contratos com saldo global ou por item.
 export function analisarContrato(contrato: Contrato) {
   const valorTotal = contrato.valorTotal === null || contrato.valorTotal === '' ? null : Number(contrato.valorTotal);
-  const saldo = contrato.itens.length > 0 ? contrato.itens.reduce((soma, i) => soma + i.saldo, 0) : null;
+  const saldo = contrato.saldoGlobal
+    ? contrato.saldoDisponivelGlobal ?? null
+    : contrato.itens.length > 0
+      ? contrato.itens.reduce((soma, i) => soma + (i.saldo ?? 0), 0)
+      : null;
   const calculavel = valorTotal !== null && valorTotal > 0 && saldo !== null;
   return {
     valorTotal,

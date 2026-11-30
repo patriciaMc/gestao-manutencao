@@ -27,7 +27,7 @@ interface ItemForm {
   valor: string;
   descontoPercentual: string;
   // Só para itens já gravados: valor menos o já comprometido pelas manutenções
-  saldo?: number;
+  saldo?: number | null;
   modalidade?: 'CIVIL' | 'EQUIPAMENTO' | '';
   categoriaId?: string;
   nomeCategoria?: string;
@@ -44,6 +44,8 @@ const VAZIO = {
   vigenciaFim: '',
   status: 'ATIVO',
   ativo: true,
+  saldoGlobal: false,
+  valorGlobal: '',
   itens: [{ ...ITEM_VAZIO }] as ItemForm[],
 };
 
@@ -134,6 +136,8 @@ export function ContratoFormulario() {
           vigenciaFim: c.vigenciaFim.slice(0, 10),
           status: c.status,
           ativo: c.ativo !== false,
+          saldoGlobal: c.saldoGlobal === true,
+          valorGlobal: c.valorTotal ?? '',
           // Contrato antigo, sem itens, abre sem linhas até que o gestor os informe
           itens: c.itens.map((i) => ({
             id: i.id,
@@ -182,7 +186,10 @@ export function ContratoFormulario() {
   // Em leitura, as opções dos selects são só o que o contrato já usa
   const opcoesPrestadores = somenteLeitura && contrato ? [contrato.prestador as PrestadorServico] : prestadores;
 
-  const total = form.itens.length > 0 ? somarValores(form.itens) : Number(contrato?.valorTotal ?? 0);
+  const { saldoGlobal } = form;
+  const total = saldoGlobal ? Number(form.valorGlobal) : (
+    form.itens.length > 0 ? somarValores(form.itens) : Number(contrato?.valorTotal ?? 0)
+  );
   const contratoAntigoSemItens = editando && contrato !== null && contrato.itens.length === 0;
 
   function editarItem(indice: number, parcial: Partial<ItemForm>) {
@@ -229,6 +236,7 @@ export function ContratoFormulario() {
       vigenciaInicio: form.vigenciaInicio,
       vigenciaFim: form.vigenciaFim,
       status: form.status,
+      ...(saldoGlobal || inicial.saldoGlobal ? { valorGlobal: saldoGlobal ? Number(form.valorGlobal) : null } : {}),
       ...(editando && form.ativo !== inicial.ativo && { ativo: form.ativo }),
       itens: form.itens.map((i) => ({
         ...(i.id && { id: i.id }),
@@ -239,7 +247,7 @@ export function ContratoFormulario() {
           categoriaManual: i.categoriaManual?.trim(),
           tipoEquipamentoManual: i.tipoEquipamentoManual?.trim() || null,
         } : {}),
-        valor: Number(i.valor),
+        valor: saldoGlobal ? 0 : Number(i.valor),
         descontoPercentual: Number(i.descontoPercentual) || 0,
         ...((i.modalidade || inicial.itens.some((item) => item.servicoId === i.servicoId && item.modalidade))
           && { modalidade: i.modalidade || null, categoriaId: i.manual ? null : i.categoriaId || null }),
@@ -423,6 +431,23 @@ export function ContratoFormulario() {
 
         <section className="equipamento-secao" aria-labelledby="ct-itens-titulo">
           <h3 id="ct-itens-titulo">Itens do contrato</h3>
+          <div className="novo-equipamento-grade">
+            <label className="field">Como o valor está definido no contrato?
+              <select value={saldoGlobal ? 'GLOBAL' : 'POR_ITEM'} disabled={bloqueado}
+                onChange={(e) => setForm({ ...form, saldoGlobal: e.target.value === 'GLOBAL' })}>
+                <option value="POR_ITEM">Valor por item</option>
+                <option value="GLOBAL">Valor global do contrato</option>
+              </select>
+            </label>
+            {saldoGlobal && <label className="field">Valor global do contrato (R$)
+              <input type="number" step="0.01" min="0" max="999999999999.99"
+                value={form.valorGlobal} onChange={(e) => setForm({ ...form, valorGlobal: e.target.value })}
+                disabled={bloqueado} required />
+            </label>}
+          </div>
+          {saldoGlobal && <p>Todos os itens compartilham o saldo do contrato. O valor é lançado uma única vez.</p>}
+          {saldoGlobal && contrato?.saldoDisponivelGlobal != null &&
+            <p>Saldo global disponível <strong>{formatarMoeda(contrato.saldoDisponivelGlobal)}</strong></p>}
           {precos && <p>Salve ao menos um item Civil para continuar para {precos === 'SINAPI' ? 'o cadastro SINAPI' : 'o cadastro de orçamentos'}.</p>}
           {((catalogosFalha && form.itens.some((item) => !item.manual)) || prestadoresFalha) && (
             <div className="error-banner" role="alert">
@@ -431,14 +456,14 @@ export function ContratoFormulario() {
           )}
           <div
             className="itens-lista"
-            style={{ '--colunas': `minmax(0,1fr) 140px 130px ${editando ? '140px ' : ''}34px` } as CSSProperties}
+            style={{ '--colunas': `minmax(0,1fr) ${saldoGlobal ? '' : '140px '}130px ${editando && !saldoGlobal ? '140px ' : ''}34px` } as CSSProperties}
           >
             {form.itens.length > 0 && (
               <div className="itens-cabecalho" aria-hidden>
                 <span>Tipo de serviço</span>
-                <span>Valor (R$)</span>
+                {!saldoGlobal && <span>Valor (R$)</span>}
                 <span>Desconto SINAPI (%)</span>
-                {editando && <span>Saldo (R$)</span>}
+                {editando && !saldoGlobal && <span>Saldo (R$)</span>}
                 <span />
               </div>
             )}
@@ -471,7 +496,7 @@ export function ContratoFormulario() {
                       ))}
                   </select>}
                 </div>
-                <div className="itens-celula" data-rotulo="Valor (R$)">
+                {!saldoGlobal && <div className="itens-celula" data-rotulo="Valor (R$)">
                   <input
                     aria-label="Valor do item (R$)"
                     type="number"
@@ -483,7 +508,7 @@ export function ContratoFormulario() {
                     disabled={bloqueado}
                     required
                   />
-                </div>
+                </div>}
                 <div className="itens-celula" data-rotulo="Desconto SINAPI (%)">
                   <input
                     aria-label="Desconto sobre a tabela SINAPI (%)"
@@ -497,11 +522,11 @@ export function ContratoFormulario() {
                     disabled={bloqueado}
                   />
                 </div>
-                {editando && (
+                {editando && !saldoGlobal && (
                   <div className="itens-celula" data-rotulo="Saldo (R$)">
                     <input
                       aria-label="Saldo do item (R$)"
-                      value={item.saldo === undefined ? '—' : formatarMoeda(item.saldo)}
+                      value={item.saldo == null ? '—' : formatarMoeda(item.saldo)}
                       readOnly
                       disabled
                     />

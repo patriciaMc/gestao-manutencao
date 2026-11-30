@@ -243,6 +243,34 @@ describe('Contratos', () => {
     expect(JSON.parse(String(post?.init?.body))).not.toHaveProperty('tipo');
   });
 
+  it('cadastra um valor global sem exigir valor por item', async () => {
+    const chamadas = mockFetch({
+      ...entrarComo('OPERADOR', '/contratos/novo'),
+      ...catalogos,
+      '/contratos': (init) => (init?.method === 'POST' ? { status: 201, body: {} } : { body: [] }),
+    });
+    render(<App />);
+
+    await userEvent.type(await screen.findByLabelText('Número do contrato'), 'GLOBAL-01');
+    await screen.findByRole('option', { name: 'Tecnomed' });
+    await userEvent.selectOptions(screen.getByLabelText('Prestador de serviço'), 'pr1');
+    await userEvent.type(screen.getByLabelText('Descrição'), 'Manutenção predial');
+    await userEvent.type(screen.getByLabelText('Início da vigência'), '2026-01-01');
+    await userEvent.type(screen.getByLabelText('Término da vigência'), '2026-12-31');
+    await userEvent.selectOptions(screen.getByLabelText('Como o valor está definido no contrato?'), 'GLOBAL');
+    expect(screen.queryByLabelText('Valor do item (R$)')).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Valor global do contrato (R$)'), '15000');
+    await userEvent.type(screen.getByLabelText('Tipo de serviço'), 'Manutenção predial');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await screen.findByRole('heading', { name: 'Contratos' });
+    const post = chamadas.find((c) => c.init?.method === 'POST' && c.url.endsWith('/contratos'));
+    expect(JSON.parse(String(post?.init?.body))).toMatchObject({
+      valorGlobal: 15000,
+      itens: [{ nomeServicoManual: 'Manutenção predial', valor: 0 }],
+    });
+  });
+
   it('o Administrador exclui, e com confirmação', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const chamadas = mockFetch({

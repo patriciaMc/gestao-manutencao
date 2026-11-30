@@ -184,7 +184,7 @@ export function LinhasEditaveis({ m, edicao }: { m: Manutencao; edicao: EdicaoAv
           <option value="">Selecione…</option>
           {edicao.itensContrato.map((i) => (
             <option key={i.id} value={i.id} title={i.rotulo}>
-              {i.servico} — saldo {formatarMoeda(i.saldo)}
+              {i.servico} — {i.saldoGlobal ? 'saldo global' : 'saldo'} {formatarMoeda(i.saldo)}
             </option>
           ))}
         </select>,

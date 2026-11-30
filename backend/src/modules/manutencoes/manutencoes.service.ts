@@ -1,5 +1,5 @@
 import { valoresDoItemCivil } from '../sinapi/precos';
-import { comprometidoPorItem, saldoDoItem } from '../contratos/saldo';
+import { comprometidoPorItem, saldoDoItem, totalComprometido } from '../contratos/saldo';
 import {
   EstadoConservacao,
   Prisma,
@@ -280,7 +280,10 @@ export async function vincularItem(
   { valorNovo = 0, novaSelecao = true, rotulo = 'orçamento', ocultarValores = false,
     alvo = undefined as Parameters<typeof itemCobreChamado>[1] | undefined } = {},
 ) {
-  await tx.$queryRaw`SELECT id FROM contrato_item WHERE id = ${contratoItemId} FOR UPDATE`;
+  // O contrato é a unidade de bloqueio mesmo para itens diferentes.
+  await tx.$queryRaw`
+    SELECT c.id FROM contrato c JOIN contrato_item i ON i.contrato_id = c.id
+    WHERE i.id = ${contratoItemId} FOR UPDATE OF c`;
   const item = await tx.contratoItem.findUnique({
     where: { id: contratoItemId },
     select: {
@@ -288,7 +291,7 @@ export async function vincularItem(
       contratoId: true,
       valor: true,
       modalidade: true, categoriaManual: true, categoriaCivilId: true, categoriaEquipamentoId: true, tipoEquipamentoId: true, corretiva: true,
-      contrato: { select: { status: true, ativo: true, vigenciaInicio: true, vigenciaFim: true } },
+      contrato: { select: { status: true, ativo: true, vigenciaInicio: true, vigenciaFim: true, saldoGlobal: true, valorTotal: true } },
     },
   });
   if (!item) throw new AppError('Item de contrato não encontrado.', 422);
@@ -313,13 +316,18 @@ export async function vincularItem(
       }
     }
   }
-  const comprometido = (await comprometidoPorItem(tx, [item.id], manutencaoId)).get(item.id) ?? 0;
-  const saldo = saldoDoItem(item.valor, comprometido);
+  const global = item.contrato.saldoGlobal;
+  const ids = global
+    ? (await tx.contratoItem.findMany({ where: { contratoId: item.contratoId }, select: { id: true } })).map((i) => i.id)
+    : [item.id];
+  const comprometido = totalComprometido(ids, await comprometidoPorItem(tx, ids, manutencaoId));
+  const saldo = saldoDoItem(global ? item.contrato.valorTotal ?? 0 : item.valor, comprometido);
+  const origemSaldo = global ? 'do contrato' : 'do item de contrato';
   if (valorNovo > saldo) {
     // O prestador não vê valores: a mensagem dele não traz o total nem o saldo
-    if (ocultarValores) throw new AppError(`O ${rotulo} excede o saldo do item de contrato. Fale com o fiscal do contrato.`, 422);
+    if (ocultarValores) throw new AppError(`O ${rotulo} excede o saldo ${origemSaldo}. Fale com o fiscal do contrato.`, 422);
     throw new AppError(
-      `O ${rotulo} (${valorNovo.toFixed(2)}) excede o saldo disponível do item de contrato (${saldo.toFixed(2)}).`,
+      `O ${rotulo} (${valorNovo.toFixed(2)}) excede o saldo disponível ${origemSaldo} (${saldo.toFixed(2)}).`,
       422,
     );
   }

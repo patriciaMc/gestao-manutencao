@@ -702,9 +702,10 @@ model Contrato {
   prestador      PrestadorServico @relation(fields: [prestadorId], references: [id])
   objeto         String
   processoSei    String?          @map("processo_sei")
-  // Soma dos valores dos itens, recalculada pelo servidor a cada gravação.
+  // Teto do contrato ou soma dos itens, conforme a forma de controle do saldo.
   // Contratos antigos, sem itens, mantêm o valor que já tinham.
   valorTotal     Decimal?         @map("valor_total") @db.Decimal(14, 2)
+  saldoGlobal    Boolean          @default(false) @map("saldo_global")
   status         StatusContrato   @default(ATIVO)
   vigenciaInicio DateTime         @map("vigencia_inicio")
   vigenciaFim    DateTime         @map("vigencia_fim")

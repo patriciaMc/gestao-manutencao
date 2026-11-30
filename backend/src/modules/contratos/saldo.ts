@@ -24,3 +24,7 @@ export async function comprometidoPorItem(cliente: Cliente, itemIds: string[], e
 export function saldoDoItem(valor: Prisma.Decimal | number | string, comprometido: number) {
   return Math.round((Number(valor) - comprometido) * 100) / 100;
 }
+
+export function totalComprometido(itemIds: string[], comprometido: Map<string, number>) {
+  return itemIds.reduce((centavos, id) => centavos + Math.round((comprometido.get(id) ?? 0) * 100), 0) / 100;
+}

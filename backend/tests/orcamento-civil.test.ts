@@ -5,6 +5,7 @@ import request from 'supertest';
 import { prismaMock } from './prisma-mock';
 import { criarApp } from '../src/app';
 import { auth } from './helpers';
+import { vincularItem } from '../src/modules/manutencoes/manutencoes.service';
 import { LAUDOS_DIR } from '../src/lib/uploads';
 
 const app = criarApp();
@@ -47,6 +48,21 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const f of fs.readdirSync(LAUDOS_DIR)) if (!antes.has(f)) fs.rmSync(path.join(LAUDOS_DIR, f), { force: true });
+});
+
+it('confere o saldo global considerando valores comprometidos em outros itens', async () => {
+  prismaMock.contratoItem.findUnique.mockResolvedValue({
+    id: ITEM, contratoId: 'ct-1', valor: 0,
+    contrato: { status: 'ATIVO', saldoGlobal: true, valorTotal: 1000 },
+  } as never);
+  prismaMock.contratoItem.findMany.mockResolvedValue([{ id: ITEM }, { id: 'outro-item' }] as never);
+  prismaMock.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ item: 'outro-item', total: 900 }]);
+  await expect(vincularItem(prismaMock, ITEM, MAN, { valorNovo: 150, novaSelecao: false }))
+    .rejects.toThrow('saldo disponível do contrato (100.00)');
+
+  prismaMock.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ item: 'outro-item', total: 900 }]);
+  await expect(vincularItem(prismaMock, ITEM, MAN, { valorNovo: 100, novaSelecao: false }))
+    .resolves.toMatchObject({ contratoItemId: ITEM, contratoId: 'ct-1' });
 });
 
 describe('Barreira: serviço que exige orçamento prévio', () => {

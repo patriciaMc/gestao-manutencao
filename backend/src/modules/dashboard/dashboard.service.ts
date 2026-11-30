@@ -1,7 +1,7 @@
 import { Perfil, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AuthPayload } from '../../middlewares/auth';
-import { comprometidoPorItem, saldoDoItem } from '../contratos/saldo';
+import { comprometidoPorItem, saldoDoItem, totalComprometido } from '../contratos/saldo';
 
 export interface FiltrosDashboard {
   dataInicio?: Date;
@@ -360,6 +360,7 @@ async function alertasContratos(
     status: string;
     vigenciaFim: Date;
     valorTotal: Prisma.Decimal | number | string | null;
+    saldoGlobal?: boolean;
     itens: Array<{ id: string; valor: Prisma.Decimal | number | string }>;
   }>,
   agora: Date,
@@ -405,7 +406,9 @@ async function alertasContratos(
         ? null
         : Number(contrato.valorTotal);
     if (valorTotal !== null && valorTotal > 0 && contrato.itens.length > 0 && !vencidoPorData) {
-      const saldo = contrato.itens.reduce(
+      const saldo = contrato.saldoGlobal
+        ? saldoDoItem(valorTotal, totalComprometido(contrato.itens.map((i) => i.id), comprometido))
+        : contrato.itens.reduce(
         (soma, i) => soma + saldoDoItem(i.valor, comprometido.get(i.id) ?? 0),
         0,
       );
