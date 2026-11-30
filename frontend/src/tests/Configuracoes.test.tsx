@@ -379,6 +379,25 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     expect(JSON.parse(String(post?.init?.body))).toEqual({ email: 'tecnico@exemplo.org' });
   });
 
+  it('mostra contratos do prestador e abre os preços civis pelo cadastro existente', async () => {
+    mockFetch({
+      ...usuarioLogado('OPERADOR'),
+      '/prestadores': { body: [{ id: 'pr1', nome: 'TecSaúde Ltda.', _count: { contratos: 1 } }] },
+      '/contratos': { body: [
+        { id: 'c1', numero: 'C-01', prestadorId: 'pr1', itens: [{ id: 'i1', modalidade: 'CIVIL', servico: { nome: 'Hidráulica' } }] },
+        { id: 'c2', numero: 'C-02', prestadorId: 'pr2', itens: [] },
+      ] },
+    });
+    window.history.replaceState(null, '', '/configuracoes/servicos/prestadores');
+    render(<App />);
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Ver contratos de TecSaúde Ltda.' }));
+    const contratos = await screen.findByRole('region', { name: 'Contratos e serviços' });
+    expect(await within(contratos).findByRole('link', { name: 'Contrato C-01' })).toHaveAttribute('href', '/contratos/c1');
+    expect(within(contratos).getByRole('link', { name: 'SINAPI e orçamentos' })).toHaveAttribute('href', '/contratos/c1/precos');
+    expect(within(contratos).queryByRole('link', { name: 'Contrato C-02' })).not.toBeInTheDocument();
+  });
+
   it('mostra as três opções civis e continua direto para o orçamento após salvar prestador e contrato', async () => {
     const chamadas = mockFetch({
       ...usuarioLogado('OPERADOR'),

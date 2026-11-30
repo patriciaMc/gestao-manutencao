@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { ACOES_CIVIL, novoContratoDoPrestador } from './fluxoPrestador';
 import { useAuth } from '../../auth/AuthContext';
 import { pode } from '../../utils/permissoes';
@@ -13,6 +13,7 @@ const VAZIO = { nome: '', cnpj: '', telefone: '', email: '' };
 
 export function PrestadorFormulario() {
   const { usuario } = useAuth();
+  const { hash } = useLocation();
   const [params] = useSearchParams();
   const [modalidade, setModalidade] = useState(params.get('modalidade') === 'CIVIL' ? 'CIVIL' : '');
   const civil = modalidade === 'CIVIL';
@@ -36,6 +37,13 @@ export function PrestadorFormulario() {
   });
   const { form, setForm, bloqueado } = c;
 
+  const temPrestador = Boolean(c.item);
+  useEffect(() => {
+    if (temPrestador && hash === '#contratos-vinculados') {
+      document.getElementById('contratos-vinculados')?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [hash, temPrestador]);
+
   return (
     <PaginaCadastro
       id="prestador"
@@ -50,8 +58,8 @@ export function PrestadorFormulario() {
       carregando={c.carregando}
       falha={c.falha}
       aposFormulario={c.item && <>
-        {pode(usuario, 'USUARIOS_ADMINISTRAR') && <UsuariosDoPrestador key={c.item.id} prestadorId={c.item.id} />}
         <ContratosDoPrestador key={c.item.id} prestadorId={c.item.id} modalidade={modalidade} />
+        {pode(usuario, 'USUARIOS_ADMINISTRAR') && <UsuariosDoPrestador key={c.item.id} prestadorId={c.item.id} />}
       </>}
       acoesExtras={
         c.item && (

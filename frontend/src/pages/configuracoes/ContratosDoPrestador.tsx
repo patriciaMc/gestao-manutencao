@@ -7,11 +7,11 @@ import { formatarData } from '../../utils/format';
 
 export function ContratosDoPrestador({ prestadorId, modalidade }: { prestadorId: string; modalidade: string }) {
   const { dados, carregando, falha, recarregar } = useCarga(
-    () => api.get<Contrato[]>('/contratos').then((itens) => itens.filter((c) => c.prestadorId === prestadorId)),
+    () => api.get<Contrato[]>('/contratos').then((itens) => itens.filter((c) => (c.prestadorId ?? c.prestador?.id) === prestadorId)),
     true, 'Não foi possível consultar os contratos.',
   );
   const contratosCivis = dados?.filter((contrato) => contrato.itens.some((item) => item.modalidade === 'CIVIL'));
-  return <section className="equipamento-secao" aria-labelledby="prestador-contratos-titulo">
+  return <section id="contratos-vinculados" className="equipamento-secao" aria-labelledby="prestador-contratos-titulo">
     <div className="page-header">
       <h3 id="prestador-contratos-titulo">Contratos e serviços</h3>
       <Link to={novoContratoDoPrestador(prestadorId, modalidade)} className="btn btn-primary">Novo contrato</Link>
@@ -25,10 +25,12 @@ export function ContratosDoPrestador({ prestadorId, modalidade }: { prestadorId:
     {dados?.map((contrato) => <div className="field" key={contrato.id}>
       <Link to={`/contratos/${contrato.id}`}>Contrato {contrato.numero}</Link>
       <p>{contrato.objeto} · {formatarData(contrato.vigenciaInicio)} a {formatarData(contrato.vigenciaFim)}</p>
-      {modalidade === 'CIVIL' && contratosCivis?.includes(contrato) && <div className="inventario-lista-acoes prestador-acoes-civil">
-        {ACOES_CIVIL.map(({ id, rotulo }) => <Link key={id} className="btn btn-outline"
-          to={id === 'ITENS' ? `/contratos/${contrato.id}#ct-itens-titulo` : `/contratos/${contrato.id}/precos?origem=${id}`}>{rotulo}</Link>)}
-      </div>}
+      <div className="inventario-lista-acoes prestador-acoes-civil">
+        <Link className="btn btn-outline" to={`/contratos/${contrato.id}#ct-itens-titulo`}>Categorias e itens</Link>
+        {contratosCivis?.includes(contrato) && (
+          <Link className="btn btn-outline" to={`/contratos/${contrato.id}/precos`}>SINAPI e orçamentos</Link>
+        )}
+      </div>
       <ul>{contrato.itens.map((item) => {
         const cobertura = [item.preventiva && 'Preventiva', item.corretiva && 'Corretiva', item.forneceMateriais && 'Insumos'].filter(Boolean);
         return <li key={item.id}>{[item.modalidade === 'CIVIL' ? 'Civil' : item.modalidade === 'EQUIPAMENTO' ? 'Equipamentos' : null,

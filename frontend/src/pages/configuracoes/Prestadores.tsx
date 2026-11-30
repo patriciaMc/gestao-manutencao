@@ -49,7 +49,14 @@ export function Prestadores() {
         },
         { titulo: 'CNPJ', celula: (p) => p.cnpj ?? '—' },
         { titulo: 'Contato', celula: (p) => [p.telefone, p.email].filter(Boolean).join(' · ') || '—', larga: true },
-        { titulo: 'Contratos', celula: (p) => p._count.contratos },
+        {
+          titulo: 'Contratos',
+          celula: (p) => (
+            <Link className="inventario-equipamento-link"
+              to={`/configuracoes/servicos/prestadores/${p.id}#contratos-vinculados`}
+              aria-label={`Ver contratos de ${p.nome}`}>{p._count.contratos}</Link>
+          ),
+        },
         { titulo: 'Atas', celula: (p) => p._count.atas ?? 0 },
       ]}
     />
