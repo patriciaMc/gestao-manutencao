@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { api } from '../../api/client';
+import { useCarga } from '../../hooks/useCarga';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { acoesContrato, novoContratoDoPrestador } from './fluxoPrestador';
 import { useAuth } from '../../auth/AuthContext';
@@ -9,7 +11,8 @@ import { PaginaCadastro } from '../../components/PaginaCadastro';
 import { useFormularioCadastro } from '../../hooks/useCadastro';
 import type { PrestadorServico } from '../../types';
 
-const VAZIO = { nome: '', cnpj: '', telefone: '', email: '' };
+const VAZIO = { nome: '', cnpj: '', telefone: '', email: '', categoriasCivisIds: [] as string[],
+  categoriasEquipamentosIds: [] as string[], manutencaoPredial: null as boolean | null };
 
 export function PrestadorFormulario() {
   const { usuario } = useAuth();
@@ -25,12 +28,17 @@ export function PrestadorFormulario() {
     rotaLista: '/configuracoes/servicos/prestadores',
     rotulo: 'o prestador',
     vazio: VAZIO,
-    doItem: (p) => ({ nome: p.nome, cnpj: p.cnpj ?? '', telefone: p.telefone ?? '', email: p.email ?? '' }),
+    doItem: (p) => ({ nome: p.nome, cnpj: p.cnpj ?? '', telefone: p.telefone ?? '', email: p.email ?? '',
+      categoriasCivisIds: p.categoriasCivisIds ?? [], categoriasEquipamentosIds: p.categoriasEquipamentosIds ?? [],
+      manutencaoPredial: p.manutencaoPredial ?? null }),
     paraPayload: (f) => ({
       nome: f.nome.trim(),
       cnpj: f.cnpj.trim() || null,
       telefone: f.telefone.trim() || null,
       email: f.email.trim() || null,
+      categoriasCivisIds: f.categoriasCivisIds,
+      categoriasEquipamentosIds: f.categoriasEquipamentosIds,
+      ...(f.manutencaoPredial !== null || civil ? { manutencaoPredial: f.manutencaoPredial ?? true } : {}),
     }),
     nomeDoItem: (p) => p.nome,
     destinoAposCriar: (p, etapa) => etapa
@@ -39,6 +47,16 @@ export function PrestadorFormulario() {
         : '/configuracoes/servicos/prestadores',
   });
   const { form, setForm, bloqueado } = c;
+  const categoriasCivis = useCarga(
+    () => api.get<Array<{ id: string; nome: string }>>('/categorias-civis'), civil, 'Não foi possível carregar as categorias civis.',
+  );
+  const categoriasEquipamentos = useCarga(
+    () => api.get<Array<{ id: string; nome: string }>>('/categorias'), modalidade === 'EQUIPAMENTO',
+    'Não foi possível carregar as categorias de equipamentos.',
+  );
+  const { dados: categorias, carregando: carregandoCategorias, falha: falhaCategorias, recarregar: recarregarCategorias } =
+    civil ? categoriasCivis : categoriasEquipamentos;
+  const campoCategorias = civil ? 'categoriasCivisIds' : 'categoriasEquipamentosIds';
 
   const temPrestador = Boolean(c.item);
   useEffect(() => {
@@ -61,8 +79,8 @@ export function PrestadorFormulario() {
       carregando={c.carregando}
       falha={c.falha}
       aposFormulario={c.item && <>
-        <ContratosDoPrestador key={c.item.id} prestadorId={c.item.id} modalidade={modalidade} />
         {pode(usuario, 'USUARIOS_ADMINISTRAR') && <UsuariosDoPrestador key={c.item.id} prestadorId={c.item.id} />}
+        <ContratosDoPrestador key={c.item.id} prestadorId={c.item.id} modalidade={modalidade} />
       </>}
       acoesExtras={
         c.item && (
@@ -73,7 +91,7 @@ export function PrestadorFormulario() {
       }
     >
       <section className="equipamento-secao">
-        <h3>Dados do prestador</h3>
+        <h3>Dados da empresa</h3>
         <div className="novo-equipamento-grade">
           <div className="field">
             <label htmlFor="prestador-nome">Nome da empresa</label>
@@ -120,7 +138,7 @@ export function PrestadorFormulario() {
         </div>
       </section>
       <section className="equipamento-secao" aria-labelledby="prestador-modalidade-titulo">
-        <h3 id="prestador-modalidade-titulo">Configurar atendimento</h3>
+        <h3 id="prestador-modalidade-titulo">Categorias de atendimento</h3>
         <div className="field">
           <label htmlFor="prestador-modalidade">Modalidade</label>
           <select id="prestador-modalidade" value={modalidade} disabled={bloqueado || c.enviando}
@@ -130,10 +148,27 @@ export function PrestadorFormulario() {
             <option value="EQUIPAMENTO">Equipamentos</option>
           </select>
         </div>
+        {civil && <label className="checkbox-linha">
+          <input type="checkbox" checked={form.manutencaoPredial ?? true} disabled={bloqueado || c.enviando}
+            onChange={(e) => setForm({ ...form, manutencaoPredial: e.target.checked })} />
+          Empresa de manutenção predial (usa SINAPI)
+        </label>}
+        {modalidade && <fieldset disabled={bloqueado || c.enviando}>
+          <legend>Categorias atendidas</legend>
+          {carregandoCategorias && <p role="status">Carregando categorias…</p>}
+          {falhaCategorias && <p role="alert">{falhaCategorias} <button type="button" className="btn btn-outline" onClick={recarregarCategorias}>Tentar novamente</button></p>}
+          {Array.isArray(categorias) && categorias.map((categoria) => <label key={categoria.id} className="checkbox-linha">
+            <input type="checkbox" checked={form[campoCategorias].includes(categoria.id)}
+              onChange={(e) => setForm({ ...form, [campoCategorias]: e.target.checked
+                ? [...form[campoCategorias], categoria.id]
+                : form[campoCategorias].filter((id) => id !== categoria.id) })} />
+            {categoria.nome}
+          </label>)}
+        </fieldset>}
         {modalidade && !c.editando && <>
           <p>Ao escolher uma opção, o sistema salva a empresa e abre um contrato na modalidade selecionada.</p>
           <div className="inventario-lista-acoes prestador-acoes-civil">
-            {acoesContrato(civil).map(({ id, rotulo }) => <button key={id} type="submit" name="etapa" value={id}
+            {acoesContrato(civil, form.manutencaoPredial !== false).map(({ id, rotulo }) => <button key={id} type="submit" name="etapa" value={id}
               className="btn btn-outline" disabled={bloqueado || c.enviando || form.nome.trim().length < 2}>{rotulo}</button>)}
           </div>
         </>}

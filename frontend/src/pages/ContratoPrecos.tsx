@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
-import type { Contrato, ItemSinapi } from '../types';
+import type { Contrato, ItemSinapi, PrestadorServico } from '../types';
 import { formatarMoeda } from '../utils/format';
 
 type Tabela = {
@@ -43,12 +43,16 @@ export function PrecosEmConfiguracoes() {
 export function ContratoPrecos() {
   const { id } = useParams();
   const emConfiguracoes = useLocation().pathname.startsWith('/configuracoes/');
-  const { dados: categorias } = useCarga(
-    () => api.get<Contrato[]>('/contratos').then((lista) => {
-      const contrato = Array.isArray(lista) ? lista.find((item) => item.id === id) : undefined;
-      return [...new Set(contrato?.itens.flatMap((item) => item.categoriaCivil ? [item.categoriaCivil.nome] : []) ?? [])];
-    }), Boolean(id), 'Não foi possível consultar as categorias de cobertura.',
+  const { dados: contrato } = useCarga(
+    () => api.get<Contrato[]>('/contratos').then((lista) => Array.isArray(lista) ? lista.find((item) => item.id === id) : undefined),
+    Boolean(id), 'Não foi possível consultar o contrato.',
   );
+  const { dados: prestadores } = useCarga(
+    () => api.get<PrestadorServico[]>('/prestadores'), Boolean(contrato), 'Não foi possível consultar o prestador.',
+  );
+  const permiteSinapi = !Array.isArray(prestadores) ||
+    prestadores.find((item) => item.id === contrato?.prestadorId)?.manutencaoPredial !== false;
+  const categorias = [...new Set(contrato?.itens.flatMap((item) => item.categoriaCivil ? [item.categoriaCivil.nome] : []) ?? [])];
   const rota = `/contratos/${id}/precos`;
   const { dados, carregando, falha, recarregar } = useCarga(
     () => api.get<Tabela[]>(rota), true, 'Não foi possível consultar as tabelas.',
@@ -74,6 +78,13 @@ export function ContratoPrecos() {
   const [selecionada, setSelecionada] = useState('');
   const [busca, setBusca] = useState('');
   const [resultado, setResultado] = useState<{ itens?: ItemSinapi[]; falha?: string }>({});
+
+  useEffect(() => {
+    if (!permiteSinapi && origem === 'SINAPI') {
+      setOrigem('ORCAMENTO');
+      setDataBase('');
+    }
+  }, [origem, permiteSinapi]);
 
   useEffect(() => {
     if (!selecionada) return;
@@ -166,7 +177,7 @@ export function ContratoPrecos() {
               setArquivo(undefined);
               if (campoArquivo.current) campoArquivo.current.value = '';
             }}>
-              <option value="SINAPI">SINAPI</option>
+              {permiteSinapi && <option value="SINAPI">SINAPI</option>}
               <option value="ORCAMENTO">Orçamento da empresa</option>
             </select>
           </label>

@@ -24,12 +24,26 @@ prestadoresRouter.get('/', permitirCom('CONTRATOS_GERENCIAR'), async (_req, res)
   res.json(prestadores);
 });
 
+const categoriasSchema = z.array(z.string().uuid()).max(200).transform((ids) => [...new Set(ids)]);
+
 const prestadorSchema = z.object({
+  categoriasCivisIds: categoriasSchema.optional(),
+  categoriasEquipamentosIds: categoriasSchema.optional(),
+  manutencaoPredial: z.boolean().nullable().optional(),
   nome: z.string().trim().min(2).max(120),
   cnpj: z.string().trim().min(11).max(18).nullable().optional(),
   telefone: z.string().trim().max(30).nullable().optional(),
   email: z.string().trim().email().max(120).nullable().optional(),
 });
+
+async function validarCategorias({ categoriasCivisIds, categoriasEquipamentosIds }: Partial<z.infer<typeof prestadorSchema>>) {
+  if (categoriasCivisIds?.length && await prisma.categoriaCivil.count({ where: { id: { in: categoriasCivisIds } } }) !== categoriasCivisIds.length) {
+    throw new AppError('Uma das categorias civis não está cadastrada.', 422);
+  }
+  if (categoriasEquipamentosIds?.length && await prisma.categoria.count({ where: { id: { in: categoriasEquipamentosIds } } }) !== categoriasEquipamentosIds.length) {
+    throw new AppError('Uma das categorias de equipamentos não está cadastrada.', 422);
+  }
+}
 
 async function validarUnicos(dados: { nome?: string; cnpj?: string | null }, atualId?: string) {
   if (dados.nome) {
@@ -48,6 +62,7 @@ prestadoresRouter.post(
   validarBody(prestadorSchema),
   async (req, res) => {
     await validarUnicos(req.body);
+    await validarCategorias(req.body);
     const prestador = await prisma.prestadorServico.create({ data: req.body });
     await registrarAuditoria({
       usuarioId: req.usuario!.sub,
@@ -68,6 +83,7 @@ prestadoresRouter.patch(
     const antes = await prisma.prestadorServico.findUnique({ where: { id: req.params.id } });
     if (!antes) throw new AppError('Prestador não encontrado.', 404);
     await validarUnicos(req.body, antes.id);
+    await validarCategorias(req.body);
     const prestador = await prisma.prestadorServico.update({ where: { id: antes.id }, data: req.body });
     await registrarAuditoria({
       usuarioId: req.usuario!.sub,

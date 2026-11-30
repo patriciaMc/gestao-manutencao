@@ -5,8 +5,9 @@ const ACOES_CONTRATO = [
   { id: 'ORCAMENTO', rotulo: 'Cadastrar orçamento' },
 ] as const;
 
-export function acoesContrato(civil: boolean) {
-  return civil ? ACOES_CONTRATO : ACOES_CONTRATO.filter(({ id }) => id === 'ITENS' || id === 'CATEGORIAS');
+export function acoesContrato(civil: boolean, predial = true) {
+  return ACOES_CONTRATO.filter(({ id }) => id === 'ITENS' || id === 'CATEGORIAS' ||
+    (civil && (id !== 'SINAPI' || predial)));
 }
 
 export function novoContratoDoPrestador(prestadorId: string, modalidade: string, etapa?: string) {

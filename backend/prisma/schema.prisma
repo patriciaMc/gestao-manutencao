@@ -674,6 +674,10 @@ model PrestadorServico {
   email    String?
   criadoEm DateTime @default(now()) @map("criado_em")
 
+  categoriasCivisIds String[] @default([]) @map("categorias_civis_ids")
+  categoriasEquipamentosIds String[] @default([]) @map("categorias_equipamentos_ids")
+  manutencaoPredial Boolean? @map("manutencao_predial")
+
   contratos Contrato[]
   atas      Ata[]
   usuarios  Usuario[]
@@ -705,6 +709,7 @@ model Contrato {
   prestadorId    String           @map("prestador_id")
   prestador      PrestadorServico @relation(fields: [prestadorId], references: [id])
   objeto         String
+  escopoServicos String[] @default([]) @map("escopo_servicos")
   processoSei    String?          @map("processo_sei")
   // Teto do contrato ou soma dos itens, conforme a forma de controle do saldo.
   // Contratos antigos, sem itens, mantêm o valor que já tinham.

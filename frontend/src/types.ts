@@ -551,6 +551,7 @@ export interface ContratoItem {
 }
 
 export interface Contrato {
+  escopoServicos?: string[];
   processoSei?: string | null;
   id: string;
   numero: string;
@@ -569,6 +570,9 @@ export interface Contrato {
 }
 
 export interface PrestadorServico {
+  categoriasCivisIds?: string[];
+  categoriasEquipamentosIds?: string[];
+  manutencaoPredial?: boolean | null;
   id: string;
   nome: string;
   cnpj: string | null;

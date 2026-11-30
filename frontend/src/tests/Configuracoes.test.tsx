@@ -372,11 +372,13 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     render(<App />);
     expect(await screen.findByLabelText('Tipo da conta')).toHaveValue('Terceiros');
     expect(screen.getByLabelText('Tipo da conta')).toHaveAttribute('readonly');
+    await userEvent.type(screen.getByLabelText('Nome do usuário'), 'Técnico Exemplo');
+    await userEvent.type(screen.getByLabelText('Senha provisória'), 'Senha-ficticia-exemplo');
     await userEvent.type(screen.getByLabelText('E-mail do usuário'), 'tecnico@exemplo.org');
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar usuário' }));
     expect(await screen.findByText('Conta de terceiros cadastrada.')).toBeVisible();
     const post = chamadas.find((item) => item.url.endsWith('/usuarios/prestador/pr1') && item.init?.method === 'POST');
-    expect(JSON.parse(String(post?.init?.body))).toEqual({ email: 'tecnico@exemplo.org' });
+    expect(JSON.parse(String(post?.init?.body))).toEqual({ email: 'tecnico@exemplo.org', nome: 'Técnico Exemplo', senha: 'Senha-ficticia-exemplo' });
   });
 
   it('abre a área de contratos sem mostrar os dados contratuais na ficha do prestador', async () => {
@@ -401,7 +403,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
       ...usuarioLogado('OPERADOR'),
       '/prestadores': (init) => init?.method === 'POST'
         ? { status: 201, body: { id: 'pr1', nome: 'Empresa Teste' } }
-        : { body: [{ id: 'pr1', nome: 'Empresa Teste' }] },
+        : { body: [{ id: 'pr1', nome: 'Empresa Teste', categoriasCivisIds: ['cat-1'] }] },
       '/servicos-contrato': { body: [{ id: 'sv1', nome: 'Manutenção predial' }] },
       '/categorias-civis': { body: [{ id: 'cat-1', nome: 'Hidráulica' }] },
       '/categorias': { body: [] },
@@ -418,6 +420,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     await userEvent.selectOptions(screen.getByLabelText('Modalidade'), 'CIVIL');
     expect(screen.getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Cadastrar itens do contrato' })).toBeEnabled();
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Hidráulica' }));
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamento' }));
     expect(await screen.findByRole('heading', { name: 'Novo contrato' })).toBeVisible();
     expect(screen.getByLabelText('Modalidade')).toHaveValue('CIVIL');
@@ -426,6 +429,8 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     expect(screen.getByLabelText('Prestador de serviço')).toHaveValue('pr1');
     await userEvent.type(screen.getByLabelText('Número do contrato'), 'CONT-TESTE');
     await userEvent.type(screen.getByLabelText('Descrição'), 'Manutenção predial');
+    const objeto = screen.getByRole('region', { name: 'Objeto do contrato' });
+    await userEvent.click(within(objeto).getByRole('checkbox', { name: 'Fornecimento de peças' }));
     await userEvent.type(screen.getByLabelText('Início da vigência'), '2026-01-01');
     await userEvent.type(screen.getByLabelText('Término da vigência'), '2027-12-31');
     await userEvent.selectOptions(screen.getByLabelText('Categoria do item'), 'cat-1');
@@ -438,7 +443,9 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     expect(await screen.findByRole('heading', { name: 'SINAPI e orçamentos' })).toBeVisible();
     expect(screen.getByLabelText('Origem dos preços')).toHaveValue('ORCAMENTO');
     const post = chamadas.find((item) => item.url.endsWith('/contratos') && item.init?.method === 'POST');
-    expect(JSON.parse(String(post?.init?.body))).toMatchObject({ prestadorId: 'pr1', itens: [{ modalidade: 'CIVIL', categoriaId: 'cat-1' }] });
+    const postPrestador = chamadas.find((item) => item.url.endsWith('/prestadores') && item.init?.method === 'POST');
+    expect(JSON.parse(String(postPrestador?.init?.body))).toMatchObject({ categoriasCivisIds: ['cat-1'], manutencaoPredial: true });
+    expect(JSON.parse(String(post?.init?.body))).toMatchObject({ prestadorId: 'pr1', escopoServicos: ['PECAS'], itens: [{ modalidade: 'CIVIL', categoriaId: 'cat-1' }] });
   });
 
   it('cadastra um prestador em página própria', async () => {
@@ -458,6 +465,8 @@ describe('Prestadores de serviço e serviços de contrato', () => {
       const post = chamadas.find((c) => c.url.endsWith('/prestadores') && c.init?.method === 'POST');
       expect(JSON.parse(String(post!.init!.body))).toMatchObject({
         nome: 'TecSaúde Ltda.',
+        categoriasCivisIds: [],
+        categoriasEquipamentosIds: [],
         cnpj: '12345678000190',
         telefone: null,
         email: null,

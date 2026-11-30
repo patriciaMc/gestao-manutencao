@@ -34,12 +34,16 @@ interface ItemForm {
   nomeCategoria?: string;
 }
 
+const ESCOPO_SERVICOS = [
+  ['PREVENTIVA', 'Preventiva'], ['CORRETIVA', 'Corretiva'], ['INSUMOS', 'Fornecimento de insumos'], ['PECAS', 'Fornecimento de peças'],
+];
 const ITEM_VAZIO: ItemForm = { servicoId: '', manual: true, valor: '', descontoPercentual: '0' };
 
 const VAZIO = {
   numero: '',
   prestadorId: '',
   objeto: '',
+  escopoServicos: [] as string[],
   processoSei: '',
   vigenciaInicio: '',
   vigenciaFim: '',
@@ -136,6 +140,7 @@ export function ContratoFormulario() {
           numero: c.numero,
           prestadorId: c.prestadorId,
           objeto: c.objeto,
+          escopoServicos: c.escopoServicos ?? [],
           processoSei: c.processoSei ?? '',
           vigenciaInicio: c.vigenciaInicio.slice(0, 10),
           vigenciaFim: c.vigenciaFim.slice(0, 10),
@@ -221,6 +226,23 @@ export function ContratoFormulario() {
     }));
   }
 
+  function usarCategoriasDoPrestador() {
+    setForm((atual) => {
+      const existentes = atual.itens.filter((item) => item.id || item.categoriaId || item.categoriaManual ||
+        item.servicoId || item.nomeServicoManual || item.valor);
+      const novas = categoriasDoPrestador
+        .filter((categoria) => (!modalidade || categoria.modalidade === modalidade) &&
+          !existentes.some((item) => item.modalidade === categoria.modalidade && item.categoriaId === categoria.id && !item.tipoEquipamentoId))
+        .map((categoria) => ({
+          ...ITEM_VAZIO, manual: false, somenteCobertura: true, modalidade: categoria.modalidade, categoriaId: categoria.id,
+          preventiva: atual.escopoServicos.includes('PREVENTIVA'),
+          corretiva: !atual.escopoServicos.length || atual.escopoServicos.includes('CORRETIVA'),
+          forneceMateriais: atual.escopoServicos.includes('INSUMOS') || atual.escopoServicos.includes('PECAS'),
+        }));
+      return novas.length ? { ...atual, itens: [...existentes, ...novas] } : atual;
+    });
+  }
+
   function removerItem(indice: number) {
     setForm((atual) => ({ ...atual, itens: atual.itens.filter((_, j) => j !== indice) }));
   }
@@ -250,6 +272,7 @@ export function ContratoFormulario() {
       numero: form.numero,
       prestadorId: form.prestadorId,
       objeto: form.objeto,
+      escopoServicos: form.escopoServicos,
       ...(form.processoSei.trim() !== inicial.processoSei && { processoSei: form.processoSei.trim() || null }),
       vigenciaInicio: form.vigenciaInicio,
       vigenciaFim: form.vigenciaFim,
@@ -302,6 +325,12 @@ export function ContratoFormulario() {
 
   const bloqueado = carregando || Boolean(falha) || somenteLeitura;
   const temItemCivil = form.itens.some((item) => item.modalidade === 'CIVIL');
+  const prestadorDoContrato = prestadores.find((p) => p.id === form.prestadorId);
+  const permiteSinapi = prestadorDoContrato?.manutencaoPredial !== false;
+  const categoriasDoPrestador = [
+    ...(prestadorDoContrato?.categoriasCivisIds ?? []).map((id) => ({ id, modalidade: 'CIVIL' as const })),
+    ...(prestadorDoContrato?.categoriasEquipamentosIds ?? []).map((id) => ({ id, modalidade: 'EQUIPAMENTO' as const })),
+  ];
 
   return (
     <section className="gestao-page equipamento-pagina novo-equipamento contrato-pagina" aria-labelledby="contrato-titulo">
@@ -341,7 +370,7 @@ export function ContratoFormulario() {
         <section className="equipamento-secao" aria-labelledby="cadastros-contrato">
           <h3 id="cadastros-contrato">Cadastros vinculados ao contrato</h3>
           <div className="inventario-lista-acoes prestador-acoes-civil">
-            {acoesContrato(temItemCivil).map(({ id, rotulo }) => id === 'ITENS' || id === 'CATEGORIAS' ? (
+            {acoesContrato(temItemCivil, permiteSinapi).map(({ id, rotulo }) => id === 'ITENS' || id === 'CATEGORIAS' ? (
               <a key={id} className="btn btn-outline" href={id === 'ITENS' ? '#ct-itens-titulo' : '#ct-categorias'}>{rotulo}</a>
             ) : (
               <button key={id} type="submit" form="form-contrato" name="etapa" value={id}
@@ -443,6 +472,18 @@ export function ContratoFormulario() {
                 required
               />
             </div>
+          </div>
+        </section>
+
+        <section className="equipamento-secao" aria-labelledby="ct-objeto-titulo">
+          <h3 id="ct-objeto-titulo">Objeto do contrato</h3>
+          <div className="actions-row">
+            {ESCOPO_SERVICOS.map(([id, rotulo]) => <label className="checkbox-linha" key={id}>
+              <input type="checkbox" disabled={bloqueado} checked={form.escopoServicos.includes(id)}
+                onChange={(e) => setForm({ ...form, escopoServicos: e.target.checked
+                  ? [...form.escopoServicos, id] : form.escopoServicos.filter((opcao) => opcao !== id) })} />
+              {rotulo}
+            </label>)}
           </div>
         </section>
 
@@ -615,6 +656,9 @@ export function ContratoFormulario() {
             ))}
           </div>
           {!somenteLeitura && <div className="inventario-lista-acoes">
+            {categoriasDoPrestador.some((categoria) => !modalidade || categoria.modalidade === modalidade) &&
+              <button type="button" className="btn btn-outline itens-adicionar" disabled={bloqueado || !saldoGlobal}
+                onClick={usarCategoriasDoPrestador}>Usar categorias do prestador</button>}
             <button type="button" className="btn btn-outline itens-adicionar" disabled={bloqueado} onClick={adicionarItem}>
               + Adicionar item
             </button>

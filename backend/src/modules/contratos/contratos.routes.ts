@@ -131,6 +131,8 @@ const contratoSchema = z.object({
   numero: z.string().min(1),
   prestadorId: z.string().uuid(),
   objeto: z.string().min(2),
+  escopoServicos: z.array(z.enum(['PREVENTIVA', 'CORRETIVA', 'INSUMOS', 'PECAS'])).max(4)
+    .transform((opcoes) => [...new Set(opcoes)]).optional(),
   processoSei: z.string().trim().min(1).max(80).nullable().optional(),
   status: z.nativeEnum(StatusContrato).default('ATIVO'),
   vigenciaInicio: z.coerce.date(),

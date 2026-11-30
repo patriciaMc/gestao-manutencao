@@ -142,12 +142,12 @@ usuariosRouter.get('/prestador/:prestadorId', async (req, res) => {
   const prestadorId = z.string().uuid().parse(req.params.prestadorId);
   res.json(await prisma.usuario.findMany({
     where: { perfil: Perfil.TERCEIRIZADA, prestadorId },
-    select: { id: true, email: true, ativo: true, perfil: true },
+    select: { id: true, nome: true, email: true, ativo: true, perfil: true },
     orderBy: { email: 'asc' },
   }));
 });
 
-usuariosRouter.post('/prestador/:prestadorId', validarBody(criarSchema.pick({ email: true, senha: true })), async (req, res) => {
+usuariosRouter.post('/prestador/:prestadorId', validarBody(criarSchema.pick({ nome: true, email: true, senha: true })), async (req, res) => {
   const prestadorId = z.string().uuid().parse(req.params.prestadorId);
   req.body = { ...req.body, perfil: Perfil.TERCEIRIZADA, prestadorId };
   await criarUsuario(req, res);

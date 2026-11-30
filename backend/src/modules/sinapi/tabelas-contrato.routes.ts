@@ -60,9 +60,12 @@ tabelasContratoRouter.post<{ id: string }>('/', limite, upload.single('arquivo')
     const criada = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM contrato WHERE id = ${contratoId} FOR UPDATE`;
       const contrato = await tx.contrato.findFirst({
-        where: { id: contratoId, itens: { some: { modalidade: 'CIVIL' } } }, select: { id: true, itens: { where: { modalidade: 'CIVIL' }, select: { categoriaCivil: { select: { id: true, nome: true } } } } },
+        where: { id: contratoId, itens: { some: { modalidade: 'CIVIL' } } }, select: { id: true, prestador: { select: { manutencaoPredial: true } }, itens: { where: { modalidade: 'CIVIL' }, select: { categoriaCivil: { select: { id: true, nome: true } } } } },
       });
       if (!contrato) throw new AppError('Cadastre um item de cobertura Civil no contrato antes de importar os preços.', 422);
+      if (entrada.origem === 'SINAPI' && contrato.prestador?.manutencaoPredial === false) {
+        throw new AppError('O prestador não está configurado para manutenção predial civil.', 422);
+      }
       const categorias = new Map((contrato.itens ?? []).flatMap(({ categoriaCivil }) =>
         categoriaCivil ? [[categoriaCivil.nome.toLocaleLowerCase('pt-BR'), categoriaCivil.id]] : []));
       const classificadas = linhas.map(({ categoria, ...item }) => {
