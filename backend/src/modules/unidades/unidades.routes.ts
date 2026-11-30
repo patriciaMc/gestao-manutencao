@@ -84,8 +84,8 @@ unidadesRouter.patch('/:id/gestao', acessoGestao, validarBody(cadastroGestao), a
 unidadesRouter.post('/:id/gestao/documentos', acessoGestao, anexoGestao.single('arquivo'), validarBody(entradaDocumento), async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
   const dados = req.body as z.infer<typeof entradaDocumento>;
-  if (dados.tipo === 'PBA' && (req.usuario!.perfil === 'UNIDADE' || !dados.referencia)) {
-    throw new AppError('O PBA aprovado é registrado pela equipe responsável com a referência da aprovação.', 422);
+  if (dados.tipo === 'PBA' && !dados.referencia) {
+    throw new AppError('Informe a referência da aprovação do PBA.', 422);
   }
   const formato = req.file && detectarFormato(req.file.buffer);
   if (!formato || !req.file) throw new AppError('Envie PDF, JPEG, PNG ou WebP de até 2 MB.', 422);

@@ -260,6 +260,22 @@ describe('Unidades (RNF12)', () => {
     expect(prismaMock.unidade.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: UUID } }));
   });
 
+  it('permite à unidade anexar PBA com referência somente na própria unidade', async () => {
+    const credencial = auth('UNIDADE', { unidadeId: UUID });
+    prismaMock.unidade.findUnique.mockResolvedValue({ id: UUID } as never);
+    prismaMock.documentoGestaoUnidade.create.mockResolvedValue({ id: 'pba', tipo: 'PBA' } as never);
+    const enviar = (unidade: string, referencia: string) => request(app)
+      .post(`/unidades/${unidade}/gestao/documentos`).set(credencial)
+      .field('tipo', 'PBA').field('titulo', 'Planta aprovada').field('data', '2026-11-24')
+      .field('referencia', referencia).attach('arquivo', Buffer.from('%PDF-1.4'), 'planta.pdf');
+    expect((await enviar('outra', 'VISA-01')).status).toBe(403);
+    expect((await enviar('minha', '')).status).toBe(422);
+    expect((await enviar('minha', 'VISA-01')).status).toBe(201);
+    expect(prismaMock.documentoGestaoUnidade.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ unidadeId: UUID, tipo: 'PBA', referencia: 'VISA-01' }),
+    }));
+  });
+
   it('lista unidades ativas para qualquer perfil autenticado', async () => {
     prismaMock.unidade.findMany.mockResolvedValue([] as never);
     const res = await request(app)

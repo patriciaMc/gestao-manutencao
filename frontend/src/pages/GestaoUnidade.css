@@ -26,7 +26,6 @@
 .unidade-campos .field, .unidade-capacidades { margin-bottom: 0; }
 .unidade-capacidades { max-width: 32rem; }
 .unidade-grupo .checkbox-linha { padding: 9px 12px; border: 1px solid var(--border, #d6d9dd); border-radius: 8px; }
-.unidade-documentos h4 { margin-bottom: 6px; }
 .unidade-documentos ul { list-style: none; margin: 0; padding: 0; }
 .unidade-documentos li { padding: 6px 0; overflow-wrap: anywhere; }
 .unidade-anexo { border-top: 1px solid var(--border, #d6d9dd); margin-top: 16px; padding-top: 16px; }

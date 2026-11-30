@@ -45,7 +45,6 @@ function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: stri
   const [reservatorios, setReservatorios] = useState((unidade.dadosGestao?.reservatorios ?? []).join('\n'));
   const [documentos, setDocumentos] = useState(unidade.documentosGestao);
   const [busca, setBusca] = useState('');
-  const [tipoDocumento, setTipoDocumento] = useState('LAUDO');
   const [mensagem, setMensagem] = useState('');
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -74,10 +73,11 @@ function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: stri
     }
   }
 
-  async function anexar(evento: FormEvent<HTMLFormElement>) {
+  async function anexar(evento: FormEvent<HTMLFormElement>, tipo: Documento['tipo']) {
     evento.preventDefault();
     const formulario = evento.currentTarget;
     const dados = new FormData(formulario);
+    dados.set('tipo', tipo);
     const arquivo = dados.get('arquivo');
     setErro('');
     setMensagem('');
@@ -87,8 +87,7 @@ function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: stri
       const salvo = await api.post<Documento>(rota + '/documentos', dados);
       setDocumentos((lista) => [salvo, ...lista].sort((a, b) => b.data.localeCompare(a.data)));
       formulario.reset();
-      setTipoDocumento('LAUDO');
-      setMensagem('Documento registrado.');
+      setMensagem(tipo === 'PBA' ? 'PBA aprovado anexado.' : 'Laudo anexado.');
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : 'Não foi possível anexar o documento.');
     } finally {
@@ -168,31 +167,28 @@ function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: stri
       </fieldset>
       <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar dados da unidade</button>
     </form>
-    <section className="equipamento-secao">
-      <h3>PBA aprovado pela Vigilância Sanitária e laudos</h3>
-      <div className="unidade-campos unidade-documentos">
-      {(['PBA', 'LAUDO'] as const).map((tipo) => <div key={tipo}>
-        <h4>{tipo === 'PBA' ? 'Plantas aprovadas' : 'Laudos da unidade'}</h4>
-        {documentos.some((item) => item.tipo === tipo) ? <ul>{documentos.filter((item) => item.tipo === tipo).map((item) =>
+    {(['PBA', 'LAUDO'] as const).map((tipo) => {
+      const pba = tipo === 'PBA';
+      const registrados = documentos.filter((item) => item.tipo === tipo);
+      return <section key={tipo} className="equipamento-secao unidade-documentos" aria-labelledby={`unidade-documento-${tipo}`}>
+        <h3 id={`unidade-documento-${tipo}`}>{pba ? 'PBA aprovado pela Vigilância Sanitária' : 'Laudos da unidade'}</h3>
+        {registrados.length > 0 ? <ul>{registrados.map((item) =>
           <li key={item.id}><button type="button" className="btn btn-outline" onClick={() => void baixar(item)}>{item.titulo}</button>
             {' · '}{item.data.slice(0, 10).split('-').reverse().join('/')}{item.referencia && ` · ${item.referencia}`}</li>)}</ul>
-          : <p>Nenhum documento registrado.</p>}
-      </div>)}
-      </div>
-      <form className="unidade-anexo" onSubmit={anexar}>
-        <div className="unidade-campos">
-          <label className="field">Tipo de documento<select name="tipo" value={tipoDocumento} onChange={(e) => setTipoDocumento(e.target.value)}>
-            <option value="LAUDO">Laudo</option>{!minha && <option value="PBA">PBA aprovado</option>}
-          </select></label>
-          <label className="field">Título<input name="titulo" required maxLength={160} /></label>
-          <label className="field">{tipoDocumento === 'PBA' ? 'Data da aprovação' : 'Data do laudo'}<input name="data" type="date" required /></label>
-          <label className="field">{tipoDocumento === 'PBA' ? 'Referência da aprovação' : 'Referência'}<input name="referencia" required={tipoDocumento === 'PBA'} maxLength={100} /></label>
-          <label className="field">Arquivo<input name="arquivo" required type="file" accept=".pdf,.jpeg,.jpg,.png,.webp" />
-            <small>PDF, JPEG, PNG ou WebP de até 2 MB.</small>
-          </label>
-        </div>
-        <button type="submit" className="btn btn-outline" disabled={salvando}>Anexar documento</button>
-      </form>
-    </section>
+          : <p>{pba ? 'Nenhuma planta aprovada anexada.' : 'Nenhum laudo anexado.'}</p>}
+        <form className="unidade-anexo" onSubmit={(evento) => void anexar(evento, tipo)}>
+          <div className="unidade-campos">
+            <label className="field">{pba ? 'Título da planta' : 'Título do laudo'}<input name="titulo" required minLength={2} maxLength={160} /></label>
+            <label className="field">{pba ? 'Data da aprovação' : 'Data do laudo'}<input name="data" type="date" required /></label>
+            <label className="field">{pba ? 'Referência da aprovação' : 'Referência (opcional)'}<input name="referencia" required={pba} maxLength={100} /></label>
+            <label className="field">{pba ? 'Arquivo da planta aprovada' : 'Arquivo do laudo'}
+              <input name="arquivo" required type="file" accept=".pdf,.jpeg,.jpg,.png,.webp" />
+              <small>PDF, JPEG, PNG ou WebP de até 2 MB.</small>
+            </label>
+          </div>
+          <button type="submit" className="btn btn-primary" disabled={salvando}>{pba ? 'Anexar PBA aprovado' : 'Anexar laudo'}</button>
+        </form>
+      </section>;
+    })}
   </section>;
 }
