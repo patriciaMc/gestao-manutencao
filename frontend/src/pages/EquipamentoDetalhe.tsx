@@ -6,6 +6,8 @@ import { HistoricoRecolhivel } from '../components/HistoricoRecolhivel';
 import { QrCodeEquipamento } from '../components/QrCodeEquipamento';
 import type { Equipamento } from '../types';
 import {
+  codigoManutencao,
+  codigoSolicitacao,
   formatarData,
   formatarMoeda,
   ROTULO_ESTADO,
@@ -17,6 +19,7 @@ import { LocalizacaoEquipamento } from '../components/LocalizacaoEquipamento';
 import { localDaEtiqueta } from '../utils/etiquetasInventario';
 import { pode } from '../utils/permissoes';
 import { DepreciacaoEquipamento } from '../components/DepreciacaoEquipamento';
+import { LinkArquivoProtegido } from '../components/ArquivoProtegido';
 import { StatusPill } from '../components/StatusPill';
 
 export function EquipamentoDetalhe() {
@@ -50,6 +53,14 @@ export function EquipamentoDetalhe() {
   }
 
   const localEtiqueta = localDaEtiqueta(equipamento);
+
+  const fluxo = equipamento.fluxoPatrimonial;
+  const manutencoes = equipamento.manutencoes ?? [];
+  const requisitos = [
+    equipamento.tipoEquipamento.requerEletrica && 'Elétrica',
+    equipamento.tipoEquipamento.requerHidraulica && 'Hidráulica',
+    equipamento.tipoEquipamento.requerRede && 'Rede / Tecnologia',
+  ].filter(Boolean);
 
   async function salvarValor(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -183,6 +194,45 @@ export function EquipamentoDetalhe() {
               <p>{equipamento.observacoes}</p>
             </section>
           )}
+
+          <section className="equipamento-secao" aria-labelledby="fluxo-patrimonio-titulo">
+            <h3 id="fluxo-patrimonio-titulo">Chamados e substituição deste patrimônio</h3>
+            {requisitos.length > 0 && <p><strong>Infraestrutura de instalação</strong> · {requisitos.join(', ')}</p>}
+            {requisitos.length > 0 && equipamento.status === 'ATIVO' && !equipamento.unidadeTemporaria &&
+              pode(usuario, 'MANUTENCAO_TRIAR') && <p>
+                <Link className="btn btn-outline"
+                  to={`/programacoes/layout/nova?modalidade=CIVIL&unidadeId=${equipamento.unidade.id}&equipamentoId=${equipamento.id}`}>
+                  Programar preparação para instalação
+                </Link>
+              </p>}
+            {!!manutencoes.length && <ul className="historico-lista">
+              {manutencoes.map((chamado) => <li key={chamado.id}>
+                <Link to={`/manutencoes/${chamado.id}`}>
+                  {chamado.numero != null && `${codigoManutencao(chamado.numero)} · `}{chamado.titulo || chamado.descricaoProblema}
+                </Link>
+                {chamado.laudoBaixa && <> · <LinkArquivoProtegido caminho={chamado.laudoBaixa}>Laudo de baixa em PDF</LinkArquivoProtegido></>}
+              </li>)}
+            </ul>}
+            {fluxo?.origem && <p>
+              <strong>Recebido por substituição</strong>{' · '}
+              <Link to={`/solicitacoes/${fluxo.origem.id}`}>{codigoSolicitacao(fluxo.origem.numero)}</Link>
+              {fluxo.origem.anterior && <> · Bem anterior{' '}
+                <Link to={`/inventario/${fluxo.origem.anterior.id}`}>{fluxo.origem.anterior.tombamento} · {fluxo.origem.anterior.descricao}</Link>
+              </>}
+            </p>}
+            {fluxo?.substituicoes.map((pedido) => <div key={pedido.id}>
+              <p><strong>Solicitação de substituição</strong> · <Link to={`/solicitacoes/${pedido.id}`}>{codigoSolicitacao(pedido.numero)}</Link></p>
+              {pedido.itensGerados.map((bem) => <p key={bem.id}>Bem substituto{' '}
+                <Link to={`/inventario/${bem.id}`}>{bem.tombamento} · {bem.descricao}</Link>
+              </p>)}
+            </div>)}
+            {fluxo?.instalacoesLayout?.map((item) => <p key={item.id}>
+              <strong>Preparação para instalação</strong> · <Link to={`/programacoes/layout?modalidade=${item.modalidade ?? 'CIVIL'}&programacaoId=${item.id}`}>{item.titulo}</Link>
+              {' · '}{item.concluidaEm ? 'Concluída' : 'Programada'}
+            </p>)}
+            {!manutencoes.length && !fluxo?.origem && !fluxo?.substituicoes.length && !fluxo?.instalacoesLayout?.length &&
+              <p className="dado-apoio">Nenhum chamado ou substituição vinculado a este patrimônio.</p>}
+          </section>
 
           <HistoricoRecolhivel id="historico-equipamento">
             {(equipamento.movimentacoes ?? []).length === 0 ? (

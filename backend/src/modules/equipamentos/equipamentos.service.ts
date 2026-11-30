@@ -80,6 +80,14 @@ export async function buscarParaManutencao(numero: string, unidadeId: string) {
 }
 
 export async function buscarPorId(usuario: AuthPayload, id: string) {
+  const verFluxo = usuario.perfil === 'OPERADOR' || usuario.perfil === 'UNIDADE' || usuario.perfil === 'GALPAO';
+  const visibilidade = montarFiltroVisibilidade(usuario);
+  const acessoSolicitacao = usuario.perfil === 'OPERADOR' ? {} : {
+    OR: [{ unidadeOrigemId: usuario.unidadeId ?? '' }, { unidadeDestinoId: usuario.unidadeId ?? '' }],
+  };
+  const bemRelacionado = {
+    id: true, tombamento: true, descricao: true, unidadeId: true, unidadeTemporariaId: true,
+  } as const;
   const equipamento = await prisma.equipamento.findUnique({
     where: { id },
     include: {
@@ -87,6 +95,16 @@ export async function buscarPorId(usuario: AuthPayload, id: string) {
       unidade: { select: { id: true, nome: true } },
       unidadeTemporaria: { select: { id: true, nome: true } },
       setor: { select: { id: true, nome: true } },
+      criadoPorSolicitacao: { select: { id: true, numero: true, tipo: true, status: true, unidadeOrigemId: true, unidadeDestinoId: true, equipamento: { select: bemRelacionado } } },
+      solicitacoes: {
+        where: { tipo: 'SUBSTITUICAO', ...acessoSolicitacao },
+        select: { id: true, numero: true, status: true, manutencaoOrigemId: true,
+          itensGerados: { where: visibilidade, select: bemRelacionado } },
+      },
+      instalacoesLayout: {
+        where: usuario.perfil === 'OPERADOR' ? {} : { unidadeId: usuario.unidadeId ?? '' },
+        select: { id: true, titulo: true, concluidaEm: true, modalidade: true },
+      },
       movimentacoes: {
         orderBy: { criadoEm: 'desc' },
         include: {
@@ -99,6 +117,10 @@ export async function buscarPorId(usuario: AuthPayload, id: string) {
         orderBy: { criadoEm: 'desc' },
         select: {
           id: true,
+          numero: true,
+          titulo: true,
+          unidadeId: true,
+          laudoBaixa: true,
           status: true,
           descricaoProblema: true,
           custoFinal: true,
@@ -117,7 +139,28 @@ export async function buscarPorId(usuario: AuthPayload, id: string) {
   ) {
     throw new AppError('Este equipamento não pertence à sua unidade.', 403);
   }
-  return equipamento;
+  const { criadoPorSolicitacao, solicitacoes, instalacoesLayout, ...dados } = equipamento;
+  const origem = criadoPorSolicitacao?.tipo === 'SUBSTITUICAO' && (usuario.perfil === 'OPERADOR' ||
+    criadoPorSolicitacao.unidadeOrigemId === usuario.unidadeId ||
+    criadoPorSolicitacao.unidadeDestinoId === usuario.unidadeId) ? criadoPorSolicitacao : null;
+  const pertence = (bem: { unidadeId: string; unidadeTemporariaId: string | null }) =>
+    usuario.perfil === 'OPERADOR' || bem.unidadeId === usuario.unidadeId || bem.unidadeTemporariaId === usuario.unidadeId;
+  return {
+    ...dados,
+    manutencoes: (dados.manutencoes ?? []).filter((m) => usuario.perfil === 'OPERADOR' || m.unidadeId === usuario.unidadeId)
+      .map(({ unidadeId: _unidade, ...m }) => m),
+    fluxoPatrimonial: verFluxo ? {
+      origem: origem ? { id: origem.id, numero: origem.numero, status: origem.status,
+        anterior: origem.equipamento && pertence(origem.equipamento)
+          ? { id: origem.equipamento.id, tombamento: origem.equipamento.tombamento, descricao: origem.equipamento.descricao }
+          : null } : null,
+      substituicoes: (solicitacoes ?? []).map(({ itensGerados, ...solicitacao }) => ({
+        ...solicitacao,
+        itensGerados: itensGerados.map(({ id, tombamento, descricao }) => ({ id, tombamento, descricao })),
+      })),
+      instalacoesLayout: usuario.perfil === 'OPERADOR' && usuario.permissoes.includes('MANUTENCAO_TRIAR') ? instalacoesLayout : [],
+    } : null,
+  };
 }
 
 export interface DadosCadastro {

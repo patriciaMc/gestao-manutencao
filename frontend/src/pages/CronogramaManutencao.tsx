@@ -38,8 +38,9 @@ const formatarDia = (iso: string) => iso.slice(0, 10).split('-').reverse().join(
 export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const [params, setParams] = useSearchParams();
   const modalidade = modalidadeValida(params.get('modalidade'));
+  const programacaoId = params.get('programacaoId');
   const [unidadeId, setUnidadeId] = useState('');
-  const [situacao, setSituacao] = useState('abertas');
+  const [situacao, setSituacao] = useState(programacaoId ? 'todas' : 'abertas');
   const [pagina, setPagina] = useState(1);
   const [atualizar, setAtualizar] = useState(0);
   const [dados, setDados] = useState<Resultado | null>(null);
@@ -57,13 +58,14 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
     setErro('');
     const filtros = new URLSearchParams({ tipo, situacao, pagina: String(pagina) });
     if (modalidade) filtros.set('modalidade', modalidade);
+    if (programacaoId) filtros.set('programacaoId', programacaoId);
     if (unidadeId) filtros.set('unidadeId', unidadeId);
     api.get<Resultado>(`/programacoes-manutencao?${filtros}`)
       .then((valor) => { if (ativo) setDados(valor); })
       .catch((falha: Error) => { if (ativo) setErro(falha.message); })
       .finally(() => { if (ativo) setCarregando(false); });
     return () => { ativo = false; };
-  }, [tipo, modalidade, unidadeId, situacao, pagina, atualizar]);
+  }, [tipo, modalidade, unidadeId, situacao, pagina, atualizar, programacaoId]);
 
   async function concluir(id: string) {
     setConcluindo(id);
@@ -112,6 +114,7 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
   return <section className="gestao-page" aria-labelledby="titulo-cronograma">
     <header className="page-header">
       <h2 id="titulo-cronograma">{titulo(tipo)}</h2>
+      {programacaoId && <Link className="btn btn-outline" to={caminhoCronograma(tipo) + consultaModalidade(modalidade)}>Ver cronograma completo</Link>}
       <Link className="btn btn-primary" to={`${caminhoCronograma(tipo)}/nova${consultaModalidade(modalidade)}`}>{tipo === 'PREVENTIVA' ? 'Nova preventiva' : 'Nova alteração de layout'}</Link>
     </header>
     <section className="equipamento-secao planejamento-filtros" aria-label="Filtros do cronograma">
@@ -187,14 +190,16 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const modalidadeInicial = modalidadeValida(params.get('modalidade'));
   const unidades = useCarga(() => api.get<Unidade[]>('/unidades'), true, 'Não foi possível carregar as unidades.');
   const layout = tipo === 'ALTERACAO_LAYOUT';
-  const [form, setForm] = useState({ modalidade: modalidadeInicial, unidadeId: '', titulo: '', etapa: '', dataPrevista: '', observacoes: '' });
+  const equipamentoInicial = layout ? params.get('equipamentoId') ?? '' : '';
+  const unidadeInicial = equipamentoInicial ? params.get('unidadeId') ?? '' : '';
+  const [form, setForm] = useState({ modalidade: modalidadeInicial, unidadeId: unidadeInicial, titulo: '', etapa: '', dataPrevista: '', observacoes: '' });
   const [setores, setSetores] = useState<Setor[]>([]);
   const [erroSetores, setErroSetores] = useState('');
   const [setoresIds, setSetoresIds] = useState<string[]>([]);
   const [servicosIds, setServicosIds] = useState<string[]>([]);
   const [processoSei, setProcessoSei] = useState('');
-  const [vaiInstalar, setVaiInstalar] = useState(false);
-  const [equipamentoInstalacaoId, setEquipamentoInstalacaoId] = useState('');
+  const [vaiInstalar, setVaiInstalar] = useState(Boolean(equipamentoInicial));
+  const [equipamentoInstalacaoId, setEquipamentoInstalacaoId] = useState(equipamentoInicial);
   const [equipamentos, setEquipamentos] = useState<EquipamentoInstalavel[]>([]);
   const [buscandoEquipamentos, setBuscandoEquipamentos] = useState(false);
   const [erroEquipamentos, setErroEquipamentos] = useState('');
@@ -215,7 +220,11 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
     setBuscandoEquipamentos(true);
     setErroEquipamentos('');
     api.get<EquipamentoInstalavel[]>(`/programacoes-manutencao/equipamentos-instalacao?unidadeId=${encodeURIComponent(form.unidadeId)}`)
-      .then((itens) => { if (ativo) setEquipamentos(itens); })
+      .then((itens) => {
+        if (!ativo) return;
+        setEquipamentos(itens);
+        setEquipamentoInstalacaoId((id) => itens.some((item) => item.id === id) ? id : '');
+      })
       .catch(() => { if (ativo) setErroEquipamentos('Não foi possível carregar o inventário da unidade.'); })
       .finally(() => { if (ativo) setBuscandoEquipamentos(false); });
     return () => { ativo = false; };

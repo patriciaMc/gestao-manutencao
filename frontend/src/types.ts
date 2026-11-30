@@ -90,6 +90,8 @@ export interface Movimentacao {
   usuario?: { nome: string } | null;
 }
 
+type BemRelacionado = { id: string; tombamento: string; descricao: string };
+
 export interface Equipamento {
   nomenclaturaEpublica?: string | null;
   setor?: { id: string; nome: string } | null;
@@ -107,8 +109,16 @@ export interface Equipamento {
   unidade: { id: string; nome: string };
   unidadeTemporaria?: { id: string; nome: string } | null;
   movimentacoes?: Movimentacao[];
+  fluxoPatrimonial?: {
+    origem: { id: string; numero: number; status: string; anterior: BemRelacionado | null } | null;
+    substituicoes: Array<{ id: string; numero: number; status: string; manutencaoOrigemId: string | null; itensGerados: BemRelacionado[] }>;
+    instalacoesLayout: Array<{ id: string; titulo: string; concluidaEm: string | null; modalidade: TipoManutencao | null }>;
+  } | null;
   manutencoes?: Array<{
     id: string;
+    numero?: number;
+    titulo?: string | null;
+    laudoBaixa?: string | null;
     status: string;
     descricaoProblema: string;
     custoFinal: string | null;

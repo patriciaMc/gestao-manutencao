@@ -49,6 +49,7 @@ const consulta = z.object({
   tipo: tipoSchema,
   modalidade: modalidadeSchema.optional(),
   unidadeId: z.string().uuid().optional(),
+  programacaoId: z.string().uuid().optional(),
   situacao: z.enum(['abertas', 'concluidas', 'todas']).default('abertas'),
   pagina: z.coerce.number().int().min(1).max(1000).default(1),
 });
@@ -57,8 +58,8 @@ const POR_PAGINA = 25;
 programacoesRouter.get('/', async (req, res) => {
   const validacao = consulta.safeParse(req.query);
   if (!validacao.success) throw new AppError('Filtros do cronograma inválidos.', 422);
-  const { tipo, modalidade, unidadeId, situacao, pagina } = validacao.data;
-  const where = { tipo, modalidade, unidadeId, concluidaEm: situacao === 'todas' ? undefined : situacao === 'abertas' ? null : { not: null } };
+  const { tipo, modalidade, unidadeId, programacaoId, situacao, pagina } = validacao.data;
+  const where = { id: programacaoId, tipo, modalidade, unidadeId, concluidaEm: situacao === 'todas' ? undefined : situacao === 'abertas' ? null : { not: null } };
   const [total, itens] = await prisma.$transaction([
     prisma.programacaoManutencao.count({ where }),
     prisma.programacaoManutencao.findMany({ where, select, orderBy: [{ dataPrevista: 'asc' }, { id: 'asc' }], skip: (pagina - 1) * POR_PAGINA, take: POR_PAGINA }),
