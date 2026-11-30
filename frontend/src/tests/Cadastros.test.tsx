@@ -247,6 +247,7 @@ describe('Contratos', () => {
     const chamadas = mockFetch({
       ...entrarComo('OPERADOR', '/contratos/novo'),
       ...catalogos,
+      '/prestadores': { body: prestadores.map((p) => p.id === 'pr1' ? { ...p, categoriasCivisIds: ['hidraulica'] } : p) },
       '/categorias-civis': { body: [{ id: 'hidraulica', nome: 'Hidráulica' }] },
       '/categorias': { body: [] },
       '/contratos': (init) => (init?.method === 'POST' ? { status: 201, body: {} } : { body: [] }),
@@ -262,18 +263,13 @@ describe('Contratos', () => {
     await userEvent.selectOptions(screen.getByLabelText('Como o valor está definido no contrato?'), 'GLOBAL');
     expect(screen.queryByLabelText('Valor do item (R$)')).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Valor global do contrato (R$)'), '15000');
-    await userEvent.type(screen.getByLabelText('Tipo de serviço'), 'Manutenção predial');
-    await userEvent.click(screen.getByRole('button', { name: '+ Adicionar categoria de cobertura' }));
-    const cobertura = screen.getByRole('group', { name: 'Item 2' });
-    await within(cobertura).findByRole('option', { name: 'Hidráulica' });
-    await userEvent.selectOptions(within(cobertura).getByLabelText('Categoria do item'), 'hidraulica');
-    await userEvent.click(within(cobertura).getByLabelText('Preventiva'));
-    await userEvent.click(within(cobertura).getByLabelText('Fornecimento de insumos'));
-    expect(within(cobertura).queryByLabelText('Valor do item (R$)')).not.toBeInTheDocument();
-    expect(within(cobertura).queryByLabelText('Modalidade')).not.toBeInTheDocument();
-    const categoriasEItens = screen.getByRole('region', { name: 'Categorias e itens do contrato' });
-    expect(within(categoriasEItens).getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
-    expect(within(categoriasEItens).getByRole('button', { name: 'Cadastrar orçamento' })).toBeEnabled();
+    await screen.findByText('Categorias preenchidas com o cadastro do prestador.');
+    const painel = screen.getByRole('region', { name: 'Valor global e referências de preço' });
+    expect(within(painel).queryByLabelText('Tipo de serviço')).not.toBeInTheDocument();
+    expect(within(painel).queryByLabelText('Categoria do item')).not.toBeInTheDocument();
+    expect(within(painel).queryByRole('button', { name: '+ Adicionar item' })).not.toBeInTheDocument();
+    expect(within(painel).getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
+    expect(within(painel).getByRole('button', { name: 'Cadastrar orçamento' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await screen.findByRole('heading', { name: 'Contratos' });
@@ -281,28 +277,36 @@ describe('Contratos', () => {
     expect(JSON.parse(String(post?.init?.body))).toMatchObject({
       valorGlobal: 15000,
       itens: [
-        { nomeServicoManual: 'Manutenção predial', valor: 0 },
-        { somenteCobertura: true, categoriaId: 'hidraulica', preventiva: true, corretiva: true, forneceMateriais: true, valor: 0 },
+        { somenteCobertura: true, categoriaId: 'hidraulica', corretiva: true, valor: 0 },
       ],
     });
   });
 
   it('preenche automaticamente o contrato global com as categorias ativas do prestador', async () => {
-    mockFetch({
+    const chamadas = mockFetch({
       ...entrarComo('OPERADOR', '/contratos/novo?prestadorId=pr1&modalidade=CIVIL#ct-categorias'),
       '/prestadores': { body: prestadores.map((p) => p.id === 'pr1'
         ? { ...p, categoriasCivisIds: ['hidraulica', 'eletrica', 'inativa'], categoriasEquipamentosIds: ['odonto'] }
         : p) },
       '/categorias-civis': { body: [{ id: 'hidraulica', nome: 'Hidráulica' }, { id: 'eletrica', nome: 'Elétrica' }] },
       '/categorias': { body: [{ id: 'odonto', nome: 'Odontologia' }] },
+      '/contratos': (init) => (init?.method === 'POST' ? { status: 201, body: {} } : { body: [] }),
     });
     render(<App />);
 
     await screen.findByText('Categorias preenchidas com o cadastro do prestador.');
-    expect(screen.getAllByLabelText('Categoria do item').map((campo) => (campo as HTMLSelectElement).value))
-      .toEqual(['hidraulica', 'eletrica']);
-    await userEvent.click(screen.getByRole('button', { name: 'Remover item 2' }));
-    expect(screen.getAllByLabelText('Categoria do item')).toHaveLength(1);
+    expect(screen.queryByLabelText('Categoria do item')).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Número do contrato'), 'GLOBAL-02');
+    await userEvent.type(screen.getByLabelText('Descrição'), 'Manutenção civil');
+    await userEvent.type(screen.getByLabelText('Início da vigência'), '2026-01-01');
+    await userEvent.type(screen.getByLabelText('Término da vigência'), '2026-12-31');
+    await userEvent.type(screen.getByLabelText('Valor global do contrato (R$)'), '15000');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => {
+      const post = chamadas.find((c) => c.init?.method === 'POST' && c.url.endsWith('/contratos'));
+      const dados = JSON.parse(String(post?.init?.body));
+      expect(dados.itens.map((item: { categoriaId: string }) => item.categoriaId)).toEqual(['hidraulica', 'eletrica']);
+    });
   });
 
   it('mostra só as referências de preço no contrato civil global de manutenção predial', async () => {

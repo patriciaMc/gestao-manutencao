@@ -233,19 +233,21 @@ export function ContratoFormulario() {
   const prestadorComCategoriasAplicadas = useRef<string>();
   const predialCivilGlobal = saldoGlobal && prestadorDoContrato?.manutencaoPredial === true &&
     (modalidadeDoContrato === 'CIVIL' || (!modalidadeDoContrato && modalidadesNosItens.length === 0));
+  const areaGlobal = predialCivilGlobal ? 'CIVIL' : modalidadeDoContrato;
+  const categoriasParaValorGlobal = categoriasDoPrestador.filter(({ modalidade }) => !areaGlobal || modalidade === areaGlobal);
   const temCoberturaCivil = form.itens.some((item) => item.modalidade === 'CIVIL' && (item.categoriaId || item.categoriaManual?.trim()));
-  const coberturaPredialDisponivel = temCoberturaCivil ||
-    categoriasDoPrestador.some((categoria) => categoria.modalidade === 'CIVIL');
-
+  const coberturaCivilDisponivel = temCoberturaCivil || categoriasParaValorGlobal.some((categoria) => categoria.modalidade === 'CIVIL');
+  const precisaConfigurarCobertura = saldoGlobal && !!form.prestadorId && !editando &&
+    !form.itens.some(itemPreenchido) && categoriasParaValorGlobal.length === 0;
 
   useEffect(() => {
     if (editando || !podeGerenciar || !saldoGlobal || !categoriasDoPrestador.length ||
         prestadorComCategoriasAplicadas.current === form.prestadorId || form.itens.some(itemPreenchido)) return;
-    const comCobertura = aproveitarCategorias(form, categoriasDoPrestador, modalidadeDoContrato);
+    const comCobertura = aproveitarCategorias(form, categoriasDoPrestador, areaGlobal);
     if (comCobertura === form) return;
     prestadorComCategoriasAplicadas.current = form.prestadorId;
     setForm(comCobertura);
-  }, [categoriasDoPrestador, editando, form, modalidadeDoContrato, podeGerenciar, saldoGlobal]);
+  }, [areaGlobal, categoriasDoPrestador, editando, form, podeGerenciar, saldoGlobal]);
 
   if (!permitido) return <Navigate to="/" replace />;
   if (somenteLeitura && !editando) return <Navigate to="/contratos" replace />;
@@ -269,19 +271,12 @@ export function ContratoFormulario() {
     setForm((atual) => ({ ...atual, itens: [...atual.itens, { ...ITEM_VAZIO, modalidade: atual.saldoGlobal ? modalidadeDoContrato : modalidade }] }));
   }
 
-  function adicionarCategoria() {
-    setForm((atual) => ({
-      ...atual,
-      itens: [
-        ...atual.itens.filter((item) => item.id || item.servicoId || item.nomeServicoManual?.trim() ||
-          item.categoriaId || item.categoriaManual?.trim() || item.valor || item.somenteCobertura),
-        { ...ITEM_VAZIO, manual: false, somenteCobertura: true, modalidade: modalidadeDoContrato || 'CIVIL' },
-      ],
-    }));
-  }
-
-  function usarCategoriasDoPrestador() {
-    setForm((atual) => aproveitarCategorias(atual, categoriasDoPrestador, modalidadeDoContrato));
+  function alterarFormaDoValor(global: boolean) {
+    if (!global) prestadorComCategoriasAplicadas.current = undefined;
+    setForm((atual) => {
+      const itens = global ? atual.itens : atual.itens.filter((item) => !item.somenteCobertura || item.id);
+      return { ...atual, saldoGlobal: global, itens: itens.length ? itens : [{ ...ITEM_VAZIO, modalidade }] };
+    });
   }
 
   function trocarPrestador(prestadorId: string) {
@@ -310,11 +305,11 @@ export function ContratoFormulario() {
     if (enviando) return;
     const etapa = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') || precos;
     const cadastrarPrecos = etapa === 'SINAPI' || etapa === 'ORCAMENTO';
-    const dadosContrato = predialCivilGlobal && !temCoberturaCivil
-      ? aproveitarCategorias(form, categoriasDoPrestador, 'CIVIL')
+    const dadosContrato = saldoGlobal && (!temCategoriaDefinida || (cadastrarPrecos && !temCoberturaCivil))
+      ? aproveitarCategorias(form, categoriasDoPrestador, cadastrarPrecos ? 'CIVIL' : areaGlobal)
       : form;
-    if (predialCivilGlobal && !coberturaPredialDisponivel) {
-      setErro('Defina as categorias civis na ficha do prestador antes de salvar o contrato.');
+    if (precisaConfigurarCobertura || (saldoGlobal && cadastrarPrecos && !coberturaCivilDisponivel)) {
+      setErro('Defina as categorias na ficha do prestador antes de continuar.');
       return;
     }
     const semMudancas = semAlteracoes(inicial, dadosContrato);
@@ -335,8 +330,8 @@ export function ContratoFormulario() {
       status: form.status,
       ...(saldoGlobal || inicial.saldoGlobal ? { valorGlobal: saldoGlobal ? Number(form.valorGlobal) : null } : {}),
       ...(editando && form.ativo !== inicial.ativo && { ativo: form.ativo }),
-      itens: (predialCivilGlobal
-        ? dadosContrato.itens.filter(itemPreenchido).map((item) => item.modalidade === 'CIVIL' &&
+      itens: (saldoGlobal
+        ? dadosContrato.itens.filter(itemPreenchido).map((item) => item.modalidade &&
           !item.categoriaId && !item.categoriaManual?.trim() ? { ...item, modalidade: '' as const } : item)
         : dadosContrato.itens).map((i) => ({
         ...(i.id && { id: i.id }),
@@ -383,13 +378,13 @@ export function ContratoFormulario() {
   }
 
   const bloqueado = carregando || Boolean(falha) || somenteLeitura;
-  const temItemCivil = modalidadesNosItens.includes('CIVIL') || predialCivilGlobal;
+  const temItemCivil = modalidadesNosItens.includes('CIVIL') || (saldoGlobal && (predialCivilGlobal || coberturaCivilDisponivel));
   const permiteSinapi = prestadorDoContrato?.manutencaoPredial !== false;
   const acoesDePrecos = acoesContrato(temItemCivil, permiteSinapi).filter(({ id }) => id === 'SINAPI' || id === 'ORCAMENTO');
   const botoesDePrecos = acoesDePrecos.map(({ id, rotulo }) => (
     <button key={id} type="submit" form="form-contrato" name="etapa" value={id}
       className="btn btn-outline" formNoValidate={Boolean(contrato) && semAlteracoes(inicial, form)}
-      disabled={enviando || (predialCivilGlobal && !coberturaPredialDisponivel)}>{rotulo}</button>
+      disabled={enviando || (saldoGlobal && !coberturaCivilDisponivel)}>{rotulo}</button>
   ));
 
   return (
@@ -430,8 +425,8 @@ export function ContratoFormulario() {
         <section className="equipamento-secao" aria-labelledby="cadastros-contrato">
           <h3 id="cadastros-contrato">Cadastros vinculados ao contrato</h3>
           <div className="inventario-lista-acoes prestador-acoes-civil">
-            {predialCivilGlobal ? (
-              <a className="btn btn-outline" href="#ct-categorias">SINAPI e orçamento</a>
+            {saldoGlobal ? (
+              <a className="btn btn-outline" href="#ct-categorias">Valor global do contrato</a>
             ) : <>
               <a className="btn btn-outline" href="#ct-itens-titulo">Cadastrar itens do contrato</a>
               <a className="btn btn-outline" href="#ct-categorias">Cadastrar categorias</a>
@@ -548,12 +543,12 @@ export function ContratoFormulario() {
         </section>
 
         <section className="equipamento-secao" aria-labelledby="ct-itens-titulo">
-          <h3 id="ct-itens-titulo">{predialCivilGlobal ? 'Valor global e referências de preço' : 'Categorias e itens do contrato'}</h3>
+          <h3 id="ct-itens-titulo">{saldoGlobal ? 'Valor global e referências de preço' : 'Categorias e itens do contrato'}</h3>
           <div id="ct-categorias" className="novo-equipamento-grade">
             <label className="field">Como o valor está definido no contrato?
               <select value={saldoGlobal ? 'GLOBAL' : 'POR_ITEM'} disabled={bloqueado}
-                onChange={(e) => setForm({ ...form, saldoGlobal: e.target.value === 'GLOBAL' })}>
-                <option value="POR_ITEM" disabled={form.itens.some((item) => item.somenteCobertura)}>Valor por item</option>
+                onChange={(e) => alterarFormaDoValor(e.target.value === 'GLOBAL')}>
+                <option value="POR_ITEM" disabled={form.itens.some((item) => item.somenteCobertura && item.id)}>Valor por item</option>
                 <option value="GLOBAL">Valor global do contrato</option>
               </select>
             </label>
@@ -581,16 +576,16 @@ export function ContratoFormulario() {
           {saldoGlobal && <p>Todos os itens compartilham o saldo do contrato. O valor é lançado uma única vez.</p>}
           {saldoGlobal && contrato?.saldoDisponivelGlobal != null &&
             <p>Saldo global disponível <strong>{formatarMoeda(contrato.saldoDisponivelGlobal)}</strong></p>}
-          {precos && <p>Salve ao menos um item Civil para continuar para {precos === 'SINAPI' ? 'o cadastro SINAPI' : 'o cadastro de orçamentos'}.</p>}
+          {precos && !saldoGlobal && <p>Salve ao menos um item Civil para cadastrar os preços.</p>}
           {((catalogosFalha && form.itens.some((item) => !item.manual)) || prestadoresFalha) && (
             <div className="error-banner" role="alert">
               Não foi possível carregar prestadores e serviços. Recarregue a página para tentar novamente.
             </div>
           )}
-          {predialCivilGlobal && !coberturaPredialDisponivel && (
-            <p>Defina as categorias civis na <Link to={`/configuracoes/servicos/prestadores/${encodeURIComponent(form.prestadorId)}?modalidade=CIVIL`}>ficha do prestador</Link> antes de salvar o contrato.</p>
+          {(precisaConfigurarCobertura || (predialCivilGlobal && !coberturaCivilDisponivel)) && (
+            <p>Defina as categorias na <Link to={`/configuracoes/servicos/prestadores/${encodeURIComponent(form.prestadorId)}${areaGlobal ? `?modalidade=${areaGlobal}` : ''}`}>ficha do prestador</Link>.</p>
           )}
-          {!predialCivilGlobal && <>
+          {!saldoGlobal && <>
           <div
             className="itens-lista"
             style={{ '--colunas': `minmax(0,1fr) ${saldoGlobal ? '' : '140px '}130px ${editando && !saldoGlobal ? '140px ' : ''}34px` } as CSSProperties}
@@ -735,14 +730,9 @@ export function ContratoFormulario() {
             ))}
           </div>
           {!somenteLeitura && <div className="inventario-lista-acoes">
-            {categoriasDoPrestador.some((categoria) => !modalidadeDoContrato || categoria.modalidade === modalidadeDoContrato) &&
-              <button type="button" className="btn btn-outline itens-adicionar" disabled={bloqueado || !saldoGlobal}
-                onClick={usarCategoriasDoPrestador}>Usar categorias do prestador</button>}
             <button type="button" className="btn btn-outline itens-adicionar" disabled={bloqueado} onClick={adicionarItem}>
               + Adicionar item
             </button>
-            <button type="button" className="btn btn-outline itens-adicionar" disabled={bloqueado || !saldoGlobal}
-              onClick={adicionarCategoria}>+ Adicionar categoria de cobertura</button>
           </div>}
           </>}
           {!saldoGlobal && !somenteLeitura && <p>Selecione valor global para cadastrar categorias sem valores individuais.</p>}
