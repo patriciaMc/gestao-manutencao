@@ -1,3 +1,4 @@
+import './ContratoCadastro.css';
 import { acoesContrato } from './configuracoes/fluxoPrestador';
 import { pode } from '../utils/permissoes';
 import { CSSProperties, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
@@ -188,7 +189,8 @@ export function ContratoFormulario() {
             forneceMateriais: i.forneceMateriais ?? undefined,
             servicoId: i.servicoId,
             somenteCobertura: i.somenteCobertura,
-            manual: !i.somenteCobertura && Boolean(i.servico.escopo && i.servico.escopo !== 'CATALOGO'),
+            manual: !i.somenteCobertura && !i.categoriaCivilId && !i.categoriaEquipamentoId &&
+              Boolean(i.servico.escopo && i.servico.escopo !== 'CATALOGO'),
             nomeServicoManual: i.servico.nome,
             categoriaManual: i.categoriaManual ?? '',
             tipoEquipamentoManual: i.tipoEquipamentoManual ?? '',
@@ -274,7 +276,15 @@ export function ContratoFormulario() {
   function alterarFormaDoValor(global: boolean) {
     if (!global) prestadorComCategoriasAplicadas.current = undefined;
     setForm((atual) => {
-      const itens = global ? atual.itens : atual.itens.filter((item) => !item.somenteCobertura || item.id);
+      const itens = atual.itens.filter((item) => global || !item.somenteCobertura || item.id).map((item) => {
+        if (global && inicial.itens.some((original) => original.id === item.id && original.somenteCobertura)) {
+          return { ...item, somenteCobertura: true };
+        }
+        if (!global && item.somenteCobertura) {
+          return { ...item, somenteCobertura: false, valor: item.valor === '0' ? '' : item.valor };
+        }
+        return item;
+      });
       return { ...atual, saldoGlobal: global, itens: itens.length ? itens : [{ ...ITEM_VAZIO, modalidade }] };
     });
   }
@@ -334,7 +344,7 @@ export function ContratoFormulario() {
         ? dadosContrato.itens.filter(itemPreenchido).map((item) => item.modalidade &&
           !item.categoriaId && !item.categoriaManual?.trim() ? { ...item, modalidade: '' as const } : item)
         : dadosContrato.itens).map((i) => ({
-        ...(i.id && { id: i.id }),
+        ...(i.id && { id: i.id, somenteCobertura: i.somenteCobertura }),
         ...(i.tipoEquipamentoId && { tipoEquipamentoId: i.tipoEquipamentoId }),
         ...(i.modalidade && { preventiva: i.preventiva ?? false, corretiva: i.corretiva ?? true, forneceMateriais: i.forneceMateriais ?? false }),
         ...(i.somenteCobertura ? { somenteCobertura: true, ...(i.id && { servicoId: i.servicoId }) } :
@@ -399,7 +409,7 @@ export function ContratoFormulario() {
         </div>
         <div className="novo-equipamento-acoes">
           {contrato && pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') && (
-            <Link className="btn btn-outline" to={`/contratos/${contrato.id}/financeiro`}>Empenhos e aditivos</Link>
+            <Link className="btn contrato-financeiro-destaque" to={`/contratos/${contrato.id}/financeiro`}>Empenhos e aditivos</Link>
           )}
           {editando && podeExcluir && contrato && (
             <button type="button" className="btn btn-outline" disabled={enviando} onClick={excluir}>
@@ -426,7 +436,7 @@ export function ContratoFormulario() {
       {falha && <div className="error-banner" role="alert">{falha}</div>}
 
       {podeGerenciar && !bloqueado && (
-        <section className="equipamento-secao" aria-labelledby="cadastros-contrato">
+        <section className="equipamento-secao contrato-atalhos" aria-labelledby="cadastros-contrato">
           <h3 id="cadastros-contrato">Cadastros vinculados ao contrato</h3>
           <div className="inventario-lista-acoes prestador-acoes-civil">
             {saldoGlobal ? (
@@ -552,7 +562,7 @@ export function ContratoFormulario() {
             <label className="field">Como o valor está definido no contrato?
               <select value={saldoGlobal ? 'GLOBAL' : 'POR_ITEM'} disabled={bloqueado}
                 onChange={(e) => alterarFormaDoValor(e.target.value === 'GLOBAL')}>
-                <option value="POR_ITEM" disabled={form.itens.some((item) => item.somenteCobertura && item.id)}>Valor por item</option>
+                <option value="POR_ITEM">Valor por item</option>
                 <option value="GLOBAL">Valor global do contrato</option>
               </select>
             </label>
@@ -580,6 +590,9 @@ export function ContratoFormulario() {
           {saldoGlobal && <p>Todos os itens compartilham o saldo do contrato. O valor é lançado uma única vez.</p>}
           {saldoGlobal && contrato?.saldoDisponivelGlobal != null &&
             <p>Saldo global disponível <strong>{formatarMoeda(contrato.saldoDisponivelGlobal)}</strong></p>}
+          {!saldoGlobal && inicial.saldoGlobal && (
+            <p className="contrato-orientacao">Informe o valor de cada item antes de salvar. O valor global anterior era <strong>{formatarMoeda(Number(inicial.valorGlobal))}</strong>.</p>
+          )}
           {precos && !saldoGlobal && <p>Salve ao menos um item Civil para cadastrar os preços.</p>}
           {((catalogosFalha && form.itens.some((item) => !item.manual)) || prestadoresFalha) && (
             <div className="error-banner" role="alert">

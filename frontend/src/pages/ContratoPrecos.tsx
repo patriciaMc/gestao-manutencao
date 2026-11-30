@@ -1,3 +1,4 @@
+import './ContratoCadastro.css';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -183,7 +184,7 @@ export function ContratoPrecos() {
 
   const tabelaSelecionada = dados?.find((tabela) => tabela.id === selecionada);
 
-  return <section className="gestao-page equipamento-pagina" aria-labelledby="precos-titulo">
+  return <section className="gestao-page equipamento-pagina contrato-precos" aria-labelledby="precos-titulo">
     <div className="page-header">
       <h2 id="precos-titulo">SINAPI e orçamentos</h2>
       <Link to={emConfiguracoes ? '/configuracoes/servicos/precos' : `/contratos/${id}`} className="btn btn-outline">
@@ -192,7 +193,7 @@ export function ContratoPrecos() {
     </div>
     <form className="equipamento-secao" onSubmit={(evento) => void salvar(evento)}>
       <h3>Cadastrar tabela de preços</h3>
-      <fieldset disabled={enviando}>
+      <fieldset className="precos-formulario" disabled={enviando}>
         <div className="novo-equipamento-grade">
           <label className="field">Origem dos preços
             <select value={origem} onChange={(e) => {
@@ -232,13 +233,6 @@ export function ContratoPrecos() {
               <input value={bdi} onChange={(e) => setBdi(e.target.value)} inputMode="decimal" required />
             </label>
           </>}
-          <label className="field">Importar itens
-            <input ref={campoArquivo} type="file" accept=".csv,.tsv,.txt"
-              onChange={(e) => void escolherArquivo(e.target.files?.[0])} />
-            <small>CSV com código, descrição, unidade, tipo e valor. A coluna categoria é opcional. O texto tabulado da planilha PCI preenche os dados do cabeçalho.</small>
-            <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent('codigo;descricao;unidade;tipo;valor;categoria\nEX-01;Item de exemplo;UN;SERVICO;19,50;\n')}
-              download="modelo-tabela-precos.csv">Baixar modelo CSV</a>
-          </label>
           {!!categorias?.length && <label className="field">Categoria padrão dos itens
             <select value={categoriaPadrao} onChange={(e) => setCategoriaPadrao(e.target.value)}>
               <option value="">Sem categoria padrão</option>
@@ -246,6 +240,18 @@ export function ContratoPrecos() {
             </select>
             <small>Usada quando o item não informa categoria.</small>
           </label>}
+        </div>
+        <section className="precos-bloco" aria-labelledby="precos-importar">
+          <div className="precos-acoes">
+            <h4 id="precos-importar">Importar itens</h4>
+            <a className="btn btn-outline" href={'data:text/csv;charset=utf-8,' + encodeURIComponent('codigo;descricao;unidade;tipo;valor;categoria\nEX-01;Item de exemplo;UN;SERVICO;19,50;\n')}
+              download="modelo-tabela-precos.csv">Baixar modelo CSV</a>
+          </div>
+          <label className="field">Arquivo de itens
+            <input ref={campoArquivo} type="file" accept=".csv,.tsv,.txt" aria-describedby="precos-arquivo-ajuda"
+              onChange={(e) => void escolherArquivo(e.target.files?.[0])} />
+          </label>
+          <p id="precos-arquivo-ajuda">Use CSV ou texto tabulado da planilha PCI. No CSV, a coluna de categoria é opcional.</p>
           {arquivo && <label className="field">Tipo para arquivo sem coluna de classificação
             <select value={tipoPadrao} onChange={(e) => setTipoPadrao(e.target.value)}>
               <option value="">O arquivo informa o tipo de cada item</option>
@@ -253,10 +259,10 @@ export function ContratoPrecos() {
               <option value="MATERIAL">Todos os itens são materiais</option>
             </select>
           </label>}
-        </div>
-        {!arquivo && <div>
-          <h4>{origem === 'SINAPI' ? 'Itens da referência SINAPI' : 'Itens do orçamento'}</h4>
-          {itens.map((item, indice) => <div key={indice} className="novo-equipamento-grade" role="group" aria-label={`Item ${indice + 1}`}>
+        </section>
+        {!arquivo && <section className="precos-bloco" aria-labelledby="precos-itens">
+          <h4 id="precos-itens">{origem === 'SINAPI' ? 'Itens da referência SINAPI' : 'Itens do orçamento'}</h4>
+          {itens.map((item, indice) => <div key={indice} className="novo-equipamento-grade precos-item" role="group" aria-label={`Item ${indice + 1}`}>
             <label className="field">Código<input required maxLength={20} value={item.codigo} onChange={(e) => atualizarItem(indice, 'codigo', e.target.value)} /></label>
             <label className="field">Descrição<input required maxLength={1500} value={item.descricao} onChange={(e) => atualizarItem(indice, 'descricao', e.target.value)} /></label>
             <label className="field">Unidade<input required maxLength={20} value={item.unidade} onChange={(e) => atualizarItem(indice, 'unidade', e.target.value)} /></label>
@@ -273,8 +279,10 @@ export function ContratoPrecos() {
             {itens.length > 1 && <button className="btn btn-outline" type="button" onClick={() => setItens((atuais) => atuais.filter((_, i) => i !== indice))}>Remover item {indice + 1}</button>}
           </div>)}
           <button type="button" className="btn btn-outline" onClick={() => setItens((atuais) => [...atuais, { ...ITEM_VAZIO }])}>Adicionar item</button>
-        </div>}
-        <button type="submit" className="btn btn-primary">{enviando ? 'Salvando…' : 'Salvar tabela'}</button>
+        </section>}
+        <div className="precos-rodape">
+          <button type="submit" className="btn btn-primary">{enviando ? 'Salvando…' : 'Salvar tabela'}</button>
+        </div>
       </fieldset>
       {erro && <p role="alert">{erro}</p>}
       {sucesso && <p role="status">{sucesso}</p>}

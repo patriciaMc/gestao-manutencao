@@ -1,0 +1,110 @@
+.contrato-pagina .btn.contrato-financeiro-destaque {
+  background: #164477;
+  border-color: #164477;
+  color: #fff;
+  font-weight: 700;
+}
+
+.contrato-pagina .btn.contrato-financeiro-destaque:hover {
+  background: #10345e;
+  border-color: #10345e;
+}
+
+.contrato-pagina .contrato-atalhos {
+  margin-bottom: 16px;
+}
+
+.contrato-atalhos .inventario-lista-acoes {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.contrato-orientacao {
+  border-inline-start: 3px solid #477bb5;
+  padding-inline-start: 12px;
+}
+
+.contrato-precos > .equipamento-secao + .equipamento-secao {
+  margin-top: 16px;
+}
+
+.precos-formulario {
+  border: 0;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.precos-formulario .novo-equipamento-grade {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+
+.precos-formulario .field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+.precos-formulario .field small {
+  font-weight: 400;
+}
+
+.precos-bloco {
+  border-top: 1px solid var(--border, #d6d9dd);
+  margin-top: 24px;
+  padding-top: 16px;
+}
+
+.precos-bloco h4,
+.precos-bloco p {
+  margin: 0;
+}
+
+.precos-bloco .field input[type="file"] {
+  width: 100%;
+  padding: 8px;
+  border: 1px dashed var(--border, #a1a9b3);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.precos-bloco .field input[type="file"]::file-selector-button {
+  font: inherit;
+  margin-inline-end: 8px;
+  cursor: pointer;
+}
+
+.precos-acoes,
+.precos-rodape {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.precos-acoes {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.precos-rodape {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border, #d6d9dd);
+  margin-top: 24px;
+  padding-top: 16px;
+}
+
+.precos-item {
+  border: 1px solid var(--border, #d6d9dd);
+  border-radius: 8px;
+  padding: 16px;
+  margin: 12px 0;
+}
+
+@media (max-width: 640px) {
+  .precos-formulario .novo-equipamento-grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

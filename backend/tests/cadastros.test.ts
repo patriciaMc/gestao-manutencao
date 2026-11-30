@@ -751,6 +751,29 @@ describe('Contratos de terceirizadas', () => {
     expect(prismaMock.logAuditoria.create).toHaveBeenCalled();
   });
 
+  it('converte cobertura global em item com valor sem trocar seus vínculos', async () => {
+    const id = '99999999-9999-4999-8999-999999999999';
+    prismaMock.contrato.findUnique.mockResolvedValue({
+      id: 'c-1', saldoGlobal: true, valorTotal: 5000,
+      itens: [{ id, servicoId: S1, somenteCobertura: true, descontoPercentual: 0 }],
+    } as never);
+    prismaMock.categoriaCivil.count.mockResolvedValue(1);
+    prismaMock.$queryRaw.mockResolvedValue([]);
+    prismaMock.contrato.update.mockResolvedValue({ id: 'c-1', itens: [] } as never);
+
+    const item = { id, servicoId: S1, modalidade: 'CIVIL', categoriaId: S2, valor: 5000 };
+    const enviar = (itens: unknown[]) => request(app).patch('/contratos/c-1')
+      .set(auth('OPERADOR')).send({ valorGlobal: null, itens });
+
+    expect((await enviar([item])).status).toBe(422);
+    expect((await enviar([{ ...item, somenteCobertura: false }])).status).toBe(200);
+    expect(prismaMock.contratoItem.update).toHaveBeenCalledWith({
+      where: { id }, data: expect.objectContaining({ somenteCobertura: false, categoriaCivilId: S2, valor: 5000 }),
+    });
+    expect(prismaMock.contratoItem.deleteMany).not.toHaveBeenCalled();
+    expect(prismaMock.contrato.update.mock.calls[0][0].data).toMatchObject({ saldoGlobal: false, valorTotal: 5000 });
+  });
+
   it('não altera o desconto SINAPI enquanto houver chamado em andamento no item', async () => {
     prismaMock.contrato.findUnique.mockResolvedValue({
       id: 'c-1',

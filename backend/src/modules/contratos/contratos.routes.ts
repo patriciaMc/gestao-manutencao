@@ -263,7 +263,7 @@ contratosRouter.patch(
 
       const saldoGlobal = valorGlobal === undefined ? Boolean(antes.saldoGlobal) : valorGlobal !== null;
       const coberturasExistentes = new Set(antes.itens.filter((item) => item.somenteCobertura).map((item) => item.id));
-      if (!saldoGlobal && (itens ?? antes.itens).some((item) => item.somenteCobertura || (item.id && coberturasExistentes.has(item.id)))) {
+      if (!saldoGlobal && (itens ?? antes.itens).some((item) => (item.somenteCobertura ?? (item.id && coberturasExistentes.has(item.id))))) {
         throw new AppError('Use valor global para cadastrar categorias sem valor individual.', 422);
       }
       const mudouModo = saldoGlobal !== Boolean(antes.saldoGlobal);
@@ -293,7 +293,8 @@ contratosRouter.patch(
       // Lista vazia em contrato legado: mantém o valor total que já existia.
       const substituir = itens !== undefined && itens.length > 0;
       if (substituir && itens.some((item) => item.id && Boolean(item.somenteCobertura) !== coberturasExistentes.has(item.id)
-        && item.somenteCobertura !== undefined)) {
+        && item.somenteCobertura !== undefined
+        && !(mudouModo && !saldoGlobal && item.somenteCobertura === false))) {
         throw new AppError('O tipo de um item já cadastrado deve ser preservado.', 422);
       }
       await validarReferencias(tx, dados.prestadorId, substituir ? itens : [],
