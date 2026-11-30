@@ -1,5 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
+import { useAuth } from '../../auth/AuthContext';
+import { pode } from '../../utils/permissoes';
+import { ImportacaoSCI } from './ImportacaoSCI';
 
 type Presenca = 'SIM' | 'NAO' | 'DESCONHECIDO';
 type Documento = { existencia: string; emissor: string; processo: string; numero: string; re: string; aprovacao: string; emissao: string; validade: string; observacoes: string };
@@ -22,13 +25,25 @@ function validade(d:Documento) {
 }
 export function SegurancaIncendio({rota,inicial}:{rota:string;inicial:Edificacao[]}) {
   const [lista,setLista]=useState(inicial); const [mensagem,setMensagem]=useState('');const [salvando,setSalvando]=useState(false);
-  function editar(id:string, campos:Partial<Edificacao>){setLista(a=>a.map(x=>x.id===id?{...x,...campos}:x))}
-  async function salvar(e:FormEvent){e.preventDefault();setSalvando(true);setMensagem('');try{await api.patch(rota,{edificacoes:lista});setMensagem('Segurança contra incêndio: dados salvos.')}catch(err){setMensagem(err instanceof Error?err.message:'Falha ao salvar.')}finally{setSalvando(false)}}
-  return <form className="equipamento-secao" onSubmit={salvar}><h3>Segurança Contra Incêndio — acesso técnico</h3>
+  const {usuario}=useAuth();
+  const [selecionada,setSelecionada]=useState(inicial[0]?.id??'');
+  const [aba,setAba]=useState<'documentos'|'historico'|'sistemas'|'observacoes'>('documentos');
+  const [alterado,setAlterado]=useState(false);
+  function editar(id:string, campos:Partial<Edificacao>){setAlterado(true);setLista(a=>a.map(x=>x.id===id?{...x,...campos}:x))}
+  async function salvar(e:FormEvent){e.preventDefault();if(lista.some(ed=>!ed.nome.trim()||DOCUMENTOS.some(([k])=>ed[k].existencia==='NAO_APLICAVEL'&&!ed[k].observacoes.trim()))){setMensagem('Informe o nome de todas as edificações e as justificativas de não aplicabilidade.');return;}setSalvando(true);setMensagem('');try{await api.patch(rota,{edificacoes:lista});setAlterado(false);setMensagem('Segurança contra incêndio: dados salvos.')}catch(err){setMensagem(err instanceof Error?err.message:'Falha ao salvar.')}finally{setSalvando(false)}}
+  return <section className="equipamento-secao sci-painel"><div className="sci-topo"><div><h3>Segurança Contra Incêndio</h3><p className="unidade-texto-secundario">Gestão técnica por edificação</p></div><span className="sci-chip">Acesso técnico</span></div>
+    {pode(usuario,'CONFIGURACOES_GERENCIAR')&&!alterado&&<ImportacaoSCI aoImportar={()=>{window.location.reload();}}/>}
+    {alterado&&<p className="unidade-texto-secundario">Salve suas alterações antes de importar dados.</p>}
+    <form onSubmit={salvar} noValidate>
     <p>Cadastro preliminar por edificação. A ausência de PPCI não implica irregularidade automática. Quantitativo desconhecido deve permanecer em branco.</p>
-    {lista.map(ed=><fieldset key={ed.id} className="unidade-grupo"><legend>{ed.nome || 'Nova edificação'}</legend>
+    <div className="sci-indicadores"><div><span>Edificações</span><strong>{lista.length}</strong></div><div><span>Com atestado informado</span><strong>{lista.filter(e=>e.atestado.existencia==='SIM').length}</strong></div><div><span>Atestados vencidos</span><strong>{lista.filter(e=>validade(e.atestado).startsWith('Vencido')).length}</strong></div><div><span>PPCI não informado</span><strong>{lista.filter(e=>e.ppci.existencia==='DESCONHECIDO').length}</strong></div></div>
+    <div className="sci-acoes"><label className="field">Edificação<select value={selecionada} onChange={e=>setSelecionada(e.target.value)}><option value="">Selecione uma edificação</option>{lista.map(e=><option key={e.id} value={e.id}>{e.nome||'Nova edificação'}</option>)}</select></label>
+      <button type="button" className="btn btn-outline" disabled={lista.length>=50||salvando} onClick={()=>{const ed=novaEdificacao();setLista(a=>[...a,ed]);setSelecionada(ed.id);setAba('documentos');setAlterado(true);}}>Adicionar edificação</button></div>
+    {lista.filter(e=>e.id===selecionada).map(ed=><fieldset key={ed.id} className="unidade-grupo"><legend>{ed.nome || 'Nova edificação'}</legend>
       <label className="field">Identificação da edificação<input required maxLength={160} value={ed.nome} onChange={e=>editar(ed.id,{nome:e.target.value})}/></label>
-      {DOCUMENTOS.map(([k,n])=>{const d=ed[k];const mudar=(p:Partial<Documento>)=>editar(ed.id,{[k]:{...d,...p}});return <details key={k}><summary>{n} — {rotulos[d.existencia]}{k==='atestado'?' · '+validade(d):''}</summary>
+      <div className="sci-abas" role="group" aria-label="Seções SCI">{([['documentos','Documentação'],['historico','Histórico CBVJ / e-SCI'],['sistemas','Sistemas preventivos'],['observacoes','Observações']] as const).map(([k,n])=><button type="button" key={k} aria-pressed={aba===k} onClick={()=>setAba(k)}>{n}</button>)}</div>
+      <div hidden={aba!=='documentos'}><h4>Documentos e regularização</h4>
+      {DOCUMENTOS.map(([k,n])=>{const d=ed[k];const mudar=(p:Partial<Documento>)=>editar(ed.id,{[k]:{...d,...p}});return <details key={k} className="sci-documento"><summary><strong>{n}</strong><span className="sci-chip">{rotulos[d.existencia]}</span><span>{k==='atestado'?validade(d):d.validade||'Sem validade informada'}</span></summary>
         <div className="unidade-campos">
           <label className="field">Possui {n}?<Opcoes valor={d.existencia} valores={[...PRESENCA,'NAO_LOCALIZADO','NAO_APLICAVEL']} alterar={v=>mudar({existencia:v})}/></label>
           {d.existencia==='SIM'&&<>
@@ -40,22 +55,23 @@ export function SegurancaIncendio({rota,inicial}:{rota:string;inicial:Edificacao
           </>}
           <label className="field">Observações / justificativa<textarea maxLength={2000} required={d.existencia==='NAO_APLICAVEL'} value={d.observacoes} onChange={e=>mudar({observacoes:e.target.value})}/></label>
         </div></details>})}
-      <h4>Documentação histórica CBVJ</h4><div className="unidade-campos">
+      </div><div hidden={aba!=='historico'}><h4>Documentação histórica CBVJ</h4><div className="unidade-campos">
       <label className="field">Possui documentos dos Bombeiros Voluntários?<Opcoes valor={ed.documentacaoCBVJ} valores={PRESENCA} alterar={v=>editar(ed.id,{documentacaoCBVJ:v as Presenca})}/></label>
       <label className="field">Migração para e-SCI<Opcoes valor={ed.migracao} valores={['DESCONHECIDO','NAO_INICIADA','SOLICITADA','EM_ANDAMENTO','CONCLUIDA','NAO_APLICAVEL']} alterar={v=>editar(ed.id,{migracao:v})}/></label>
       <label className="field">Processo CBVJ<input maxLength={240} value={ed.processoCBVJ} onChange={e=>editar(ed.id,{processoCBVJ:e.target.value})}/></label>
       <label className="field">Processo e-SCI<input maxLength={240} value={ed.processoESCI} onChange={e=>editar(ed.id,{processoESCI:e.target.value})}/></label></div>
-      <h4>Quantitativo dos sistemas</h4>
-      {ed.sistemas.map((s,i)=>{const mudar=(p:Partial<Sistema>)=>editar(ed.id,{sistemas:ed.sistemas.map((x,j)=>i===j?{...x,...p}:x)});return <details key={s.tipo}><summary>{s.tipo} — {rotulos[s.existencia]}</summary><div className="unidade-campos">
-        <label className="field">Existe?<Opcoes valor={s.existencia} valores={PRESENCA} alterar={v=>mudar({existencia:v as Presenca})}/></label>
-        <label className="field">Previsto<input type="number" min="0" step={s.tipo.includes('litros')?'any':'1'} value={s.previsto??''} onChange={e=>mudar({previsto:e.target.value===''?null:Number(e.target.value)})}/></label>
-        <label className="field">Instalado<input type="number" min="0" step={s.tipo.includes('litros')?'any':'1'} value={s.instalado??''} onChange={e=>mudar({instalado:e.target.value===''?null:Number(e.target.value)})}/></label>
-        <label className="field">Condição<Opcoes valor={s.condicao} valores={['DESCONHECIDO','OPERANTE','INOPERANTE','PARCIAL']} alterar={v=>mudar({condicao:v})}/></label>
-        <p>Faltante: {s.previsto===null||s.instalado===null?'Não definido':Math.max(0,s.previsto-s.instalado)}</p>
-      </div></details>})}
+      </div><div hidden={aba!=='sistemas'}><h4>Quantitativo dos sistemas</h4><p className="unidade-texto-secundario">Em branco = desconhecido. Zero = quantidade confirmada.</p><div className="sci-table-wrap"><table className="sci-table"><thead><tr><th>Sistema</th><th>Existe?</th><th>Previsto</th><th>Instalado</th><th>Faltante</th><th>Condição</th></tr></thead><tbody>
+      {ed.sistemas.map((s,i)=>{const mudar=(p:Partial<Sistema>)=>editar(ed.id,{sistemas:ed.sistemas.map((x,j)=>i===j?{...x,...p}:x)});return <tr key={s.tipo}><th scope="row">{s.tipo}</th>
+        <td><label className="sci-sr">{s.tipo} — existência</label><select aria-label={s.tipo+' existência'} value={s.existencia} onChange={e=>mudar({existencia:e.target.value as Presenca})}>{PRESENCA.map(v=><option key={v} value={v}>{rotulos[v]}</option>)}</select></td>
+        <td><input aria-label={s.tipo+' previsto'} type="number" min="0" step={s.tipo.includes('litros')?'any':'1'} value={s.previsto??''} onChange={e=>mudar({previsto:e.target.value===''?null:Number(e.target.value)})}/></td>
+        <td><input aria-label={s.tipo+' instalado'} type="number" min="0" step={s.tipo.includes('litros')?'any':'1'} value={s.instalado??''} onChange={e=>mudar({instalado:e.target.value===''?null:Number(e.target.value)})}/></td>
+        <td>{s.previsto===null||s.instalado===null?'—':Math.max(0,s.previsto-s.instalado)}</td>
+        <td><select aria-label={s.tipo+' condição'} value={s.condicao} onChange={e=>mudar({condicao:e.target.value})}>{['DESCONHECIDO','OPERANTE','INOPERANTE','PARCIAL'].map(v=><option key={v} value={v}>{rotulos[v]}</option>)}</select></td>
+      </tr>})}</tbody></table></div></div>
+      <div hidden={aba!=='observacoes'}>
       <label className="field">Observações gerais<textarea maxLength={2000} value={ed.observacoes} onChange={e=>editar(ed.id,{observacoes:e.target.value})}/></label>
-    </fieldset>)}
-    <button type="button" className="btn btn-outline" disabled={lista.length>=50||salvando} onClick={()=>setLista(a=>[...a,novaEdificacao()])}>Adicionar edificação</button>
-    <button className="btn btn-primary" disabled={salvando}>Salvar dados SCI</button>{mensagem&&<p role="status">{mensagem}</p>}
-  </form>
+    </div></fieldset>)}
+
+    <div className="sci-acoes sci-rodape"><button className="btn btn-primary" disabled={salvando||!alterado}>Salvar dados SCI</button></div>{mensagem&&<p role="status">{mensagem}</p>}
+  </form></section>
 }

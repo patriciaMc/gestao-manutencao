@@ -13,3 +13,6 @@ Armazenamento: usa o JSON dadosGestao existente, sem migração destrutiva; atua
 - Validar concorrência e conservação de registros antigos; a presença legada de hidrantes/bombas/sprinklers não é automaticamente convertida para edificações.
 - Validar data, justificativa e referência documental com responsável técnico; nenhum prazo normativo é presumido.
 - Não publicar nem mesclar antes de revisão e testes.
+
+## Importação SCI e layout
+Importação exclusiva das três abas SCI exportadas como CSV UTF-8 (não XLSX direto). Administrador com CONFIGURACOES_GERENCIAR; prévia sem gravação, confirmação com verificação da versão dos dados, transação e auditoria. Nome exato da unidade ativa e nome de edificação único por unidade; referência da edificação vincula as três tabelas dentro do lote. Campos vazios/DESCONHECIDO preservam valores, zero explícito é aceito. Sem upload de documentos. Elevador de passageiros e plataforma elevatória de acessibilidade permanecem campos independentes no JSON existente. Testes unitários adicionados; executar build, lint, cobertura e testes reais de RBAC e concorrência antes de merge. A importação utiliza arquivos CSV, inclusive exportados do modelo Excel já entregue.

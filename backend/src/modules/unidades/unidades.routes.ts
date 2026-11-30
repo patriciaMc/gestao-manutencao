@@ -1,4 +1,7 @@
 import multer from 'multer';
+import { importarSCI, MODELOS } from './sci-importacao.service';
+import { limitarFrequencia } from '../../middlewares/rateLimit';
+import { env } from '../../config/env';
 import { dadosSimplesSchema, dadosVisiveisUnidade, edificacoesSchema, objetoGestao } from './gestao-unidade.schema';
 import { detectarFormato } from '../../lib/uploads';
 import { Router } from 'express';
@@ -26,6 +29,19 @@ unidadesRouter.get('/', async (req, res) => {
   });
   res.json(unidades.map(({ dadosGestao: _dadosGestao, ...unidade }) => unidade));
 });
+
+
+const uploadSCI = multer({storage:multer.memoryStorage(),limits:{fileSize:2*1024*1024,files:3,fields:2}});
+const limiteSCI = limitarFrequencia({janelaMs:15*60*1000,max:20,chave:req=>req.usuario?.sub??req.ip??'desconhecido'});
+unidadesRouter.post('/gestao/sci/importar', permitirCom('CONFIGURACOES_GERENCIAR'),
+  (req,res,next)=>env.rateLimitAtivo?limiteSCI(req,res,next):next(),
+  uploadSCI.fields(Object.keys(MODELOS).map(name=>({name,maxCount:1}))), async(req,res)=>{
+    const entrada=z.object({confirmar:z.enum(['true','false']),versao:z.string().regex(/^[a-f0-9]{64}$/).optional()}).strict().safeParse(req.body);
+    if(!entrada.success) throw new AppError('Modo de importação inválido.',422);
+    const arquivos=req.files as Record<string,Express.Multer.File[]>|undefined;
+    const buffers=Object.fromEntries(Object.keys(MODELOS).filter(k=>arquivos?.[k]?.[0]).map(k=>[k,arquivos![k][0].buffer]));
+    res.json(await importarSCI(req.usuario!.sub,buffers,entrada.data.confirmar==='true',entrada.data.versao));
+  });
 
 const acessoGestao = permitirCom(['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'], 'UNIDADE');
 const capacidadeReservatorio = z.number().positive().max(10_000_000);

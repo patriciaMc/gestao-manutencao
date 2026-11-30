@@ -45,3 +45,28 @@
 .unidade-seletor { flex: 0 1 24rem; min-width: min(100%, 16rem); }
 .unidade-seletor .field { margin-bottom: 0; }
 .unidade-identificacao--selecao { margin: 0; }
+
+/* Gestão técnica: agrupamentos compactos, controles nativos e tabelas responsivas. */
+.sci-topo,.sci-acoes{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sci-topo h3,.sci-topo p{margin:0}.sci-topo p{margin-top:5px}
+.sci-chip{font-size:12px;background:#eef1f4;color:#334155;border-radius:5px;padding:4px 8px;white-space:normal}
+.sci-indicadores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:12px;margin:16px 0}
+.sci-indicadores>div{border:1px solid var(--border,#d6d9dd);border-radius:8px;padding:12px;background:#fafbfc;display:flex;flex-direction:column;gap:7px}
+.sci-indicadores span{font-size:12px;color:var(--text-secondary,#555)}.sci-indicadores strong{font-size:24px}
+.sci-acoes .field{flex:1 1 250px;max-width:500px;margin:0}.sci-acoes{align-items:end}
+.sci-rodape{justify-content:flex-end;margin-top:18px;border-top:1px solid var(--border,#d6d9dd);padding-top:14px}
+.sci-abas{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--border,#d6d9dd);margin:18px 0;padding-bottom:7px}
+.sci-abas button{font:inherit;font-size:14px;padding:8px 12px;background:white;border:1px solid transparent;border-radius:5px;cursor:pointer}
+.sci-abas button[aria-pressed=true]{background:#edf2f5;border-color:#aab9c4;font-weight:600;color:#193c52}
+.sci-documento{border:1px solid var(--border,#d6d9dd);border-radius:7px;margin:8px 0;padding:10px}
+.sci-documento summary{cursor:pointer;display:grid;grid-template-columns:minmax(160px,2fr) minmax(95px,1fr) minmax(110px,1fr);align-items:center;gap:10px;font-size:13px}
+.sci-documento[open] summary{margin-bottom:12px;border-bottom:1px solid var(--border,#d6d9dd);padding-bottom:10px}
+.sci-table-wrap{overflow-x:auto;margin:12px 0}.sci-table{width:100%;min-width:720px;border-collapse:collapse;font-size:13px}
+.sci-table th,.sci-table td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--border,#d6d9dd);vertical-align:middle}
+.sci-table thead th{background:#edf2f5;font-weight:600}.sci-table tbody tr:nth-child(even){background:#fafbfc}
+.sci-table tbody th{font-weight:500;min-width:145px}.sci-table input,.sci-table select{width:100%;min-width:80px;box-sizing:border-box;padding:7px;border:1px solid #c7cdd2;border-radius:5px;background:white;color:inherit;font:inherit}
+.sci-importacao{border:1px solid var(--border,#d6d9dd);border-radius:8px;padding:14px;margin:16px 0;background:#fafbfc}.sci-importacao summary{cursor:pointer;font-weight:600}
+.sci-import-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:12px 0}
+.sci-import-arquivo{min-width:0;background:white;border:1px solid var(--border,#d6d9dd);border-radius:7px;padding:10px}.sci-import-arquivo input{max-width:100%}
+.sci-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:640px){.sci-documento summary{grid-template-columns:1fr;gap:5px}.sci-abas button{flex:1 1 auto}.sci-acoes .btn{width:100%}}
