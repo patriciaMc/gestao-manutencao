@@ -22,7 +22,6 @@ import {
   IconeSino,
   IconeContratos,
   IconeEstoque,
-  IconeEquipamentos,
   IconeFechar,
   IconeInicio,
   IconeInventario,
@@ -281,7 +280,7 @@ export function Layout() {
                       <Link to={`/solicitacoes?modulo=${chave}`} onClick={fecharSidebar}
                         className={`sidebar-sublink sidebar-sublink--com-icone${ativo ? ' active' : ''}`}
                         aria-current={ativo ? 'page' : undefined}>
-                        {chave === 'civil' ? <IconeUnidades /> : <IconeEquipamentos />}
+                        {chave === 'civil' ? <IconeUnidades /> : <IconeInventario />}
                         {nome}
                       </Link>
                       {pode(usuario, 'MANUTENCAO_TRIAR') && <Link to={`/solicitacoes?tipo=${fila}`} onClick={fecharSidebar}
