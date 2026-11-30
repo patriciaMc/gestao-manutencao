@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { StatusPill } from '../../components/StatusPill';
@@ -15,6 +15,22 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
+  const [formularioAberto, setFormularioAberto] = useState(false);
+  const primeiroCampo = useRef<HTMLInputElement>(null);
+  const botaoCadastro = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (formularioAberto) primeiroCampo.current?.focus();
+  }, [formularioAberto]);
+
+  function fecharFormulario() {
+    setFormularioAberto(false);
+    setEmail('');
+    setNome('');
+    setSenha('');
+    setErro('');
+    botaoCadastro.current?.focus();
+  }
 
   async function cadastrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -24,9 +40,7 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
     setSucesso('');
     try {
       await api.post(rota, { email: email.trim(), ...(nome.trim() && { nome: nome.trim() }), ...(senha && { senha }) });
-      setEmail('');
-      setNome('');
-      setSenha('');
+      fecharFormulario();
       setSucesso('Conta de terceiros cadastrada.');
       recarregar();
     } catch (e) {
@@ -37,12 +51,28 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
   }
 
   return <section className="equipamento-secao" aria-labelledby="prestador-usuarios-titulo">
-    <h3 id="prestador-usuarios-titulo">Usuários do prestador</h3>
-    <form onSubmit={(evento) => void cadastrar(evento)}>
+    <div className="prestador-usuarios-cabecalho">
+      <h3 id="prestador-usuarios-titulo">Usuários do prestador</h3>
+      <button ref={botaoCadastro} type="button" className="btn btn-primary"
+        aria-expanded={formularioAberto} aria-controls="prestador-usuario-formulario"
+        disabled={enviando} onClick={() => {
+          if (formularioAberto) fecharFormulario();
+          else {
+            setSucesso('');
+            setFormularioAberto(true);
+          }
+        }}>{formularioAberto ? 'Fechar cadastro' : 'Cadastrar usuário'}</button>
+    </div>
+    {formularioAberto && <form id="prestador-usuario-formulario" onSubmit={(evento) => void cadastrar(evento)}>
       <div className="novo-equipamento-grade">
         <label className="field">Nome do usuário
-          <input value={nome} onChange={(e) => setNome(e.target.value)} minLength={3} disabled={enviando} />
+          <input ref={primeiroCampo} value={nome} onChange={(e) => setNome(e.target.value)} minLength={3} disabled={enviando} />
         </label>
+        <div className="field">
+          <label htmlFor="prestador-usuario-email">E-mail do usuário</label>
+          <input type="email" id="prestador-usuario-email" value={email} onChange={(evento) => setEmail(evento.target.value)}
+            disabled={enviando} maxLength={254} required />
+        </div>
         <div className="field">
           <label htmlFor="prestador-usuario-senha">Senha provisória</label>
           <input id="prestador-usuario-senha" type="password" value={senha} onChange={(e) => setSenha(e.target.value)}
@@ -51,17 +81,17 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
           <small id="prestador-usuario-senha-ajuda">Mínimo de 15 caracteres. Se ficar em branco, defina a senha depois na ficha do usuário.</small>
         </div>
         <div className="field">
-          <label htmlFor="prestador-usuario-email">E-mail do usuário</label>
-          <input type="email" id="prestador-usuario-email" value={email} onChange={(evento) => setEmail(evento.target.value)}
-            disabled={enviando} maxLength={254} required />
-        </div>
-        <div className="field">
           <label htmlFor="prestador-usuario-tipo">Tipo da conta</label>
           <input id="prestador-usuario-tipo" value="Terceiros" readOnly />
         </div>
       </div>
-      <button type="submit" className="btn btn-primary" disabled={enviando || !email.trim()}>Cadastrar usuário</button>
-    </form>
+      <div className="inventario-lista-acoes">
+        <button type="button" className="btn btn-outline" disabled={enviando} onClick={fecharFormulario}>Cancelar cadastro</button>
+        <button type="submit" className="btn btn-primary" disabled={enviando || !email.trim()}>
+          {enviando ? 'Salvando…' : 'Salvar usuário'}
+        </button>
+      </div>
+    </form>}
     {erro && <p role="alert">{erro}</p>}
     {sucesso && <p role="status">{sucesso}</p>}
     {carregando && <p role="status">Carregando usuários…</p>}
@@ -71,6 +101,6 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
         <Link to={`/configuracoes/usuarios/${conta.id}`}>{conta.nome ? `${conta.nome} · ${conta.email}` : conta.email}</Link>
         <StatusPill valor={conta.ativo ? 'ATIVO' : 'INATIVO'}>{conta.ativo ? 'Ativo' : 'Inativo'}</StatusPill>
       </li>)}
-    </ul> : dados && <p>Nenhum usuário cadastrado para este prestador.</p>}
+    </ul> : dados && !carregando && !falha && !formularioAberto && <p className="dado-apoio">Nenhum usuário cadastrado ainda.</p>}
   </section>;
 }

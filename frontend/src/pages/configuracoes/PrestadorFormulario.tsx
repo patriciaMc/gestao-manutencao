@@ -86,10 +86,10 @@ export function PrestadorFormulario() {
       aoExibirErro={() => c.setErro(null)}
       carregando={c.carregando}
       falha={c.falha}
-      aposFormulario={c.item && <>
+      aposFormulario={c.item && <div className="prestador-secoes-adicionais">
         {pode(usuario, 'USUARIOS_ADMINISTRAR') && <UsuariosDoPrestador key={c.item.id} prestadorId={c.item.id} />}
         <ContratosDoPrestador key={c.item.id} prestadorId={c.item.id} modalidade={modalidade} />
-      </>}
+      </div>}
       acoesExtras={
         c.item && (
           <button type="button" className="btn btn-outline" disabled={c.enviando} onClick={c.excluir}>

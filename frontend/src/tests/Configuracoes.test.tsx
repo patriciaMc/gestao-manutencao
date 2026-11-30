@@ -370,12 +370,15 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     });
     window.history.replaceState(null, '', '/configuracoes/servicos/prestadores/pr1');
     render(<App />);
+    expect(await screen.findByText('Nenhum usuário cadastrado ainda.')).toBeVisible();
+    expect(screen.queryByLabelText('E-mail do usuário')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar usuário' }));
     expect(await screen.findByLabelText('Tipo da conta')).toHaveValue('Terceiros');
     expect(screen.getByLabelText('Tipo da conta')).toHaveAttribute('readonly');
     await userEvent.type(screen.getByLabelText('Nome do usuário'), 'Técnico Exemplo');
     await userEvent.type(screen.getByLabelText('Senha provisória'), 'Senha-ficticia-exemplo');
     await userEvent.type(screen.getByLabelText('E-mail do usuário'), 'tecnico@exemplo.org');
-    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar usuário' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar usuário' }));
     expect(await screen.findByText('Conta de terceiros cadastrada.')).toBeVisible();
     const post = chamadas.find((item) => item.url.endsWith('/usuarios/prestador/pr1') && item.init?.method === 'POST');
     expect(JSON.parse(String(post?.init?.body))).toEqual({ email: 'tecnico@exemplo.org', nome: 'Técnico Exemplo', senha: 'Senha-ficticia-exemplo' });

@@ -53,3 +53,23 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+.prestador-secoes-adicionais {
+  margin-block-start: 16px;
+}
+
+.prestador-usuarios-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.prestador-usuarios-cabecalho h3 {
+  margin: 0;
+}
+
+#prestador-usuario-formulario {
+  margin-block-start: 16px;
+}
