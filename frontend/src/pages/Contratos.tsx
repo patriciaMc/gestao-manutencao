@@ -32,7 +32,7 @@ export function Contratos() {
   // A terceirizada consulta os contratos do próprio prestador, sem cadastrar nem editar
   const somenteLeitura = usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !pode(usuario, 'CONTRATOS_GERENCIAR'));
   const podeConsultarFinanceiro = pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR');
-  const [prestadoresRecolhidos, setPrestadoresRecolhidos] = useState<string[]>([]);
+  const [prestadoresAlternados, setPrestadoresAlternados] = useState<string[]>([]);
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState('');
@@ -79,7 +79,7 @@ export function Contratos() {
 
   useEffect(() => {
     setPagina(1);
-    setPrestadoresRecolhidos([]);
+    setPrestadoresAlternados([]);
   }, [busca, filtro, prestadorId, modalidade]);
 
   if (!permitido) return <Navigate to="/" replace />;
@@ -115,7 +115,7 @@ export function Contratos() {
       {usuario?.perfil === 'OPERADOR' && <nav className="actions-row cadastros-atalhos" aria-label="Cadastros relacionados">
         {pode(usuario, 'ATAS_GERENCIAR') && <Link className="btn btn-outline" to="/atas">Atas</Link>}
         {!somenteLeitura && <>
-          <Link className="btn btn-outline" to="/contratos/prestadores">Prestadores de serviço</Link>
+          <Link className="btn btn-outline" to="/contratos/prestadores">Cadastro de prestadores</Link>
           <Link className="btn btn-outline" to="/configuracoes/servicos/tipos">Serviços de contrato</Link>
         </>}
       </nav>}
@@ -136,7 +136,7 @@ export function Contratos() {
             <caption className="gestao-sr-only">Contratos de manutenção e serviços</caption>
             <thead>
               <tr>
-                <th scope="col">Contrato</th>
+                <th scope="col">Prestadores e contratos</th>
                 <th scope="col">Valor total</th>
                 <th scope="col">Saldo</th>
                 <th scope="col">Utilizado</th>
@@ -146,24 +146,34 @@ export function Contratos() {
             </thead>
             {carregando && <tbody><EsqueletoTabela colunas={6} /></tbody>}
             {!carregando && !falha && Array.from(gruposDaPagina, ([chave, grupo]) => {
-              const aberto = !prestadoresRecolhidos.includes(chave);
+              const aberto = Boolean(busca.trim() || filtro || prestadorId) !== prestadoresAlternados.includes(chave);
               return <tbody key={chave}>
                 <tr className="contratos-prestador">
                   <th scope="rowgroup" colSpan={6}>
-                    <button type="button" className="btn btn-outline contratos-prestador-toggle" aria-expanded={aberto}
-                      onClick={() => setPrestadoresRecolhidos((lista) => aberto
-                        ? [...lista, chave] : lista.filter((id) => id !== chave))}>
-                      <strong>{grupo.nome}</strong>
-                      <span className="cadastro-sub">({grupo.contratos.length})</span>
-                      <span className="cadastro-sub" aria-hidden="true">{aberto ? '▾' : '▸'}</span>
-                    </button>
+                    <div className="contratos-prestador-acoes">
+                      <button type="button" className="btn btn-outline contratos-prestador-toggle" aria-expanded={aberto}
+                        onClick={() => setPrestadoresAlternados((lista) => lista.includes(chave)
+                          ? lista.filter((id) => id !== chave) : [...lista, chave])}>
+                        <span className="contratos-prestador-nome">
+                          <span className="contratos-rotulo">Prestador de serviço</span>
+                          <strong>{grupo.nome}</strong>
+                        </span>
+                        <span className="contratos-prestador-total">
+                          {grupo.contratos.length} {grupo.contratos.length === 1 ? 'contrato' : 'contratos'}
+                          <span aria-hidden="true">{aberto ? '▾' : '▸'}</span>
+                        </span>
+                      </button>
+                      {aberto && !somenteLeitura && <Link className="btn btn-outline"
+                        to={`/contratos/prestadores/${encodeURIComponent(chave)}`}>Ficha do prestador</Link>}
+                    </div>
                   </th>
                 </tr>
                 {aberto && grupo.contratos.map((c) => {
                   const a = analisarContrato(c);
                   return (
-                    <tr key={c.id}>
+                    <tr className="contratos-linha" key={c.id}>
                       <td className="gestao-equipamento cartao-nome">
+                        <span className="contratos-rotulo">Contrato</span>
                         <Link
                           className="inventario-equipamento-link"
                           to={`/contratos/${c.id}`}

@@ -49,9 +49,10 @@
 }
 
 .contratos-prestador-toggle.btn {
-  justify-content: flex-start;
-  width: 100%;
-  font-size: 1.1rem;
+  justify-content: space-between;
+  flex: 1 1 18rem;
+  min-width: 0;
+  font-size: 1.05rem;
   background: var(--surface);
   border-inline-start: 4px solid var(--text);
   padding: 9px 13px;
@@ -62,9 +63,31 @@
   overflow-wrap: anywhere;
 }
 
-.contratos-prestador-toggle .cadastro-sub {
-  margin: 0;
+.contratos-prestador-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
+
+.contratos-prestador-nome { display: grid; gap: 2px; min-width: 0; text-align: start; }
+.contratos-rotulo {
+  display: block;
+  color: var(--text-secondary, #595959);
+  font-size: var(--fonte-secundaria, .875rem);
+  font-weight: 500;
+}
+.contratos-prestador-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface-subtle, #eee);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: var(--fonte-secundaria, .875rem);
+  white-space: nowrap;
+}
+.contratos-linha .cartao-nome { border-inline-start: 3px solid var(--border, #d6d9dd); }
 
 .contratos-atalhos-financeiros {
   margin-block-start: 8px;
