@@ -139,9 +139,12 @@ describe('Manutenção civil', () => {
     expect(screen.queryByRole('option', { name: 'Manutenção civil' })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Natureza'), 'CIVIL');
     expect(screen.queryByLabelText('Equipamento *')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Tipo de manutenção')).toHaveValue('Corretiva');
+    expect(screen.getByLabelText('Tipo de manutenção')).toHaveAttribute('readonly');
+    expect(screen.queryByLabelText('O que você precisa?')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
     const enviar = screen.getByRole('button', { name: 'Enviar' });
 
-    await userEvent.type(screen.getByLabelText('Título'), 'Infiltração na recepção');
     await userEvent.type(screen.getByLabelText('Local afetado *'), 'Recepção');
     await userEvent.selectOptions(await screen.findByLabelText('Tipo de problema *'), 'cat-infiltracao');
     const relacionados = screen.getByRole('complementary', { name: 'Histórico de chamados da unidade na mesma categoria' });
@@ -160,12 +163,12 @@ describe('Manutenção civil', () => {
     expect(corpo.get('localAfetado')).toBe('Recepção');
     expect(corpo.get('categoriaCivilId')).toBe('cat-infiltracao');
     expect(JSON.parse(String(corpo.get('respostas')))).toEqual({ pg1: 'Sim' });
-    expect(corpo.get('titulo')).toBe('Infiltração na recepção');
+    expect(corpo.get('titulo')).toBe('Infiltração');
   });
 
   it('abre o chamado civil escolhendo mais de um setor da unidade', async () => {
     const chamadas = mockFetch({
-      ...entrarComo('UNIDADE', '/solicitacoes/nova'),
+      ...entrarComo('UNIDADE', '/solicitacoes/nova?tipo=MANUTENCAO&natureza=CIVIL'),
       '/manutencoes/civil': { body: civil() },
       '/setores': { body: [{ id: 'st1', nome: 'Recepção', ativo: true }, { id: 'st2', nome: 'Farmácia', ativo: true }] },
       '/manutencoes/civil/abertos': { body: [] },
@@ -176,10 +179,10 @@ describe('Manutenção civil', () => {
     });
     render(<App />);
 
-    await userEvent.selectOptions(await screen.findByLabelText('Tipo'), 'MANUTENCAO');
-    await userEvent.selectOptions(screen.getByLabelText('Natureza'), 'CIVIL');
+    await screen.findByRole('heading', { name: 'Abrir chamado civil' });
+    expect(screen.queryByLabelText('Natureza')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Tipo', { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Local afetado *')).not.toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Título'), 'Infiltração');
     await userEvent.selectOptions(await screen.findByLabelText('Tipo de problema *'), 'cat-eletrica');
     await userEvent.type(screen.getByLabelText('Descrição do problema *'), 'Mancha de umidade no teto');
     const enviar = screen.getByRole('button', { name: 'Enviar' });
@@ -257,7 +260,6 @@ describe('Manutenção civil', () => {
       const chamadas = mockFetch(rotas({ '/manutencoes/civil/abertos': { body: [] } }));
       render(<App />);
       await escolherCivil();
-      await userEvent.type(screen.getByLabelText('Título'), 'Infiltrações no bloco B');
       await userEvent.type(screen.getByLabelText('Local afetado *'), 'Bloco B');
       await userEvent.selectOptions(await screen.findByLabelText('Tipo de problema *'), 'cat-eletrica');
       await userEvent.type(screen.getByLabelText('Descrição do problema *'), 'Tomada da sala 1 sem energia');

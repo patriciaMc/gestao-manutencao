@@ -18,7 +18,6 @@ import { useCategoriasCivis } from '../hooks/useCategoriasCivis';
 
 const JUSTIFICATIVA_MAX = 500;
 const SEM_CATEGORIA = 'sem-categoria';
-const PREFIXO_PREVENTIVA = 'Aviso de preventiva — ';
 
 // Manutenção é mais um tipo na tela, mas vira uma manutenção (MAN-0001), não uma solicitação (SOL-0001)
 type TipoNovo = TipoSolicitacaoValor | 'MANUTENCAO' | 'MANUTENCAO_CIVIL';
@@ -49,8 +48,9 @@ export function NovaSolicitacao() {
   const modulo = params.get('modulo');
   const noPatrimonio = modulo === 'patrimonio';
   const noModuloManutencao = modulo === 'civil' || modulo === 'equipamentos';
+  const aberturaCivilDireta = modulo === 'civil' || (params.get('tipo') === 'MANUTENCAO' && naturezaInicial === 'CIVIL');
+  const tipoPredefinido = noModuloManutencao || aberturaCivilDireta;
   const dialogoCategorias = useRef<HTMLDialogElement>(null);
-  const [avisoPreventiva, setAvisoPreventiva] = useState(false);
   const podeAbrirManutencao = !noPatrimonio && (operadorAbreManutencao || usuario?.perfil === 'UNIDADE');
   const listaDestino = noPatrimonio || noModuloManutencao ? `/solicitacoes?modulo=${modulo}` : '/solicitacoes';
   const [unidadeTriagem, setUnidadeTriagem] = useState('');
@@ -243,8 +243,6 @@ export function NovaSolicitacao() {
     e.preventDefault();
     if (!tipo || (tipo === 'MANUTENCAO' && !equipamentoSelecionado)) return;
     setErro(null);
-    const sinalizarPreventiva = tipo === 'MANUTENCAO_CIVIL' && usuario?.perfil === 'UNIDADE' && avisoPreventiva;
-    const tituloManutencao = (sinalizarPreventiva ? PREFIXO_PREVENTIVA : '') + form.titulo.trim();
     try {
       if (tipo === 'MANUTENCAO_CIVIL') {
         // Envia um problema (descrição e fotos) a um chamado que já existe
@@ -254,14 +252,16 @@ export function NovaSolicitacao() {
           fotos.forEach((foto) => p.append('fotos', foto));
           return api.post(`/manutencoes/${chamadoId}/problemas`, p);
         };
-        const problemas = [{ descricao: (sinalizarPreventiva && acrescentarEm ? PREFIXO_PREVENTIVA : '') + form.descricaoProblema, fotos: fotosCivil }, ...form.extras];
+        const problemas = [{ descricao: form.descricaoProblema, fotos: fotosCivil }, ...form.extras];
         if (acrescentarEm) {
           for (const p of problemas) await enviarProblema(acrescentarEm.id, p.descricao, p.fotos);
           void navigate(`/manutencoes/${acrescentarEm.id}`);
           return;
         }
         const dados = new FormData();
-        dados.append('titulo', tituloManutencao);
+        const categoria = categoriasCivis.find((item) => item.id === form.categoriaCivilId);
+        if (!categoria) return;
+        dados.append('titulo', categoria.nome.trim().slice(0, 80).trimEnd());
         dados.append('descricaoProblema', form.descricaoProblema);
         if (setoresDaUnidade.length > 0) form.setorIds.forEach((setorId) => dados.append('setorIds', setorId));
         else dados.append('localAfetado', form.localAfetado.trim());
@@ -479,7 +479,7 @@ export function NovaSolicitacao() {
             type="submit"
             form="form-nova-solicitacao"
             className="btn btn-primary"
-            disabled={!tipo || (tipo !== 'MANUTENCAO' && !form.titulo.trim() && !acrescentarEm) || manutencaoIncompleta || semAlteracoes(inicial, form)}
+            disabled={!tipo || (!eManutencao && !form.titulo.trim()) || manutencaoIncompleta || semAlteracoes(inicial, form)}
           >
             Enviar
           </button>
@@ -491,8 +491,8 @@ export function NovaSolicitacao() {
       {eManutencao && <HistoricoTriagem key={caminhoHistorico ?? tipo ?? ''} caminho={caminhoHistorico} unidade={unidadeHistorico} categoria={categoriaHistorico?.nome} />}
       <form id="form-nova-solicitacao" onSubmit={aoEnviar}>
         {(tipo !== 'MANUTENCAO' || !noModuloManutencao || operadorAbreManutencao) && <section className="equipamento-secao">
-          <h3>{noModuloManutencao ? 'Dados do chamado' : 'Tipo de solicitação'}</h3>
-          {!noModuloManutencao && <div className="field nova-solicitacao-campo-tipo">
+          <h3>{tipoPredefinido ? 'Dados do chamado' : 'Tipo de solicitação'}</h3>
+          {!tipoPredefinido && <div className="field nova-solicitacao-campo-tipo">
             <label htmlFor="nova-solicitacao-tipo">Tipo</label>
             <select
               id="nova-solicitacao-tipo"
@@ -510,7 +510,7 @@ export function NovaSolicitacao() {
             </select>
             {infoTipo?.descricao && <p className="nova-solicitacao-descricao">{infoTipo.descricao}</p>}
           </div>}
-          {!noModuloManutencao && tipoBase === 'MANUTENCAO' && (
+          {!tipoPredefinido && tipoBase === 'MANUTENCAO' && (
             <div className="field nova-solicitacao-campo-tipo">
               <label htmlFor="nova-solicitacao-manutencao">Natureza</label>
               <select
@@ -540,29 +540,17 @@ export function NovaSolicitacao() {
               </select>
             </div>
           )}
-          {tipo === 'MANUTENCAO_CIVIL' && usuario?.perfil === 'UNIDADE' && (
-            <div className="field">
-              <label htmlFor="solicitacao-finalidade">O que você precisa?</label>
-              <select id="solicitacao-finalidade" value={avisoPreventiva ? 'AVISO' : 'CONSERTO'}
-                onChange={(e) => {
-                  const aviso = e.target.value === 'AVISO';
-                  setAvisoPreventiva(aviso);
-                  if (aviso) setForm((atual) => ({ ...atual, titulo: atual.titulo.slice(0, 80 - PREFIXO_PREVENTIVA.length) }));
-                }}>
-                <option value="CONSERTO">Solicitar conserto</option>
-                <option value="AVISO">Avisar que precisa de preventiva</option>
-              </select>
-              {avisoPreventiva && <small>O aviso segue para a fila de manutenção corretiva. A equipe de manutenção faz a programação preventiva.</small>}
-            </div>
-          )}
-          {!acrescentarEm && tipo !== 'MANUTENCAO' && (
+          {tipo === 'MANUTENCAO_CIVIL' && <div className="field nova-solicitacao-campo-tipo">
+            <label htmlFor="civil-tipo-manutencao">Tipo de manutenção</label>
+            <input id="civil-tipo-manutencao" value="Corretiva" readOnly />
+          </div>}
+          {!eManutencao && (
           <div className="field nova-solicitacao-campo-titulo">
             <label htmlFor="nova-solicitacao-titulo-campo">Título</label>
             <input
               id="nova-solicitacao-titulo-campo"
-              placeholder={tipo === 'MANUTENCAO_CIVIL' ? 'Ex.: Vazamento na sala de curativos'
-                : 'Ex.: Consultório novo da UBS Norte'}
-              maxLength={tipo === 'MANUTENCAO_CIVIL' && avisoPreventiva ? 80 - PREFIXO_PREVENTIVA.length : 80}
+              placeholder="Ex.: Consultório novo da UBS Norte"
+              maxLength={80}
               value={form.titulo}
               onChange={(e) => setForm({ ...form, titulo: e.target.value })}
               required
