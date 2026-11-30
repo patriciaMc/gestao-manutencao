@@ -409,7 +409,10 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     await userEvent.selectOptions(screen.getByLabelText('Categoria do item'), 'cat-1');
     await userEvent.selectOptions(screen.getByLabelText('Tipo de serviço'), 'sv1');
     await userEvent.type(screen.getByLabelText('Valor do item (R$)'), '100');
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(screen.getByRole('link', { name: 'Cadastrar itens do contrato' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Novo tipo de serviço' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamentos' }));
     expect(await screen.findByRole('heading', { name: 'SINAPI e orçamentos' })).toBeVisible();
     expect(screen.getByLabelText('Origem dos preços')).toHaveValue('ORCAMENTO');
     const post = chamadas.find((item) => item.url.endsWith('/contratos') && item.init?.method === 'POST');

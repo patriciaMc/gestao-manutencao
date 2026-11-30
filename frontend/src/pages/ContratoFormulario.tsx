@@ -1,4 +1,4 @@
-import { NovoTipoServico } from './configuracoes/NovoTipoServico';
+import { ACOES_CIVIL } from './configuracoes/fluxoPrestador';
 import { pode } from '../utils/permissoes';
 import { CSSProperties, FormEvent, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -194,18 +194,6 @@ export function ContratoFormulario() {
     setForm((atual) => ({ ...atual, itens: atual.itens.filter((_, j) => j !== indice) }));
   }
 
-  function incluirServicoCadastrado(servico: ServicoContrato) {
-    setServicos((lista) => [...lista, servico]);
-    setForm((atual) => {
-      const indice = atual.itens.findIndex((item) => !item.id && !item.servicoId);
-      if (indice < 0) return atual;
-      return {
-        ...atual,
-        itens: atual.itens.map((item, i) => i === indice ? { ...item, servicoId: servico.id } : item),
-      };
-    });
-  }
-
   function voltar() {
     if (location.key !== 'default') void navigate(-1);
     else void navigate(destino);
@@ -218,6 +206,13 @@ export function ContratoFormulario() {
   async function aoEnviar(e: FormEvent) {
     e.preventDefault();
     if (enviando) return;
+    const etapa = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') || precos;
+    const cadastrarPrecos = etapa === 'SINAPI' || etapa === 'ORCAMENTO';
+    const semMudancas = semAlteracoes(inicial, form);
+    if (cadastrarPrecos && contrato && semMudancas) {
+      void navigate(`/contratos/${contrato.id}/precos?origem=${etapa}`);
+      return;
+    }
     setErro(null);
     setEnviando(true);
     const payload = {
@@ -241,17 +236,13 @@ export function ContratoFormulario() {
       })),
     };
     try {
-      if (contrato) {
-        await api.patch(`/contratos/${contrato.id}`, payload);
-        concluir();
-      } else {
-        const criado = await api.post<Contrato>('/contratos', payload);
-        if (criado?.id && (precos === 'SINAPI' || precos === 'ORCAMENTO') && payload.itens.some((item) => item.modalidade === 'CIVIL')) {
-          void navigate(`/contratos/${criado.id}/precos?origem=${precos}`, { replace: true });
-          return;
-        }
-        concluir();
+      if (contrato) await api.patch(`/contratos/${contrato.id}`, payload);
+      const salvo = contrato ?? await api.post<Contrato>('/contratos', payload);
+      if (salvo?.id && cadastrarPrecos && payload.itens.some((item) => item.modalidade === 'CIVIL')) {
+        void navigate(`/contratos/${salvo.id}/precos?origem=${etapa}`, { replace: !contrato });
+        return;
       }
+      concluir();
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Erro ao salvar o contrato.');
       setEnviando(false);
@@ -273,6 +264,7 @@ export function ContratoFormulario() {
   }
 
   const bloqueado = carregando || Boolean(falha) || somenteLeitura;
+  const temItemCivil = form.itens.some((item) => item.modalidade === 'CIVIL');
 
   return (
     <section className="gestao-page equipamento-pagina novo-equipamento contrato-pagina" aria-labelledby="contrato-titulo">
@@ -281,8 +273,6 @@ export function ContratoFormulario() {
           <h2 id="contrato-titulo">{editando ? `Contrato ${contrato?.numero ?? ''}`.trim() : 'Novo contrato'}</h2>
         </div>
         <div className="novo-equipamento-acoes">
-          {contrato && podeGerenciar && contrato.itens.some((item) => item.modalidade === 'CIVIL') &&
-            <Link className="btn btn-outline" to={`/contratos/${contrato.id}/precos`}>SINAPI e orçamentos</Link>}
           {contrato && pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') && (
             <Link className="btn btn-outline" to={`/contratos/${contrato.id}/financeiro`}>Empenhos e aditivos</Link>
           )}
@@ -309,6 +299,24 @@ export function ContratoFormulario() {
 
       {carregando && <p className="novo-equipamento-estado" role="status">Carregando…</p>}
       {falha && <div className="error-banner" role="alert">{falha}</div>}
+
+      {podeGerenciar && !bloqueado && (
+        <section className="equipamento-secao" aria-labelledby="cadastros-contrato">
+          <h3 id="cadastros-contrato">Cadastros vinculados ao contrato</h3>
+          <div className="inventario-lista-acoes prestador-acoes-civil">
+            {ACOES_CIVIL.map(({ id, rotulo }) => id === 'ITENS' ? (
+              <a key={id} className="btn btn-primary" href="#ct-itens-titulo">{rotulo}</a>
+            ) : (
+              <button key={id} type="submit" form="form-contrato" name="etapa" value={id}
+                className="btn btn-outline" formNoValidate={Boolean(contrato) && semAlteracoes(inicial, form)}
+                disabled={!temItemCivil || enviando}>{rotulo}</button>
+            ))}
+          </div>
+          <p>{temItemCivil
+            ? 'Ao abrir SINAPI ou orçamentos, o sistema salva as alterações do contrato.'
+            : 'Classifique um item como Civil para habilitar SINAPI e orçamentos.'}</p>
+        </section>
+      )}
 
       <form id="form-contrato" onSubmit={aoEnviar}>
         <section className="equipamento-secao">
@@ -405,7 +413,6 @@ export function ContratoFormulario() {
 
         <section className="equipamento-secao" aria-labelledby="ct-itens-titulo">
           <h3 id="ct-itens-titulo">Itens do contrato</h3>
-          {podeGerenciar && !bloqueado && <NovoTipoServico onCriado={incluirServicoCadastrado} />}
           {precos && <p>Salve ao menos um item Civil para continuar para {precos === 'SINAPI' ? 'o cadastro SINAPI' : 'o cadastro de orçamentos'}.</p>}
           {catalogosFalha && (
             <div className="error-banner" role="alert">

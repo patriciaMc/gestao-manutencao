@@ -217,4 +217,4 @@ Contratos com cobertura Civil permitem cadastrar uma referência SINAPI por comp
 
 Os orçamentos da empresa aceitam itens manuais ou por arquivo. Cada orçamento vale por 90 dias corridos a partir da emissão e usa o valor unitário informado. Nos lançamentos civis, as novas linhas consultam as tabelas SINAPI da competência vigente mais recente do contrato e os orçamentos vigentes. Para a SINAPI, o sistema arredonda o preço com desconto em centavos antes de aplicar o BDI. A linha preserva o preço usado no lançamento. Os contratos sem tabelas cadastradas continuam com a tabela geral e o desconto do item do contrato.
 
-O cadastro de prestador e a seção Itens do contrato permitem cadastrar um tipo de serviço sem sair do formulário. O catálogo é compartilhado. Cada contrato define os tipos cobertos pelos seus itens.
+O contrato do prestador reúne os acessos para cadastrar itens, SINAPI e orçamentos. SINAPI e orçamentos exigem um item Civil e são gravados no próprio contrato. Os itens usam tipos de serviço do catálogo compartilhado.
