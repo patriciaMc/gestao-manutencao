@@ -168,8 +168,8 @@ export function PrestadorFormulario() {
           {falhaCategorias && <p role="alert">{falhaCategorias} <button type="button" className="btn btn-outline" onClick={recarregarCategorias}>Tentar novamente</button></p>}
           <div className="inventario-lista-acoes">
             {pode(usuario, 'CONFIGURACOES_GERENCIAR') && <Link className="btn btn-outline"
-              to={civil ? '/configuracoes/chamados/categorias-civis' : '/configuracoes/chamados/categorias-equipamentos'}>
-              {civil ? 'Configurar categorias civis' : 'Configurar categorias de equipamentos'}
+              to={civil ? '/configuracoes/chamados/categorias-civis' : '/configuracoes/itens/categorias'}>
+              {civil ? 'Configurar categorias civis' : 'Abrir catálogo patrimonial'}
             </Link>}
             {civil && !carregandoCategorias && !falhaCategorias && categoriasOrdenadas.length > 0 && (
               <button type="button" className="btn btn-outline"

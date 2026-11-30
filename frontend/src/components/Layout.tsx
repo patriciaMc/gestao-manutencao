@@ -82,12 +82,12 @@ const SECOES_CONFIGURACOES: SecaoConfiguracoes[] = [
   {
     para: '/configuracoes/itens',
     prefixo: '/configuracoes/itens',
-    rotulo: 'Itens',
+    rotulo: 'Catálogo patrimonial',
     icone: <IconeInventario />,
     permissoes: ['CONFIGURACOES_GERENCIAR'],
     sub: [
       { para: '/configuracoes/itens/categorias', rotulo: 'Categorias' },
-      { para: '/configuracoes/itens/tipos', rotulo: 'Tipos' },
+      { para: '/configuracoes/itens/tipos', rotulo: 'Tipos de item' },
     ],
   },
   {
@@ -98,7 +98,6 @@ const SECOES_CONFIGURACOES: SecaoConfiguracoes[] = [
     permissoes: ['CONFIGURACOES_GERENCIAR'],
     sub: [
       { para: '/configuracoes/chamados/categorias-civis', rotulo: 'Categorias civis' },
-      { para: '/configuracoes/chamados/categorias-equipamentos', rotulo: 'Categorias de equipamentos' },
     ],
   },
   { para: '/configuracoes/atendimento', rotulo: 'Atendimento', icone: <IconeConversas />, permissoes: ['CONFIGURACOES_GERENCIAR'] },

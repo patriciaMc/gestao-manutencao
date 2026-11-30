@@ -272,7 +272,7 @@ describe('Configurações — cadastros em páginas', () => {
     render(<App />);
 
     expect(await screen.findByRole('link', { name: 'Editar usuário Rodrigo Unidade' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Itens' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Catálogo patrimonial' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /Todos/ }));
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Inativos' }));
