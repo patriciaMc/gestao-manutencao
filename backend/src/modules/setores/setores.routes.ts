@@ -28,7 +28,7 @@ setoresRouter.get(
         where: { ...(unidadeId !== undefined ? { unidadeId } : {}), ...(daUnidade ? { ativo: true } : {}) },
         orderBy: [{ unidade: { nome: 'asc' } }, { nome: 'asc' }],
         select: { ...select, _count: { select: { manutencoes: true } } },
-        take: 1000,
+        ...(unidadeId === undefined && { take: 1000 }),
       }),
     );
   },

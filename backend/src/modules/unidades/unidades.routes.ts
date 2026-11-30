@@ -107,6 +107,7 @@ unidadesRouter.patch(
   permitirCom('CONFIGURACOES_GERENCIAR'),
   validarBody(
     unidadeSchema.partial().extend({
+      responsavelId: z.string().uuid().nullable().optional(),
       ativo: z.boolean().optional(),
     }),
   ),

@@ -28,6 +28,7 @@ import { RotaRestrita } from './components/RotaRestrita';
 import { pode, type Permissao } from './utils/permissoes';
 import { Usuarios } from './pages/configuracoes/Usuarios';
 import { UsuarioFormulario } from './pages/configuracoes/UsuarioFormulario';
+import { GerenciarSetores } from './pages/configuracoes/GerenciarSetores';
 import { Unidades } from './pages/configuracoes/Unidades';
 import { UnidadeFormulario } from './pages/configuracoes/UnidadeFormulario';
 import { Categorias } from './pages/configuracoes/Categorias';
@@ -127,6 +128,7 @@ function RotasProtegidas() {
           <Route path="/configuracoes/usuarios/:id" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><UsuarioFormulario /></Restrita>} />
           <Route path="/configuracoes/unidades" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><Unidades /></Restrita>} />
           <Route path="/configuracoes/unidades/nova" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><UnidadeFormulario /></Restrita>} />
+          <Route path="/configuracoes/unidades/:id/setores" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><GerenciarSetores /></Restrita>} />
           <Route path="/configuracoes/unidades/:id" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><UnidadeFormulario /></Restrita>} />
           <Route path="/configuracoes/itens" element={<Navigate to="/configuracoes/itens/categorias" replace />} />
           <Route path="/configuracoes/chamados" element={<Navigate to="/configuracoes/chamados/tipos-civis" replace />} />

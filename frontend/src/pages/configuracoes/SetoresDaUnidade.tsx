@@ -3,7 +3,7 @@ import { api } from '../../api/client';
 import { normalizarNomeSetor, setoresSugeridos } from './setoresSugeridos';
 import type { Setor, Unidade } from '../../types';
 
-// Setores da unidade: cadastro e exclusão dentro do detalhe da unidade (o avaliador técnico escolhe o setor do chamado).
+// Cadastro, edição e exclusão de setores compartilhados com Patrimônio e Manutenção.
 // Fica dentro do formulário da unidade, então todo botão é type="button" e o Enter não envia o formulário.
 export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId: string; tipoUnidade: Unidade['tipo']; onErro: (mensagem: string) => void }) {
   const [setores, setSetores] = useState<Setor[] | null>(null);
@@ -11,6 +11,8 @@ export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId
   const [sugestao, setSugestao] = useState('');
   const [novo, setNovo] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [edicao, setEdicao] = useState<{ id: string; nome: string } | null>(null);
 
   const carregar = useCallback(() => {
     setFalha(null);
@@ -47,6 +49,16 @@ export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId
     void executar(() => api.delete(`/setores/${s.id}`));
   };
 
+  function salvarNome() {
+    if (!edicao || edicao.nome.trim().length < 2 || setores?.find((setor) => setor.id === edicao.id)?.nome === edicao.nome.trim()) return;
+    void executar(async () => {
+      await api.patch(`/setores/${edicao.id}`, { nome: edicao.nome.trim() });
+      setEdicao(null);
+      setBusca('');
+    });
+  }
+
+  const visiveis = setores?.filter((setor) => normalizarNomeSetor(setor.nome).includes(normalizarNomeSetor(busca))) ?? [];
   const modelo = tipoUnidade === 'UBSF' || tipoUnidade === 'UPA' ? setoresSugeridos[tipoUnidade] : [];
   const cadastrados = new Set(setores?.map((setor) => normalizarNomeSetor(setor.nome)));
   const sugestoes = modelo.filter((nome) => !cadastrados.has(normalizarNomeSetor(nome)));
@@ -94,21 +106,42 @@ export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId
           Adicionar
         </button>
       </div>
-      {setores && setores.length > 0 && (
-        <ul className="setores-lista">
-          {setores.map((s) => (
+      {setores && setores.length > 0 && <>
+        <div className="field">
+          <label htmlFor="setores-edicao-busca">Buscar setor</label>
+          <input id="setores-edicao-busca" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        </div>
+        {visiveis.length > 0 ? <ul className="setores-lista">
+          {visiveis.map((s) => (
             <li key={s.id}>
-              <span className="setores-nome">
-                {s.nome}
-                {!s.ativo && <span className="setores-inativo"> · inativo</span>}
-              </span>
-              <button type="button" className="avaliacao-remover" disabled={ocupado} aria-label={`Excluir o setor ${s.nome}`} onClick={() => excluir(s)}>
-                Excluir
-              </button>
+              {edicao?.id === s.id ? <div className="setores-edicao-linha">
+                <input aria-label={`Novo nome de ${s.nome}`} value={edicao.nome} maxLength={80} disabled={ocupado}
+                  onChange={(e) => setEdicao({ id: s.id, nome: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      salvarNome();
+                    }
+                  }} />
+                <button type="button" className="btn btn-primary" disabled={ocupado || edicao.nome.trim().length < 2 || edicao.nome.trim() === s.nome}
+                  onClick={salvarNome}>Salvar nome</button>
+                <button type="button" className="btn btn-outline" disabled={ocupado} onClick={() => setEdicao(null)}>Cancelar</button>
+              </div> : <>
+                <span className="setores-nome">
+                  {s.nome}
+                  {!s.ativo && <span className="setores-inativo"> · inativo</span>}
+                </span>
+                <div className="setores-edicao-acoes">
+                  <button type="button" className="btn btn-outline" disabled={ocupado || Boolean(edicao)}
+                    aria-label={`Editar setor ${s.nome}`} onClick={() => setEdicao({ id: s.id, nome: s.nome })}>Editar</button>
+                  <button type="button" className="avaliacao-remover" disabled={ocupado || Boolean(edicao)}
+                    aria-label={`Excluir o setor ${s.nome}`} onClick={() => excluir(s)}>Excluir</button>
+                </div>
+              </>}
             </li>
           ))}
-        </ul>
-      )}
+        </ul> : <p>Nenhum setor encontrado.</p>}
+      </>}
       {setores && setores.length === 0 && !falha && <p className="itens-aviso">Nenhum setor cadastrado nesta unidade.</p>}
     </section>
   );

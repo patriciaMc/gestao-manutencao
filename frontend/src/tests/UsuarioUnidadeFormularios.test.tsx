@@ -166,6 +166,36 @@ describe('Formulário de usuário', () => {
 });
 
 describe('Formulário de unidade', () => {
+  it('consulta os setores da unidade e abre a página para renomear um setor', async () => {
+    const dialogoProto = HTMLDialogElement.prototype;
+    const descritorAbrir = Object.getOwnPropertyDescriptor(dialogoProto, 'showModal');
+    const descritorFechar = Object.getOwnPropertyDescriptor(dialogoProto, 'close');
+    Object.defineProperty(dialogoProto, 'showModal', { configurable: true, value(this: HTMLDialogElement) { this.open = true; } });
+    Object.defineProperty(dialogoProto, 'close', { configurable: true, value(this: HTMLDialogElement) { this.open = false; } });
+    try {
+      const setor = { id: 'st1', nome: 'Recepção', ativo: true, unidadeId: 'un1' };
+      const chamadas = rotas({ '/setores': { body: [setor] } });
+      abrir('/configuracoes/unidades');
+      await userEvent.click(await screen.findByRole('button', { name: 'Ver setores de UBS Centro' }));
+      expect(await screen.findByRole('dialog', { name: 'Setores cadastrados' })).toBeVisible();
+      expect(await screen.findByText('Recepção')).toBeVisible();
+      await userEvent.click(screen.getByRole('link', { name: 'Editar setores' }));
+      expect(await screen.findByRole('heading', { name: 'Setores de UBS Centro' })).toBeVisible();
+      await userEvent.click(await screen.findByRole('button', { name: 'Editar setor Recepção' }));
+      const nome = screen.getByLabelText('Novo nome de Recepção');
+      await userEvent.clear(nome);
+      await userEvent.type(nome, 'Recepção principal');
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar nome' }));
+      const patch = chamadas.find((item) => item.url.endsWith('/setores/st1') && item.init?.method === 'PATCH');
+      expect(JSON.parse(String(patch?.init?.body))).toEqual({ nome: 'Recepção principal' });
+    } finally {
+      if (descritorAbrir) Object.defineProperty(dialogoProto, 'showModal', descritorAbrir);
+      else Reflect.deleteProperty(dialogoProto, 'showModal');
+      if (descritorFechar) Object.defineProperty(dialogoProto, 'close', descritorFechar);
+      else Reflect.deleteProperty(dialogoProto, 'close');
+    }
+  });
+
   it('cadastra uma unidade', async () => {
     const chamadas = rotas();
     abrir('/configuracoes/unidades/nova');

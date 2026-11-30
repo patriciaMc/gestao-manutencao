@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { ListaCadastro } from '../../components/ListaCadastro';
 import type { Unidade } from '../../types';
 import { ROTULO_TIPO_UNIDADE } from '../../utils/format';
 import { StatusPill } from '../../components/StatusPill';
+
+import { ConsultarSetores } from './ConsultarSetores';
 
 const VISUALIZACOES = [
   { valor: '', rotulo: 'Todas' },
@@ -16,6 +18,9 @@ export function Unidades() {
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+
+  const [unidadeSelecionada, setUnidadeSelecionada] = useState<Unidade | null>(null);
+  const dialogo = useRef<HTMLDialogElement>(null);
 
   function carregar() {
     setCarregando(true);
@@ -29,7 +34,7 @@ export function Unidades() {
 
   useEffect(carregar, []);
 
-  return (
+  return (<>
     <ListaCadastro
       id="unidades"
       titulo="Unidades"
@@ -77,7 +82,19 @@ export function Unidades() {
             <StatusPill valor={u.ativo ? 'ATIVA' : 'INATIVA'}>{u.ativo ? 'Ativa' : 'Inativa'}</StatusPill>
           ),
         },
+        {
+          titulo: 'Setores',
+          celula: (u) => <button type="button" className="btn btn-outline" aria-label={`Ver setores de ${u.nome}`}
+            onClick={() => { setUnidadeSelecionada(u); dialogo.current?.showModal(); }}>
+            Ver setores
+          </button>,
+        },
       ]}
     />
-  );
+    <dialog ref={dialogo} className="setores-dialogo" aria-labelledby="setores-dialogo-titulo"
+      onClose={() => setUnidadeSelecionada(null)}>
+      {unidadeSelecionada && <ConsultarSetores key={unidadeSelecionada.id} unidade={unidadeSelecionada}
+        fechar={() => dialogo.current?.close()} />}
+    </dialog>
+  </>);
 }

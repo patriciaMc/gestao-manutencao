@@ -1510,3 +1510,31 @@ div.multi-selecao label.multi-selecao-opcao input:focus-visible { outline: 2px s
 @media (max-width: 580px) {
   .topbar-conversas-rotulo { display: none; }
 }
+
+.setores-dialogo {
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.setores-dialogo::backdrop { background: rgb(0 0 0 / 45%); }
+.setores-dialogo-cabecalho, .setores-dialogo-acoes {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.setores-dialogo-cabecalho h2, .setores-dialogo-cabecalho p { margin: 0 0 8px; }
+.setores-dialogo-lista { max-height: min(45dvh, 460px); overflow: auto; }
+.setores-dialogo-acoes { justify-content: flex-end; margin-top: 16px; }
+.setores-edicao-acoes, .setores-edicao-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.setores-edicao-linha { width: 100%; }
+.setores-edicao-linha input { flex: 1 1 160px; min-width: 0; }

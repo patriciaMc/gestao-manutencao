@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
+import { pode } from '../../utils/permissoes';
 import { api } from '../../api/client';
 import { PaginaCadastro } from '../../components/PaginaCadastro';
 import { useCarga } from '../../hooks/useCarga';
@@ -14,6 +16,8 @@ const VAZIO = { nome: '', tipo: 'UBSF', endereco: '', emailBase: '', responsavel
 
 export function UnidadeFormulario() {
   const { id } = useParams();
+  const { usuario } = useAuth();
+  const podeListarResponsaveis = pode(usuario, 'USUARIOS_ADMINISTRAR');
   const editando = Boolean(id);
   const navigate = useNavigate();
   const location = useLocation();
@@ -27,7 +31,7 @@ export function UnidadeFormulario() {
   const { dados, carregando, falha } = useCarga(
     async () => {
       const [usuarios, unidades] = await Promise.all([
-        api.get<UsuarioLista[]>('/usuarios'),
+        podeListarResponsaveis ? api.get<UsuarioLista[]>('/usuarios') : Promise.resolve([] as UsuarioLista[]),
         editando ? api.get<Unidade[]>('/unidades?incluirInativos=true') : Promise.resolve([] as Unidade[]),
       ]);
       return { usuarios, unidades };
@@ -75,7 +79,8 @@ export function UnidadeFormulario() {
       tipo: form.tipo,
       endereco: form.endereco || null,
       emailBase: form.emailBase || null,
-      responsavelId: form.responsavelId || null,
+      ...(!unidade && form.responsavelId ? { responsavelId: form.responsavelId }
+        : unidade && inicial.responsavelId !== form.responsavelId ? { responsavelId: form.responsavelId || null } : {}),
     };
     try {
       if (unidade) {
@@ -163,7 +168,7 @@ export function UnidadeFormulario() {
               value={form.endereco}
               onChange={(e) => setForm({ ...form, endereco: e.target.value })}
               disabled={bloqueado}
-              required
+              required={!editando}
             />
           </div>
           <div className="field">
@@ -175,7 +180,7 @@ export function UnidadeFormulario() {
               value={form.emailBase}
               onChange={(e) => setForm({ ...form, emailBase: e.target.value })}
               disabled={bloqueado}
-              required
+              required={!editando}
             />
           </div>
           <div className="field">
@@ -184,10 +189,12 @@ export function UnidadeFormulario() {
               id="unidade-responsavel"
               value={form.responsavelId}
               onChange={(e) => setForm({ ...form, responsavelId: e.target.value })}
-              disabled={bloqueado}
-              required
+              disabled={bloqueado || !podeListarResponsaveis}
+              required={!editando && podeListarResponsaveis}
             >
               <option value="">Selecione…</option>
+              {unidade?.responsavel && !dados?.usuarios.some((item) => item.id === unidade.responsavel?.id) &&
+                <option value={unidade.responsavel.id}>{unidade.responsavel.nome}</option>}
               {(dados?.usuarios ?? [])
                 .filter((u) => u.ativo || u.id === form.responsavelId)
                 .map((u) => (
