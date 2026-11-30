@@ -575,3 +575,25 @@ it('filtra os chamados pelo card de SLA vencido na lista civil', async () => {
   expect(within(tabela).getByText('Chamado vencido')).toBeVisible();
   expect(within(tabela).queryByText('Chamado no prazo')).not.toBeInTheDocument();
 });
+
+it('mostra os mesmos indicadores em equipamentos sem inventar prazos de SLA', async () => {
+  localStorage.setItem('sgp_token', 'token-teste');
+  window.history.replaceState(null, '', '/solicitacoes?modulo=equipamentos');
+  mockFetch({
+    ...me,
+    '/manutencoes': { body: [
+      { id: 'm1', numero: 1, tipo: 'EQUIPAMENTO', titulo: 'Reparo da autoclave', status: 'AGUARDANDO_EXECUCAO',
+        criadoEm: '2026-05-01', unidade: { id: 'u1', nome: 'UBS Centro' } },
+    ] },
+  });
+  render(<App />);
+  const painel = await screen.findByRole('region', { name: 'Painel de SLA de equipamentos' });
+  const semPrazo = within(painel).getByRole('button', { name: /^Sem SLA definido/ });
+  await waitFor(() => expect(semPrazo).toBeEnabled());
+  expect(semPrazo).toHaveTextContent('1');
+  expect(within(painel).getByRole('button', { name: /^Vencido/ })).toBeDisabled();
+  expect(within(painel).getByRole('button', { name: /^No prazo/ })).toBeDisabled();
+  expect(within(painel).getByRole('button', { name: 'Emitir PDF' })).toBeEnabled();
+  await userEvent.click(semPrazo);
+  expect(semPrazo).toHaveAttribute('aria-pressed', 'true');
+});

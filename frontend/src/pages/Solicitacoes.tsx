@@ -533,13 +533,18 @@ export function Solicitacoes() {
               onClick={() => { setFiltroSla(''); setFiltroSituacao(id); }}>
               <span>{nome}</span><strong>{selecaoBase.filter(inclui).length}</strong>
             </button>)}
-          {Object.entries(opcoesSla).filter(([id]) => modalidadeAtual === 'CIVIL' ? id !== 'sem_prazo' : id === 'sem_prazo')
-            .map(([id, nome]) => <button key={id} type="button" className={`chamados-card-sla chamados-card-sla--${id}`}
-              disabled={carregando || falhaCarregamento}
-              aria-pressed={filtroSla === id}
-              onClick={() => { setFiltroSituacao(''); setFiltroSla((atual) => atual === id ? '' : id); }}>
-              <span>{nome}</span><strong>{selecaoBase.filter((linha) => situacaoSla(linha) === id).length}</strong>
-            </button>)}
+          {Object.entries(opcoesSla).filter(([id]) => modalidadeAtual === 'EQUIPAMENTO' || id !== 'sem_prazo')
+            .map(([id, nome]) => {
+              const disponivel = modalidadeAtual === 'CIVIL' || id === 'sem_prazo';
+              return <button key={id} type="button" className={`chamados-card-sla chamados-card-sla--${id}`}
+                disabled={!disponivel || carregando || falhaCarregamento}
+                aria-pressed={filtroSla === id}
+                onClick={() => { setFiltroSituacao(''); setFiltroSla((atual) => atual === id ? '' : id); }}>
+                <span>{nome}</span>
+                <strong>{disponivel ? selecaoBase.filter((linha) => situacaoSla(linha) === id).length
+                  : <span aria-label="Sem prazo configurado">—</span>}</strong>
+              </button>;
+            })}
         </div>
       </section>}
 
