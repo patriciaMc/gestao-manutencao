@@ -1,3 +1,4 @@
+import { contratosParaChamado, rotuloItemContrato } from '../utils/coberturaContratual';
 import { pode } from '../utils/permissoes';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -141,7 +142,7 @@ function ConteudoManutencao({
   const podeVistoriar = pode(usuario, 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_AVALIAR');
   const ehTerceirizada = usuario?.perfil === 'TERCEIRIZADA';
   // Itens elegíveis: contrato vigente. O saldo não bloqueia a triagem (é conferido no orçamento ou na finalização)
-  const contratosComItens = contratos.filter((c) => c.status !== 'EXPIRADO' && c.itens.length > 0);
+  const contratosComItens = contratosParaChamado(contratos, m);
   const ehUnidadeDona = usuario?.perfil === 'UNIDADE' && usuario.unidadeId === m.unidade.id;
   const titulo = tituloManutencao(m);
   // Só mostra a confirmação enquanto o lado de quem está vendo ainda não confirmou
@@ -216,7 +217,7 @@ function ConteudoManutencao({
           <optgroup key={c.id} label={`${c.numero} · ${c.prestador.nome}`}>
             {c.itens.map((i) => (
               <option key={i.id} value={i.id}>
-                {i.servico.nome}
+                {rotuloItemContrato(i)}
               </option>
             ))}
           </optgroup>

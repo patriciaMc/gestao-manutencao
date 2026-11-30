@@ -103,11 +103,10 @@ export async function listar(
 
 export async function sinalizarCobertura(usuario: AuthPayload, chamados: Awaited<ReturnType<typeof listar>>) {
   if (usuario.perfil !== 'OPERADOR' || !usuario.permissoes.includes('MANUTENCAO_TRIAR')) return chamados;
-  const candidatos = new Map(chamados.flatMap((chamado) => {
-    if (chamado.status !== 'PENDENTE_APROVACAO' && chamado.status !== 'AVALIADO') return [];
-    const categoria = chamado.tipo === 'CIVIL' ? chamado.categoriaCivilId : chamado.equipamento?.tipoEquipamento?.categoriaId;
-    return categoria ? [[chamado.id, `${chamado.tipo}:${categoria}`] as const] : [];
-  }));
+  const candidatos = new Set(chamados.filter((chamado) =>
+    (chamado.status === 'PENDENTE_APROVACAO' || chamado.status === 'AVALIADO') &&
+    (chamado.tipo === 'CIVIL' ? chamado.categoriaCivilId : chamado.equipamento?.tipoEquipamento?.categoriaId),
+  ).map((chamado) => chamado.id));
   if (!candidatos.size) return chamados;
   const dia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
   const hoje = new Date(`${dia}T00:00:00Z`);
@@ -116,13 +115,12 @@ export async function sinalizarCobertura(usuario: AuthPayload, chamados: Awaited
       modalidade: { not: null },
       contrato: { ativo: true, status: { not: 'EXPIRADO' }, vigenciaInicio: { lte: hoje }, vigenciaFim: { gte: hoje } },
     },
-    select: { modalidade: true, categoriaCivilId: true, categoriaEquipamentoId: true },
+    select: { modalidade: true, categoriaCivilId: true, categoriaEquipamentoId: true, tipoEquipamentoId: true, corretiva: true },
   });
-  const chaves = new Set(itens.map((item) => `${item.modalidade}:${item.categoriaCivilId ?? item.categoriaEquipamentoId}`));
-  return chamados.map((chamado) => {
-    const chave = candidatos.get(chamado.id);
-    return chave ? { ...chamado, semCoberturaContrato: !chaves.has(chave) } : chamado;
-  });
+  return chamados.map((chamado) => candidatos.has(chamado.id)
+    ? { ...chamado, semCoberturaContrato: !itens.some((item) => itemCobreChamado(item, chamado)) }
+    : chamado);
+
 }
 
 export async function buscarPorId(usuario: AuthPayload, id: string) {
@@ -264,11 +262,22 @@ function exigirEquipamento(m: ManutencaoCarregada) {
 // O vínculo da manutenção é com um item de contrato (serviço); o contrato vem dele. Regras: contrato
 // vigente. O saldo só é consumido no orçamento (ou no custo final) e nesse momento é conferido; a escolha do
 // item na triagem não é bloqueada por saldo. A linha do item fica travada até o fim da transação. Enquanto aguarda orçamento, o Administrador pode trocar o item ou negar o chamado.
+function itemCobreChamado(
+  item: { modalidade: string | null; categoriaCivilId: string | null; categoriaEquipamentoId: string | null; tipoEquipamentoId: string | null; corretiva: boolean | null },
+  chamado: { tipo: string; categoriaCivilId: string | null; equipamento?: { tipoEquipamentoId: string; tipoEquipamento?: { categoriaId: string } | null } | null },
+) {
+  if (item.corretiva === false || item.modalidade !== chamado.tipo) return false;
+  if (chamado.tipo === 'CIVIL') return item.categoriaCivilId === chamado.categoriaCivilId;
+  const tipo = chamado.equipamento?.tipoEquipamento;
+  return Boolean(tipo && item.categoriaEquipamentoId === tipo.categoriaId && (!item.tipoEquipamentoId || item.tipoEquipamentoId === chamado.equipamento?.tipoEquipamentoId));
+}
+
 export async function vincularItem(
   tx: Prisma.TransactionClient,
   contratoItemId: string,
   manutencaoId: string,
-  { valorNovo = 0, novaSelecao = true, rotulo = 'orçamento', ocultarValores = false } = {},
+  { valorNovo = 0, novaSelecao = true, rotulo = 'orçamento', ocultarValores = false,
+    alvo = undefined as Parameters<typeof itemCobreChamado>[1] | undefined } = {},
 ) {
   await tx.$queryRaw`SELECT id FROM contrato_item WHERE id = ${contratoItemId} FOR UPDATE`;
   const item = await tx.contratoItem.findUnique({
@@ -277,13 +286,31 @@ export async function vincularItem(
       id: true,
       contratoId: true,
       valor: true,
-      contrato: { select: { status: true } },
+      modalidade: true, categoriaCivilId: true, categoriaEquipamentoId: true, tipoEquipamentoId: true, corretiva: true,
+      contrato: { select: { status: true, ativo: true, vigenciaInicio: true, vigenciaFim: true } },
     },
   });
   if (!item) throw new AppError('Item de contrato não encontrado.', 422);
   // Vigência na escolha do item e sempre que o saldo for consumido (orçamento ou custo final civil)
   if ((novaSelecao || valorNovo > 0) && item.contrato.status === 'EXPIRADO') {
     throw new AppError('O contrato deste item está expirado.', 422);
+  }
+  if (novaSelecao) {
+    const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    if (item.contrato.ativo === false ||
+      (item.contrato.vigenciaInicio && item.contrato.vigenciaInicio.toISOString().slice(0, 10) > hoje) ||
+      (item.contrato.vigenciaFim && item.contrato.vigenciaFim.toISOString().slice(0, 10) < hoje)) {
+      throw new AppError('O contrato deste item está fora de vigência ou desativado.', 422);
+    }
+    if (item.modalidade) {
+      const chamado = alvo ?? await tx.manutencao.findUnique({
+        where: { id: manutencaoId },
+        select: { tipo: true, categoriaCivilId: true, equipamento: { select: { tipoEquipamentoId: true, tipoEquipamento: { select: { categoriaId: true } } } } },
+      });
+      if (!chamado || !itemCobreChamado(item, chamado)) {
+        throw new AppError('O item do contrato não cobre a manutenção corretiva deste chamado.', 422);
+      }
+    }
   }
   const comprometido = (await comprometidoPorItem(tx, [item.id], manutencaoId)).get(item.id) ?? 0;
   const saldo = saldoDoItem(item.valor, comprometido);
@@ -445,7 +472,7 @@ export async function encaminharAoPrestador(
         throw new AppError('Este serviço exige orçamento prévio. Solicite o orçamento ou, em risco à vida, encaminhe justificando.', 422);
       }
     }
-    const { contratoItemId: item, contratoId } = await vincularItem(tx, itemId, id, { novaSelecao: itemId !== manutencao.contratoItemId });
+    const { contratoItemId: item, contratoId } = await vincularItem(tx, itemId, id, { alvo: manutencao });
     const envio = dadosDeEnvio(civil);
     const gravado = await tx.manutencao.updateMany({
       where: { id, status: de },
@@ -595,8 +622,9 @@ export async function editarAvaliacao(usuario: AuthPayload, id: string, dados: E
     };
 
     let unidadeId = atual.unidadeId;
+    let equipamentoCobertura: Parameters<typeof itemCobreChamado>[1]['equipamento'] = atual.equipamento;
     if (dados.equipamentoId !== undefined && dados.equipamentoId !== atual.equipamentoId) {
-      const novo = await tx.equipamento.findUnique({ where: { id: dados.equipamentoId } });
+      const novo = await tx.equipamento.findUnique({ where: { id: dados.equipamentoId }, include: { tipoEquipamento: { select: { categoriaId: true } } } });
       if (!novo) throw new AppError('Equipamento não encontrado.', 404);
       if (novo.status !== 'ATIVO') {
         throw new AppError(`O equipamento está com status ${novo.status} e não pode receber manutenção.`, 422);
@@ -618,6 +646,7 @@ export async function editarAvaliacao(usuario: AuthPayload, id: string, dados: E
       dadosNovos.equipamentoId = novo.id;
       mudou('equipamentoId', atual.equipamentoId, novo.id);
       unidadeId = novo.unidadeId;
+      equipamentoCobertura = novo;
     } else if (dados.unidadeId !== undefined && dados.unidadeId !== atual.unidadeId) {
       if (!(await tx.unidade.findUnique({ where: { id: dados.unidadeId }, select: { id: true } }))) {
         throw new AppError('Unidade não encontrada.', 422);
@@ -654,7 +683,10 @@ export async function editarAvaliacao(usuario: AuthPayload, id: string, dados: E
 
     if (dados.contratoItemId !== undefined && dados.contratoItemId !== atual.contratoItemId) {
       // O item define o prestador; confere vigência e saldo. O chamado só chega ao prestador ao encaminhar
-      const vinculo = await vincularItem(tx, dados.contratoItemId, id);
+      const vinculo = await vincularItem(tx, dados.contratoItemId, id, {
+        alvo: { tipo: atual.tipo, equipamento: equipamentoCobertura,
+          categoriaCivilId: dados.categoriaCivilId === undefined ? atual.categoriaCivilId : dados.categoriaCivilId },
+      });
       dadosNovos.contratoItemId = vinculo.contratoItemId;
       mudou('contratoItemId', atual.contratoItemId, vinculo.contratoItemId);
       // Os materiais previstos usam o desconto do item: recalcula os preços das linhas

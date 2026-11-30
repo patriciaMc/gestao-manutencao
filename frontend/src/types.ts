@@ -305,7 +305,8 @@ export interface Manutencao {
     id: string;
     tombamento: string;
     descricao: string;
-    tipoEquipamento?: { nome: string; categoria?: { nome: string }; permitePreventiva?: boolean; permiteCorretiva?: boolean; preco?: string | null };
+    tipoEquipamentoId?: string;
+    tipoEquipamento?: { nome: string; categoriaId?: string; categoria?: { nome: string }; permitePreventiva?: boolean; permiteCorretiva?: boolean; preco?: string | null };
   } | null;
   unidade: { id: string; nome: string };
   solicitante: { nome: string };
@@ -522,6 +523,11 @@ export interface RelatorioCessoes {
 export type StatusContrato = 'ATIVO' | 'RENOVACAO_PENDENTE' | 'EXPIRADO';
 
 export interface ContratoItem {
+  tipoEquipamentoId?: string | null;
+  tipoEquipamento?: { id: string; nome: string } | null;
+  preventiva?: boolean | null;
+  corretiva?: boolean | null;
+  forneceMateriais?: boolean | null;
   modalidade?: TipoManutencao | null;
   categoriaCivilId?: string | null;
   categoriaEquipamentoId?: string | null;

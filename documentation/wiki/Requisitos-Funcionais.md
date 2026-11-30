@@ -204,3 +204,9 @@ Em Configurações › Serviços › Prestadores, quem administra usuários pode
 No cadastro municipal, o número do usuário da Prefeitura é um identificador opcional e único, guardado como texto. A unidade e o setor são referências ao cadastro compartilhado com Patrimônio. Função e usuário SEI são informados manualmente. Esses campos são dados cadastrais. As permissões do sistema são atribuídas no perfil de acesso.
 
 Na versão de origem com Keycloak, a identidade informava `sub`, e-mail, nome e `preferred_username`. Uma integração de consulta cadastral futura depende do endereço autorizado, das credenciais de serviço e da confirmação do vínculo entre o identificador municipal, a unidade e o setor. Os campos manuais permitem registrar esses dados enquanto a consulta não está disponível.
+
+### Cobertura dos contratos de manutenção
+
+A ficha do prestador mostra os contratos da empresa e permite iniciar um novo com o prestador selecionado. No contrato, cada linha vincula um serviço do catálogo a uma categoria Civil ou de Equipamentos. Uma linha de Equipamentos pode abranger toda a categoria ou somente um tipo do Inventário. As linhas classificadas registram preventiva, corretiva e, para Civil, fornecimento de materiais. O serviço pode ser reutilizado em linhas com coberturas distintas.
+
+Para um novo encaminhamento corretivo, a triagem e a avaliação consideram a vigência, a habilitação e a cobertura do item. Contratos antigos sem classificação continuam disponíveis conforme suas regras anteriores. As opções de preventiva e materiais documentam o escopo contratado.

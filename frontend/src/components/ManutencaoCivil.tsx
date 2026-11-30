@@ -1,3 +1,4 @@
+import { contratosParaChamado, rotuloItemContrato } from '../utils/coberturaContratual';
 import { CampoPrioridadeCivil } from './PrioridadeCivil';
 import type { PrioridadeCivil } from '../types';
 import { useEffect, useState } from 'react';
@@ -306,7 +307,7 @@ export function AcoesCivil({
   }, [emTriagem, m.id]);
 
   // Itens elegíveis: contrato vigente. O saldo aparece como informação, mas não bloqueia a escolha
-  const contratosElegiveis = contratos.filter((c) => c.status !== 'EXPIRADO' && c.itens.length > 0);
+  const contratosElegiveis = contratosParaChamado(contratos, m);
 
   const itemSelecionado = contratosElegiveis.flatMap((contrato) => contrato.itens).find((item) => item.id === contratoItemId);
   const exigeAvaliacao = !encaminharAvaliado && (itemSelecionado?.servico.exigeAvaliacaoTecnica || itemSelecionado?.servico.exigeOrcamentoPrevio);
@@ -319,7 +320,7 @@ export function AcoesCivil({
           <optgroup key={c.id} label={`${c.numero} · ${c.prestador.nome}`}>
             {c.itens.map((i) => (
               <option key={i.id} value={i.id}>
-                {i.servico.nome} — saldo {formatarMoeda(i.saldo)}
+                {rotuloItemContrato(i)} — saldo {formatarMoeda(i.saldo)}
               </option>
             ))}
           </optgroup>

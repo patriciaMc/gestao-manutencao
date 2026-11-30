@@ -26,6 +26,11 @@ const selecaoItens = {
     id: true,
     servicoId: true,
     modalidade: true,
+    tipoEquipamentoId: true,
+    tipoEquipamento: { select: { id: true, nome: true } },
+    preventiva: true,
+    corretiva: true,
+    forneceMateriais: true,
     categoriaCivilId: true,
     categoriaEquipamentoId: true,
     categoriaCivil: { select: { id: true, nome: true } },
@@ -80,17 +85,27 @@ contratosRouter.get('/', async (req, res) => {
 });
 
 const itemSchema = z.object({
+  id: z.string().uuid().optional(),
   servicoId: z.string().uuid(),
   valor: z.number().nonnegative().max(999_999_999_999.99),
   descontoPercentual: z.number().min(0).max(100).default(0),
   modalidade: z.enum(['CIVIL', 'EQUIPAMENTO']).nullable().optional(),
   categoriaId: z.string().uuid().nullable().optional(),
-}).refine((item) => Boolean(item.modalidade) === Boolean(item.categoriaId), 'Selecione a modalidade e a categoria do item.');
+  tipoEquipamentoId: z.string().uuid().nullable().optional(),
+  preventiva: z.boolean().optional(),
+  corretiva: z.boolean().optional(),
+  forneceMateriais: z.boolean().optional(),
+}).refine((item) => Boolean(item.modalidade) === Boolean(item.categoriaId), 'Selecione a modalidade e a categoria do item.')
+  .refine((item) => !item.tipoEquipamentoId || item.modalidade === 'EQUIPAMENTO', 'O tipo de equipamento exige a modalidade Equipamentos.')
+  .refine((item) => item.preventiva === undefined && item.corretiva === undefined && item.forneceMateriais === undefined ||
+    Boolean(item.modalidade && (item.preventiva || item.corretiva || item.forneceMateriais)), 'Marque ao menos uma opção para a cobertura classificada.')
+  .refine((item) => !item.forneceMateriais || item.modalidade === 'CIVIL', 'Fornecimento de materiais está disponível para Civil.');
 
 const listaItens = z.array(itemSchema).max(200);
-const semRepetidos = (itens: Array<{ servicoId: string }>) =>
-  new Set(itens.map((i) => i.servicoId)).size === itens.length;
-const MSG_REPETIDO = { message: 'o mesmo serviço não pode aparecer duas vezes no contrato' };
+const semRepetidos = (itens: ItemEntrada[]) =>
+  new Set(itens.map((i) => JSON.stringify([i.servicoId, i.modalidade ?? null, i.categoriaId ?? null, i.tipoEquipamentoId ?? null]))).size === itens.length &&
+  new Set(itens.flatMap((i) => i.id ? [i.id] : [])).size === itens.filter((i) => i.id).length;
+const MSG_REPETIDO = { message: 'o mesmo serviço não pode aparecer duas vezes para a mesma cobertura' };
 
 // O valor total não é informado: o servidor o calcula somando os itens.
 const contratoSchema = z.object({
@@ -114,10 +129,14 @@ function somarItens(itens: ItemEntrada[]) {
 function dadosItens(itens: ItemEntrada[]) {
   return itens.map((i) => ({
     servicoId: i.servicoId,
+    preventiva: i.modalidade === null ? null : i.preventiva,
+    corretiva: i.modalidade === null ? null : i.corretiva,
+    forneceMateriais: i.modalidade === null ? null : i.forneceMateriais,
     valor: Math.round(i.valor * 100) / 100,
     descontoPercentual: Math.round(i.descontoPercentual * 100) / 100,
     ...(i.modalidade !== undefined && {
       modalidade: i.modalidade,
+      tipoEquipamentoId: i.tipoEquipamentoId ?? null,
       categoriaCivilId: i.modalidade === 'CIVIL' ? i.categoriaId : null,
       categoriaEquipamentoId: i.modalidade === 'EQUIPAMENTO' ? i.categoriaId : null,
     }),
@@ -130,7 +149,7 @@ async function validarReferencias(tx: Prisma.TransactionClient, prestadorId: str
     throw new AppError('Prestador de serviço não encontrado.', 422);
   }
   if (itens.length === 0) return;
-  const ids = itens.map((i) => i.servicoId);
+  const ids = [...new Set(itens.map((i) => i.servicoId))];
   const encontrados = await tx.servicoContrato.count({ where: { id: { in: ids } } });
   if (encontrados !== ids.length) throw new AppError('Um ou mais serviços informados não existem.', 422);
   const civis = [...new Set(itens.filter((i) => i.modalidade === 'CIVIL').map((i) => i.categoriaId!))];
@@ -139,10 +158,16 @@ async function validarReferencias(tx: Prisma.TransactionClient, prestadorId: str
       (equipamentos.length && await tx.categoria.count({ where: { id: { in: equipamentos } } }) !== equipamentos.length)) {
     throw new AppError('Uma categoria do contrato não existe no cadastro.', 422);
   }
+  for (const item of itens) {
+    if (item.tipoEquipamentoId && !await tx.tipoEquipamento.findFirst({
+      where: { id: item.tipoEquipamentoId, categoriaId: item.categoriaId! }, select: { id: true },
+    })) throw new AppError('O tipo de equipamento não pertence à categoria escolhida.', 422);
+  }
 }
 
 contratosRouter.post('/', validarBody(contratoSchema), async (req, res) => {
   const { itens, ...dados } = req.body as z.infer<typeof contratoSchema>;
+  if (dados.vigenciaFim < dados.vigenciaInicio) throw new AppError('O fim da vigência deve ser igual ou posterior ao início.', 422);
   const existe = await prisma.contrato.findUnique({ where: { numero: dados.numero } });
   if (existe) throw new AppError('Já existe contrato com este número.', 409);
   const contrato = await prisma.$transaction(async (tx) => {
@@ -185,6 +210,9 @@ contratosRouter.patch(
       include: { itens: { select: { id: true, servicoId: true, descontoPercentual: true } } },
     });
     if (!antes) throw new AppError('Contrato não encontrado.', 404);
+    if ((dados.vigenciaFim ?? antes.vigenciaFim) < (dados.vigenciaInicio ?? antes.vigenciaInicio)) {
+      throw new AppError('O fim da vigência deve ser igual ou posterior ao início.', 422);
+    }
     if (dados.numero && dados.numero !== antes.numero) {
       const duplicado = await prisma.contrato.findUnique({ where: { numero: dados.numero } });
       if (duplicado) throw new AppError('Já existe contrato com este número.', 409);
@@ -217,8 +245,20 @@ contratosRouter.patch(
       await validarReferencias(tx, dados.prestadorId, substituir ? itens : []);
       if (substituir) {
         // Itens mantidos são atualizados no lugar (manutenções podem apontar para eles); só saem os removidos
-        const novos = new Map(dadosItens(itens).map((i) => [i.servicoId, i]));
-        const removidos = antes.itens.filter((i) => !novos.has(i.servicoId));
+        const idsInformados = new Set(itens.flatMap((item) => item.id ? [item.id] : []));
+        const existentesPorId = new Map(antes.itens.map((item) => [item.id, item]));
+        const novos = dadosItens(itens).map((item, indice) => {
+          const id = itens[indice].id;
+          if (id && existentesPorId.get(id)?.servicoId !== item.servicoId) {
+            throw new AppError('Item informado não pertence ao contrato ou tem outro serviço.', 422);
+          }
+          const candidatosLegados = antes.itens.filter((anterior) => anterior.servicoId === item.servicoId && !idsInformados.has(anterior.id));
+          const idLegado = !idsInformados.size && itens.filter((novo) => novo.servicoId === item.servicoId).length === 1 &&
+            candidatosLegados.length === 1 ? candidatosLegados[0].id : undefined;
+          return { item, id: id ?? idLegado };
+        });
+        const mantidos = new Set(novos.map(({ id }) => id));
+        const removidos = antes.itens.filter((i) => !mantidos.has(i.id));
         if (removidos.length > 0) {
           const emUso = await tx.manutencao.count({ where: { contratoItemId: { in: removidos.map((i) => i.id) } } });
           if (emUso > 0) {
@@ -226,16 +266,14 @@ contratosRouter.patch(
           }
           await tx.contratoItem.deleteMany({ where: { id: { in: removidos.map((i) => i.id) } } });
         }
-        const existentes = new Map(antes.itens.map((i) => [i.servicoId, i.id]));
         // O valor de um item nunca pode ficar abaixo do que as manutenções vinculadas já comprometeram
         // Trava os itens mantidos: uma aprovação ou um orçamento simultâneo não pode gastar saldo entre a conferência e a gravação
-        const idsMantidos = [...existentes.values()];
+        const idsMantidos = antes.itens.filter((item) => mantidos.has(item.id)).map((item) => item.id);
         if (idsMantidos.length > 0) {
           await tx.$queryRaw`SELECT id FROM contrato_item WHERE id IN (${Prisma.join(idsMantidos)}) FOR UPDATE`;
         }
         const comprometido = await comprometidoPorItem(tx, idsMantidos);
-        for (const item of novos.values()) {
-          const id = existentes.get(item.servicoId);
+        for (const { item, id } of novos) {
           const gasto = id ? (comprometido.get(id) ?? 0) : 0;
           if (id && item.valor < gasto) {
             throw new AppError(
@@ -244,9 +282,8 @@ contratosRouter.patch(
             );
           }
         }
-        for (const item of novos.values()) {
-          const id = existentes.get(item.servicoId);
-          const anterior = antes.itens.find((i) => i.servicoId === item.servicoId);
+        for (const { item, id } of novos) {
+          const anterior = id ? existentesPorId.get(id) : undefined;
           // Desconto congela nas linhas SINAPI: não muda enquanto houver chamado aberto no item
           if (
             id &&

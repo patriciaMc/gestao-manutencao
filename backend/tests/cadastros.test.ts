@@ -586,6 +586,29 @@ describe('Contratos de terceirizadas', () => {
     expect(prismaMock.logAuditoria.create).toHaveBeenCalled();
   });
 
+  it('reaproveita o mesmo serviço em coberturas distintas e valida o tipo de equipamento', async () => {
+    const categoriaId = '13968b89-71eb-4481-8dc5-59ce084008a0';
+    const tipoEquipamentoId = '23968b89-71eb-4481-8dc5-59ce084008a0';
+    const itensCobertura = [
+      { ...itens[0], modalidade: 'CIVIL', categoriaId, preventiva: true, corretiva: false, forneceMateriais: true },
+      { ...itens[0], modalidade: 'EQUIPAMENTO', categoriaId, tipoEquipamentoId, preventiva: false, corretiva: true },
+    ];
+    prismaMock.contrato.findUnique.mockResolvedValue(null);
+    prismaMock.prestadorServico.findUnique.mockResolvedValue({ id: PREST } as never);
+    prismaMock.servicoContrato.count.mockResolvedValue(1 as never);
+    prismaMock.categoriaCivil.count.mockResolvedValue(1 as never);
+    prismaMock.categoria.count.mockResolvedValue(1 as never);
+    prismaMock.tipoEquipamento.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: tipoEquipamentoId } as never);
+    prismaMock.contrato.create.mockResolvedValue({ id: 'c-1', itens: [] } as never);
+    const enviar = () => request(app).post('/contratos').set(auth('OPERADOR')).send({ ...base, itens: itensCobertura });
+    expect((await enviar()).status).toBe(422);
+    expect((await enviar()).status).toBe(201);
+    expect(prismaMock.contrato.create.mock.calls[0][0].data.itens).toMatchObject({ create: [
+      { categoriaCivilId: categoriaId, preventiva: true, corretiva: false, forneceMateriais: true },
+      { categoriaEquipamentoId: categoriaId, tipoEquipamentoId, corretiva: true },
+    ] });
+  });
+
   it('exige ao menos um item', async () => {
     const res = await request(app).post('/contratos').set(auth('OPERADOR')).send({ ...base, itens: [] });
     expect(res.status).toBe(422);

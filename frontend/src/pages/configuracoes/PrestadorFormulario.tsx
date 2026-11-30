@@ -1,5 +1,6 @@
 import { useAuth } from '../../auth/AuthContext';
 import { pode } from '../../utils/permissoes';
+import { ContratosDoPrestador } from './ContratosDoPrestador';
 import { UsuariosDoPrestador } from './UsuariosDoPrestador';
 import { PaginaCadastro } from '../../components/PaginaCadastro';
 import { useFormularioCadastro } from '../../hooks/useCadastro';
@@ -38,7 +39,10 @@ export function PrestadorFormulario() {
       aoExibirErro={() => c.setErro(null)}
       carregando={c.carregando}
       falha={c.falha}
-      aposFormulario={c.item && pode(usuario, 'USUARIOS_ADMINISTRAR') && <UsuariosDoPrestador key={c.item.id} prestadorId={c.item.id} />}
+      aposFormulario={c.item && <>
+        {pode(usuario, 'USUARIOS_ADMINISTRAR') && <UsuariosDoPrestador key={c.item.id} prestadorId={c.item.id} />}
+        <ContratosDoPrestador key={c.item.id} prestadorId={c.item.id} />
+      </>}
       acoesExtras={
         c.item && (
           <button type="button" className="btn btn-outline" disabled={c.enviando} onClick={c.excluir}>

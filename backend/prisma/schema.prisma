@@ -309,6 +309,7 @@ model TipoEquipamento {
   categoria         Categoria @relation(fields: [categoriaId], references: [id])
   criadoEm          DateTime  @default(now()) @map("criado_em")
 
+  itensContrato ContratoItem[]
   equipamentos   Equipamento[]
   solicitacoes   Solicitacao[]
   estoquesGalpao EstoqueGalpao[]
@@ -718,9 +719,15 @@ model ContratoItem {
   categoriaEquipamentoId String? @map("categoria_equipamento_id")
   categoriaEquipamento   Categoria? @relation(fields: [categoriaEquipamentoId], references: [id], onDelete: Restrict)
 
+  tipoEquipamentoId String? @map("tipo_equipamento_id")
+  tipoEquipamento TipoEquipamento? @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Restrict)
+  preventiva Boolean?
+  corretiva Boolean?
+  forneceMateriais Boolean? @map("fornece_materiais")
+
   manutencoes Manutencao[]
 
-  @@unique([contratoId, servicoId])
+  @@index([tipoEquipamentoId])
   @@index([servicoId])
   @@map("contrato_item")
 }

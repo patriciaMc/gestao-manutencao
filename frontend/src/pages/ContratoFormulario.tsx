@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { useMensagemTemporaria } from '../hooks/useMensagemTemporaria';
-import type { Contrato, PrestadorServico, ServicoContrato } from '../types';
+import type { Categoria, Contrato, PrestadorServico, ServicoContrato } from '../types';
 import { ROTULO_STATUS_CONTRATO } from '../utils/cadastros';
 import { formatarMoeda } from '../utils/format';
 import { semAlteracoes } from '../utils/form';
@@ -12,6 +12,12 @@ import { useAlertaNativo } from '../hooks/useAlertaNativo';
 import { IconeFechar } from '../components/icons';
 
 interface ItemForm {
+  id?: string;
+  tipoEquipamentoId?: string;
+  nomeTipo?: string;
+  preventiva?: boolean;
+  corretiva?: boolean;
+  forneceMateriais?: boolean;
   servicoId: string;
   valor: string;
   descontoPercentual: string;
@@ -48,6 +54,8 @@ export function ContratoFormulario() {
   const { usuario } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const prestadorInicial = editando ? '' : new URLSearchParams(location.search).get('prestadorId') ?? '';
+  const destino = prestadorInicial ? `/configuracoes/servicos/prestadores/${encodeURIComponent(prestadorInicial)}` : '/contratos';
   // A terceirizada vê o contrato do próprio prestador exatamente como o gestor, com tudo bloqueado
   const podeGerenciar = pode(usuario, 'CONTRATOS_GERENCIAR');
   const somenteLeitura = usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !podeGerenciar);
@@ -60,16 +68,16 @@ export function ContratoFormulario() {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useMensagemTemporaria(8000);
   useAlertaNativo(erro, () => setErro(null));
-  const [inicial, setInicial] = useState(VAZIO);
-  const [form, setForm] = useState(VAZIO);
+  const [inicial, setInicial] = useState({ ...VAZIO, prestadorId: prestadorInicial });
+  const [form, setForm] = useState({ ...VAZIO, prestadorId: prestadorInicial });
   const [prestadores, setPrestadores] = useState<PrestadorServico[]>([]);
   const [servicos, setServicos] = useState<ServicoContrato[]>([]);
-  const [categorias, setCategorias] = useState<{ CIVIL: Array<{ id: string; nome: string }>; EQUIPAMENTO: Array<{ id: string; nome: string }> } | null>(null);
+  const [categorias, setCategorias] = useState<{ CIVIL: Array<{ id: string; nome: string }>; EQUIPAMENTO: Categoria[] } | null>(null);
   const precisaCategorias = form.itens.some((item) => item.modalidade);
   useEffect(() => {
     if (!podeGerenciar || !precisaCategorias || categorias) return;
     let ativo = true;
-    Promise.all([api.get<Array<{ id: string; nome: string }>>('/categorias-civis'), api.get<Array<{ id: string; nome: string }>>('/categorias')])
+    Promise.all([api.get<Array<{ id: string; nome: string }>>('/categorias-civis'), api.get<Categoria[]>('/categorias')])
       .then(([CIVIL, EQUIPAMENTO]) => { if (ativo) setCategorias({ CIVIL, EQUIPAMENTO }); })
       .catch(() => { if (ativo) setCatalogosFalha(true); });
     return () => { ativo = false; };
@@ -120,6 +128,12 @@ export function ContratoFormulario() {
           ativo: c.ativo !== false,
           // Contrato antigo, sem itens, abre sem linhas até que o gestor os informe
           itens: c.itens.map((i) => ({
+            id: i.id,
+            tipoEquipamentoId: i.tipoEquipamentoId ?? '',
+            nomeTipo: i.tipoEquipamento?.nome,
+            preventiva: i.preventiva ?? undefined,
+            corretiva: i.corretiva ?? undefined,
+            forneceMateriais: i.forneceMateriais ?? undefined,
             servicoId: i.servicoId,
             valor: String(i.valor),
             descontoPercentual: String(Number(i.descontoPercentual ?? 0)),
@@ -171,11 +185,11 @@ export function ContratoFormulario() {
 
   function voltar() {
     if (location.key !== 'default') void navigate(-1);
-    else void navigate('/contratos');
+    else void navigate(destino);
   }
 
   function concluir() {
-    void navigate('/contratos', { replace: true });
+    void navigate(destino, { replace: true });
   }
 
   async function aoEnviar(e: FormEvent) {
@@ -193,6 +207,9 @@ export function ContratoFormulario() {
       status: form.status,
       ...(editando && form.ativo !== inicial.ativo && { ativo: form.ativo }),
       itens: form.itens.map((i) => ({
+        ...(i.id && { id: i.id }),
+        ...(i.tipoEquipamentoId && { tipoEquipamentoId: i.tipoEquipamentoId }),
+        ...(i.modalidade && { preventiva: i.preventiva ?? false, corretiva: i.corretiva ?? true, forneceMateriais: i.forneceMateriais ?? false }),
         servicoId: i.servicoId,
         valor: Number(i.valor),
         descontoPercentual: Number(i.descontoPercentual) || 0,
@@ -290,7 +307,7 @@ export function ContratoFormulario() {
                 id="ct-prestador"
                 value={form.prestadorId}
                 onChange={(e) => setForm({ ...form, prestadorId: e.target.value })}
-                disabled={bloqueado}
+                disabled={bloqueado || Boolean(prestadorInicial)}
                 required
               >
                 <option value="">Selecione...</option>
@@ -384,12 +401,11 @@ export function ContratoFormulario() {
                     aria-label="Tipo de serviço"
                     value={item.servicoId}
                     onChange={(e) => editarItem(i, { servicoId: e.target.value })}
-                    disabled={bloqueado}
+                    disabled={bloqueado || Boolean(item.id)}
                     required
                   >
                     <option value="">Selecione...</option>
                     {opcoesServicos
-                      .filter((sv) => sv.id === item.servicoId || !form.itens.some((o) => o.servicoId === sv.id))
                       .map((sv) => (
                         <option key={sv.id} value={sv.id}>
                           {sv.nome}
@@ -451,8 +467,8 @@ export function ContratoFormulario() {
                 </div>
                 {(!somenteLeitura || item.modalidade) && <div className="actions-row" style={{ gridColumn: '1 / -1', justifyContent: 'flex-start' }}>
                   <label className="field">Modalidade
-                    <select value={item.modalidade ?? ''} disabled={bloqueado}
-                      onChange={(e) => editarItem(i, { modalidade: e.target.value as ItemForm['modalidade'], categoriaId: '', nomeCategoria: undefined })}>
+                    <select value={item.modalidade ?? ''} required={Boolean(prestadorInicial)} disabled={bloqueado}
+                      onChange={(e) => editarItem(i, { modalidade: e.target.value as ItemForm['modalidade'], categoriaId: '', nomeCategoria: undefined, tipoEquipamentoId: '', nomeTipo: undefined, preventiva: undefined, corretiva: undefined, forneceMateriais: undefined })}>
                       <option value="">Sem classificação</option>
                       <option value="CIVIL">Civil</option>
                       <option value="EQUIPAMENTO">Equipamentos</option>
@@ -460,13 +476,34 @@ export function ContratoFormulario() {
                   </label>
                   {item.modalidade && <label className="field">Categoria do item
                     <select value={item.categoriaId ?? ''} required disabled={bloqueado}
-                      onChange={(e) => editarItem(i, { categoriaId: e.target.value })}>
+                      onChange={(e) => editarItem(i, { categoriaId: e.target.value, tipoEquipamentoId: '', nomeTipo: undefined })}>
                       <option value="">Selecione</option>
                       {item.categoriaId && !categorias?.[item.modalidade].some((categoria) => categoria.id === item.categoriaId) &&
                         <option value={item.categoriaId}>{item.nomeCategoria ?? 'Categoria vinculada'}</option>}
                       {categorias?.[item.modalidade].map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.nome}</option>)}
                     </select>
                   </label>}
+                  {item.modalidade === 'EQUIPAMENTO' && item.categoriaId && <label className="field">Tipo de equipamento
+                    <select value={item.tipoEquipamentoId ?? ''} disabled={bloqueado}
+                      onChange={(e) => editarItem(i, { tipoEquipamentoId: e.target.value })}>
+                      <option value="">Toda a categoria</option>
+                      {item.tipoEquipamentoId && !categorias?.EQUIPAMENTO.find((c) => c.id === item.categoriaId)?.tipos?.some((t) => t.id === item.tipoEquipamentoId) &&
+                        <option value={item.tipoEquipamentoId}>{item.nomeTipo ?? 'Tipo vinculado'}</option>}
+                      {categorias?.EQUIPAMENTO.find((c) => c.id === item.categoriaId)?.tipos?.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                    </select>
+                  </label>}
+                  {item.modalidade && <fieldset disabled={bloqueado}>
+                    <legend>Cobertura do item</legend>
+                    {([['preventiva', 'Preventiva'], ['corretiva', 'Corretiva'],
+                      ...(item.modalidade === 'CIVIL' ? [['forneceMateriais', 'Fornecimento de materiais']] : [])] as
+                      Array<['preventiva' | 'corretiva' | 'forneceMateriais', string]>).map(([campo, nome]) => (
+                      <label key={campo} className="checkbox-linha">
+                        <input type="checkbox" checked={item[campo] ?? (campo === 'corretiva')}
+                          onChange={(e) => editarItem(i, { preventiva: item.preventiva ?? false, corretiva: item.corretiva ?? true,
+                            forneceMateriais: item.forneceMateriais ?? false, [campo]: e.target.checked })} /> {nome}
+                      </label>
+                    ))}
+                  </fieldset>}
                 </div>}
               </div>
             ))}

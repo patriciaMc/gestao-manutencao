@@ -1,3 +1,4 @@
+import { contratosParaChamado, rotuloItemContrato } from '../utils/coberturaContratual';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api/client';
 import type { Contrato, Equipamento, Manutencao, Setor, Unidade } from '../types';
@@ -87,22 +88,30 @@ export function useEdicaoAvaliacao(m: Manutencao, ativo: boolean) {
     setPrestadorId(dono?.prestador.id ?? '');
   }, [contratos, original.contratoItemId]);
 
+  const equipamentoEscolhido = achados.find((item) => item.id === equipamentoId);
+  const elegiveis = contratosParaChamado(contratos, {
+    ...m, categoriaCivilId: form.categoriaCivilId, equipamento: equipamentoEscolhido ?? m.equipamento,
+  });
+  const contratosAvaliacao = contratos.map((contrato) => {
+    const itens = elegiveis.find((item) => item.id === contrato.id)?.itens ?? [];
+    const atual = contrato.itens.find((item) => item.id === original.contratoItemId);
+    return { ...contrato, itens: atual && !itens.some((item) => item.id === atual.id) ? [...itens, atual] : itens };
+  }).filter((contrato) => contrato.itens.length > 0);
+
   const prestadores = Array.from(
     new Map(
-      contratos
-        .filter((c) => c.status !== 'EXPIRADO' || c.itens.some((i) => i.id === original.contratoItemId))
+      contratosAvaliacao
         .map((c) => [c.prestador.id, c.prestador.nome] as const),
     ),
   ).map(([id, nome]) => ({ id, nome }));
 
   // Itens de contrato oferecidos: do prestador escolhido, contrato vigente e saldo (o item atual sempre aparece)
-  const itensContrato = contratos
+  const itensContrato = contratosAvaliacao
     .filter((c) => c.prestador.id === prestadorId)
-    .filter((c) => c.status !== 'EXPIRADO' || c.itens.some((i) => i.id === original.contratoItemId))
     .flatMap((c) =>
       c.itens
         .filter((i) => i.saldo > 0 || i.id === original.contratoItemId)
-        .map((i) => ({ id: i.id, servico: i.servico.nome, rotulo: `Contrato ${c.numero}`, saldo: i.saldo })),
+        .map((i) => ({ id: i.id, servico: rotuloItemContrato(i), rotulo: `Contrato ${c.numero}`, saldo: i.saldo })),
     );
 
   const buscarEquipamento = async () => {
