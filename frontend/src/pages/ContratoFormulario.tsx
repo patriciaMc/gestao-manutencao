@@ -96,9 +96,9 @@ export function ContratoFormulario() {
   const parametros = new URLSearchParams(location.search);
   const prestadorInicial = editando ? '' : parametros.get('prestadorId') ?? '';
   const modalidadeInicial = parametros.get('modalidade');
-  const modalidade: ItemForm['modalidade'] = prestadorInicial && (modalidadeInicial === 'CIVIL' || modalidadeInicial === 'EQUIPAMENTO') ? modalidadeInicial : undefined;
+  const modalidade: ItemForm['modalidade'] = !editando && (modalidadeInicial === 'CIVIL' || modalidadeInicial === 'EQUIPAMENTO') ? modalidadeInicial : undefined;
   const precos = modalidade === 'CIVIL' ? parametros.get('precos') : null;
-  const destino = prestadorInicial ? `/contratos/prestadores/${encodeURIComponent(prestadorInicial)}${modalidade ? `?modalidade=${modalidade}` : ''}` : '/contratos';
+  const destino = prestadorInicial ? `/contratos/prestadores/${encodeURIComponent(prestadorInicial)}${modalidade ? `?modalidade=${modalidade}` : ''}` : modalidade ? `/contratos?modalidade=${modalidade}` : '/contratos';
   // A terceirizada vê o contrato do próprio prestador exatamente como o gestor, com tudo bloqueado
   const podeGerenciar = pode(usuario, 'CONTRATOS_GERENCIAR');
   const somenteLeitura = usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !podeGerenciar);
@@ -270,18 +270,18 @@ export function ContratoFormulario() {
     }));
   }
 
-  function alterarCategoriaCivil(id: string, marcada: boolean) {
+  function alterarCategoria(id: string, marcada: boolean, area: CategoriaDoPrestador['modalidade']) {
     coberturaCivilEditada.current = true;
     prestadorComCategoriasAplicadas.current = form.prestadorId;
     setForm((atual) => {
       if (!marcada) {
         return { ...atual, itens: atual.itens.filter((item) =>
-          !(item.somenteCobertura && item.modalidade === 'CIVIL' && item.categoriaId === id)) };
+          !(item.somenteCobertura && item.modalidade === area && item.categoriaId === id)) };
       }
-      const original = inicial.itens.find((item) => item.somenteCobertura && item.modalidade === 'CIVIL' && item.categoriaId === id);
+      const original = inicial.itens.find((item) => item.somenteCobertura && item.modalidade === area && item.categoriaId === id);
       return original
         ? { ...atual, itens: [...atual.itens.filter(itemPreenchido), original] }
-        : aproveitarCategorias(atual, [{ id, modalidade: 'CIVIL' }]);
+        : aproveitarCategorias(atual, [{ id, modalidade: area }]);
     });
   }
 
@@ -380,6 +380,11 @@ export function ContratoFormulario() {
           && { modalidade: i.modalidade || null, categoriaId: i.manual ? null : i.categoriaId || null }),
       })),
     };
+    if (modalidade && !payload.itens.some((item) => item.modalidade === modalidade)) {
+      setErro('Cadastre ao menos uma categoria ou um item da modalidade deste contrato.');
+      setEnviando(false);
+      return;
+    }
     try {
       if (contrato) await api.patch(`/contratos/${contrato.id}`, payload);
       const salvo = contrato ?? await api.post<Contrato>('/contratos', payload);
@@ -423,7 +428,7 @@ export function ContratoFormulario() {
       <div className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
           <div>
-            <h2 id="contrato-titulo">{editando ? `Contrato ${contrato?.numero ?? ''}`.trim() : 'Novo contrato'}</h2>
+            <h2 id="contrato-titulo">{editando ? `Contrato ${contrato?.numero ?? ''}`.trim() : modalidade === 'CIVIL' ? 'Novo contrato civil' : modalidade === 'EQUIPAMENTO' ? 'Novo contrato de equipamentos' : 'Novo contrato'}</h2>
             {(prestadorDoContrato?.nome ?? contrato?.prestador.nome) &&
               <strong>{prestadorDoContrato?.nome ?? contrato?.prestador.nome}</strong>}
           </div>
@@ -624,7 +629,7 @@ export function ContratoFormulario() {
                     return <label key={categoria.id} className="checkbox-linha">
                       <input type="checkbox" checked={vinculadas.length > 0}
                         disabled={bloqueado || vinculadas.some((item) => !item.somenteCobertura)}
-                        onChange={(e) => alterarCategoriaCivil(categoria.id, e.target.checked)} />
+                        onChange={(e) => alterarCategoria(categoria.id, e.target.checked, 'CIVIL')} />
                       {categoria.nome}
                     </label>;
                   })}
@@ -633,6 +638,23 @@ export function ContratoFormulario() {
                     .map((item) => <span key={item.id ?? item.categoriaId ?? item.categoriaManual}>{item.nomeCategoria ?? item.categoriaManual}</span>)}
                 </div>
               </details>
+            </section>
+          )}
+          {saldoGlobal && areaGlobal === 'EQUIPAMENTO' && (
+            <section className="precos-bloco" aria-labelledby="ct-cobertura-equipamentos-titulo">
+              <h4 id="ct-cobertura-equipamentos-titulo">Categorias de atendimento de equipamentos</h4>
+              {podeGerenciar && !categorias && !catalogosFalha && <p role="status">Carregando categorias…</p>}
+              <div className="prestador-categorias-grade">
+                {(categorias?.EQUIPAMENTO ?? []).map((categoria) => {
+                  const vinculadas = form.itens.filter((item) => item.modalidade === 'EQUIPAMENTO' && item.categoriaId === categoria.id);
+                  return <label key={categoria.id} className="checkbox-linha">
+                    <input type="checkbox" checked={vinculadas.length > 0}
+                      disabled={bloqueado || vinculadas.some((item) => !item.somenteCobertura)}
+                      onChange={(e) => alterarCategoria(categoria.id, e.target.checked, 'EQUIPAMENTO')} />
+                    {categoria.nome}
+                  </label>;
+                })}
+              </div>
             </section>
           )}
           {saldoGlobal && podeGerenciar && !bloqueado && temItemCivil &&
@@ -750,7 +772,7 @@ export function ContratoFormulario() {
                 </div>
                 {(!somenteLeitura || item.modalidade) && <div className="actions-row" style={{ gridColumn: '1 / -1', justifyContent: 'flex-start' }}>
                   {!saldoGlobal && <label className="field">Modalidade
-                    <select value={item.modalidade ?? ''} required={Boolean(prestadorInicial) || item.somenteCobertura} disabled={bloqueado}
+                    <select value={item.modalidade ?? ''} required={Boolean(modalidade || prestadorInicial) || item.somenteCobertura} disabled={bloqueado || Boolean(modalidade)}
                       onChange={(e) => editarItem(i, { modalidade: e.target.value as ItemForm['modalidade'], categoriaId: '', categoriaManual: '', nomeCategoria: undefined, tipoEquipamentoId: '', tipoEquipamentoManual: '', nomeTipo: undefined, preventiva: undefined, corretiva: undefined, forneceMateriais: undefined })}>
                       <option value="">Sem classificação</option>
                       <option value="CIVIL">Civil</option>

@@ -1,10 +1,11 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { pode } from '../utils/permissoes';
 import { formatarMoeda } from '../utils/format';
 import './PlanejamentoManutencao.css';
+import './ContratoFinanceiro.css';
 
 interface Dotacao { codigo: string; valor: number; saldo: number }
 interface Empenho { id: string; codigo: string; numero: string; data: string; valor: number; anulado: number; confirmadoEm?: string }
@@ -39,6 +40,19 @@ export function ContratoFinanceiro() {
   const [acao, setAcao] = useState<{ tipo: Acao; alvo?: string }>();
   const [modalidade, setModalidade] = useState('RENOVACAO');
   const [busca, setBusca] = useState('');
+  const tituloLancamento = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (acao) tituloLancamento.current?.focus();
+  }, [acao]);
+
+  function abrirAba(valor: string) {
+    const novos = new URLSearchParams(parametros);
+    novos.set('aba', valor);
+    setParametros(novos, { replace: true });
+    setAcao(undefined);
+    setErro('');
+  }
 
   useEffect(() => {
     let ativo = true;
@@ -98,7 +112,7 @@ export function ContratoFinanceiro() {
   const selecionado = resumo?.empenhos.find((item) => item.id === acao?.alvo);
   const termo = busca.trim().toLocaleLowerCase('pt-BR');
 
-  return <section className="gestao-page" aria-labelledby="financeiro-titulo">
+  return <section className="gestao-page contrato-financeiro" aria-labelledby="financeiro-titulo">
     <header className="page-header">
       <h2 id="financeiro-titulo">Financeiro {resumo && `do contrato ${resumo.numero}`}</h2>
       <Link className="btn btn-outline" to={`/contratos/${id}`}>Voltar ao contrato</Link>
@@ -112,7 +126,7 @@ export function ContratoFinanceiro() {
           {podeEditar && <button className="btn btn-outline" type="button" disabled={gravando || Boolean(acao)}
             onClick={() => void alternarHabilitacao(!resumo.ativo)}>{resumo.ativo ? 'Desativar contrato' : 'Reativar contrato'}</button>}
         </div>
-        <dl className="planejamento-filtros">
+        <dl className="financeiro-indicadores">
           {[
             ['Valor contratual atualizado', resumo.total], ['Solicitado', resumo.solicitado], ['Empenhado bruto', resumo.empenhado],
             ['Anulado confirmado', resumo.anulado], ['Saldo a empenhar', resumo.saldo], ['Saldo para migração', resumo.saldoMigracao],
@@ -120,17 +134,22 @@ export function ContratoFinanceiro() {
         </dl>
         <small>O saldo para migração desconta os empenhos confirmados e soma as anulações encerradas.</small>
       </section>
-      <div className="actions-row" role="group" aria-label="Seções financeiras">
+      <div className="financeiro-abas" role="group" aria-label="Seções financeiras">
         {Object.entries({ empenhos: 'Empenhos', dotacoes: 'Dotações', aditivos: 'Aditivos' }).map(([valor, rotulo]) =>
           <button key={valor} className="btn btn-outline" type="button" aria-pressed={aba === valor} disabled={gravando}
-            onClick={() => { setParametros({ aba: valor }, { replace: true }); setAcao(undefined); setErro(''); }}>{rotulo}</button>)}
+            onClick={() => abrirAba(valor)}>{rotulo}</button>)}
       </div>
-      <section className="equipamento-secao planejamento-lista" aria-label="Lançamentos financeiros">
+      <section className="equipamento-secao financeiro-lancamentos" aria-label="Lançamentos financeiros">
         {aba === 'empenhos' && <>
           <div className="planejamento-item-topo"><h3>Empenhos</h3>
             {podeEditar && <button className="btn btn-primary" disabled={gravando || !resumo.vigente || !resumo.dotacoes.length}
               onClick={() => iniciar('EMPENHO')}>Solicitar empenho</button>}</div>
-          {!resumo.dotacoes.length && <p>Cadastre uma dotação para solicitar empenho.</p>}
+          {!resumo.dotacoes.length && <p>Cadastre uma dotação para solicitar empenho. {podeEditar &&
+            <button type="button" className="btn btn-outline" disabled={gravando} onClick={() => {
+              abrirAba('dotacoes');
+              iniciar('DOTACAO');
+            }}>Cadastrar dotação</button>}</p>}
+          {resumo.dotacoes.length > 0 && !resumo.vigente && <p>A solicitação de empenho está disponível durante a vigência do contrato ativo.</p>}
           <div className="field"><label htmlFor="busca-empenho">Buscar por número ou dotação</label>
             <input id="busca-empenho" value={busca} onChange={(e) => setBusca(e.target.value)} /></div>
           {!resumo.empenhos.length && <p>Nenhum empenho registrado.</p>}
@@ -166,8 +185,8 @@ export function ContratoFinanceiro() {
           </article>)}
         </>}
       </section>
-      {acao && <form className="equipamento-secao planejamento-formulario" onSubmit={gravar} key={`${tipo}-${acao.alvo ?? ''}`}>
-        <h3>{acoes[acao.tipo]}{selecionado && ` · ${selecionado.numero}`}</h3>
+      {acao && <form className="equipamento-secao planejamento-formulario financeiro-formulario" onSubmit={gravar} key={`${tipo}-${acao.alvo ?? ''}`}>
+        <h3 ref={tituloLancamento} tabIndex={-1}>{acoes[acao.tipo]}{selecionado && ` · ${selecionado.numero}`}</h3>
         {tipo === 'ADITIVO' && <div className="field"><label htmlFor="fin-modalidade">Tipo de aditivo</label>
           <select id="fin-modalidade" value={modalidade} onChange={(e) => setModalidade(e.target.value)}>
             {Object.entries(modalidades).map(([codigo, rotulo]) => <option key={codigo} value={codigo}>{rotulo}</option>)}

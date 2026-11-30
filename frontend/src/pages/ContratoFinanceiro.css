@@ -1,0 +1,24 @@
+.contrato-financeiro .planejamento-item-topo { align-items: center; }
+.financeiro-indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.financeiro-indicadores > div {
+  border: 1px solid var(--border, #d6d9dd);
+  border-radius: 8px;
+  padding: 12px;
+}
+.financeiro-indicadores dt { color: var(--text-muted); }
+.financeiro-indicadores dd { margin: 5px 0 0; font-size: 1.15rem; font-weight: 650; }
+.financeiro-abas { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 12px; }
+.financeiro-abas .btn[aria-pressed="true"] {
+  background-color: var(--text, #303030);
+  color: var(--surface, #fff);
+  border-color: var(--text, #303030);
+}
+.financeiro-lancamentos { display: grid; gap: 14px; }
+.financeiro-lancamentos > p, .financeiro-lancamentos > .field { margin: 0; }
+.financeiro-lancamentos > article { padding-top: 12px; border-top: 1px solid var(--border, #d6d9dd); }
+.financeiro-formulario h3 { margin-top: 0; scroll-margin-top: 80px; }

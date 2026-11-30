@@ -346,6 +346,15 @@ export function Layout() {
                     className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
                     {tab.icone} {tab.rotulo}
                   </NavLink>
+                  {tab.para === '/contratos' && (
+                    <div className="sidebar-submenu" role="group" aria-label="Modalidades de contrato">
+                      {([['CIVIL', 'Contratos civis'], ['EQUIPAMENTO', 'Contratos de equipamentos']] as const).map(([modalidade, rotulo]) => {
+                        const ativo = location.pathname.startsWith('/contratos') && busca.get('modalidade') === modalidade;
+                        return <Link key={modalidade} to={`/contratos?modalidade=${modalidade}`} onClick={fecharSidebar}
+                          className={`sidebar-sublink${ativo ? ' active' : ''}`} aria-current={ativo ? 'page' : undefined}>{rotulo}</Link>;
+                      })}
+                    </div>
+                  )}
                   {tab.para === '/inventario' && usuario.perfil !== 'UNIDADE' && /^\/inventario\/?$/.test(location.pathname) && (
                     <div className="sidebar-submenu" role="group" aria-label="Ações do inventário">
                       {pode(usuario, 'RELATORIOS_VISUALIZAR') &&
