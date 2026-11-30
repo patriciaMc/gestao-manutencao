@@ -19,6 +19,7 @@ type EquipamentoInstalavel = Pick<Equipamento, 'id' | 'tombamento' | 'descricao'
 
 interface Programacao {
   modalidade?: Modalidade | null;
+  etapa?: number | null;
   id: string; titulo: string; observacoes?: string; unidade: { nome: string };
   equipamentoInstalacao?: EquipamentoInstalavel | null;
   setoresLayout?: string[]; servicosLayout?: string[]; processoSei?: string; pbaFormato?: string;
@@ -118,7 +119,7 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
       {!erro && dados.itens.length === 0 && <p>Nenhuma programação para os filtros selecionados.</p>}
       <div className="planejamento-lista">{dados.itens.map((item) => <article className="equipamento-secao planejamento-item" key={item.id}>
         <div className="planejamento-item-topo">
-          <h3>{item.titulo}</h3><span>{item.concluidaEm ? 'Concluída' : 'Programada'} · {formatarDia(item.dataPrevista)}</span>
+          <h3>{item.titulo}{item.etapa ? ` · Etapa ${item.etapa}` : ''}</h3><span>{item.concluidaEm ? 'Concluída' : 'Programada'} · {formatarDia(item.dataPrevista)}</span>
         </div>
         <p>{item.unidade.nome} · {item.modalidade ? modalidades[item.modalidade] : 'Modalidade não informada'}</p>
         {!!item.setoresLayout?.length && <p><strong>Setores</strong> · {item.setoresLayout.join(', ')}</p>}
@@ -146,7 +147,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const modalidadeInicial = modalidadeValida(params.get('modalidade'));
   const unidades = useCarga(() => api.get<Unidade[]>('/unidades'), true, 'Não foi possível carregar as unidades.');
   const layout = tipo === 'ALTERACAO_LAYOUT';
-  const [form, setForm] = useState({ modalidade: modalidadeInicial, unidadeId: '', titulo: '', dataPrevista: '', observacoes: '' });
+  const [form, setForm] = useState({ modalidade: modalidadeInicial, unidadeId: '', titulo: '', etapa: '', dataPrevista: '', observacoes: '' });
   const [setores, setSetores] = useState<Setor[]>([]);
   const [erroSetores, setErroSetores] = useState('');
   const [setoresIds, setSetoresIds] = useState<string[]>([]);
@@ -188,7 +189,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
     setGravando(true);
     setErro('');
     try {
-      const dados = { ...form, tipo, ...(layout && { setoresIds, servicosIds, processoSei,
+      const dados = { ...form, etapa: form.etapa ? Number(form.etapa) : undefined, tipo, ...(layout && { setoresIds, servicosIds, processoSei,
         ...(vaiInstalar && { equipamentoInstalacaoId }),
       }) };
       if (pba) {
@@ -210,6 +211,11 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
     <form className="equipamento-secao planejamento-formulario" onSubmit={salvar}>
       <div className="field"><label htmlFor="programacao-titulo">Título</label>
         <input id="programacao-titulo" value={form.titulo} required minLength={3} maxLength={120} onChange={(evento) => setForm({ ...form, titulo: evento.target.value })} /></div>
+      <div className="field"><label htmlFor="programacao-etapa">Etapa</label>
+        <select id="programacao-etapa" value={form.etapa} onChange={(e) => setForm({ ...form, etapa: e.target.value })}>
+          <option value="">Sem etapa</option>
+          {[1, 2, 3, 4].map((etapa) => <option key={etapa} value={etapa}>Etapa {etapa}</option>)}
+        </select></div>
       <div className="field"><label htmlFor="programacao-modalidade">Modalidade</label>
         <select id="programacao-modalidade" value={form.modalidade} required onChange={(evento) => setForm({ ...form, modalidade: modalidadeValida(evento.target.value) })}>
           <option value="">Selecione uma modalidade</option>

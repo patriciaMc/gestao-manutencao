@@ -1141,6 +1141,7 @@ model ProgramacaoManutencao {
   modalidade     TipoManutencao?
   unidadeId      String                   @map("unidade_id")
   unidade        Unidade                  @relation(fields: [unidadeId], references: [id], onDelete: Restrict)
+  etapa          Int?
   titulo         String
   observacoes    String?
   setoresLayout  String[]                 @default([]) @map("setores_layout")

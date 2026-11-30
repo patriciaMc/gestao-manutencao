@@ -283,6 +283,11 @@ export function Layout() {
                         {chave === 'civil' ? <IconeUnidades /> : <IconeInventario />}
                         {nome}
                       </Link>
+                      <Link to={`/solicitacoes?modulo=${chave}#buscar-chamados`} onClick={fecharSidebar}
+                        className="sidebar-sublink sidebar-triagem"
+                        aria-label={chave === 'civil' ? 'Buscar chamados civis' : 'Buscar chamados de equipamentos'}>
+                        Buscar chamados
+                      </Link>
                       {pode(usuario, 'MANUTENCAO_TRIAR') && <Link to={`/solicitacoes?tipo=${fila}`} onClick={fecharSidebar}
                         className={`sidebar-sublink sidebar-triagem${triagemAtiva ? ' active' : ''}`}
                         aria-current={triagemAtiva ? 'page' : undefined}>{`Triagem ${nome}`}</Link>}
@@ -303,22 +308,34 @@ export function Layout() {
                           {chave === 'civil' ? 'Medição civil' : 'Medição de equipamentos'}
                         </NavLink>
                       </>}
-                      {chave === 'civil' && pode(usuario, 'MANUTENCAO_TRIAR') && (
-                        [['/programacoes/preventivas', 'Preventivas'], ['/programacoes/layout', 'Alteração de layout']].map(([rota, rotulo]) =>
-                          <Link key={rota} to={`${rota}?modalidade=CIVIL`} onClick={fecharSidebar}
-                            className={`sidebar-sublink sidebar-triagem${location.pathname.startsWith(rota) && busca.get('modalidade') === 'CIVIL' ? ' active' : ''}`}>
-                            {rotulo}
-                          </Link>)
-                      )}
+                      {pode(usuario, 'MANUTENCAO_TRIAR') && <>
+                        <Link to={`/programacoes/preventivas?modalidade=${modalidadeAvaliacao}`} onClick={fecharSidebar}
+                          aria-label={chave === 'civil' ? 'Preventivas civis' : 'Preventivas de equipamentos'}
+                          className={`sidebar-sublink sidebar-triagem${location.pathname.startsWith('/programacoes/preventivas') && busca.get('modalidade') === modalidadeAvaliacao ? ' active' : ''}`}>
+                          Preventivas
+                        </Link>
+                        {chave === 'civil' && <Link to="/programacoes/layout?modalidade=CIVIL" onClick={fecharSidebar}
+                          className={`sidebar-sublink sidebar-triagem${location.pathname.startsWith('/programacoes/layout') && busca.get('modalidade') === 'CIVIL' ? ' active' : ''}`}>
+                          Alteração de layout
+                        </Link>}
+                      </>}
                     </Fragment>;
                   })}
                 </div>
               )}
               {itens.map((tab) => tab.para === '/solicitacoes' ? (
-                <Link key={tab.para} to="/solicitacoes?modulo=patrimonio" onClick={fecharSidebar}
-                  className={`sidebar-link${listaSolicitacoes && busca.get('modulo') === 'patrimonio' ? ' active' : ''}`}>
-                  {tab.icone} {tab.rotulo}
-                </Link>
+                <Fragment key={tab.para}>
+                  <Link to="/solicitacoes?modulo=patrimonio" onClick={fecharSidebar}
+                    className={`sidebar-link${listaSolicitacoes && busca.get('modulo') === 'patrimonio' ? ' active' : ''}`}>
+                    {tab.icone} {tab.rotulo}
+                  </Link>
+                  <div className="sidebar-submenu">
+                    <Link to="/solicitacoes?modulo=patrimonio#buscar-chamados" onClick={fecharSidebar}
+                      aria-label="Buscar chamados do patrimônio" className="sidebar-sublink">
+                      Buscar chamados
+                    </Link>
+                  </div>
+                </Fragment>
               ) : (
                 <Fragment key={tab.para}>
                   <NavLink to={tab.para} end={Boolean(tab.sub)} onClick={fecharSidebar}

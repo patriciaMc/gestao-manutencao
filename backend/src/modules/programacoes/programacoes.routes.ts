@@ -15,7 +15,7 @@ programacoesRouter.use(autenticar, permitirCom('MANUTENCAO_TRIAR'));
 const tipoSchema = z.enum(['PREVENTIVA', 'ALTERACAO_LAYOUT']);
 const modalidadeSchema = z.enum(['CIVIL', 'EQUIPAMENTO']);
 const select = {
-  id: true, tipo: true, modalidade: true, titulo: true, observacoes: true, dataPrevista: true, concluidaEm: true,
+  id: true, tipo: true, modalidade: true, titulo: true, etapa: true, observacoes: true, dataPrevista: true, concluidaEm: true,
   equipamentoInstalacao: { select: { id: true, tombamento: true, descricao: true } },
   setoresLayout: true, servicosLayout: true, processoSei: true, pbaFormato: true,
   unidade: { select: { id: true, nome: true } },
@@ -25,6 +25,7 @@ const entrada = z.object({
   modalidade: modalidadeSchema,
   unidadeId: z.string().uuid(),
   titulo: z.string().trim().min(3).max(120),
+  etapa: z.number().int().min(1).max(4).optional(),
   dataPrevista: z.iso.date(),
   observacoes: z.string().trim().max(2000).optional(),
   processoSei: z.string().trim().max(80).optional(),

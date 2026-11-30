@@ -1,6 +1,6 @@
 import { pode } from '../utils/permissoes';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { StatusPill } from '../components/StatusPill';
@@ -229,6 +229,11 @@ export function Solicitacoes() {
   const podeTriar = veManutencoes && pode(usuario, 'MANUTENCAO_TRIAR');
   const veSolicitacoes = usuario?.perfil !== 'TERCEIRIZADA';
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const campoBusca = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (location.hash === '#buscar-chamados') campoBusca.current?.focus();
+  }, [location.key, location.hash]);
   const [linhas, setLinhas] = useState<LinhaLista[]>([]);
   const [busca, setBusca] = useState('');
   const modulo = params.get('modulo');
@@ -563,6 +568,7 @@ export function Solicitacoes() {
                 <IconeBusca />
                 <input
                   id="buscar-chamados"
+                  ref={campoBusca}
                   aria-label={naTriagem ? "Buscar chamados" : "Buscar solicitações"}
                   placeholder="Número, título, unidade, serviço ou prestador"
                   value={busca}
