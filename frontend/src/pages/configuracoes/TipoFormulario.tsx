@@ -10,6 +10,7 @@ import type { Categoria, TipoEquipamento } from '../../types';
 import { semAlteracoes } from '../../utils/form';
 
 const VAZIO = {
+  grupoChamado: 'EQUIPAMENTO' as NonNullable<TipoEquipamento['grupoChamado']>,
   codigo: '',
   nome: '',
   categoriaId: '',
@@ -26,8 +27,16 @@ export function TipoFormulario() {
   const location = useLocation();
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useMensagemTemporaria(8000);
-  const [inicial, setInicial] = useState(VAZIO);
-  const [form, setForm] = useState(VAZIO);
+  const parametros = new URLSearchParams(location.search);
+  const categoriaRetorno = parametros.get('voltarCategoria');
+  const prefixoCategorias = parametros.get('origem') === 'chamados'
+    ? '/configuracoes/chamados/categorias-equipamentos' : '/configuracoes/itens/categorias';
+  const retorno = categoriaRetorno ? `${prefixoCategorias}/${encodeURIComponent(categoriaRetorno)}` : '/configuracoes/itens/tipos';
+  const [inicial, setInicial] = useState(() => ({
+    ...VAZIO, categoriaId: parametros.get('categoriaId') ?? '',
+    grupoChamado: parametros.get('grupo') === 'PERIFERICO' ? 'PERIFERICO' as const : VAZIO.grupoChamado,
+  }));
+  const [form, setForm] = useState(inicial);
   const [tipo, setTipo] = useState<TipoEquipamento | null>(null);
   const [naoEncontrado, setNaoEncontrado] = useState(false);
   const [imagemAtual, setImagemAtual] = useState<string | null>(null);
@@ -55,6 +64,7 @@ export function TipoFormulario() {
       return;
     }
     const valores = {
+      grupoChamado: encontrado.grupoChamado ?? 'EQUIPAMENTO',
       codigo: encontrado.codigo,
       nome: encontrado.nome,
       categoriaId: encontrado.categoriaId,
@@ -71,11 +81,11 @@ export function TipoFormulario() {
 
   function voltar() {
     if (location.key !== 'default') void navigate(-1);
-    else void navigate('/configuracoes/itens/tipos');
+    else void navigate(retorno);
   }
 
   function concluir() {
-    void navigate('/configuracoes/itens/tipos', { replace: true });
+    void navigate(retorno, { replace: true });
   }
 
   function selecionarImagem(arquivo: File) {
@@ -221,6 +231,13 @@ export function TipoFormulario() {
               ))}
             </select>
           </div>
+          <label className="field">Subdivisão
+            <select value={form.grupoChamado} disabled={bloqueado} onChange={(e) =>
+              setForm({ ...form, grupoChamado: e.target.value === 'PERIFERICO' ? 'PERIFERICO' : 'EQUIPAMENTO' })}>
+              <option value="EQUIPAMENTO">Equipamento</option>
+              <option value="PERIFERICO">Periférico</option>
+            </select>
+          </label>
           <div className="field">
             <label htmlFor="tipo-preco">Preço de referência (R$)</label>
             <input

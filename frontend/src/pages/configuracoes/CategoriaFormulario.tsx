@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { PaginaCadastro } from '../../components/PaginaCadastro';
 import { useCarga } from '../../hooks/useCarga';
@@ -7,13 +7,15 @@ import { useMensagemTemporaria } from '../../hooks/useMensagemTemporaria';
 import type { Categoria } from '../../types';
 import { semAlteracoes } from '../../utils/form';
 
-const VAZIO = { nome: '', descricao: '' };
+const VAZIO = { nome: '', descricao: '', perguntasChamado: '' };
 
 export function CategoriaFormulario() {
   const { id } = useParams();
   const editando = Boolean(id);
   const navigate = useNavigate();
   const location = useLocation();
+  const emChamados = location.pathname.startsWith('/configuracoes/chamados/');
+  const rota = emChamados ? '/configuracoes/chamados/categorias-equipamentos' : '/configuracoes/itens/categorias';
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useMensagemTemporaria(8000);
   const [inicial, setInicial] = useState(VAZIO);
@@ -37,6 +39,7 @@ export function CategoriaFormulario() {
     const valores = {
       nome: encontrada.nome,
       descricao: encontrada.descricao ?? '',
+      perguntasChamado: (encontrada.perguntasChamado ?? []).join('\n'),
     };
     setCategoria(encontrada);
     setInicial(valores);
@@ -45,11 +48,11 @@ export function CategoriaFormulario() {
 
   function voltar() {
     if (location.key !== 'default') void navigate(-1);
-    else void navigate('/configuracoes/itens/categorias');
+    else void navigate(rota);
   }
 
   function concluir() {
-    void navigate('/configuracoes/itens/categorias', { replace: true });
+    void navigate(rota, { replace: true });
   }
 
   async function aoEnviar(e: FormEvent) {
@@ -57,7 +60,11 @@ export function CategoriaFormulario() {
     if (enviando) return;
     setErro(null);
     setEnviando(true);
-    const payload = { nome: form.nome, descricao: form.descricao || null };
+    const payload = { nome: form.nome, descricao: form.descricao || null,
+      ...(form.perguntasChamado !== inicial.perguntasChamado && {
+        perguntasChamado: [...new Set(form.perguntasChamado.split('\n').map((linha) => linha.trim()).filter(Boolean))],
+      }),
+    };
     try {
       if (categoria) await api.patch(`/categorias/${categoria.id}`, payload);
       else await api.post('/categorias', payload);
@@ -87,7 +94,7 @@ export function CategoriaFormulario() {
   return (
     <PaginaCadastro
       id="categoria"
-      titulo={editando ? (categoria?.nome ?? 'Categorias de itens') : 'Nova categoria de itens'}
+      titulo={editando ? (categoria?.nome ?? 'Categorias de equipamentos') : emChamados ? 'Nova categoria de equipamentos' : 'Nova categoria de itens'}
       formId="form-categoria"
       onCancelar={voltar}
       onEnviar={aoEnviar}
@@ -131,6 +138,29 @@ export function CategoriaFormulario() {
           </div>
         </div>
       </section>
+      <section className="equipamento-secao">
+        <h3>Perguntas do chamado</h3>
+        <div className="field">
+          <label htmlFor="categoria-perguntas">Uma pergunta por linha</label>
+          <textarea id="categoria-perguntas" rows={4} value={form.perguntasChamado}
+            onChange={(e) => setForm({ ...form, perguntasChamado: e.target.value })} disabled={bloqueado} />
+          <small>As respostas são opcionais e ficam na descrição do chamado.</small>
+        </div>
+      </section>
+      {categoria && <section className="equipamento-secao">
+        <h3>Tipos desta categoria</h3>
+        {([['EQUIPAMENTO', 'Equipamentos'], ['PERIFERICO', 'Periféricos']] as const).map(([grupo, rotulo]) => (
+          <div key={grupo} className="field">
+            <h4>{rotulo}</h4>
+            <ul>{categoria.tipos.filter((tipo) => (tipo.grupoChamado ?? 'EQUIPAMENTO') === grupo).map((tipo) => (
+              <li key={tipo.id}><Link to={`/configuracoes/itens/tipos/${tipo.id}?voltarCategoria=${encodeURIComponent(categoria.id)}${emChamados ? '&origem=chamados' : ''}`}>{tipo.nome}</Link></li>
+            ))}</ul>
+            <Link className="btn btn-outline" to={`/configuracoes/itens/tipos/novo?categoriaId=${encodeURIComponent(categoria.id)}&grupo=${grupo}&voltarCategoria=${encodeURIComponent(categoria.id)}${emChamados ? '&origem=chamados' : ''}`}>
+              Adicionar {grupo === 'PERIFERICO' ? 'periférico' : 'equipamento'}
+            </Link>
+          </div>
+        ))}
+      </section>}
     </PaginaCadastro>
   );
 }

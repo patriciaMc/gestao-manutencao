@@ -116,7 +116,7 @@ export function CamposManutencaoCivil({ setores, categorias, abertos, acrescenta
 
   return (
     <div className="form-secao">
-      <div className="form-secao-titulo">Problema na unidade</div>
+      <div className="form-secao-titulo">{categoria?.nome ?? 'Problema na unidade'}</div>
 
       {acrescentando ? (
         <div className="aviso-manutencao" role="status">

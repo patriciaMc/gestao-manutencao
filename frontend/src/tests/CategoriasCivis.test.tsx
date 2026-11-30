@@ -34,7 +34,7 @@ describe('Configurações › tipos de problema do chamado civil', () => {
     mockFetch({ ...entrarComo(['CONFIGURACOES_GERENCIAR'], '/configuracoes/chamados/tipos-civis'), '/categorias-civis': { body: [hidraulica, eletrica] } });
     render(<App />);
 
-    const link = await screen.findByRole('link', { name: 'Editar tipo Hidráulica' });
+    const link = await screen.findByRole('link', { name: 'Editar categoria Hidráulica' });
     const linha = link.closest('tr') as HTMLElement;
     // só a pergunta ativa conta
     expect(within(linha).getAllByRole('cell').map((c) => c.textContent)).toEqual(expect.arrayContaining(['1', '3']));
@@ -44,7 +44,7 @@ describe('Configurações › tipos de problema do chamado civil', () => {
     mockFetch({ ...entrarComo(['MANUTENCAO_ESCREVER'], '/configuracoes/chamados/tipos-civis'), '/categorias-civis': { body: [hidraulica] } });
     render(<App />);
 
-    await waitFor(() => expect(screen.queryByRole('link', { name: 'Editar tipo Hidráulica' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Editar categoria Hidráulica' })).not.toBeInTheDocument());
     expect(screen.queryByRole('link', { name: 'Novo tipo' })).not.toBeInTheDocument();
   });
 

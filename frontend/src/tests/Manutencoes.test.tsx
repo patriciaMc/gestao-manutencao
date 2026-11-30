@@ -266,12 +266,12 @@ describe('Manutenções', () => {
       '/solicitacoes': { body: [] },
       '/equipamentos': {
         body: [
-          { id: 'e1', tombamento: '12345/2024', tipoEquipamento: { nome: 'Autoclave Vertical' }, unidade: { id: 'u1', nome: 'UBS Centro' } },
+          { id: 'e1', tombamento: '12345/2024', tipoEquipamento: { nome: 'Autoclave Vertical', categoriaId: 'esterilizacao', grupoChamado: 'EQUIPAMENTO' }, unidade: { id: 'u1', nome: 'UBS Centro' } },
           { id: 'e9', tombamento: '99999', tipoEquipamento: { nome: 'Emprestado' }, unidade: { id: 'u9', nome: 'Outra UBS' } },
         ],
       },
       '/unidades': { body: [] },
-      '/categorias': { body: [] },
+      '/categorias': { body: [{ id: 'esterilizacao', nome: 'Esterilização', perguntasChamado: ['O visor indica erro?'], tipos: [] }] },
     });
     render(<App />);
 
@@ -284,10 +284,12 @@ describe('Manutenções', () => {
 
     // só os itens da própria unidade (o emprestado de outra unidade não aparece)
     await userEvent.click(await screen.findByRole('button', { name: 'Buscar por setor e categoria' }));
-    await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'sem-categoria');
+    await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'esterilizacao');
     await screen.findByRole('option', { name: /12345\/2024/ });
     expect(screen.queryByRole('option', { name: /99999/ })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Equipamento *'), 'e1');
+    expect(screen.getByRole('heading', { name: 'Esterilização · Equipamento · Autoclave Vertical' })).toBeVisible();
+    await userEvent.type(screen.getByLabelText('O visor indica erro?'), 'E02');
     await userEvent.type(screen.getByLabelText('Descrição do problema *'), 'Não aquece');
     expect(screen.queryByLabelText('Justificativa *')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
@@ -306,6 +308,7 @@ describe('Manutenções', () => {
       equipamentoId: 'e1',
       titulo: 'Autoclave Vertical — Não aquece',
       descricaoProblema: 'Não aquece',
+      respostasEquipamento: [{ pergunta: 'O visor indica erro?', resposta: 'E02' }],
     });
     // nenhuma solicitação (SOL-) é criada: a manutenção segue o próprio fluxo
     expect(chamadas.some((c) => c.init?.method === 'POST' && c.url.endsWith('/solicitacoes'))).toBe(false);

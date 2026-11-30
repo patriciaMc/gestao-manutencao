@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
+import { StatusPill } from '../../components/StatusPill';
 import { ListaCadastro } from '../../components/ListaCadastro';
 import type { CategoriaCivil } from '../../types';
 
@@ -16,7 +17,7 @@ export function CategoriasCivis() {
     api
       .get<CategoriaCivil[]>('/categorias-civis?todas=true')
       .then(setCategorias)
-      .catch((e) => setErro(e instanceof Error ? e.message : 'Não foi possível carregar os tipos de chamados civis.'))
+      .catch((e) => setErro(e instanceof Error ? e.message : 'Não foi possível carregar os categorias civis.'))
       .finally(() => setCarregando(false));
   }
 
@@ -25,16 +26,16 @@ export function CategoriasCivis() {
   return (
     <ListaCadastro
       id="categorias-civis"
-      titulo="Tipos de chamados civis"
+      titulo="Categorias civis"
       nomes={{
-        singular: 'tipo',
-        plural: 'tipos de chamados civis',
-        nenhum: 'Nenhum tipo cadastrado',
-        nenhumEncontrado: 'Nenhum tipo encontrado',
+        singular: 'categoria',
+        plural: 'categorias civis',
+        nenhum: 'Nenhuma categoria cadastrada',
+        nenhumEncontrado: 'Nenhuma categoria encontrada',
       }}
       acoes={
-        <Link to="/configuracoes/chamados/tipos-civis/nova" className="btn btn-primary">
-          Novo tipo
+        <Link to="/configuracoes/chamados/categorias-civis/nova" className="btn btn-primary">
+          Nova categoria
         </Link>
       }
       itens={categorias}
@@ -42,18 +43,21 @@ export function CategoriasCivis() {
       erro={erro}
       onRecarregar={carregar}
       chave={(c) => c.id}
-      textoBusca={(c) => [c.nome, ...c.perguntas.map((p) => p.texto)]}
+      visualizacoes={[{ valor: '', rotulo: 'Todas' }, { valor: 'ATIVAS', rotulo: 'Ativas' }, { valor: 'INATIVAS', rotulo: 'Inativas' }]}
+      correspondeVisualizacao={(categoria, valor) => categoria.ativo === (valor === 'ATIVAS')}
+      textoBusca={(c) => [c.nome, c.significado, ...c.perguntas.map((p) => p.texto)]}
       colunas={[
         {
-          titulo: 'Tipo',
+          titulo: 'Categoria',
           celula: (c) => (
-            <Link className="inventario-equipamento-link" to={`/configuracoes/chamados/tipos-civis/${c.id}`} aria-label={`Editar tipo ${c.nome}`}>
+            <Link className="inventario-equipamento-link" to={`/configuracoes/chamados/categorias-civis/${c.id}`} aria-label={`Editar categoria ${c.nome}`}>
               {c.nome}
             </Link>
           ),
         },
         { titulo: 'Perguntas', celula: (c) => c.perguntas.filter((p) => p.ativo).length },
         { titulo: 'Chamados', celula: (c) => c._count?.manutencoes ?? 0 },
+        { titulo: 'Situação', celula: (c) => <StatusPill valor={c.ativo ? 'ATIVO' : 'INATIVO'}>{c.ativo ? 'Ativa' : 'Inativa'}</StatusPill> },
       ]}
     />
   );

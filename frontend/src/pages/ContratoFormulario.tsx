@@ -391,7 +391,11 @@ export function ContratoFormulario() {
     <section className="gestao-page equipamento-pagina novo-equipamento contrato-pagina" aria-labelledby="contrato-titulo">
       <div className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
-          <h2 id="contrato-titulo">{editando ? `Contrato ${contrato?.numero ?? ''}`.trim() : 'Novo contrato'}</h2>
+          <div>
+            <h2 id="contrato-titulo">{editando ? `Contrato ${contrato?.numero ?? ''}`.trim() : 'Novo contrato'}</h2>
+            {(prestadorDoContrato?.nome ?? contrato?.prestador.nome) &&
+              <strong>{prestadorDoContrato?.nome ?? contrato?.prestador.nome}</strong>}
+          </div>
         </div>
         <div className="novo-equipamento-acoes">
           {contrato && pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') && (

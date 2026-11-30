@@ -49,6 +49,7 @@ export interface Unidade {
 }
 
 export interface TipoEquipamento {
+  grupoChamado?: 'EQUIPAMENTO' | 'PERIFERICO';
   id: string;
   codigo: string;
   nome: string;
@@ -63,6 +64,7 @@ export interface TipoEquipamento {
 }
 
 export interface Categoria {
+  perguntasChamado?: string[];
   id: string;
   nome: string;
   descricao?: string | null;

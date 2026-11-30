@@ -132,7 +132,7 @@ function RotasProtegidas() {
           <Route path="/configuracoes/unidades/:id/setores" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><GerenciarSetores /></Restrita>} />
           <Route path="/configuracoes/unidades/:id" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><UnidadeFormulario /></Restrita>} />
           <Route path="/configuracoes/itens" element={<Navigate to="/configuracoes/itens/categorias" replace />} />
-          <Route path="/configuracoes/chamados" element={<Navigate to="/configuracoes/chamados/tipos-civis" replace />} />
+          <Route path="/configuracoes/chamados" element={<Navigate to="/configuracoes/chamados/categorias-civis" replace />} />
           <Route path="/configuracoes/servicos" element={<Navigate to="/configuracoes/servicos/prestadores" replace />} />
           <Route path="/configuracoes/itens/categorias" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><Categorias /></Restrita>} />
           <Route path="/configuracoes/itens/categorias/nova" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><CategoriaFormulario /></Restrita>} />
@@ -148,9 +148,15 @@ function RotasProtegidas() {
           <Route path="/configuracoes/servicos/tipos" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><ServicosContrato /></Restrita>} />
           <Route path="/configuracoes/servicos/tipos/novo" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><ServicoContratoFormulario /></Restrita>} />
           <Route path="/configuracoes/servicos/tipos/:id" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><ServicoContratoFormulario /></Restrita>} />
+          <Route path="/configuracoes/chamados/categorias-civis" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><CategoriasCivis /></Restrita>} />
+          <Route path="/configuracoes/chamados/categorias-civis/nova" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><CategoriaCivilFormulario /></Restrita>} />
+          <Route path="/configuracoes/chamados/categorias-civis/:id" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><CategoriaCivilFormulario /></Restrita>} />
           <Route path="/configuracoes/chamados/tipos-civis" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><CategoriasCivis /></Restrita>} />
           <Route path="/configuracoes/chamados/tipos-civis/nova" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><CategoriaCivilFormulario /></Restrita>} />
           <Route path="/configuracoes/chamados/tipos-civis/:id" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><CategoriaCivilFormulario /></Restrita>} />
+          <Route path="/configuracoes/chamados/categorias-equipamentos" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><Categorias /></Restrita>} />
+          <Route path="/configuracoes/chamados/categorias-equipamentos/nova" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><CategoriaFormulario /></Restrita>} />
+          <Route path="/configuracoes/chamados/categorias-equipamentos/:id" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><CategoriaFormulario /></Restrita>} />
           <Route path="/configuracoes/atendimento" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><Atendimento /></Restrita>} />
           <Route path="/configuracoes/itens/tipos" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><Tipos /></Restrita>} />
           <Route path="/configuracoes/itens/tipos/novo" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><TipoFormulario /></Restrita>} />

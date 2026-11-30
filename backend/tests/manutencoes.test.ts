@@ -70,6 +70,25 @@ function comTipo(tipo: Record<string, unknown>) {
 }
 
 describe('Fluxo de manutenção (UC05-UC09, RF11-RF19)', () => {
+  it('valida as respostas de equipamento e as grava na descrição do chamado', async () => {
+    prismaMock.equipamento.findUnique.mockResolvedValue({
+      ...equipamentoAtivo,
+      tipoEquipamento: { nome: 'Autoclave', permiteCorretiva: true, categoria: { perguntasChamado: ['O visor indica erro?'] } },
+    } as never);
+    prismaMock.manutencao.create.mockResolvedValue(manutencaoBase as never);
+    const enviar = (pergunta: string) => request(app).post('/manutencoes')
+      .set(auth('UNIDADE', { unidadeId: 'unidade-1' })).send({
+        equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6', titulo: 'Autoclave',
+        descricaoProblema: 'Não aquece',
+        respostasEquipamento: [{ pergunta, resposta: 'E02' }],
+      });
+    expect((await enviar('Pergunta de outra categoria?')).status).toBe(422);
+    expect((await enviar('O visor indica erro?')).status).toBe(201);
+    expect(prismaMock.manutencao.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ descricaoProblema: 'Não aquece\n\nO visor indica erro? — E02' }),
+    }));
+  });
+
   it('Unidade abre solicitação para equipamento próprio (RF11)', async () => {
     prismaMock.equipamento.findUnique.mockResolvedValue(equipamentoAtivo as never);
     prismaMock.manutencao.create.mockResolvedValue(manutencaoBase as never);

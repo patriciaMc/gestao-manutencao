@@ -68,8 +68,8 @@ export function CategoriaCivilFormulario() {
     setForm(doCadastro(encontrada));
   }, [dados, editando, id]);
 
-  const voltar = () => (location.key !== 'default' ? void navigate(-1) : void navigate('/configuracoes/chamados/tipos-civis'));
-  const concluir = () => void navigate('/configuracoes/chamados/tipos-civis', { replace: true });
+  const voltar = () => (location.key !== 'default' ? void navigate(-1) : void navigate('/configuracoes/chamados/categorias-civis'));
+  const concluir = () => void navigate('/configuracoes/chamados/categorias-civis', { replace: true });
 
   const editarPergunta = (i: number, parcial: Partial<PerguntaForm>) =>
     setForm({ ...form, perguntas: form.perguntas.map((p, j) => (j === i ? { ...p, ...parcial } : p)) });
@@ -124,7 +124,7 @@ export function CategoriaCivilFormulario() {
   return (
     <PaginaCadastro
       id="categoria-civil"
-      titulo={editando ? (categoria?.nome ?? 'Tipo') : 'Novo tipo'}
+      titulo={editando ? (categoria?.nome ?? 'Tipo') : 'Nova categoria'}
       formId="form-categoria-civil"
       onCancelar={voltar}
       onEnviar={aoEnviar}

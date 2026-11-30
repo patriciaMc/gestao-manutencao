@@ -282,6 +282,7 @@ model Categoria {
   id        String   @id @default(uuid())
   nome      String   @unique
   descricao String?
+  perguntasChamado String[] @default([]) @map("perguntas_chamado")
   // Cor de identificação exibida nos cards de Configurações (Figma)
   cor       String?
   criadoEm  DateTime @default(now()) @map("criado_em")
@@ -297,6 +298,7 @@ model TipoEquipamento {
   id                String    @id @default(uuid())
   codigo            String    @unique
   nome              String
+  grupoChamado      String @default("EQUIPAMENTO") @map("grupo_chamado")
   descricao         String?
   imagemUrl         String?   @map("imagem_url")
   // Preço de referência (opcional) — usado em relatórios/estimativas e como base do alerta de manutenção

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { api } from '../../api/client';
 import { ListaCadastro } from '../../components/ListaCadastro';
 import type { Categoria } from '../../types';
 
 export function Categorias() {
+  const emChamados = useLocation().pathname.startsWith('/configuracoes/chamados/');
+  const rota = emChamados ? '/configuracoes/chamados/categorias-equipamentos' : '/configuracoes/itens/categorias';
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -24,7 +26,7 @@ export function Categorias() {
   return (
     <ListaCadastro
       id="categorias"
-      titulo="Categorias de itens"
+      titulo={emChamados ? 'Categorias de equipamentos' : 'Categorias de itens'}
       nomes={{
         singular: 'categoria',
         plural: 'categorias',
@@ -32,7 +34,7 @@ export function Categorias() {
         nenhumEncontrado: 'Nenhuma categoria encontrada',
       }}
       acoes={
-        <Link to="/configuracoes/itens/categorias/nova" className="btn btn-primary">
+        <Link to={`${rota}/nova`} className="btn btn-primary">
           Nova categoria
         </Link>
       }
@@ -49,7 +51,7 @@ export function Categorias() {
             <>
               <Link
                 className="inventario-equipamento-link"
-                to={`/configuracoes/itens/categorias/${c.id}`}
+                to={`${rota}/${c.id}`}
                 aria-label={`Editar categoria ${c.nome}`}
               >
                 {c.nome}
@@ -58,7 +60,8 @@ export function Categorias() {
           ),
         },
         { titulo: 'Descrição', celula: (c) => c.descricao ?? '—' },
-        { titulo: 'Tipos', celula: (c) => c.tipos.length },
+        { titulo: 'Equipamentos', celula: (c) => c.tipos.filter((tipo) => tipo.grupoChamado !== 'PERIFERICO').length },
+        { titulo: 'Periféricos', celula: (c) => c.tipos.filter((tipo) => tipo.grupoChamado === 'PERIFERICO').length },
       ]}
     />
   );

@@ -112,6 +112,7 @@ manutencoesRouter.get('/:id/trajetoria', leitura, async (req, res) => {
 
 const solicitarSchema = z.object({
   equipamentoId: z.string().uuid(),
+  respostasEquipamento: z.array(z.object({ pergunta: z.string().min(3).max(200), resposta: z.string().trim().min(1).max(500) })).max(20).optional(),
   titulo: z
     .string({ error: 'Informe o título.' })
     .trim()

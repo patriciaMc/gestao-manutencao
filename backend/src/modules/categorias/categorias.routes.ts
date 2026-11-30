@@ -38,6 +38,7 @@ categoriasRouter.get('/tipos', async (_req, res) => {
 });
 
 const categoriaSchema = z.object({
+  perguntasChamado: z.array(z.string().trim().min(3).max(200)).max(20).transform((perguntas) => [...new Set(perguntas)]).optional(),
   nome: z.string().min(2),
   descricao: z.string().nullable().optional(),
   cor: z
@@ -111,6 +112,7 @@ categoriasRouter.delete(
 );
 
 const tipoSchema = z.object({
+  grupoChamado: z.enum(['EQUIPAMENTO', 'PERIFERICO']).optional(),
   codigo: z.string().min(1),
   nome: z.string().min(2),
   descricao: z.string().nullable().optional(),

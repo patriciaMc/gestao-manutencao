@@ -103,7 +103,10 @@ const SECOES_CONFIGURACOES: SecaoConfiguracoes[] = [
     rotulo: 'Chamados',
     icone: <IconeManutencoes />,
     permissoes: ['CONFIGURACOES_GERENCIAR'],
-    sub: [{ para: '/configuracoes/chamados/tipos-civis', rotulo: 'Tipos civis' }],
+    sub: [
+      { para: '/configuracoes/chamados/categorias-civis', rotulo: 'Categorias civis' },
+      { para: '/configuracoes/chamados/categorias-equipamentos', rotulo: 'Categorias de equipamentos' },
+    ],
   },
   { para: '/configuracoes/atendimento', rotulo: 'Atendimento', icone: <IconeConversas />, permissoes: ['CONFIGURACOES_GERENCIAR'] },
   { para: '/configuracoes/relatos', rotulo: 'Bugs reportados', icone: <IconeSolicitacoes />, permissoes: ['USUARIOS_ADMINISTRAR'] },

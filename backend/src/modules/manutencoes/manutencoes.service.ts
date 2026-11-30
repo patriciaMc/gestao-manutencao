@@ -210,14 +210,14 @@ export async function historico(usuario: AuthPayload, id: string) {
 // UC05/RF11 — a Unidade abre solicitação de manutenção
 export async function solicitar(
   usuario: AuthPayload,
-  dados: { equipamentoId: string; descricaoProblema: string; titulo: string },
+  dados: { equipamentoId: string; descricaoProblema: string; titulo: string; respostasEquipamento?: Array<{ pergunta: string; resposta: string }> },
 ) {
   return prisma.$transaction(async (tx) => {
     // Serializa a abertura com a alteração de localização do mesmo bem.
     await tx.$queryRaw`SELECT id FROM equipamento WHERE id = ${dados.equipamentoId} FOR UPDATE`;
     const equipamento = await tx.equipamento.findUnique({
       where: { id: dados.equipamentoId },
-      include: { tipoEquipamento: { select: { nome: true, permitePreventiva: true, permiteCorretiva: true } } },
+      include: { tipoEquipamento: { select: { nome: true, permitePreventiva: true, permiteCorretiva: true, categoria: { select: { perguntasChamado: true } } } } },
     });
     if (!equipamento) throw new AppError('Equipamento não encontrado.', 404);
     const tipo = equipamento.tipoEquipamento;
@@ -235,13 +235,21 @@ export async function solicitar(
         422,
       );
     }
+    const respostas = dados.respostasEquipamento ?? [];
+    if (respostas.some(({ pergunta }) => !tipo?.categoria?.perguntasChamado.includes(pergunta)) ||
+        new Set(respostas.map(({ pergunta }) => pergunta)).size !== respostas.length) {
+      throw new AppError('Confira as perguntas da categoria do equipamento e tente novamente.', 422);
+    }
+    const descricao = respostas.length
+      ? [dados.descricaoProblema, ...respostas.map(({ pergunta, resposta }) => `${pergunta} — ${resposta}`)].join('\n\n')
+      : dados.descricaoProblema;
     return tx.manutencao.create({
       data: {
         equipamentoId: equipamento.id,
         unidadeId: equipamento.unidadeId,
         solicitanteId: usuario.sub,
         titulo: dados.titulo.trim(),
-        descricaoProblema: dados.descricaoProblema,
+        descricaoProblema: descricao,
       },
       include: includePadrao,
     });

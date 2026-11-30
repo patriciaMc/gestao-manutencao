@@ -48,6 +48,20 @@
   gap: 8px;
 }
 
+.contratos-prestador-toggle.btn {
+  justify-content: flex-start;
+  width: 100%;
+  font-size: 1.1rem;
+  background: var(--surface);
+  border-inline-start: 4px solid var(--text);
+  padding: 9px 13px;
+}
+
+.contratos-prestador-toggle strong {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 .contratos-prestador-toggle .cadastro-sub {
   margin: 0;
 }

@@ -65,6 +65,7 @@ export function NovaSolicitacao() {
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [respostasPorEquipamento, setRespostasPorEquipamento] = useState<Record<string, Record<string, string>>>({});
   const [anexo, setAnexo] = useState<File | null>(null);
   const [fotosCivil, setFotosCivil] = useState<File[]>([]);
   // Setores ativos do cadastro compartilhado com Patrimônio.
@@ -288,6 +289,12 @@ export function NovaSolicitacao() {
           equipamentoId: equipamentoSelecionado!.id,
           titulo: `${equipamentoSelecionado!.tipoEquipamento.nome} — ${form.descricaoProblema.trim().replace(/\s+/g, ' ')}`.slice(0, 80).trimEnd(),
           descricaoProblema: form.descricaoProblema,
+          ...(perguntasEquipamento.length > 0 && {
+            respostasEquipamento: perguntasEquipamento.flatMap((pergunta) => {
+              const resposta = Object.hasOwn(respostasEquipamento, pergunta) ? respostasEquipamento[pergunta].trim() : undefined;
+              return resposta ? [{ pergunta, resposta }] : [];
+            }),
+          }),
         });
         void navigate(listaDestino);
         return;
@@ -440,8 +447,13 @@ export function NovaSolicitacao() {
   const itemPorPatrimonio = resultadoPatrimonio?.item;
   const equipamentoSelecionado = numeroPatrimonio ? itemPorPatrimonio
     : equipamentosDaCategoria.find((eq) => eq.id === form.equipamentoManutencaoId);
+  const categoriaEquipamento = categorias.find((categoria) => categoria.id === equipamentoSelecionado?.tipoEquipamento.categoriaId);
+  const perguntasEquipamento = categoriaEquipamento?.perguntasChamado ?? [];
+  const idEquipamentoSelecionado = equipamentoSelecionado?.id ?? '';
+  const respostasEquipamento = respostasPorEquipamento[idEquipamentoSelecionado] ?? Object.create(null) as Record<string, string>;
+  const subtituloEquipamento = equipamentoSelecionado?.tipoEquipamento.grupoChamado === 'PERIFERICO' ? 'Periférico' : 'Equipamento';
   const tiposDaCategoria = [...new Map(equipamentosDaCategoria.map(({ tipoEquipamento }) =>
-    [tipoEquipamento.id, tipoEquipamento.nome] as const)).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+    [tipoEquipamento.id, tipoEquipamento] as const)).values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   const equipamentosParaManutencao = equipamentosDaCategoria.filter((item) => !form.tipoEquipamentoManutencaoId || item.tipoEquipamento.id === form.tipoEquipamentoManutencaoId);
   const filtrarEquipamentos = (filtros: Partial<typeof form>) => {
     setForm((atual) => ({ ...atual, buscaTombamento: '', ...filtros, equipamentoManutencaoId: '' }));
@@ -824,7 +836,12 @@ export function NovaSolicitacao() {
                     <select id="manutencao-tipo-equipamento" value={form.tipoEquipamentoManutencaoId}
                       onChange={(e) => filtrarEquipamentos({ tipoEquipamentoManutencaoId: e.target.value })}>
                       <option value="">Todos os tipos</option>
-                      {tiposDaCategoria.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+                      {(['EQUIPAMENTO', 'PERIFERICO'] as const).map((grupo) => {
+                        const tipos = tiposDaCategoria.filter((tipo) => (tipo.grupoChamado ?? 'EQUIPAMENTO') === grupo);
+                        return tipos.length > 0 && <optgroup key={grupo} label={grupo === 'PERIFERICO' ? 'Periféricos' : 'Equipamentos'}>
+                          {tipos.map(({ id, nome }) => <option key={id} value={id}>{nome}</option>)}
+                        </optgroup>;
+                      })}
                     </select>
                   </div>}
                   <div className="field">
@@ -873,6 +890,20 @@ export function NovaSolicitacao() {
                   <span>O item está na minha unidade{unidadeHistorico ? `: ${unidadeHistorico}` : ''}</span>
                 </label>
               </div>
+              {equipamentoSelecionado && categoriaEquipamento && <h3>
+                {categoriaEquipamento.nome} · {subtituloEquipamento} · {equipamentoSelecionado.tipoEquipamento.nome}
+              </h3>}
+              {perguntasEquipamento.length > 0 && <fieldset>
+                <legend>Perguntas da categoria</legend>
+                {perguntasEquipamento.map((pergunta, indice) => <div className="field" key={pergunta}>
+                  <label htmlFor={`manutencao-equipamento-pergunta-${indice}`}>{pergunta}</label>
+                  <input id={`manutencao-equipamento-pergunta-${indice}`} maxLength={500}
+                    value={Object.hasOwn(respostasEquipamento, pergunta) ? respostasEquipamento[pergunta] : ''}
+                    onChange={(e) => setRespostasPorEquipamento((atuais) => ({
+                      ...atuais, [idEquipamentoSelecionado]: { ...atuais[idEquipamentoSelecionado], [pergunta]: e.target.value },
+                    }))} />
+                </div>)}
+              </fieldset>}
               <div className="field">
                 <label htmlFor="manutencao-problema">Descrição do problema *</label>
                 <textarea

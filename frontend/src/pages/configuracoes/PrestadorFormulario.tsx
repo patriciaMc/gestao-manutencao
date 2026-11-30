@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { useCarga } from '../../hooks/useCarga';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { acoesContrato, novoContratoDoPrestador } from './fluxoPrestador';
 import { useAuth } from '../../auth/AuthContext';
 import { pode } from '../../utils/permissoes';
@@ -166,6 +166,10 @@ export function PrestadorFormulario() {
           {carregandoCategorias && <p role="status">Carregando categorias…</p>}
           {falhaCategorias && <p role="alert">{falhaCategorias} <button type="button" className="btn btn-outline" onClick={recarregarCategorias}>Tentar novamente</button></p>}
           <div className="inventario-lista-acoes">
+            {pode(usuario, 'CONFIGURACOES_GERENCIAR') && <Link className="btn btn-outline"
+              to={civil ? '/configuracoes/chamados/categorias-civis' : '/configuracoes/chamados/categorias-equipamentos'}>
+              {civil ? 'Configurar categorias civis' : 'Configurar categorias de equipamentos'}
+            </Link>}
             {civil && !carregandoCategorias && !falhaCategorias && categoriasOrdenadas.length > 0 && (
               <button type="button" className="btn btn-outline"
                 disabled={categoriasOrdenadas.every(({ id }) => form.categoriasCivisIds.includes(id))}
