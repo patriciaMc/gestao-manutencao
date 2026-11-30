@@ -15,6 +15,7 @@ servicosContratoRouter.use(autenticar);
 
 servicosContratoRouter.get('/', permitirCom('CONTRATOS_GERENCIAR'), async (_req, res) => {
   const servicos = await prisma.servicoContrato.findMany({
+    where: { escopo: 'CATALOGO' },
     orderBy: { nome: 'asc' },
     include: { _count: { select: { itens: true } } },
   });
@@ -30,7 +31,7 @@ const servicoSchema = z.object({
 
 async function validarNome(nome: string | undefined, atualId?: string) {
   if (!nome) return;
-  const existe = await prisma.servicoContrato.findUnique({ where: { nome } });
+  const existe = await prisma.servicoContrato.findUnique({ where: { nome_escopo: { nome, escopo: 'CATALOGO' } } });
   if (existe && existe.id !== atualId) throw new AppError('Já existe serviço com este nome.', 409);
 }
 
@@ -57,7 +58,7 @@ servicosContratoRouter.patch(
   permitirCom('CONTRATOS_GERENCIAR'),
   validarBody(servicoSchema.partial()),
   async (req, res) => {
-    const antes = await prisma.servicoContrato.findUnique({ where: { id: req.params.id } });
+    const antes = await prisma.servicoContrato.findUnique({ where: { id: req.params.id, escopo: 'CATALOGO' } });
     if (!antes) throw new AppError('Serviço não encontrado.', 404);
     await validarNome(req.body.nome, antes.id);
     const servico = await prisma.servicoContrato.update({ where: { id: antes.id }, data: req.body });
@@ -75,7 +76,7 @@ servicosContratoRouter.patch(
 
 servicosContratoRouter.delete('/:id', permitirCom('CONTRATOS_GERENCIAR'), async (req, res) => {
   const servico = await prisma.servicoContrato.findUnique({
-    where: { id: req.params.id },
+    where: { id: req.params.id, escopo: 'CATALOGO' },
     include: { _count: { select: { itens: true } } },
   });
   if (!servico) throw new AppError('Serviço não encontrado.', 404);

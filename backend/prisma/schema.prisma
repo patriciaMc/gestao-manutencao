@@ -680,7 +680,8 @@ model PrestadorServico {
 // Serviço que pode compor um contrato, ex.: "Serviço de manutenção preventiva e corretiva".
 model ServicoContrato {
   id                    String   @id @default(uuid())
-  nome                  String   @unique
+  nome                  String
+  escopo                String   @default("CATALOGO")
   descricao             String?
   // Os chamados cobertos por este tipo de serviço precisam de avaliação técnica antes de seguir para a execução
   exigeAvaliacaoTecnica Boolean  @default(false) @map("exige_avaliacao_tecnica")
@@ -690,6 +691,7 @@ model ServicoContrato {
 
   itens ContratoItem[]
 
+  @@unique([nome, escopo])
   @@map("servico_contrato")
 }
 
@@ -749,6 +751,8 @@ model ContratoItem {
   categoriaEquipamentoId String? @map("categoria_equipamento_id")
   categoriaEquipamento   Categoria? @relation(fields: [categoriaEquipamentoId], references: [id], onDelete: Restrict)
 
+  categoriaManual String? @map("categoria_manual")
+  tipoEquipamentoManual String? @map("tipo_equipamento_manual")
   tipoEquipamentoId String? @map("tipo_equipamento_id")
   tipoEquipamento TipoEquipamento? @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Restrict)
   preventiva Boolean?

@@ -205,7 +205,7 @@ async function main() {
     'Serviço de manutenção predial',
   ]) {
     servicos[nome] = (
-      await prisma.servicoContrato.upsert({ where: { nome }, update: {}, create: { nome } })
+      await prisma.servicoContrato.upsert({ where: { nome_escopo: { nome, escopo: 'CATALOGO' } }, update: {}, create: { nome } })
     ).id;
   }
 

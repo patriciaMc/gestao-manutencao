@@ -526,6 +526,8 @@ export interface RelatorioCessoes {
 export type StatusContrato = 'ATIVO' | 'RENOVACAO_PENDENTE' | 'EXPIRADO';
 
 export interface ContratoItem {
+  categoriaManual?: string | null;
+  tipoEquipamentoManual?: string | null;
   tipoEquipamentoId?: string | null;
   tipoEquipamento?: { id: string; nome: string } | null;
   preventiva?: boolean | null;
@@ -543,7 +545,7 @@ export interface ContratoItem {
   descontoPercentual: string;
   // Valor do item menos o já comprometido pelas manutenções vinculadas
   saldo: number;
-  servico: { id: string; nome: string; exigeAvaliacaoTecnica?: boolean; exigeOrcamentoPrevio?: boolean };
+  servico: { id: string; nome: string; escopo?: string; exigeAvaliacaoTecnica?: boolean; exigeOrcamentoPrevio?: boolean };
 }
 
 export interface Contrato {

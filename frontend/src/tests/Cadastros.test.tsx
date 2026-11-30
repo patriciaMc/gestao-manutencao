@@ -211,6 +211,7 @@ describe('Contratos', () => {
     expect(await screen.findByRole('heading', { name: 'Novo contrato' })).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Número do contrato'), 'CONT-2026-777');
     await screen.findByRole('option', { name: 'Tecnomed' });
+    await userEvent.selectOptions(screen.getByLabelText('Origem dos dados do item'), 'CATALOGO');
     await screen.findByRole('option', { name: 'Serviço de calibração' });
     await userEvent.selectOptions(screen.getByLabelText('Prestador de serviço'), 'pr1');
     expect(screen.queryByLabelText('Tipo de contrato')).not.toBeInTheDocument();
@@ -222,11 +223,11 @@ describe('Contratos', () => {
     await userEvent.type(screen.getByLabelText('Valor do item (R$)'), '1500.50');
     await userEvent.click(screen.getByRole('button', { name: '+ Adicionar item' }));
     const linha2 = screen.getByRole('group', { name: 'Item 2' });
-    await userEvent.selectOptions(within(linha2).getByLabelText('Tipo de serviço'), 'sv2');
+    await userEvent.type(within(linha2).getByLabelText('Tipo de serviço'), 'Inspeção de bombas');
+    await userEvent.selectOptions(within(linha2).getByLabelText('Modalidade'), 'CIVIL');
+    await userEvent.type(within(linha2).getByLabelText('Categoria do item'), 'Casa de bombas');
     await userEvent.type(within(linha2).getByLabelText('Valor do item (R$)'), '500');
     expect(screen.getByText(/2\.000,50/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Remover item 2' }));
-    expect(screen.getByText(/1\.500,50/)).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Início da vigência'), '2026-01-01');
     await userEvent.type(screen.getByLabelText('Término da vigência'), '2026-12-31');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -237,7 +238,7 @@ describe('Contratos', () => {
       numero: 'CONT-2026-777',
       status: 'ATIVO',
       prestadorId: 'pr1',
-      itens: [{ servicoId: 'sv1', valor: 1500.5 }],
+      itens: [{ servicoId: 'sv1', valor: 1500.5 }, { nomeServicoManual: 'Inspeção de bombas', categoriaManual: 'Casa de bombas', modalidade: 'CIVIL', valor: 500 }],
     });
     expect(JSON.parse(String(post?.init?.body))).not.toHaveProperty('tipo');
   });

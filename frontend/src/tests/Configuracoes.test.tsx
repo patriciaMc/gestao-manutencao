@@ -400,6 +400,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamentos' }));
     expect(await screen.findByRole('heading', { name: 'Novo contrato' })).toBeVisible();
     expect(screen.getByLabelText('Modalidade')).toHaveValue('CIVIL');
+    await userEvent.selectOptions(screen.getByLabelText('Origem dos dados do item'), 'CATALOGO');
     await screen.findByRole('option', { name: 'Hidráulica' });
     expect(screen.getByLabelText('Prestador de serviço')).toHaveValue('pr1');
     await userEvent.type(screen.getByLabelText('Número do contrato'), 'CONT-TESTE');

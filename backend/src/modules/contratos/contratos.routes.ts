@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { Perfil, Prisma, StatusContrato } from '@prisma/client';
@@ -29,6 +30,8 @@ const selecaoItens = {
     id: true,
     servicoId: true,
     modalidade: true,
+    categoriaManual: true,
+    tipoEquipamentoManual: true,
     tipoEquipamentoId: true,
     tipoEquipamento: { select: { id: true, nome: true } },
     preventiva: true,
@@ -40,7 +43,7 @@ const selecaoItens = {
     categoriaEquipamento: { select: { id: true, nome: true } },
     valor: true,
     descontoPercentual: true,
-    servico: { select: { id: true, nome: true, exigeAvaliacaoTecnica: true, exigeOrcamentoPrevio: true } },
+    servico: { select: { id: true, nome: true, escopo: true, exigeAvaliacaoTecnica: true, exigeOrcamentoPrevio: true } },
   },
 } satisfies Prisma.Contrato$itensArgs;
 
@@ -89,7 +92,10 @@ contratosRouter.get('/', async (req, res) => {
 
 const itemSchema = z.object({
   id: z.string().uuid().optional(),
-  servicoId: z.string().uuid(),
+  servicoId: z.string().uuid().optional(),
+  nomeServicoManual: z.string().trim().min(2).max(160).optional(),
+  categoriaManual: z.string().trim().min(2).max(160).nullable().optional(),
+  tipoEquipamentoManual: z.string().trim().min(2).max(160).nullable().optional(),
   valor: z.number().nonnegative().max(999_999_999_999.99),
   descontoPercentual: z.number().min(0).max(100).default(0),
   modalidade: z.enum(['CIVIL', 'EQUIPAMENTO']).nullable().optional(),
@@ -98,7 +104,12 @@ const itemSchema = z.object({
   preventiva: z.boolean().optional(),
   corretiva: z.boolean().optional(),
   forneceMateriais: z.boolean().optional(),
-}).refine((item) => Boolean(item.modalidade) === Boolean(item.categoriaId), 'Selecione a modalidade e a categoria do item.')
+}).refine((item) => Boolean(item.servicoId) !== Boolean(item.nomeServicoManual), 'Informe um tipo de serviço.')
+  .refine((item) => !item.id || !item.nomeServicoManual, 'O serviço de um item existente deve ser preservado.')
+  .refine((item) => Boolean(item.modalidade) === Boolean(item.categoriaId || item.categoriaManual)
+    && !(item.categoriaId && item.categoriaManual), 'Informe a modalidade e uma categoria do item.')
+  .refine((item) => !item.tipoEquipamentoManual || Boolean(item.categoriaManual && item.modalidade === 'EQUIPAMENTO'),
+    'O tipo manual de equipamento exige uma categoria manual de Equipamentos.')
   .refine((item) => !item.tipoEquipamentoId || item.modalidade === 'EQUIPAMENTO', 'O tipo de equipamento exige a modalidade Equipamentos.')
   .refine((item) => item.preventiva === undefined && item.corretiva === undefined && item.forneceMateriais === undefined ||
     Boolean(item.modalidade && (item.preventiva || item.corretiva || item.forneceMateriais)), 'Marque ao menos uma opção para a cobertura classificada.')
@@ -106,7 +117,7 @@ const itemSchema = z.object({
 
 const listaItens = z.array(itemSchema).max(200);
 const semRepetidos = (itens: ItemEntrada[]) =>
-  new Set(itens.map((i) => JSON.stringify([i.servicoId, i.modalidade ?? null, i.categoriaId ?? null, i.tipoEquipamentoId ?? null]))).size === itens.length &&
+  new Set(itens.map((i) => JSON.stringify([i.servicoId ?? i.nomeServicoManual?.toLocaleLowerCase('pt-BR'), i.modalidade ?? null, i.categoriaId ?? i.categoriaManual ?? null, i.tipoEquipamentoId ?? i.tipoEquipamentoManual ?? null]))).size === itens.length &&
   new Set(itens.flatMap((i) => i.id ? [i.id] : [])).size === itens.filter((i) => i.id).length;
 const MSG_REPETIDO = { message: 'o mesmo serviço não pode aparecer duas vezes para a mesma cobertura' };
 
@@ -129,9 +140,12 @@ function somarItens(itens: ItemEntrada[]) {
   return itens.reduce((total, i) => total + Math.round(i.valor * 100), 0) / 100;
 }
 
-function dadosItens(itens: ItemEntrada[]) {
-  return itens.map((i) => ({
-    servicoId: i.servicoId,
+async function dadosItens(tx: Prisma.TransactionClient, itens: ItemEntrada[]) {
+  return Promise.all(itens.map(async (i) => ({
+    servicoId: i.servicoId ?? (await tx.servicoContrato.create({
+      data: { nome: i.nomeServicoManual!, escopo: randomUUID() },
+      select: { id: true },
+    })).id,
     preventiva: i.modalidade === null ? null : i.preventiva,
     corretiva: i.modalidade === null ? null : i.corretiva,
     forneceMateriais: i.modalidade === null ? null : i.forneceMateriais,
@@ -139,24 +153,31 @@ function dadosItens(itens: ItemEntrada[]) {
     descontoPercentual: Math.round(i.descontoPercentual * 100) / 100,
     ...(i.modalidade !== undefined && {
       modalidade: i.modalidade,
+      categoriaManual: i.categoriaManual ?? null,
+      tipoEquipamentoManual: i.tipoEquipamentoManual ?? null,
       tipoEquipamentoId: i.tipoEquipamentoId ?? null,
       categoriaCivilId: i.modalidade === 'CIVIL' ? i.categoriaId : null,
       categoriaEquipamentoId: i.modalidade === 'EQUIPAMENTO' ? i.categoriaId : null,
     }),
-  }));
+  })));
 }
 
 // Prestador e serviços precisam existir.
-async function validarReferencias(tx: Prisma.TransactionClient, prestadorId: string | undefined, itens: ItemEntrada[]) {
+async function validarReferencias(tx: Prisma.TransactionClient, prestadorId: string | undefined, itens: ItemEntrada[], existentes = new Map<string, string>()) {
   if (prestadorId && !(await tx.prestadorServico.findUnique({ where: { id: prestadorId }, select: { id: true } }))) {
     throw new AppError('Prestador de serviço não encontrado.', 422);
   }
   if (itens.length === 0) return;
-  const ids = [...new Set(itens.map((i) => i.servicoId))];
-  const encontrados = await tx.servicoContrato.count({ where: { id: { in: ids } } });
+  for (const item of itens) {
+    if (item.id && existentes.get(item.id) !== item.servicoId) {
+      throw new AppError('Item informado não pertence ao contrato ou tem outro serviço.', 422);
+    }
+  }
+  const ids = [...new Set(itens.flatMap((i) => !i.id && i.servicoId ? [i.servicoId] : []))];
+  const encontrados = ids.length ? await tx.servicoContrato.count({ where: { id: { in: ids }, escopo: 'CATALOGO' } }) : 0;
   if (encontrados !== ids.length) throw new AppError('Um ou mais serviços informados não existem.', 422);
-  const civis = [...new Set(itens.filter((i) => i.modalidade === 'CIVIL').map((i) => i.categoriaId!))];
-  const equipamentos = [...new Set(itens.filter((i) => i.modalidade === 'EQUIPAMENTO').map((i) => i.categoriaId!))];
+  const civis = [...new Set(itens.filter((i) => i.modalidade === 'CIVIL' && i.categoriaId).map((i) => i.categoriaId!))];
+  const equipamentos = [...new Set(itens.filter((i) => i.modalidade === 'EQUIPAMENTO' && i.categoriaId).map((i) => i.categoriaId!))];
   if ((civis.length && await tx.categoriaCivil.count({ where: { id: { in: civis } } }) !== civis.length) ||
       (equipamentos.length && await tx.categoria.count({ where: { id: { in: equipamentos } } }) !== equipamentos.length)) {
     throw new AppError('Uma categoria do contrato não existe no cadastro.', 422);
@@ -176,7 +197,7 @@ contratosRouter.post('/', validarBody(contratoSchema), async (req, res) => {
   const contrato = await prisma.$transaction(async (tx) => {
     await validarReferencias(tx, dados.prestadorId, itens);
     const criado = await tx.contrato.create({
-      data: { ...dados, valorTotal: somarItens(itens), itens: { create: dadosItens(itens) } },
+      data: { ...dados, valorTotal: somarItens(itens), itens: { create: await dadosItens(tx, itens) } },
       include: { prestador: { select: { id: true, nome: true } }, itens: selecaoItens },
     });
     await registrarAuditoria(
@@ -245,16 +266,14 @@ contratosRouter.patch(
       }
       // Lista vazia em contrato legado: mantém o valor total que já existia.
       const substituir = itens !== undefined && itens.length > 0;
-      await validarReferencias(tx, dados.prestadorId, substituir ? itens : []);
+      await validarReferencias(tx, dados.prestadorId, substituir ? itens : [],
+        new Map(antes.itens.map((item) => [item.id, item.servicoId])));
       if (substituir) {
         // Itens mantidos são atualizados no lugar (manutenções podem apontar para eles); só saem os removidos
         const idsInformados = new Set(itens.flatMap((item) => item.id ? [item.id] : []));
         const existentesPorId = new Map(antes.itens.map((item) => [item.id, item]));
-        const novos = dadosItens(itens).map((item, indice) => {
+        const novos = (await dadosItens(tx, itens)).map((item, indice) => {
           const id = itens[indice].id;
-          if (id && existentesPorId.get(id)?.servicoId !== item.servicoId) {
-            throw new AppError('Item informado não pertence ao contrato ou tem outro serviço.', 422);
-          }
           const candidatosLegados = antes.itens.filter((anterior) => anterior.servicoId === item.servicoId && !idsInformados.has(anterior.id));
           const idLegado = !idsInformados.size && itens.filter((novo) => novo.servicoId === item.servicoId).length === 1 &&
             candidatosLegados.length === 1 ? candidatosLegados[0].id : undefined;

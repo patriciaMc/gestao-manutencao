@@ -116,7 +116,7 @@ export async function sinalizarCobertura(usuario: AuthPayload, chamados: Awaited
       modalidade: { not: null },
       contrato: { ativo: true, status: { not: 'EXPIRADO' }, vigenciaInicio: { lte: hoje }, vigenciaFim: { gte: hoje } },
     },
-    select: { modalidade: true, categoriaCivilId: true, categoriaEquipamentoId: true, tipoEquipamentoId: true, corretiva: true },
+    select: { modalidade: true, categoriaManual: true, categoriaCivilId: true, categoriaEquipamentoId: true, tipoEquipamentoId: true, corretiva: true },
   });
   return chamados.map((chamado) => candidatos.has(chamado.id)
     ? { ...chamado, semCoberturaContrato: !itens.some((item) => itemCobreChamado(item, chamado)) }
@@ -264,10 +264,10 @@ function exigirEquipamento(m: ManutencaoCarregada) {
 // vigente. O saldo só é consumido no orçamento (ou no custo final) e nesse momento é conferido; a escolha do
 // item na triagem não é bloqueada por saldo. A linha do item fica travada até o fim da transação. Enquanto aguarda orçamento, o Administrador pode trocar o item ou negar o chamado.
 function itemCobreChamado(
-  item: { modalidade: string | null; categoriaCivilId: string | null; categoriaEquipamentoId: string | null; tipoEquipamentoId: string | null; corretiva: boolean | null },
+  item: { modalidade: string | null; categoriaManual?: string | null; categoriaCivilId: string | null; categoriaEquipamentoId: string | null; tipoEquipamentoId: string | null; corretiva: boolean | null },
   chamado: { tipo: string; categoriaCivilId: string | null; equipamento?: { tipoEquipamentoId: string; tipoEquipamento?: { categoriaId: string } | null } | null },
 ) {
-  if (item.corretiva === false || item.modalidade !== chamado.tipo) return false;
+  if (item.categoriaManual || item.corretiva === false || item.modalidade !== chamado.tipo) return false;
   if (chamado.tipo === 'CIVIL') return item.categoriaCivilId === chamado.categoriaCivilId;
   const tipo = chamado.equipamento?.tipoEquipamento;
   return Boolean(tipo && item.categoriaEquipamentoId === tipo.categoriaId && (!item.tipoEquipamentoId || item.tipoEquipamentoId === chamado.equipamento?.tipoEquipamentoId));
@@ -287,7 +287,7 @@ export async function vincularItem(
       id: true,
       contratoId: true,
       valor: true,
-      modalidade: true, categoriaCivilId: true, categoriaEquipamentoId: true, tipoEquipamentoId: true, corretiva: true,
+      modalidade: true, categoriaManual: true, categoriaCivilId: true, categoriaEquipamentoId: true, tipoEquipamentoId: true, corretiva: true,
       contrato: { select: { status: true, ativo: true, vigenciaInicio: true, vigenciaFim: true } },
     },
   });

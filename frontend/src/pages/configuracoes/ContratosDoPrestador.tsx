@@ -32,7 +32,7 @@ export function ContratosDoPrestador({ prestadorId, modalidade }: { prestadorId:
       <ul>{contrato.itens.map((item) => {
         const cobertura = [item.preventiva && 'Preventiva', item.corretiva && 'Corretiva', item.forneceMateriais && 'Materiais'].filter(Boolean);
         return <li key={item.id}>{[item.modalidade === 'CIVIL' ? 'Civil' : item.modalidade === 'EQUIPAMENTO' ? 'Equipamentos' : null,
-          item.categoriaCivil?.nome ?? item.categoriaEquipamento?.nome, item.tipoEquipamento?.nome, item.servico.nome,
+          item.categoriaManual ?? item.categoriaCivil?.nome ?? item.categoriaEquipamento?.nome, item.tipoEquipamentoManual ?? item.tipoEquipamento?.nome, item.servico.nome,
           cobertura.join(', ')].filter(Boolean).join(' · ')}</li>;
       })}</ul>
     </div>)}

@@ -569,6 +569,29 @@ describe('Contratos de terceirizadas', () => {
     prismaMock.servicoContrato.count.mockResolvedValue(2 as never);
   }
 
+  it('grava um item manual sem usar o catálogo de tipos ou categorias', async () => {
+    prismaMock.contrato.findUnique.mockResolvedValue(null);
+    referenciasValidas();
+    prismaMock.servicoContrato.create.mockResolvedValue({ id: S1 } as never);
+    prismaMock.contrato.create.mockResolvedValue({ id: 'c-1', itens: [] } as never);
+    const res = await request(app)
+      .post('/contratos')
+      .set(auth('OPERADOR'))
+      .send({ ...base, itens: [{
+        nomeServicoManual: 'Inspeção de bombas', modalidade: 'CIVIL',
+        categoriaManual: 'Casa de bombas', corretiva: true, valor: 500,
+      }] });
+    expect(res.status).toBe(201);
+    expect(prismaMock.servicoContrato.count).not.toHaveBeenCalled();
+    expect(prismaMock.categoriaCivil.count).not.toHaveBeenCalled();
+    expect(prismaMock.servicoContrato.create.mock.calls[0][0].data).toMatchObject({
+      nome: 'Inspeção de bombas', escopo: expect.not.stringMatching(/^CATALOGO$/),
+    });
+    expect(prismaMock.contrato.create.mock.calls[0][0].data).toMatchObject({
+      itens: { create: [{ servicoId: S1, modalidade: 'CIVIL', categoriaManual: 'Casa de bombas' }] },
+    });
+  });
+
   it('cadastra contrato com itens e calcula o valor total pela soma', async () => {
     prismaMock.contrato.findUnique.mockResolvedValue(null);
     referenciasValidas();
