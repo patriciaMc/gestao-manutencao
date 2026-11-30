@@ -433,7 +433,10 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     await userEvent.type(screen.getByLabelText('Número do contrato'), 'CONT-TESTE');
     await userEvent.type(screen.getByLabelText('Descrição'), 'Manutenção predial');
     const objeto = screen.getByRole('region', { name: 'Objeto do contrato' });
-    await userEvent.click(within(objeto).getByRole('checkbox', { name: 'Fornecimento de peças' }));
+    for (const nome of ['Manutenção corretiva', 'Manutenção preventiva', 'Fornecimento de insumos',
+      'Fornecimento de peças', 'Fornecimento de mão de obra']) {
+      await userEvent.click(within(objeto).getByRole('checkbox', { name: nome }));
+    }
     await userEvent.type(screen.getByLabelText('Início da vigência'), '2026-01-01');
     await userEvent.type(screen.getByLabelText('Término da vigência'), '2027-12-31');
     await userEvent.selectOptions(screen.getByLabelText('Categoria do item'), 'cat-1');
@@ -448,7 +451,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     const post = chamadas.find((item) => item.url.endsWith('/contratos') && item.init?.method === 'POST');
     const postPrestador = chamadas.find((item) => item.url.endsWith('/prestadores') && item.init?.method === 'POST');
     expect(JSON.parse(String(postPrestador?.init?.body))).toMatchObject({ categoriasCivisIds: ['cat-1'], manutencaoPredial: true });
-    expect(JSON.parse(String(post?.init?.body))).toMatchObject({ prestadorId: 'pr1', escopoServicos: ['PECAS'], itens: [{ modalidade: 'CIVIL', categoriaId: 'cat-1' }] });
+    expect(JSON.parse(String(post?.init?.body))).toMatchObject({ prestadorId: 'pr1', escopoServicos: ['CORRETIVA', 'PREVENTIVA', 'INSUMOS', 'PECAS', 'MAO_DE_OBRA'], itens: [{ modalidade: 'CIVIL', categoriaId: 'cat-1' }] });
   });
 
   it('cadastra um prestador em página própria', async () => {

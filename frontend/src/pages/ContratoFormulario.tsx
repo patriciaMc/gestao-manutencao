@@ -35,7 +35,11 @@ interface ItemForm {
 }
 
 const ESCOPO_SERVICOS = [
-  ['PREVENTIVA', 'Preventiva'], ['CORRETIVA', 'Corretiva'], ['INSUMOS', 'Fornecimento de insumos'], ['PECAS', 'Fornecimento de peças'],
+  ['CORRETIVA', 'Manutenção corretiva'],
+  ['PREVENTIVA', 'Manutenção preventiva'],
+  ['INSUMOS', 'Fornecimento de insumos'],
+  ['PECAS', 'Fornecimento de peças'],
+  ['MAO_DE_OBRA', 'Fornecimento de mão de obra'],
 ];
 const ITEM_VAZIO: ItemForm = { servicoId: '', manual: true, valor: '', descontoPercentual: '0' };
 

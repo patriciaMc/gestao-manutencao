@@ -633,10 +633,11 @@ describe('Contratos de terceirizadas', () => {
     const res = await request(app)
       .post('/contratos')
       .set(auth('OPERADOR'))
-      .send({ ...base, valorTotal: 1, itens });
+      .send({ ...base, valorTotal: 1, itens, escopoServicos: ['CORRETIVA', 'PREVENTIVA', 'INSUMOS', 'PECAS', 'MAO_DE_OBRA'] });
     expect(res.status).toBe(201);
     const data = prismaMock.contrato.create.mock.calls[0][0].data as Record<string, unknown>;
     expect(data.valorTotal).toBe(30000.3);
+    expect(data.escopoServicos).toEqual(['CORRETIVA', 'PREVENTIVA', 'INSUMOS', 'PECAS', 'MAO_DE_OBRA']);
     for (const removido of ['tipo', 'tipoManutencao', 'condicoesPagamento', 'observacoes', 'empresa', 'cnpj']) {
       expect(data).not.toHaveProperty(removido);
     }
