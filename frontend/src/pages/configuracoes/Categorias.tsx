@@ -61,7 +61,7 @@ export function Categorias() {
         },
         ...(emChamados ? [
           { titulo: 'Perguntas', celula: (c: Categoria) => c.perguntasChamado?.length ?? 0 },
-          { titulo: 'Tipos com preparação de infraestrutura', celula: (c: Categoria) => c.tipos.filter((tipo) => tipo.requerHidraulica || tipo.requerEletrica).length },
+          { titulo: 'Tipos com preparação de infraestrutura', celula: (c: Categoria) => c.tipos.filter((tipo) => tipo.requerHidraulica || tipo.requerEletrica || tipo.requerRede).length },
         ] : []),
         { titulo: 'Descrição', celula: (c) => c.descricao ?? '—' },
         { titulo: 'Equipamentos', celula: (c) => c.tipos.filter((tipo) => tipo.grupoChamado !== 'PERIFERICO').length },

@@ -149,14 +149,14 @@ export function CategoriaFormulario() {
       </section>
       {categoria && <section className="equipamento-secao">
         <h3>{emChamados ? 'Instalação e preparação de infraestrutura' : 'Tipos desta categoria'}</h3>
-        {emChamados && <p className="dado-apoio">Abra um tipo abaixo para definir os pontos hidráulicos e elétricos necessários à instalação.</p>}
+        {emChamados && <p className="dado-apoio">Abra um tipo abaixo para definir os pontos hidráulicos, elétricos e de rede necessários à instalação.</p>}
         {([['EQUIPAMENTO', 'Equipamentos'], ['PERIFERICO', 'Periféricos']] as const).map(([grupo, rotulo]) => (
           <div key={grupo} className="field">
             <h4>{rotulo}</h4>
             <ul>{categoria.tipos.filter((tipo) => (tipo.grupoChamado ?? 'EQUIPAMENTO') === grupo).map((tipo) => (
               <li key={tipo.id}><Link to={`/configuracoes/itens/tipos/${tipo.id}?voltarCategoria=${encodeURIComponent(categoria.id)}${emChamados ? '&origem=chamados' : ''}`}>{tipo.nome}</Link>
-                {emChamados && (tipo.requerHidraulica || tipo.requerEletrica) && <small className="cadastro-sub">
-                  {' · '}{[tipo.requerHidraulica && 'Hidráulica', tipo.requerEletrica && 'Elétrica'].filter(Boolean).join(' e ')}
+                {emChamados && (tipo.requerHidraulica || tipo.requerEletrica || tipo.requerRede) && <small className="cadastro-sub">
+                  {' · '}{[tipo.requerHidraulica && 'Hidráulica', tipo.requerEletrica && 'Elétrica', tipo.requerRede && 'Rede / Tecnologia'].filter(Boolean).join(', ')}
                 </small>}
               </li>
             ))}</ul>

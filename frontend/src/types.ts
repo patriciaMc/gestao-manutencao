@@ -65,6 +65,7 @@ export interface TipoEquipamento {
   permiteCorretiva?: boolean;
   requerHidraulica?: boolean;
   requerEletrica?: boolean;
+  requerRede?: boolean;
   categoriaId: string;
   categoria?: { nome: string };
   quantidadeEquipamentos?: number;

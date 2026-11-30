@@ -20,6 +20,7 @@ const VAZIO = {
   permiteCorretiva: true,
   requerHidraulica: false,
   requerEletrica: false,
+  requerRede: false,
 };
 
 export function TipoFormulario() {
@@ -76,6 +77,7 @@ export function TipoFormulario() {
       permiteCorretiva: encontrado.permiteCorretiva ?? true,
       requerHidraulica: encontrado.requerHidraulica ?? false,
       requerEletrica: encontrado.requerEletrica ?? false,
+      requerRede: encontrado.requerRede ?? false,
     };
     setTipo(encontrado);
     setImagemAtual(encontrado.imagemUrl ?? null);
@@ -292,6 +294,11 @@ export function TipoFormulario() {
             <input type="checkbox" checked={form.requerEletrica} disabled={bloqueado || enviando}
               onChange={(e) => setForm({ ...form, requerEletrica: e.target.checked })} />
             Requer infraestrutura elétrica
+          </label>
+          <label className="checkbox-linha">
+            <input type="checkbox" checked={form.requerRede} disabled={bloqueado || enviando}
+              onChange={(e) => setForm({ ...form, requerRede: e.target.checked })} />
+            Requer infraestrutura de rede / tecnologia
           </label>
         </div>
       </section>
