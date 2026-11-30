@@ -423,6 +423,10 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Selecionar todas as categorias civis' }));
     expect(screen.getByRole('checkbox', { name: 'Hidráulica' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Elétrica' })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar listagem' }));
+    expect(screen.queryByRole('checkbox', { name: 'Hidráulica' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar listagem' }));
+    expect(screen.getByRole('checkbox', { name: 'Hidráulica' })).toBeChecked();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Elétrica' }));
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamento' }));
     expect(await screen.findByRole('heading', { name: 'Novo contrato' })).toBeVisible();

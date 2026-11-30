@@ -27,6 +27,7 @@ export function PrestadorFormulario() {
     return inicial === 'CIVIL' || inicial === 'EQUIPAMENTO' ? inicial : '';
   });
   const civil = modalidade === 'CIVIL';
+  const [listaRecolhida, setListaRecolhida] = useState(false);
   const c = useFormularioCadastro<PrestadorServico, typeof VAZIO>({
     rotaApi: '/prestadores',
     rotaLista: '/configuracoes/servicos/prestadores',
@@ -164,14 +165,20 @@ export function PrestadorFormulario() {
           <legend>Categorias atendidas</legend>
           {carregandoCategorias && <p role="status">Carregando categorias…</p>}
           {falhaCategorias && <p role="alert">{falhaCategorias} <button type="button" className="btn btn-outline" onClick={recarregarCategorias}>Tentar novamente</button></p>}
-          {civil && !carregandoCategorias && !falhaCategorias && categoriasOrdenadas.length > 0 && (
-            <button type="button" className="btn btn-outline"
-              disabled={categoriasOrdenadas.every(({ id }) => form.categoriasCivisIds.includes(id))}
-              onClick={() => setForm({ ...form, categoriasCivisIds: [...new Set([
-                ...form.categoriasCivisIds, ...categoriasOrdenadas.map(({ id }) => id),
-              ])] })}>Selecionar todas as categorias civis</button>
-          )}
-          <div className="prestador-categorias-grade">
+          <div className="inventario-lista-acoes">
+            {civil && !carregandoCategorias && !falhaCategorias && categoriasOrdenadas.length > 0 && (
+              <button type="button" className="btn btn-outline"
+                disabled={categoriasOrdenadas.every(({ id }) => form.categoriasCivisIds.includes(id))}
+                onClick={() => setForm({ ...form, categoriasCivisIds: [...new Set([
+                  ...form.categoriasCivisIds, ...categoriasOrdenadas.map(({ id }) => id),
+                ])] })}>Selecionar todas as categorias civis</button>
+            )}
+            <button type="button" className="btn btn-outline" aria-expanded={!listaRecolhida}
+              aria-controls="prestador-listagem-categorias" onClick={() => setListaRecolhida(!listaRecolhida)}>
+              {listaRecolhida ? 'Mostrar listagem' : 'Ocultar listagem'}
+            </button>
+          </div>
+          <div id="prestador-listagem-categorias" className="prestador-categorias-grade" hidden={listaRecolhida}>
             {categoriasOrdenadas.map((categoria) => {
               const significado = categoria.significado?.trim();
               const ajudaId = `prestador-categoria-ajuda-${categoria.id}`;

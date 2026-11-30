@@ -3,11 +3,19 @@
   min-inline-size: 0;
 }
 
+.prestador-categorias > .inventario-lista-acoes {
+  justify-content: flex-start;
+}
+
 .prestador-categorias-grade {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   margin-block-start: 12px;
+}
+
+.prestador-categorias-grade[hidden] {
+  display: none;
 }
 
 .prestador-categoria {
