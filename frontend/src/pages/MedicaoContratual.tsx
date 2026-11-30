@@ -5,6 +5,7 @@ import { StatusPill } from '../components/StatusPill';
 import { useCarga } from '../hooks/useCarga';
 import type { Manutencao, TipoManutencao } from '../types';
 import { codigoManutencao, formatarMoeda, statusManutencaoExibido } from '../utils/format';
+import './MedicaoContratual.css';
 
 export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }) {
   const [params, setParams] = useSearchParams();
@@ -24,11 +25,13 @@ export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }
     id="medicao-contratual"
     titulo={civil ? 'Medição civil' : 'Medição de equipamentos'}
     nomes={{ singular: 'chamado', plural: 'chamados', nenhum: 'Nenhum chamado disponível para conferência', nenhumEncontrado: 'Nenhum chamado encontrado' }}
-    acoes={<div className="actions-row">
+    acoes={<>
       <Link to={contratoId ? `/contratos/${encodeURIComponent(contratoId)}` : `/contratos?modalidade=${modalidade}`} className="btn btn-outline">
         {contratoId ? 'Voltar ao contrato' : 'Ver contratos'}
       </Link>
       <Link to={`/solicitacoes?modulo=${modulo}#buscar-chamados`} className="btn btn-outline">Buscar chamados</Link>
+    </>}
+    filtros={<div className="medicao-filtros">
       <label className="field">Contrato
         <select value={contratoId} onChange={(e) => setParams(e.target.value ? { contratoId: e.target.value } : {})}>
           <option value="">Todos os contratos</option>
@@ -46,8 +49,9 @@ export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }
     textoBusca={(chamado) => [codigoManutencao(chamado.numero), String(chamado.numero), chamado.titulo, chamado.descricaoProblema,
       chamado.unidade.nome, chamado.contrato?.numero, chamado.contrato?.prestador.nome, chamado.equipamento?.tombamento]}
     colunas={[
-      { titulo: 'Chamado', celula: (chamado) => <Link className="inventario-equipamento-link" to={`/manutencoes/${chamado.id}`}>
-        {codigoManutencao(chamado.numero)} · {chamado.titulo || chamado.descricaoProblema}
+      { titulo: 'Chamado', larga: true, celula: (chamado) => <Link className="inventario-equipamento-link" to={`/manutencoes/${chamado.id}`}>
+        <span className="req-numero medicao-numero">{codigoManutencao(chamado.numero)}</span>
+        {chamado.titulo || chamado.descricaoProblema}
       </Link> },
       { titulo: 'Unidade', celula: (chamado) => chamado.unidade.nome },
       { titulo: 'Contrato / prestador', celula: (chamado) => <>{chamado.contrato?.numero}

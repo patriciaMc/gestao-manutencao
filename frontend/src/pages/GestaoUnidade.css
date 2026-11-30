@@ -40,3 +40,8 @@
 }
 .unidade-reservatorio .field { margin-bottom: 0; }
 .unidade-reservatorio .btn { justify-self: start; }
+
+.unidade-cabecalho { align-items: end; gap: 12px 20px; flex-wrap: wrap; }
+.unidade-seletor { flex: 0 1 24rem; min-width: min(100%, 16rem); }
+.unidade-seletor .field { margin-bottom: 0; }
+.unidade-identificacao--selecao { margin: 0; }

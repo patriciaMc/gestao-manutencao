@@ -39,10 +39,10 @@ export function GestaoUnidadesManutencao() {
   const navigate = useNavigate();
   const unidades = useCarga(() => api.get<Pick<Unidade, 'id' | 'nome'>[]>('/unidades'), true, 'Não foi possível carregar as unidades.');
 
-  return <>
-    <section className="gestao-page equipamento-pagina gestao-unidade">
-      <header className="page-header"><h2>Gestão das unidades</h2></header>
-      <div className="equipamento-secao">
+  return <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidades-titulo">
+    <header className="page-header unidade-cabecalho">
+      <h2 id="gestao-unidades-titulo">Gestão das unidades</h2>
+      <div className="unidade-seletor">
         <label className="field unidade-capacidades">Unidade
           <select value={id ?? ''} disabled={unidades.carregando} onChange={(e) =>
             void navigate(e.target.value ? `/manutencao/unidades/${encodeURIComponent(e.target.value)}` : '/manutencao/unidades')}>
@@ -52,21 +52,22 @@ export function GestaoUnidadesManutencao() {
         </label>
         {unidades.falha && <p role="alert">{unidades.falha}</p>}
       </div>
-    </section>
-    {id && <GestaoUnidade key={id} />}
-  </>;
+    </header>
+    {id && <GestaoUnidade key={id} embutida />}
+  </section>;
 }
 
-export function GestaoUnidade({ minha }: { minha?: boolean }) {
+export function GestaoUnidade({ minha, embutida }: { minha?: boolean; embutida?: boolean }) {
   const { id } = useParams();
   const rota = `/unidades/${minha ? 'minha' : encodeURIComponent(id ?? '')}/gestao`;
   const carga = useCarga(() => api.get<Unidade>(rota), true, 'Não foi possível carregar os dados da unidade.');
   if (carga.carregando) return <p role="status">Carregando unidade…</p>;
   if (!carga.dados || carga.falha) return <p role="alert">{carga.falha ?? 'Unidade não encontrada.'}</p>;
-  return <DadosDaUnidade key={carga.dados.id} unidade={carga.dados} rota={rota} minha={Boolean(minha)} />;
+  const dados = <DadosDaUnidade key={carga.dados.id} unidade={carga.dados} rota={rota} minha={Boolean(minha)} embutida={Boolean(embutida)} />;
+  return embutida ? dados : <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidade-titulo">{dados}</section>;
 }
 
-function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: string; minha: boolean }) {
+function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; rota: string; minha: boolean; embutida: boolean }) {
   const [infra, setInfra] = useState(unidade.dadosGestao ?? INICIAL);
   const [reservatorios, setReservatorios] = useState<Reservatorio[]>(() =>
     (unidade.dadosGestao?.reservatorios ?? []).map((item) => typeof item === 'number'
@@ -141,13 +142,13 @@ function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: stri
   const termo = normalizar(busca.trim());
   const setoresVisiveis = unidade.setores.filter(({ nome }) => normalizar(nome).includes(termo));
 
-  return <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidade-titulo">
-    <header className="page-header">
+  return <>
+    {embutida ? <p className="unidade-identificacao unidade-identificacao--selecao">{ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</p> : <header className="page-header">
       <div>
         <h2 id="gestao-unidade-titulo">{minha ? 'Minha unidade' : 'Gestão da unidade'}</h2>
         <p className="unidade-identificacao"><strong>{unidade.nome}</strong> · {ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</p>
       </div>
-    </header>
+    </header>}
     {mensagem && <p role="status">{mensagem}</p>}
     {erro && <p role="alert" className="error-banner">{erro}</p>}
     <section className="equipamento-secao" aria-labelledby="unidade-setores">
@@ -237,5 +238,5 @@ function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: stri
         </form>
       </section>;
     })}
-  </section>;
+  </>;
 }

@@ -23,6 +23,7 @@ interface Props<T> {
   // Rótulos no singular/plural e frases de estado vazio, já com a concordância certa
   nomes: { plural: string; singular: string; nenhum: string; nenhumEncontrado: string };
   acoes: ReactNode;
+  filtros?: ReactNode;
   itens: T[];
   carregando: boolean;
   erro: string | null;
@@ -41,6 +42,7 @@ export function ListaCadastro<T>({
   titulo,
   nomes,
   acoes,
+  filtros,
   itens,
   carregando,
   erro,
@@ -101,6 +103,7 @@ export function ListaCadastro<T>({
           onBusca={setBusca}
         />
 
+        {filtros}
         <div className="gestao-tabela-scroll lista-cartoes lista-cartoes--fluxo" role="region" aria-label={titulo} tabIndex={0} aria-busy={carregando}>
           <table>
             <caption className="gestao-sr-only">{titulo}</caption>

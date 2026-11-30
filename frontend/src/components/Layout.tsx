@@ -132,6 +132,8 @@ export function Layout() {
         ? 'Solicitações'
         : location.pathname.startsWith('/avaliacao-tecnica')
           ? 'Avaliação Técnica'
+        : location.pathname.startsWith('/medicao/')
+          ? (location.pathname === '/medicao/civil' ? 'Medição civil' : 'Medição de equipamentos')
         : location.pathname.startsWith('/programacoes')
           ? 'Preventivas e layout'
         : location.pathname.startsWith('/manutencao/unidades')

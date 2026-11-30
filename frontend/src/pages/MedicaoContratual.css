@@ -1,0 +1,12 @@
+.medicao-filtros {
+  padding: 12px;
+  border-bottom: 1px solid var(--border, #d6d9dd);
+}
+.medicao-filtros .field {
+  max-width: 32rem;
+  margin: 0;
+}
+.medicao-numero {
+  display: block;
+  margin-bottom: 4px;
+}
