@@ -213,35 +213,39 @@ export async function solicitar(
   usuario: AuthPayload,
   dados: { equipamentoId: string; descricaoProblema: string; titulo: string },
 ) {
-  const equipamento = await prisma.equipamento.findUnique({
-    where: { id: dados.equipamentoId },
-    include: { tipoEquipamento: { select: { nome: true, permitePreventiva: true, permiteCorretiva: true } } },
-  });
-  if (!equipamento) throw new AppError('Equipamento não encontrado.', 404);
-  const tipo = equipamento.tipoEquipamento;
-  if (tipo && !tipo.permitePreventiva && !tipo.permiteCorretiva) {
-    throw new AppError(`O tipo de item "${tipo.nome}" não permite manutenção.`, 422);
-  }
-  // Feedback 12/05/2026: a unidade só seleciona equipamentos do próprio inventário
-  if (usuario.perfil === 'UNIDADE' && equipamento.unidadeId !== usuario.unidadeId) {
-    throw new AppError('Só é possível solicitar manutenção para equipamentos da sua unidade.', 403);
-  }
-  // FA07/RN02 — status incompatível bloqueia antes de qualquer gravação
-  if (equipamento.status !== 'ATIVO') {
-    throw new AppError(
-      `O equipamento está com status ${equipamento.status} e não pode receber nova solicitação de manutenção.`,
-      422,
-    );
-  }
-  return prisma.manutencao.create({
-    data: {
-      equipamentoId: equipamento.id,
-      unidadeId: equipamento.unidadeId,
-      solicitanteId: usuario.sub,
-      titulo: dados.titulo.trim(),
-      descricaoProblema: dados.descricaoProblema,
-    },
-    include: includePadrao,
+  return prisma.$transaction(async (tx) => {
+    // Serializa a abertura com a alteração de localização do mesmo bem.
+    await tx.$queryRaw`SELECT id FROM equipamento WHERE id = ${dados.equipamentoId} FOR UPDATE`;
+    const equipamento = await tx.equipamento.findUnique({
+      where: { id: dados.equipamentoId },
+      include: { tipoEquipamento: { select: { nome: true, permitePreventiva: true, permiteCorretiva: true } } },
+    });
+    if (!equipamento) throw new AppError('Equipamento não encontrado.', 404);
+    const tipo = equipamento.tipoEquipamento;
+    if (tipo && !tipo.permitePreventiva && !tipo.permiteCorretiva) {
+      throw new AppError(`O tipo de item "${tipo.nome}" não permite manutenção.`, 422);
+    }
+    // Feedback 12/05/2026: a unidade só seleciona equipamentos do próprio inventário
+    if (usuario.perfil === 'UNIDADE' && equipamento.unidadeId !== usuario.unidadeId) {
+      throw new AppError('Só é possível solicitar manutenção para equipamentos da sua unidade.', 403);
+    }
+    // FA07/RN02 — status incompatível bloqueia antes de qualquer gravação
+    if (equipamento.status !== 'ATIVO') {
+      throw new AppError(
+        `O equipamento está com status ${equipamento.status} e não pode receber nova solicitação de manutenção.`,
+        422,
+      );
+    }
+    return tx.manutencao.create({
+      data: {
+        equipamentoId: equipamento.id,
+        unidadeId: equipamento.unidadeId,
+        solicitanteId: usuario.sub,
+        titulo: dados.titulo.trim(),
+        descricaoProblema: dados.descricaoProblema,
+      },
+      include: includePadrao,
+    });
   });
 }
 

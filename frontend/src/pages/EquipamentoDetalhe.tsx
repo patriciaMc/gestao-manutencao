@@ -12,12 +12,15 @@ import {
   ROTULO_STATUS_EQUIPAMENTO,
 } from '../utils/format';
 import { EsqueletoDetalhe } from '../components/Esqueletos';
+import { LocalizacaoEquipamento } from '../components/LocalizacaoEquipamento';
+import { pode } from '../utils/permissoes';
 import { StatusPill } from '../components/StatusPill';
 
 export function EquipamentoDetalhe() {
   const { id } = useParams();
   const { usuario } = useAuth();
   const [equipamento, setEquipamento] = useState<Equipamento | null>(null);
+  const [editandoLocal, setEditandoLocal] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -58,6 +61,10 @@ export function EquipamentoDetalhe() {
             />
           </div>
         </div>
+        {pode(usuario, 'INVENTARIO_GERENCIAR') && equipamento.status === 'ATIVO' && !equipamento.unidadeTemporaria &&
+          <button type="button" className="btn btn-outline" disabled={editandoLocal} onClick={() => setEditandoLocal(true)}>
+            Alterar localização
+          </button>}
         {/* Só a unidade dona abre chamados do próprio equipamento em operação */}
         {usuario?.perfil === 'UNIDADE' &&
           equipamento.status === 'ATIVO' &&
@@ -75,6 +82,9 @@ export function EquipamentoDetalhe() {
 
       <div className="equipamento-detalhe-layout">
         <div className="equipamento-detalhe-principal">
+          {editandoLocal && <LocalizacaoEquipamento equipamento={equipamento}
+            salvar={(atualizado) => { setEquipamento(atualizado); setEditandoLocal(false); }}
+            cancelar={() => setEditandoLocal(false)} />}
           <section className="equipamento-secao">
             <h3>Informações do equipamento</h3>
             <dl className="equipamento-dados">

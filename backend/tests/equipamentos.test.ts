@@ -50,6 +50,34 @@ describe('Inventário (RF06-RF10, RN01)', () => {
     expect(res.status).toBe(403);
   });
 
+  it('busca o patrimônio completo no cadastro da unidade autenticada', async () => {
+    prismaMock.equipamento.findFirst.mockResolvedValue(equipamentoBase as never);
+    const res = await request(app).get('/equipamentos/por-patrimonio')
+      .query({ numero: '12345/2024', unidadeId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b7' })
+      .set(auth('UNIDADE', { unidadeId: 'unidade-1' }));
+    expect(res.status).toBe(200);
+    expect(res.body.tombamento).toBe('12345/2024');
+    expect(prismaMock.equipamento.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tombamento: '12345/2024', unidadeId: 'unidade-1', status: 'ATIVO' },
+    }));
+  });
+
+  it('atualiza localização, valida o setor no destino e mantém o patrimônio', async () => {
+    const unidadeId = '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b7';
+    const setorId = '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b8';
+    const movido = { ...equipamentoBase, unidadeId, setorId };
+    prismaMock.equipamento.findUnique.mockResolvedValueOnce(equipamentoBase as never).mockResolvedValueOnce(movido as never);
+    prismaMock.unidade.findFirst.mockResolvedValue({ id: unidadeId } as never);
+    prismaMock.setor.findFirst.mockResolvedValue({ id: setorId } as never);
+    const res = await request(app).patch('/equipamentos/eq-1/localizacao').set(auth('OPERADOR')).send({ unidadeId, setorId });
+    expect(res.status).toBe(200);
+    expect(res.body.tombamento).toBe(equipamentoBase.tombamento);
+    expect(prismaMock.setor.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: setorId, unidadeId, ativo: true } }));
+    expect(prismaMock.equipamento.update).toHaveBeenCalledWith({ where: { id: 'eq-1' }, data: { unidadeId, setorId } });
+    expect(prismaMock.movimentacao.create).toHaveBeenCalled();
+    expect(prismaMock.logAuditoria.create).toHaveBeenCalled();
+  });
+
   it('cadastra equipamento pelo Galpão com movimentação (UC02/RF06)', async () => {
     prismaMock.equipamento.findUnique.mockResolvedValue(null);
     prismaMock.equipamento.create.mockResolvedValue({

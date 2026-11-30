@@ -1,0 +1,552 @@
+{
+  "unidades": [
+    {
+      "id": "unidade-demo",
+      "nome": "UBSF Jardim Âmbar",
+      "tipo": "UBSF",
+      "setores": [
+        "Recepção",
+        "Consultório médico",
+        "Sala de vacinação",
+        "Farmácia",
+        "Sala de curativos",
+        "Consultório odontológico",
+        "Expurgo"
+      ]
+    },
+    {
+      "id": "unidade-vale",
+      "nome": "UBSF Vila do Ipê",
+      "tipo": "UBSF",
+      "setores": [
+        "Recepção",
+        "Consultório médico",
+        "Sala de vacinação",
+        "Farmácia",
+        "Sala de curativos",
+        "Consultório odontológico",
+        "Expurgo"
+      ]
+    },
+    {
+      "id": "unidade-central",
+      "nome": "UPA Horizonte de Papel",
+      "tipo": "UPA",
+      "setores": [
+        "Recepção",
+        "Classificação de risco",
+        "Sala vermelha",
+        "Observação adulta",
+        "Raio X",
+        "Sala de procedimentos",
+        "Expurgo"
+      ]
+    },
+    {
+      "id": "unidade-lagoa",
+      "nome": "UPA Parque Âmbar",
+      "tipo": "UPA",
+      "setores": [
+        "Recepção",
+        "Classificação de risco",
+        "Sala vermelha",
+        "Observação adulta",
+        "Raio X",
+        "Sala de procedimentos",
+        "Expurgo"
+      ]
+    }
+  ],
+  "bens": [
+    {
+      "tombamento": "FIC-00001",
+      "unidade": 0,
+      "setor": "Recepção",
+      "categoria": "Climatização",
+      "tipo": "Ar-condicionado split",
+      "codigo": "FIC-CLI",
+      "descricao": "Ar-condicionado split",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00002",
+      "unidade": 0,
+      "setor": "Consultório médico",
+      "categoria": "Mobiliário",
+      "tipo": "Cadeira de atendimento",
+      "codigo": "FIC-MOB",
+      "descricao": "Cadeira de atendimento",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00003",
+      "unidade": 0,
+      "setor": "Recepção",
+      "categoria": "Informática",
+      "tipo": "Computador de atendimento",
+      "codigo": "FIC-INF",
+      "descricao": "Computador de atendimento",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00004",
+      "unidade": 0,
+      "setor": "Consultório odontológico",
+      "categoria": "Equipamentos odontológicos",
+      "tipo": "Cadeira odontológica",
+      "codigo": "FIC-ODO",
+      "descricao": "Cadeira odontológica",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00005",
+      "unidade": 0,
+      "setor": "Consultório odontológico",
+      "categoria": "Equipamentos odontológicos",
+      "tipo": "Fotopolimerizador",
+      "codigo": "FIC-FOT",
+      "descricao": "Fotopolimerizador",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00006",
+      "unidade": 0,
+      "setor": "Consultório médico",
+      "categoria": "Equipamentos médicos",
+      "tipo": "Eletrocardiógrafo",
+      "codigo": "FIC-ECG",
+      "descricao": "Eletrocardiógrafo",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00007",
+      "unidade": 0,
+      "setor": "Sala de curativos",
+      "categoria": "Equipamentos de enfermagem",
+      "tipo": "Bomba de infusão",
+      "codigo": "FIC-BOM",
+      "descricao": "Bomba de infusão",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00008",
+      "unidade": 0,
+      "setor": "Consultório médico",
+      "categoria": "Equipamentos de enfermagem",
+      "tipo": "Esfigmomanômetro digital",
+      "codigo": "FIC-ESF",
+      "descricao": "Esfigmomanômetro digital",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00009",
+      "unidade": 0,
+      "setor": "Sala de vacinação",
+      "categoria": "Refrigeração",
+      "tipo": "Refrigerador para vacinas",
+      "codigo": "FIC-REF",
+      "descricao": "Refrigerador para vacinas",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00010",
+      "unidade": 0,
+      "setor": "Expurgo",
+      "categoria": "Esterilização",
+      "tipo": "Autoclave de bancada",
+      "codigo": "FIC-AUT",
+      "descricao": "Autoclave de bancada",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00011",
+      "unidade": 0,
+      "setor": "Expurgo",
+      "categoria": "Ventilação e exaustão",
+      "tipo": "Exaustor de parede",
+      "codigo": "FIC-EXA",
+      "descricao": "Exaustor de parede",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00012",
+      "unidade": 0,
+      "setor": "Recepção",
+      "categoria": "Automação de acessos",
+      "tipo": "Portão eletrônico",
+      "codigo": "FIC-POR",
+      "descricao": "Portão eletrônico",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00013",
+      "unidade": 1,
+      "setor": "Recepção",
+      "categoria": "Climatização",
+      "tipo": "Ar-condicionado split",
+      "codigo": "FIC-CLI",
+      "descricao": "Ar-condicionado split",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00014",
+      "unidade": 1,
+      "setor": "Consultório médico",
+      "categoria": "Mobiliário",
+      "tipo": "Cadeira de atendimento",
+      "codigo": "FIC-MOB",
+      "descricao": "Cadeira de atendimento",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00015",
+      "unidade": 1,
+      "setor": "Recepção",
+      "categoria": "Informática",
+      "tipo": "Computador de atendimento",
+      "codigo": "FIC-INF",
+      "descricao": "Computador de atendimento",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00016",
+      "unidade": 1,
+      "setor": "Consultório odontológico",
+      "categoria": "Equipamentos odontológicos",
+      "tipo": "Cadeira odontológica",
+      "codigo": "FIC-ODO",
+      "descricao": "Cadeira odontológica",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00017",
+      "unidade": 1,
+      "setor": "Consultório odontológico",
+      "categoria": "Equipamentos odontológicos",
+      "tipo": "Fotopolimerizador",
+      "codigo": "FIC-FOT",
+      "descricao": "Fotopolimerizador",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00018",
+      "unidade": 1,
+      "setor": "Consultório médico",
+      "categoria": "Equipamentos médicos",
+      "tipo": "Eletrocardiógrafo",
+      "codigo": "FIC-ECG",
+      "descricao": "Eletrocardiógrafo",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00019",
+      "unidade": 1,
+      "setor": "Sala de curativos",
+      "categoria": "Equipamentos de enfermagem",
+      "tipo": "Bomba de infusão",
+      "codigo": "FIC-BOM",
+      "descricao": "Bomba de infusão",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00020",
+      "unidade": 1,
+      "setor": "Consultório médico",
+      "categoria": "Equipamentos de enfermagem",
+      "tipo": "Esfigmomanômetro digital",
+      "codigo": "FIC-ESF",
+      "descricao": "Esfigmomanômetro digital",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00021",
+      "unidade": 1,
+      "setor": "Sala de vacinação",
+      "categoria": "Refrigeração",
+      "tipo": "Refrigerador para vacinas",
+      "codigo": "FIC-REF",
+      "descricao": "Refrigerador para vacinas",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00022",
+      "unidade": 1,
+      "setor": "Expurgo",
+      "categoria": "Esterilização",
+      "tipo": "Autoclave de bancada",
+      "codigo": "FIC-AUT",
+      "descricao": "Autoclave de bancada",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00023",
+      "unidade": 1,
+      "setor": "Expurgo",
+      "categoria": "Ventilação e exaustão",
+      "tipo": "Exaustor de parede",
+      "codigo": "FIC-EXA",
+      "descricao": "Exaustor de parede",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00024",
+      "unidade": 1,
+      "setor": "Recepção",
+      "categoria": "Automação de acessos",
+      "tipo": "Portão eletrônico",
+      "codigo": "FIC-POR",
+      "descricao": "Portão eletrônico",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00025",
+      "unidade": 2,
+      "setor": "Recepção",
+      "categoria": "Climatização",
+      "tipo": "Ar-condicionado split",
+      "codigo": "FIC-CLI",
+      "descricao": "Ar-condicionado split",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00026",
+      "unidade": 2,
+      "setor": "Observação adulta",
+      "categoria": "Mobiliário",
+      "tipo": "Cadeira de atendimento",
+      "codigo": "FIC-MOB",
+      "descricao": "Cadeira de atendimento",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00027",
+      "unidade": 2,
+      "setor": "Classificação de risco",
+      "categoria": "Informática",
+      "tipo": "Computador de atendimento",
+      "codigo": "FIC-INF",
+      "descricao": "Computador de atendimento",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00028",
+      "unidade": 2,
+      "setor": "Sala vermelha",
+      "categoria": "Equipamentos médicos",
+      "tipo": "Eletrocardiógrafo",
+      "codigo": "FIC-ECG",
+      "descricao": "Eletrocardiógrafo",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00029",
+      "unidade": 2,
+      "setor": "Sala vermelha",
+      "categoria": "Equipamentos médicos",
+      "tipo": "Monitor multiparamétrico",
+      "codigo": "FIC-MON",
+      "descricao": "Monitor multiparamétrico",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00030",
+      "unidade": 2,
+      "setor": "Observação adulta",
+      "categoria": "Equipamentos de enfermagem",
+      "tipo": "Bomba de infusão",
+      "codigo": "FIC-BOM",
+      "descricao": "Bomba de infusão",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00031",
+      "unidade": 2,
+      "setor": "Classificação de risco",
+      "categoria": "Equipamentos de enfermagem",
+      "tipo": "Esfigmomanômetro digital",
+      "codigo": "FIC-ESF",
+      "descricao": "Esfigmomanômetro digital",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00032",
+      "unidade": 2,
+      "setor": "Expurgo",
+      "categoria": "Esterilização",
+      "tipo": "Autoclave de bancada",
+      "codigo": "FIC-AUT",
+      "descricao": "Autoclave de bancada",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00033",
+      "unidade": 2,
+      "setor": "Recepção",
+      "categoria": "Transporte vertical",
+      "tipo": "Elevador",
+      "codigo": "FIC-ELE",
+      "descricao": "Elevador",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00034",
+      "unidade": 2,
+      "setor": "Recepção",
+      "categoria": "Transporte vertical",
+      "tipo": "Escada rolante",
+      "codigo": "FIC-ESC",
+      "descricao": "Escada rolante",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00035",
+      "unidade": 2,
+      "setor": "Expurgo",
+      "categoria": "Ventilação e exaustão",
+      "tipo": "Exaustor de parede",
+      "codigo": "FIC-EXA",
+      "descricao": "Exaustor de parede",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00036",
+      "unidade": 2,
+      "setor": "Recepção",
+      "categoria": "Automação de acessos",
+      "tipo": "Portão eletrônico",
+      "codigo": "FIC-POR",
+      "descricao": "Portão eletrônico",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00037",
+      "unidade": 2,
+      "setor": "Recepção",
+      "categoria": "Automação de acessos",
+      "tipo": "Porta automática",
+      "codigo": "FIC-PAA",
+      "descricao": "Porta automática",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00038",
+      "unidade": 3,
+      "setor": "Recepção",
+      "categoria": "Climatização",
+      "tipo": "Ar-condicionado split",
+      "codigo": "FIC-CLI",
+      "descricao": "Ar-condicionado split",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00039",
+      "unidade": 3,
+      "setor": "Observação adulta",
+      "categoria": "Mobiliário",
+      "tipo": "Cadeira de atendimento",
+      "codigo": "FIC-MOB",
+      "descricao": "Cadeira de atendimento",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00040",
+      "unidade": 3,
+      "setor": "Classificação de risco",
+      "categoria": "Informática",
+      "tipo": "Computador de atendimento",
+      "codigo": "FIC-INF",
+      "descricao": "Computador de atendimento",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00041",
+      "unidade": 3,
+      "setor": "Sala vermelha",
+      "categoria": "Equipamentos médicos",
+      "tipo": "Eletrocardiógrafo",
+      "codigo": "FIC-ECG",
+      "descricao": "Eletrocardiógrafo",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00042",
+      "unidade": 3,
+      "setor": "Sala vermelha",
+      "categoria": "Equipamentos médicos",
+      "tipo": "Monitor multiparamétrico",
+      "codigo": "FIC-MON",
+      "descricao": "Monitor multiparamétrico",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00043",
+      "unidade": 3,
+      "setor": "Observação adulta",
+      "categoria": "Equipamentos de enfermagem",
+      "tipo": "Bomba de infusão",
+      "codigo": "FIC-BOM",
+      "descricao": "Bomba de infusão",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00044",
+      "unidade": 3,
+      "setor": "Classificação de risco",
+      "categoria": "Equipamentos de enfermagem",
+      "tipo": "Esfigmomanômetro digital",
+      "codigo": "FIC-ESF",
+      "descricao": "Esfigmomanômetro digital",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00045",
+      "unidade": 3,
+      "setor": "Expurgo",
+      "categoria": "Esterilização",
+      "tipo": "Autoclave de bancada",
+      "codigo": "FIC-AUT",
+      "descricao": "Autoclave de bancada",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00046",
+      "unidade": 3,
+      "setor": "Recepção",
+      "categoria": "Transporte vertical",
+      "tipo": "Elevador",
+      "codigo": "FIC-ELE",
+      "descricao": "Elevador",
+      "estado": "OTIMO"
+    },
+    {
+      "tombamento": "FIC-00047",
+      "unidade": 3,
+      "setor": "Expurgo",
+      "categoria": "Ventilação e exaustão",
+      "tipo": "Exaustor de parede",
+      "codigo": "FIC-EXA",
+      "descricao": "Exaustor de parede",
+      "estado": "REGULAR"
+    },
+    {
+      "tombamento": "FIC-00048",
+      "unidade": 3,
+      "setor": "Recepção",
+      "categoria": "Automação de acessos",
+      "tipo": "Portão eletrônico",
+      "codigo": "FIC-POR",
+      "descricao": "Portão eletrônico",
+      "estado": "BOM"
+    },
+    {
+      "tombamento": "FIC-00049",
+      "unidade": 3,
+      "setor": "Recepção",
+      "categoria": "Automação de acessos",
+      "tipo": "Porta automática",
+      "codigo": "FIC-PAA",
+      "descricao": "Porta automática",
+      "estado": "OTIMO"
+    }
+  ]
+}

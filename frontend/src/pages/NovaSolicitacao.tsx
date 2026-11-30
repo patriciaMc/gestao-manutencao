@@ -241,7 +241,7 @@ export function NovaSolicitacao() {
 
   async function aoEnviar(e: FormEvent) {
     e.preventDefault();
-    if (!tipo) return;
+    if (!tipo || (tipo === 'MANUTENCAO' && !equipamentoSelecionado)) return;
     setErro(null);
     const sinalizarPreventiva = tipo === 'MANUTENCAO_CIVIL' && usuario?.perfil === 'UNIDADE' && avisoPreventiva;
     const tituloManutencao = (sinalizarPreventiva ? PREFIXO_PREVENTIVA : '') + form.titulo.trim();
@@ -285,7 +285,7 @@ export function NovaSolicitacao() {
       }
       if (tipo === 'MANUTENCAO') {
         await api.post('/manutencoes', {
-          equipamentoId: form.equipamentoManutencaoId,
+          equipamentoId: equipamentoSelecionado!.id,
           titulo: tituloManutencao,
           descricaoProblema: form.descricaoProblema,
         });
@@ -418,15 +418,33 @@ export function NovaSolicitacao() {
     ? equipamentosDaUnidade.find((item) => item.id === equipamentoInicial) : undefined;
   const equipamentosDaCategoria = (resultadoCategoria?.itens ?? (itemVindoDaFicha ? [itemVindoDaFicha] : []))
     .filter((item) => !form.setorEquipamentoId || item.setor?.id === form.setorEquipamentoId);
-  const equipamentoSelecionado = equipamentosDaCategoria.find((eq) => eq.id === form.equipamentoManutencaoId);
-  const filtroPatrimonio = form.buscaTombamento.trim().toLocaleLowerCase('pt-BR');
+  const numeroPatrimonio = form.buscaTombamento.trim();
+  const chavePatrimonio = tipo === 'MANUTENCAO' && unidadeManutencao && numeroPatrimonio
+    ? JSON.stringify([unidadeManutencao, numeroPatrimonio]) : '';
+  const [consultaPatrimonio, setConsultaPatrimonio] = useState<{ chave: string; item?: Equipamento | null; falha?: boolean }>();
+  useEffect(() => {
+    if (!chavePatrimonio || !unidadeManutencao) return;
+    let ativa = true;
+    setConsultaPatrimonio(undefined);
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ numero: numeroPatrimonio, unidadeId: unidadeManutencao });
+      api.get<Equipamento | null>(`/equipamentos/por-patrimonio?${params}`)
+        .then((item) => { if (ativa) setConsultaPatrimonio({ chave: chavePatrimonio, item }); })
+        .catch(() => { if (ativa) setConsultaPatrimonio({ chave: chavePatrimonio, falha: true }); });
+    }, 250);
+    return () => { ativa = false; window.clearTimeout(timer); };
+  }, [chavePatrimonio, numeroPatrimonio, unidadeManutencao]);
+
+  const resultadoPatrimonio = consultaPatrimonio?.chave === chavePatrimonio ? consultaPatrimonio : undefined;
+  const itemPorPatrimonio = resultadoPatrimonio?.item;
+  const equipamentoSelecionado = numeroPatrimonio ? itemPorPatrimonio
+    : equipamentosDaCategoria.find((eq) => eq.id === form.equipamentoManutencaoId);
   const tiposDaCategoria = [...new Map(equipamentosDaCategoria.map(({ tipoEquipamento }) =>
     [tipoEquipamento.id, tipoEquipamento.nome] as const)).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
-  const equipamentosParaManutencao = equipamentosDaCategoria.filter((item) => item.id === form.equipamentoManutencaoId
-    || ((!form.tipoEquipamentoManutencaoId || item.tipoEquipamento.id === form.tipoEquipamentoManutencaoId)
-      && item.tombamento.toLocaleLowerCase('pt-BR').includes(filtroPatrimonio)));
+  const equipamentosParaManutencao = numeroPatrimonio ? (itemPorPatrimonio ? [itemPorPatrimonio] : [])
+    : equipamentosDaCategoria.filter((item) => !form.tipoEquipamentoManutencaoId || item.tipoEquipamento.id === form.tipoEquipamentoManutencaoId);
   const filtrarEquipamentos = (filtros: Partial<typeof form>) => {
-    setForm((atual) => ({ ...atual, ...filtros, equipamentoManutencaoId: '' }));
+    setForm((atual) => ({ ...atual, buscaTombamento: '', ...filtros, equipamentoManutencaoId: '' }));
   };
   const categoriaHistorico = tipo === 'MANUTENCAO_CIVIL'
     ? categoriasCivis.find((item) => item.id === form.categoriaCivilId)
@@ -767,10 +785,13 @@ export function NovaSolicitacao() {
               </div>}
               <div className="field">
                 <label htmlFor="manutencao-busca-tombamento">Número de patrimônio</label>
-                <input id="manutencao-busca-tombamento" placeholder="Digite o número da etiqueta, se souber" value={form.buscaTombamento}
+                <input id="manutencao-busca-tombamento" placeholder="Digite o número completo da etiqueta" maxLength={200} value={form.buscaTombamento}
                   onChange={(e) => filtrarEquipamentos({ buscaTombamento: e.target.value })} />
               </div>
-              {categoriasDaUnidade.length > 0 && <div className="field manutencao-categoria-campo">
+              {chavePatrimonio && !resultadoPatrimonio && <p role="status">Buscando patrimônio na unidade…</p>}
+              {resultadoPatrimonio?.falha && <p role="alert">Não foi possível consultar o patrimônio.</p>}
+              {resultadoPatrimonio?.item === null && <p role="status">Nenhum equipamento ativo com esse patrimônio na unidade.</p>}
+              {!numeroPatrimonio && categoriasDaUnidade.length > 0 && <div className="field manutencao-categoria-campo">
                 <label htmlFor="manutencao-categoria">Categoria do equipamento</label>
                 <select id="manutencao-categoria" value={form.categoriaEquipamentoId}
                   onChange={(e) => filtrarEquipamentos({ categoriaEquipamentoId: e.target.value, tipoEquipamentoManutencaoId: '' })}>
@@ -801,7 +822,7 @@ export function NovaSolicitacao() {
                   </ul>
                 </dialog>
               </div>}
-              {form.categoriaEquipamentoId && tiposDaCategoria.length > 1 && <div className="field">
+              {!numeroPatrimonio && form.categoriaEquipamentoId && tiposDaCategoria.length > 1 && <div className="field">
                 <label htmlFor="manutencao-tipo-equipamento">Tipo de equipamento</label>
                 <select id="manutencao-tipo-equipamento" value={form.tipoEquipamentoManutencaoId}
                   onChange={(e) => filtrarEquipamentos({ tipoEquipamentoManutencaoId: e.target.value })}>
@@ -814,11 +835,11 @@ export function NovaSolicitacao() {
                 <select
                   id="manutencao-equipamento"
                   disabled={!equipamentosParaManutencao.length}
-                  value={form.equipamentoManutencaoId}
+                  value={equipamentoSelecionado?.id ?? ''}
                   onChange={(e) => setForm({ ...form, equipamentoManutencaoId: e.target.value })}
                   required
                 >
-                  <option value="">{!categoriaId && !itemVindoDaFicha ? 'Selecione primeiro a categoria' : 'Selecione o equipamento'}</option>
+                  <option value="">{!numeroPatrimonio && !categoriaId && !itemVindoDaFicha ? 'Selecione primeiro a categoria' : 'Selecione o equipamento'}</option>
                   {equipamentosParaManutencao.map((eq) => (
                     <option key={eq.id} value={eq.id}>
                       {eq.tipoEquipamento.nome} — {eq.tombamento}
@@ -828,9 +849,10 @@ export function NovaSolicitacao() {
               </div>
               {chaveConsulta && !resultadoCategoria && <p role="status">Buscando equipamentos da unidade…</p>}
               {resultadoCategoria?.falha && <p role="alert">Não foi possível buscar os equipamentos. Selecione novamente a categoria.</p>}
-              {resultadoCategoria?.itens && !equipamentosParaManutencao.length && <p role="status">Nenhum equipamento encontrado nesta seleção.</p>}
+              {!numeroPatrimonio && resultadoCategoria?.itens && !equipamentosParaManutencao.length && <p role="status">Nenhum equipamento encontrado nesta seleção.</p>}
               {equipamentoSelecionado && <p>
-                {equipamentoSelecionado.unidade.nome}
+                {equipamentoSelecionado.descricao} · {equipamentoSelecionado.unidade.nome}
+                {equipamentoSelecionado.tipoEquipamento.categoria && ` · ${equipamentoSelecionado.tipoEquipamento.categoria.nome}`}
                 {equipamentoSelecionado.setor && ` · ${equipamentoSelecionado.setor.nome}`}
                 {equipamentoSelecionado.estadoConservacao && ` · Conservação: ${ROTULO_ESTADO[equipamentoSelecionado.estadoConservacao]}`}
                 {equipamentoSelecionado.nomenclaturaEpublica && ` · ${equipamentoSelecionado.nomenclaturaEpublica}`}

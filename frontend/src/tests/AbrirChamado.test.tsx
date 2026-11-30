@@ -74,6 +74,25 @@ describe('Formulários abertos a partir do item', () => {
     expect(screen.queryByLabelText('Justificativa')).not.toBeInTheDocument();
   });
 
+  it('seleciona o bem pelo patrimônio completo sem escolher categoria primeiro', async () => {
+    window.history.replaceState(null, '', '/manutencoes/nova');
+    const setor = { id: 's1', nome: 'Expurgo', unidadeId: unidade.id, ativo: true };
+    const chamadas = mockFetch({
+      '/equipamentos/por-patrimonio': { body: { ...equipamento, setor } },
+      '/equipamentos?status=ATIVO': { body: [] },
+      '/unidades': { body: [unidade] },
+      '/categorias': { body: [] },
+      '/setores': { body: [setor] },
+      ...eu('UNIDADE'),
+    });
+    render(<App />);
+    await userEvent.type(await screen.findByLabelText('Número de patrimônio'), equipamento.tombamento);
+    expect(await screen.findByRole('option', { name: /Autoclave Vertical.*12345/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('Equipamento *')).toHaveValue('e1');
+    expect(screen.getByText(/Esterilização.*Expurgo/)).toBeVisible();
+    expect(chamadas.some(({ url }) => url.endsWith('por-patrimonio?numero=12345%2F2024&unidadeId=u1'))).toBe(true);
+  });
+
   it('filtra equipamentos pelo setor da própria unidade', async () => {
     window.history.replaceState(null, '', '/manutencoes/nova');
     const emprestado = { ...equipamento, id: 'e9', tombamento: '99999', unidade: { id: 'u9', nome: 'Outra UBS' } };

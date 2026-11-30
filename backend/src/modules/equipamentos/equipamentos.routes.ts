@@ -40,6 +40,16 @@ equipamentosRouter.get('/painel', permitirCom(['INVENTARIO_GERENCIAR', 'RELATORI
   res.json(await consultarPainel(req.usuario!, entrada.data));
 });
 
+equipamentosRouter.get('/por-patrimonio', permitirCom('MANUTENCAO_ESCREVER', Perfil.UNIDADE), async (req, res) => {
+  const { numero, unidadeId } = z.object({
+    numero: z.string().trim().min(1).max(200),
+    unidadeId: z.string().uuid().optional(),
+  }).parse(req.query);
+  const unidade = req.usuario!.perfil === Perfil.UNIDADE ? req.usuario!.unidadeId : unidadeId;
+  if (!unidade) throw new AppError('Selecione a unidade do equipamento.', 422);
+  res.json(await service.buscarParaManutencao(numero, unidade));
+});
+
 equipamentosRouter.get('/:id', async (req, res) => {
   const equipamento = await service.buscarPorId(req.usuario!, req.params.id);
   res.json(equipamento);
@@ -85,6 +95,16 @@ equipamentosRouter.patch(
   async (req, res) => {
     const equipamento = await service.atualizar(req.usuario!.sub, req.params.id, req.body);
     res.json(equipamento);
+  },
+);
+
+equipamentosRouter.patch(
+  '/:id/localizacao',
+  permitirCom('INVENTARIO_GERENCIAR'),
+  validarBody(z.object({ unidadeId: z.string().uuid(), setorId: z.string().uuid().nullable() })),
+  async (req, res) => {
+    await service.alterarLocalizacao(req.usuario!.sub, req.params.id, req.body);
+    res.json(await service.buscarPorId(req.usuario!, req.params.id));
   },
 );
 

@@ -68,6 +68,17 @@ export async function listar(usuario: AuthPayload, filtros: FiltrosInventario) {
   });
 }
 
+export async function buscarParaManutencao(numero: string, unidadeId: string) {
+  return prisma.equipamento.findFirst({
+    where: { tombamento: numero, unidadeId, status: 'ATIVO' },
+    include: {
+      tipoEquipamento: { include: { categoria: { select: { nome: true } } } },
+      unidade: { select: { id: true, nome: true } },
+      setor: { select: { id: true, nome: true } },
+    },
+  });
+}
+
 export async function buscarPorId(usuario: AuthPayload, id: string) {
   const equipamento = await prisma.equipamento.findUnique({
     where: { id },
@@ -208,6 +219,30 @@ export async function atualizar(usuarioId: string, id: string, dados: DadosAtual
     return atualizado;
   });
   return equipamento;
+}
+
+export async function alterarLocalizacao(usuarioId: string, id: string, destino: { unidadeId: string; setorId: string | null }) {
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM equipamento WHERE id = ${id} FOR UPDATE`;
+    const atual = await tx.equipamento.findUnique({ where: { id } });
+    if (!atual) throw new AppError('Equipamento não encontrado.', 404);
+    if (atual.status !== 'ATIVO' || atual.unidadeTemporariaId) {
+      throw new AppError('A localização só pode ser alterada para equipamentos ativos na unidade proprietária.', 409);
+    }
+    if (atual.unidadeId === destino.unidadeId && atual.setorId === destino.setorId) return;
+    const unidade = await tx.unidade.findFirst({ where: { id: destino.unidadeId, ativo: true }, select: { id: true } });
+    if (!unidade) throw new AppError('Selecione uma unidade ativa.', 422);
+    await conferirSetor(tx, destino.setorId, destino.unidadeId);
+    await tx.equipamento.update({ where: { id }, data: destino });
+    await tx.movimentacao.create({
+      data: { equipamentoId: id, tipo: 'ATUALIZACAO_CADASTRO', descricao: 'Localização atualizada no inventário',
+        unidadeOrigemId: atual.unidadeId, unidadeDestinoId: destino.unidadeId, usuarioId },
+    });
+    await registrarAuditoria({
+      usuarioId, acao: 'ALTERAR_LOCALIZACAO_EQUIPAMENTO', entidade: 'equipamento', entidadeId: id,
+      dadosAntes: { unidadeId: atual.unidadeId, setorId: atual.setorId }, dadosDepois: destino,
+    }, tx);
+  });
 }
 
 // Baixa manual (leilão, extravio, roubo...) — distinta da baixa por

@@ -190,3 +190,9 @@ Itens explicitamente excluídos do escopo deste projeto (seção 2.6 do RFC):
 - Aplicativo mobile nativo — apenas web responsiva.
 - Gestão de empenhos orçamentários.
 - Controle de frota de veículos.
+
+### Base fictícia para teste do inventário
+
+O comando `npm --prefix backend run prisma:seed:inventario-ficticio` carrega a base sintética em um PostgreSQL de testes com as migrações aplicadas. A base usa unidades, setores, categorias e tipos relacionados. Cada bem possui patrimônio exclusivo com prefixo `FIC-`. Reexecutar o comando preserva bens já cadastrados e as mudanças de localização.
+
+Na manutenção de equipamentos, o número completo do patrimônio consulta o cadastro da unidade e seleciona o bem ativo quando encontrado. A API define a unidade do solicitante de perfil Unidade pela sessão autenticada. Um operador com permissão de gerenciar inventário pode alterar a localização de um bem ativo na ficha. O sistema mantém seu patrimônio e registra a alteração no histórico.

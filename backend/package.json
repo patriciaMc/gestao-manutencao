@@ -12,7 +12,8 @@
     "test:coverage": "jest --runInBand --coverage",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
-    "prisma:seed": "tsx prisma/seed.ts"
+    "prisma:seed": "tsx prisma/seed.ts",
+    "prisma:seed:inventario-ficticio": "tsx prisma/seed-inventario-ficticio.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
