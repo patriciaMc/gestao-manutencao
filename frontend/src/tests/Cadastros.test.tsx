@@ -305,6 +305,22 @@ describe('Contratos', () => {
     expect(screen.getAllByLabelText('Categoria do item')).toHaveLength(1);
   });
 
+  it('mostra só as referências de preço no contrato civil global de manutenção predial', async () => {
+    mockFetch({
+      ...entrarComo('OPERADOR', '/contratos/novo?prestadorId=pr1&modalidade=CIVIL&precos=SINAPI'),
+      '/prestadores': { body: prestadores.map((p) => ({ ...p, manutencaoPredial: true, categoriasCivisIds: ['hidraulica'] })) },
+      '/categorias-civis': { body: [{ id: 'hidraulica', nome: 'Hidráulica' }] },
+      '/categorias': { body: [] },
+    });
+    render(<App />);
+
+    const painel = await screen.findByRole('region', { name: 'Valor global e referências de preço' });
+    await within(painel).findByText('Categorias preenchidas com o cadastro do prestador.');
+    expect(within(painel).getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
+    expect(within(painel).queryByLabelText('Categoria do item')).not.toBeInTheDocument();
+    expect(within(painel).queryByRole('button', { name: '+ Adicionar categoria de cobertura' })).not.toBeInTheDocument();
+  });
+
   it('o Administrador exclui, e com confirmação', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const chamadas = mockFetch({

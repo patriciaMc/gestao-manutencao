@@ -3,10 +3,11 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import type { Contrato, ItemSinapi, PrestadorServico } from '../types';
+import { lerCabecalhoSinapi } from '../utils/cabecalhoSinapi';
 import { formatarMoeda } from '../utils/format';
 
 type Tabela = {
-  id: string; nome: string; origem: 'SINAPI' | 'ORCAMENTO'; dataBase: string; validaAte: string; ativo?: boolean;
+  id: string; nome: string; origem: 'SINAPI' | 'ORCAMENTO'; dataBase: string; validaAte: string; ativo?: boolean; emitidaEm?: string | null; localidade?: string | null;
   descontoPercentual: string; bdiPercentual: string; _count: { itens: number };
 };
 const ITEM_VAZIO = { codigo: '', descricao: '', unidade: '', tipo: 'SERVICO', preco: '', categoria: '' };
@@ -61,6 +62,8 @@ export function ContratoPrecos() {
   const [origem, setOrigem] = useState<Tabela['origem']>(params.get('origem') === 'ORCAMENTO' ? 'ORCAMENTO' : 'SINAPI');
   const [nome, setNome] = useState('');
   const [dataBase, setDataBase] = useState('');
+  const [emitidaEm, setEmitidaEm] = useState('');
+  const [localidade, setLocalidade] = useState('');
   const [validade, setValidade] = useState('');
   const [edicaoValidade, setEdicaoValidade] = useState<{ id: string; data: string }>();
   const [atualizando, setAtualizando] = useState('');
@@ -106,6 +109,8 @@ export function ContratoPrecos() {
     try {
       const campos = { nome: nome.trim(), origem, dataBase, desconto, bdi,
         ...(origem === 'SINAPI' && validade ? { validaAte: validade } : {}),
+        ...(origem === 'SINAPI' && emitidaEm ? { emitidaEm } : {}),
+        ...(origem === 'SINAPI' && localidade.trim() ? { localidade: localidade.trim() } : {}),
         ...(categoriaPadrao ? { categoria: categoriaPadrao } : {}) };
       let corpo: FormData | Record<string, unknown>;
       if (arquivo) {
@@ -123,6 +128,8 @@ export function ContratoPrecos() {
       if (campoArquivo.current) campoArquivo.current.value = '';
       setNome('');
       setValidade('');
+      setEmitidaEm('');
+      setLocalidade('');
       setItens([{ ...ITEM_VAZIO }]);
       setBusca('');
       setResultado({});
@@ -152,6 +159,24 @@ export function ContratoPrecos() {
   }
 
   const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+
+  async function escolherArquivo(novoArquivo: File | undefined) {
+    setArquivo(novoArquivo);
+    if (!novoArquivo || origem !== 'SINAPI') return;
+    try {
+      const dados = lerCabecalhoSinapi(await novoArquivo.slice(0, 8192).text());
+      if (campoArquivo.current?.files?.[0] !== novoArquivo) return;
+      if (dados.nome) setNome((atual) => atual || dados.nome!);
+      if (dados.dataBase) setDataBase(dados.dataBase);
+      if (dados.emitidaEm) setEmitidaEm(dados.emitidaEm);
+      if (dados.localidade) setLocalidade(dados.localidade);
+      if (dados.validaAte) setValidade(dados.validaAte);
+      if (dados.desconto) setDesconto(dados.desconto);
+      if (dados.bdi) setBdi(dados.bdi);
+    } catch {
+      setErro('Não foi possível ler o cabeçalho. Preencha os dados da referência manualmente.');
+    }
+  }
 
   const atualizarItem = (indice: number, campo: keyof typeof ITEM_VAZIO, valor: string) =>
     setItens((atuais) => atuais.map((item, i) => i === indice ? { ...item, [campo]: valor } : item));
@@ -189,6 +214,12 @@ export function ContratoPrecos() {
             <small>{origem === 'SINAPI' ? 'A vigência começa no primeiro dia do mês de referência.' : 'Válido por 90 dias corridos a partir da emissão.'}</small>
           </label>
           {origem === 'SINAPI' && <>
+            <label className="field">Data de emissão
+              <input type="date" value={emitidaEm} onChange={(e) => setEmitidaEm(e.target.value)} />
+            </label>
+            <label className="field">Localidade da referência
+              <input value={localidade} maxLength={120} onChange={(e) => setLocalidade(e.target.value)} />
+            </label>
             <label className="field">Válida até
               <input type="date" min={dataBase ? `${dataBase}-01` : undefined} value={validade}
                 onChange={(e) => setValidade(e.target.value)} />
@@ -203,8 +234,8 @@ export function ContratoPrecos() {
           </>}
           <label className="field">Importar itens
             <input ref={campoArquivo} type="file" accept=".csv,.tsv,.txt"
-              onChange={(e) => setArquivo(e.target.files?.[0])} />
-            <small>CSV com código, descrição, unidade, tipo e valor. A coluna categoria é opcional. Também aceita texto tabulado da planilha PCI.</small>
+              onChange={(e) => void escolherArquivo(e.target.files?.[0])} />
+            <small>CSV com código, descrição, unidade, tipo e valor. A coluna categoria é opcional. O texto tabulado da planilha PCI preenche os dados do cabeçalho.</small>
             <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent('codigo;descricao;unidade;tipo;valor;categoria\nEX-01;Item de exemplo;UN;SERVICO;19,50;\n')}
               download="modelo-tabela-precos.csv">Baixar modelo CSV</a>
           </label>
@@ -263,7 +294,11 @@ export function ContratoPrecos() {
           const situacao = !ativa ? 'Desativada' : vencida ? 'Vencida' :
             tabela.dataBase.slice(0, 10) > hoje ? 'Programada' : 'Vigente';
           return <tr key={tabela.id}>
-            <td>{tabela.nome}</td><td>{ORIGEM[tabela.origem]}</td>
+            <td>{tabela.nome}
+              {(tabela.localidade || tabela.emitidaEm) && <div className="dado-apoio">
+                {[tabela.localidade, tabela.emitidaEm && `Emissão ${data(tabela.emitidaEm)}`].filter(Boolean).join(' · ')}
+              </div>}
+            </td><td>{ORIGEM[tabela.origem]}</td>
             <td>{edicaoValidade?.id === tabela.id ? (
               <form onSubmit={(e) => { e.preventDefault(); void atualizarTabela(tabela, { validaAte: edicaoValidade.data }); }}>
                 <input aria-label={`Validade de ${tabela.nome}`} type="date" min={tabela.dataBase.slice(0, 10)}

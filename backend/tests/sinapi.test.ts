@@ -53,10 +53,13 @@ describe('Preços do contrato civil', () => {
     } as never);
     prismaMock.tabelaPrecoContrato.create.mockResolvedValue({ id: 't1', origem: 'SINAPI' } as never);
     const res = await request(app).post('/contratos/contrato-1/precos').set(auth('OPERADOR')).send({
-      nome: 'Referência', origem: 'SINAPI', dataBase: '2026-08', desconto: '0', bdi: '0',
+      nome: 'Referência', origem: 'SINAPI', dataBase: '2026-08', emitidaEm: '2026-09-11', localidade: 'FLORIANÓPOLIS', desconto: '0', bdi: '0',
       itens: [{ codigo: 'P1', descricao: 'Sifão', unidade: 'UN', tipo: 'MATERIAL', preco: 19.5, categoria: 'Hidráulica' }],
     });
     expect(res.status).toBe(201);
+    expect(prismaMock.tabelaPrecoContrato.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ emitidaEm: new Date('2026-09-11'), localidade: 'FLORIANÓPOLIS' }),
+    });
     expect(prismaMock.itemSinapi.createMany).toHaveBeenCalledWith({
       data: [expect.objectContaining({ codigo: 'P1', categoriaCivilId: 'hidraulica', tabelaPrecoId: 't1' })],
     });

@@ -549,6 +549,8 @@ model TabelaPrecoContrato {
   contrato           Contrato @relation(fields: [contratoId], references: [id], onDelete: Restrict)
   nome               String
   origem             OrigemTabelaPreco
+  emitidaEm          DateTime? @map("emitida_em") @db.Date
+  localidade         String?
   dataBase           DateTime @map("data_base") @db.Date
   ativo              Boolean @default(true)
   validaAte          DateTime @map("valida_ate") @db.Date

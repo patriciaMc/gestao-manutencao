@@ -230,3 +230,5 @@ As tabelas SINAPI e os orçamentos têm acesso pelo contrato e por Configuraçõ
 Na ficha do prestador, as categorias de atendimento Civil e Equipamentos são selecionadas nos cadastros existentes. Podem ser copiadas como cobertura em um contrato de valor global. O objeto do contrato registra manutenção corretiva, manutenção preventiva, fornecimento de insumos, fornecimento de peças e fornecimento de mão de obra. Empresas identificadas como manutenção predial podem ter referência SINAPI em contratos civis. Os cadastros de terceiros aceitam nome, e-mail e senha inicial opcional, armazenada como hash na API.
 
 O catálogo civil inclui as categorias de atendimento e suas explicações. O formulário de abertura mostra a explicação da categoria selecionada. As categorias já existentes mantêm os vínculos com chamados e contratos.
+
+Em contrato civil de manutenção predial com valor global, a seção de preços usa as categorias de cobertura já cadastradas. A importação do texto tabulado PCI preenche competência, emissão, localidade, validade, desconto e BDI quando constam no cabeçalho. Esses campos podem ser conferidos antes de salvar.

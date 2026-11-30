@@ -18,6 +18,8 @@ const schema = z.object({
   nome: z.string().trim().min(2).max(120),
   origem: z.enum(['SINAPI', 'ORCAMENTO']),
   dataBase: z.string(),
+  emitidaEm: z.string().optional(),
+  localidade: z.string().trim().min(1).max(120).optional(),
   categoria: z.string().trim().min(1).max(160).optional(),
   validaAte: z.string().optional(),
   desconto: percentual,
@@ -53,6 +55,9 @@ tabelasContratoRouter.post<{ id: string }>('/', limite, upload.single('arquivo')
   if (entrada.origem === 'SINAPI' && entrada.validaAte !== undefined) {
     vigencia.validaAte = validarValidadeSinapi(entrada.validaAte, vigencia.dataBase);
   }
+  const emitidaEm = entrada.origem === 'SINAPI' && entrada.emitidaEm
+    ? calcularVigencia('ORCAMENTO', entrada.emitidaEm).dataBase : undefined;
+  const localidade = entrada.origem === 'SINAPI' ? entrada.localidade : undefined;
   const linhas = req.file ? lerItensPreco(req.file.buffer, entrada.tipoPadrao) : entrada.itens;
   if (!linhas?.length) throw new AppError('Inclua os itens da tabela de preços.', 422);
   if (new Set(linhas.map((item) => item.codigo.toUpperCase())).size !== linhas.length) throw new AppError('Há códigos duplicados.', 422);
@@ -75,7 +80,7 @@ tabelasContratoRouter.post<{ id: string }>('/', limite, upload.single('arquivo')
         return { ...item, categoriaCivilId };
       });
       const tabela = await tx.tabelaPrecoContrato.create({
-        data: { contratoId, nome: entrada.nome, origem: entrada.origem, ...vigencia,
+        data: { contratoId, nome: entrada.nome, origem: entrada.origem, ...vigencia, emitidaEm, localidade,
           descontoPercentual: entrada.origem === 'SINAPI' ? entrada.desconto : 0,
           bdiPercentual: entrada.origem === 'SINAPI' ? entrada.bdi : 0 },
       });
@@ -86,7 +91,7 @@ tabelasContratoRouter.post<{ id: string }>('/', limite, upload.single('arquivo')
       }
       await registrarAuditoria({
         usuarioId: req.usuario!.sub, acao: 'CADASTRAR_TABELA_PRECO', entidade: 'contrato', entidadeId: contratoId,
-        dadosDepois: { tabelaId: tabela.id, origem: tabela.origem, itens: linhas.length, ...vigencia },
+        dadosDepois: { tabelaId: tabela.id, origem: tabela.origem, itens: linhas.length, ...vigencia, emitidaEm, localidade },
       }, tx);
       return { ...tabela, _count: { itens: linhas.length } };
     }, { timeout: 45000 });
