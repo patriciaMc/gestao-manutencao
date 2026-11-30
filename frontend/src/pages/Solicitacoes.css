@@ -205,3 +205,31 @@
 }
 .manutencao-categorias-dialogo li button:hover { background: var(--accent-soft); }
 .manutencao-categorias-dialogo li span { color: var(--text-secondary); font-size: var(--fonte-secundaria); }
+
+.chamados-cards-sla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 142px), 1fr));
+  gap: 10px;
+}
+
+.chamados-card-sla {
+  display: grid;
+  gap: 6px;
+  align-content: space-between;
+  min-height: 76px;
+  padding: 10px 12px;
+  border: 1px solid var(--border, #d6d9dd);
+  border-radius: 8px;
+  background: var(--surface-subtle, #f7f8fa);
+  color: var(--text, #262626);
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+
+.chamados-card-sla strong { font-size: 1.35rem; }
+.chamados-card-sla--vencido { border-inline-start: 4px solid #b4292d; }
+.chamados-card-sla--vence_hoje { border-inline-start: 4px solid #a56711; }
+.chamados-card-sla--no_prazo { border-inline-start: 4px solid #227b58; }
+.chamados-card-sla[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+.chamados-card-sla:disabled { opacity: .6; cursor: default; }

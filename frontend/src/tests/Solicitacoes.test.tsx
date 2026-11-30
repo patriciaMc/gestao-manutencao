@@ -554,3 +554,24 @@ it('combina SLA civil, prestador e situação', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
   expect(within(tabela).getByText('No prazo Alfa')).toBeVisible();
 });
+
+
+it('filtra os chamados pelo card de SLA vencido na lista civil', async () => {
+  localStorage.setItem('sgp_token', 'token-teste');
+  window.history.replaceState(null, '', '/solicitacoes?modulo=civil');
+  const base = { tipo: 'CIVIL', status: 'AGUARDANDO_EXECUCAO', criadoEm: '2026-05-01', unidade: { id: 'u1', nome: 'UBS Centro' } };
+  mockFetch({
+    ...me,
+    '/manutencoes': { body: [
+      { ...base, id: 'm1', numero: 1, titulo: 'Chamado vencido', slaCivilVenceEm: '2000-01-01' },
+      { ...base, id: 'm2', numero: 2, titulo: 'Chamado no prazo', slaCivilVenceEm: '2099-01-01' },
+    ] },
+  });
+  render(<App />);
+  const painel = await screen.findByRole('region', { name: 'Painel de SLA civil' });
+  const tabela = await screen.findByRole('table', { name: 'Solicitações da seleção atual' });
+  await within(tabela).findByText('Chamado no prazo');
+  await userEvent.click(within(painel).getByRole('button', { name: /^Vencido/ }));
+  expect(within(tabela).getByText('Chamado vencido')).toBeVisible();
+  expect(within(tabela).queryByText('Chamado no prazo')).not.toBeInTheDocument();
+});

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { ExportarRelatorio } from '../components/ExportarRelatorio';
 import { StatusPill } from '../components/StatusPill';
 import {
   IconeBusca,
@@ -198,18 +199,26 @@ const daManutencao = (m: Manutencao): LinhaLista => ({
 const normalizarBusca = (texto: string) =>
   texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
 
+const dataAberturaLocal = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
+
 const encerrados = new Set(['BAIXADO', 'CANCELADA', 'CONCLUIDA', 'ENCERRADA', 'EXPIRADA', 'NEGADA']);
 const emAvaliacao = new Set(['AGUARDANDO_AVALIACAO_TECNICA', 'AGUARDANDO_VISTORIA']);
 const opcoesSla = {
   no_prazo: 'No prazo',
+  vence_hoje: 'Vence em até 24 h',
   vencido: 'Vencido',
   programado: 'Programado · sem prazo automático',
   nao_iniciado: 'Ainda não iniciado',
+  sem_prazo: 'Sem SLA definido',
 } as const;
 
 function situacaoSla(linha: LinhaLista): keyof typeof opcoesSla | undefined {
-  if (!linha.civil || encerrados.has(linha.statusValor)) return;
-  if (linha.prazoCivil) return Date.parse(linha.prazoCivil) <= Date.now() ? 'vencido' : 'no_prazo';
+  if (linha.tipo !== TIPO_MANUTENCAO || encerrados.has(linha.statusValor)) return;
+  if (!linha.civil) return 'sem_prazo';
+  if (linha.prazoCivil) {
+    const restante = Date.parse(linha.prazoCivil) - Date.now();
+    return restante <= 0 ? 'vencido' : restante <= 86_400_000 ? 'vence_hoje' : 'no_prazo';
+  }
   return linha.slaIniciadoEm ? 'programado' : 'nao_iniciado';
 }
 
@@ -253,6 +262,8 @@ export function Solicitacoes() {
   const naTriagem = Boolean(tipoTriagem);
   const [filtroCategoria, setFiltroCategoria] = useState('');
   const [filtroSla, setFiltroSla] = useState('');
+  const [periodoInicio, setPeriodoInicio] = useState('');
+  const [periodoFim, setPeriodoFim] = useState('');
   const [filtroPrestador, setFiltroPrestador] = useState('');
   const [filtroServico, setFiltroServico] = useState('');
   const [filtroSituacao, setFiltroSituacao] = useState('');
@@ -377,7 +388,7 @@ export function Solicitacoes() {
 
   useEffect(() => {
     setPagina(1);
-  }, [busca, filtroUnidade, filtroCategoria, filtroServico, filtroSla, filtroPrestador, filtroSituacao]);
+  }, [busca, filtroUnidade, filtroCategoria, filtroServico, filtroSla, filtroPrestador, filtroSituacao, periodoInicio, periodoFim]);
 
   const termos = normalizarBusca(busca.trim()).split(/\s+/).filter(Boolean);
   const statusExtra = OPCOES_STATUS_EXTRA.some((o) => o.valor === filtroStatus);
@@ -395,8 +406,11 @@ export function Solicitacoes() {
   const prestadores = [...new Map(linhas.flatMap(({ prestador }) =>
     prestador ? [[prestador.id, prestador.nome] as const] : [])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
-  const selecao = linhasDaUnidade.filter((l) => {
-    if (filtroSla && situacaoSla(l) !== filtroSla) return false;
+  const selecaoBase = linhasDaUnidade.filter((l) => {
+    if (periodoInicio || periodoFim) {
+      const dia = dataAberturaLocal.format(new Date(l.criadoEm));
+      if ((periodoInicio && dia < periodoInicio) || (periodoFim && dia > periodoFim)) return false;
+    }
     if (filtroPrestador === 'sem_prestador' ? l.tipo !== TIPO_MANUTENCAO || l.prestador
       : filtroPrestador && l.prestador?.id !== filtroPrestador) return false;
     if ((filtroCategoria && l.categoria !== filtroCategoria) || (filtroServico && l.servico !== filtroServico)) return false;
@@ -409,6 +423,7 @@ export function Solicitacoes() {
   const indicadores = podeTriar && !patrimonial ? [...indicadoresBase, {
     id: 'sem-cobertura', nome: 'Sem cobertura contratual', inclui: (linha: LinhaLista) => Boolean(linha.semCoberturaContrato),
   }] : indicadoresBase;
+  const selecao = filtroSla ? selecaoBase.filter((linha) => situacaoSla(linha) === filtroSla) : selecaoBase;
   const incluiSituacao = indicadores.find(({ id }) => id === filtroSituacao)?.inclui;
   const solicitacoesExibidas = incluiSituacao ? selecao.filter(incluiSituacao) : selecao;
 
@@ -416,6 +431,8 @@ export function Solicitacoes() {
     setBusca('');
     setFiltroUnidade('');
     setFiltroStatus('');
+    setPeriodoInicio('');
+    setPeriodoFim('');
     setFiltroCategoria('');
     setFiltroServico('');
     setFiltroSla('');
@@ -492,6 +509,39 @@ export function Solicitacoes() {
         {(patrimonial || modalidadeModulo) && <a className="btn btn-outline" href="#buscar-chamados">Buscar chamados</a>}
         {pode(usuario, 'RELATORIOS_VISUALIZAR') && <Link to={caminhoRelatorio} className="btn btn-outline">Relatórios</Link>}
       </div>
+
+      {modalidadeAtual && <section className="equipamento-secao chamados-painel" aria-labelledby="chamados-painel-sla">
+        <div className="page-header">
+          <h3 id="chamados-painel-sla">{modalidadeAtual === 'CIVIL' ? 'Painel de SLA civil' : 'Painel de SLA de equipamentos'}</h3>
+          <ExportarRelatorio titulo={modalidadeAtual === 'CIVIL' ? 'Chamados civis' : 'Chamados de equipamentos'}
+            nome={modalidadeAtual === 'CIVIL' ? 'chamados-civis' : 'chamados-equipamentos'}
+            colunas={['Chamado', 'Título', 'Unidade', 'Categoria', 'Tipo de serviço', 'Prestador', 'Status', 'SLA', 'Prazo', 'Data de abertura']}
+            desabilitado={carregando || falhaCarregamento || !solicitacoesExibidas.length}
+            obterLinhas={() => solicitacoesExibidas.map((linha) => {
+              const sla = situacaoSla(linha);
+              return [linha.numero, linha.titulo, linha.unidade, linha.categoria, linha.servico, linha.prestador?.nome ?? null,
+                linha.statusTexto, sla ? opcoesSla[sla] : null, linha.prazoCivil ? new Date(linha.prazoCivil).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : null,
+                formatarData(linha.criadoEm)];
+            })} />
+        </div>
+        {modalidadeAtual === 'EQUIPAMENTO' && <p className="dado-apoio">Os chamados de equipamentos ainda não têm prazo de SLA configurado.</p>}
+        <div className="chamados-cards-sla">
+          {situacoes.filter(({ id }) => id !== 'vencidos').map(({ id, nome, inclui }) =>
+            <button key={id} type="button" className="chamados-card-sla"
+              disabled={carregando || falhaCarregamento}
+              aria-pressed={!filtroSla && filtroSituacao === id}
+              onClick={() => { setFiltroSla(''); setFiltroSituacao(id); }}>
+              <span>{nome}</span><strong>{selecaoBase.filter(inclui).length}</strong>
+            </button>)}
+          {Object.entries(opcoesSla).filter(([id]) => modalidadeAtual === 'CIVIL' ? id !== 'sem_prazo' : id === 'sem_prazo')
+            .map(([id, nome]) => <button key={id} type="button" className={`chamados-card-sla chamados-card-sla--${id}`}
+              disabled={carregando || falhaCarregamento}
+              aria-pressed={filtroSla === id}
+              onClick={() => { setFiltroSituacao(''); setFiltroSla((atual) => atual === id ? '' : id); }}>
+              <span>{nome}</span><strong>{selecaoBase.filter((linha) => situacaoSla(linha) === id).length}</strong>
+            </button>)}
+        </div>
+      </section>}
 
       {podeCriar && <section className="chamados-painel" aria-label="Novo chamado">
           <div className="chamados-novo-chamado">
@@ -612,10 +662,10 @@ export function Solicitacoes() {
                 </select>
                 {falhaUnidades && <small role="status">Não foi possível carregar as unidades.</small>}
               </div>}
-              {naTriagem && <div className="field">
+              {(naTriagem || modalidadeAtual) && <div className="field">
                 <label htmlFor="triagem-filtro-status">Status</label>
                 <select id="triagem-filtro-status" value={filtroStatus} onChange={(evento) => setFiltroStatus(evento.target.value)}>
-                  <option value="">Pendentes e avaliados</option>
+                  <option value="">{naTriagem ? 'Pendentes e avaliados' : 'Todos os status'}</option>
                   {opcoesDeStatus.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
                 </select>
               </div>}
@@ -625,6 +675,18 @@ export function Solicitacoes() {
                   {indicadores.map(({ id, nome }) => <option key={id} value={id}>{id ? nome : 'Todas as situações'}</option>)}
                 </select>
               </div>
+              {modalidadeAtual && <>
+                <div className="field">
+                  <label htmlFor="chamados-abertura-inicio">Abertura a partir de</label>
+                  <input id="chamados-abertura-inicio" type="date" max={periodoFim || undefined}
+                    value={periodoInicio} onChange={(evento) => setPeriodoInicio(evento.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="chamados-abertura-fim">Abertura até</label>
+                  <input id="chamados-abertura-fim" type="date" min={periodoInicio || undefined}
+                    value={periodoFim} onChange={(evento) => setPeriodoFim(evento.target.value)} />
+                </div>
+              </>}
               <div className="field">
                 <label htmlFor="chamados-categoria">Categoria</label>
                 <select id="chamados-categoria" value={filtroCategoria} onChange={(e) => setFiltroCategoria(e.target.value)}>
@@ -641,13 +703,15 @@ export function Solicitacoes() {
               </div>
               {!patrimonial && veManutencoes && (
                 <>
-                  {modalidadeAtual !== 'EQUIPAMENTO' && <div className="field">
-                    <label htmlFor="chamados-sla">SLA civil</label>
+                  <div className="field">
+                    <label htmlFor="chamados-sla">{modalidadeAtual === 'EQUIPAMENTO' ? 'SLA de equipamentos' : 'SLA civil'}</label>
                     <select id="chamados-sla" value={filtroSla} onChange={(e) => setFiltroSla(e.target.value)}>
                       <option value="">Qualquer situação de SLA</option>
-                      {Object.entries(opcoesSla).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
+                      {Object.entries(opcoesSla).filter(([id]) => !modalidadeAtual ||
+                        (modalidadeAtual === 'CIVIL' ? id !== 'sem_prazo' : id === 'sem_prazo'))
+                        .map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
                     </select>
-                  </div>}
+                  </div>
                   <div className="field">
                     <label htmlFor="chamados-prestador">Prestador</label>
                     <select id="chamados-prestador" value={filtroPrestador} onChange={(e) => setFiltroPrestador(e.target.value)}>
