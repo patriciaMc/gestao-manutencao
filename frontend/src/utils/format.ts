@@ -139,7 +139,10 @@ export const codigoSolicitacao = (numero: number) => `SOL-${String(numero).padSt
 export const codigoManutencao = (numero: number) => `MAN-${String(numero).padStart(4, '0')}`;
 
 /** Status mostrado de um chamado: o que nasceu da contestação da Unidade aparece como "Contestado" até a triagem decidir. */
-export function statusManutencaoExibido(m: { status: string; abertoPorContestacao?: boolean }) {
+export function statusManutencaoExibido(m: { status: string; abertoPorContestacao?: boolean; programacoesPreventivas?: unknown[] }) {
   const valor = m.status === 'PENDENTE_APROVACAO' && m.abertoPorContestacao ? 'CONTESTADO' : m.status;
-  return { valor, texto: ROTULO_STATUS_MANUTENCAO[valor] };
+  const preventiva = Boolean(m.programacoesPreventivas?.length);
+  const texto = preventiva && valor === 'AGUARDANDO_AVALIACAO_TECNICA' ? 'Estudo de preventiva'
+    : preventiva && valor === 'PENDENTE_APROVACAO' ? 'Preventiva agendada' : ROTULO_STATUS_MANUTENCAO[valor];
+  return { valor, texto };
 }

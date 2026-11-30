@@ -342,6 +342,10 @@ function ConteudoManutencao({
           </div>
         </div>
         <div className="inventario-lista-acoes">
+          {podeTriar && m.programacoesPreventivas?.[0] && <Link className="btn btn-outline"
+            to={`/programacoes/preventivas?modalidade=CIVIL&programacaoId=${m.programacoesPreventivas[0].id}`}>
+            Ver no cronograma
+          </Link>}
           <Link className="btn btn-outline" to={caminhoConversa('manutencao', m.id)}>
             Conversar
           </Link>

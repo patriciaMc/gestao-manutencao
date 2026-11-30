@@ -27,7 +27,7 @@ programacoesRouter.use(permitirCom('MANUTENCAO_TRIAR'));
 const tipoSchema = z.enum(['PREVENTIVA', 'ALTERACAO_LAYOUT']);
 const modalidadeSchema = z.enum(['CIVIL', 'EQUIPAMENTO']);
 const select = {
-  id: true, tipo: true, modalidade: true, titulo: true, etapa: true, iniciadaEm: true, chamadoPreventiva: { select: { id: true, numero: true } }, observacoes: true, dataPrevista: true, concluidaEm: true,
+  id: true, tipo: true, modalidade: true, titulo: true, etapa: true, iniciadaEm: true, chamadoPreventiva: { select: { id: true, numero: true, status: true } }, observacoes: true, dataPrevista: true, concluidaEm: true,
   equipamentoInstalacao: { select: { id: true, tombamento: true, descricao: true } },
   setoresLayout: true, servicosLayout: true, processoSei: true, pbaFormato: true,
   unidade: { select: { id: true, nome: true } },
@@ -104,7 +104,8 @@ programacoesRouter.post('/', pbaUpload.single('pba'), (req, _res, next) => {
 }, validarBody(entrada), async (req, res) => {
   const { setoresIds, servicosIds, ...dados } = req.body as z.infer<typeof entrada>;
   const layout = dados.tipo === 'ALTERACAO_LAYOUT';
-  if (!layout && (req.file || setoresIds.length || servicosIds.length || dados.processoSei || dados.equipamentoInstalacaoId)) {
+  if (!layout && (req.file || dados.processoSei || dados.equipamentoInstalacaoId ||
+    (dados.modalidade !== 'CIVIL' && (setoresIds.length || servicosIds.length)))) {
     throw new AppError('Os dados de PBA, serviços, setores e SEI são da alteração de layout.', 422);
   }
   if (layout && !dados.processoSei) throw new AppError('Informe o número do processo SEI.', 422);
@@ -151,10 +152,11 @@ programacoesRouter.get('/:id/pba', async (req, res) => {
   res.type(item.pbaFormato).send(item.pbaArquivo);
 });
 
-programacoesRouter.patch('/:id/ativar', validarBody(z.object({ numeroChamado: z.number().int().positive() })), async (req, res) => {
+programacoesRouter.patch('/:id/ativar', validarBody(z.object({ fase: z.enum(['ESTUDO', 'AGENDADA']) })), async (req, res) => {
   const resultado = await prisma.$transaction(async (tx) => {
     const programacao = await tx.programacaoManutencao.findUnique({
-      where: { id: req.params.id }, select: { id: true, unidadeId: true, tipo: true, modalidade: true },
+      where: { id: req.params.id }, select: { id: true, unidadeId: true, tipo: true, modalidade: true, titulo: true, etapa: true, dataPrevista: true,
+        observacoes: true, setoresLayout: true, servicosLayout: true },
     });
     if (programacao?.tipo !== 'PREVENTIVA' || programacao.modalidade !== 'CIVIL') {
       throw new AppError('Selecione uma preventiva civil.', 422);
@@ -165,15 +167,32 @@ programacoesRouter.patch('/:id/ativar', validarBody(z.object({ numeroChamado: z.
       select: { id: true },
     });
     if (ativa) throw new AppError('Já existe uma preventiva civil ativa nesta unidade.', 409);
-    const chamado = await tx.manutencao.findFirst({
-      where: {
-        numero: req.body.numeroChamado, tipo: 'CIVIL', unidadeId: programacao.unidadeId,
-        status: { notIn: ['CONCLUIDA', 'NEGADA', 'ENCERRADA', 'BAIXADO'] },
-        solicitante: { perfil: 'OPERADOR' },
+    const estudo = req.body.fase === 'ESTUDO';
+    const categoria = programacao.servicosLayout.length === 1
+      ? await tx.categoriaCivil.findFirst({ where: { nome: programacao.servicosLayout[0], ativo: true }, select: { id: true } })
+      : null;
+    const setores = programacao.setoresLayout.length ? await tx.setor.findMany({
+      where: { unidadeId: programacao.unidadeId, ativo: true, nome: { in: programacao.setoresLayout } },
+      select: { id: true },
+    }) : [];
+    const chamado = await tx.manutencao.create({
+      data: {
+        tipo: 'CIVIL', unidadeId: programacao.unidadeId, solicitanteId: req.usuario!.sub,
+        titulo: programacao.titulo.slice(0, 80),
+        status: estudo ? 'AGUARDANDO_AVALIACAO_TECNICA' : 'PENDENTE_APROVACAO',
+        categoriaCivilId: categoria?.id,
+        setores: { create: setores.map(({ id }) => ({ setorId: id })) },
+        localAfetado: programacao.setoresLayout.join(', ') || null,
+        descricaoProblema: [
+          estudo ? 'Estudo de preventiva' : 'Preventiva agendada',
+          `Data prevista: ${programacao.dataPrevista.toISOString().slice(0, 10).split('-').reverse().join('/')}`,
+          programacao.etapa && `Etapa ${programacao.etapa}`,
+          programacao.servicosLayout.length && `Categorias: ${programacao.servicosLayout.join(', ')}`,
+          programacao.observacoes,
+        ].filter(Boolean).join('\n'),
       },
       select: { id: true },
     });
-    if (!chamado) throw new AppError('Informe um chamado civil em aberto, criado pela equipe de manutenção para esta unidade.', 422);
     const alterada = await tx.programacaoManutencao.updateMany({
       where: { id: programacao.id, iniciadaEm: null, concluidaEm: null },
       data: { iniciadaEm: new Date(), chamadoPreventivaId: chamado.id },
@@ -181,7 +200,7 @@ programacoesRouter.patch('/:id/ativar', validarBody(z.object({ numeroChamado: z.
     if (!alterada.count) throw new AppError('A preventiva já foi iniciada ou concluída.', 409);
     await registrarAuditoria({
       usuarioId: req.usuario!.sub, acao: 'ATIVAR_PREVENTIVA_CIVIL', entidade: 'manutencao', entidadeId: chamado.id,
-      dadosDepois: { programacaoId: programacao.id },
+      dadosDepois: { programacaoId: programacao.id, fase: req.body.fase },
     }, tx);
     return tx.programacaoManutencao.findUniqueOrThrow({ where: { id: programacao.id }, select });
   });

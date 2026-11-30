@@ -23,7 +23,7 @@ interface Programacao {
   modalidade?: Modalidade | null;
   etapa?: number | null;
   iniciadaEm?: string | null;
-  chamadoPreventiva?: { id: string; numero: number } | null;
+  chamadoPreventiva?: { id: string; numero: number; status?: string } | null;
   id: string; titulo: string; observacoes?: string; unidade: { nome: string };
   equipamentoInstalacao?: EquipamentoInstalavel | null;
   setoresLayout?: string[]; servicosLayout?: string[]; processoSei?: string; pbaFormato?: string;
@@ -47,7 +47,7 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [ativando, setAtivando] = useState('');
-  const [numeroChamado, setNumeroChamado] = useState('');
+  const [fase, setFase] = useState<'ESTUDO' | 'AGENDADA'>('ESTUDO');
   const [gravandoAtivacao, setGravandoAtivacao] = useState(false);
   const [concluindo, setConcluindo] = useState<string | null>(null);
   const unidades = useCarga(() => api.get<Unidade[]>('/unidades'), true, 'Não foi possível carregar as unidades.');
@@ -83,12 +83,10 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
 
   async function ativar(evento: FormEvent<HTMLFormElement>, id: string) {
     evento.preventDefault();
-    const numero = /^(?:MAN[ -]?)?(\d+)$/i.exec(numeroChamado.trim());
-    if (!numero || !Number(numero[1])) { setErro('Informe o número do chamado, como MAN-0012.'); return; }
     setGravandoAtivacao(true);
     setErro('');
     try {
-      await api.patch(`/programacoes-manutencao/${id}/ativar`, { numeroChamado: Number(numero[1]) });
+      await api.patch(`/programacoes-manutencao/${id}/ativar`, { fase });
       setAtivando('');
       setAtualizar((valor) => valor + 1);
     } catch (falha) {
@@ -146,7 +144,10 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
       {!erro && dados.itens.length === 0 && <p>Nenhuma programação para os filtros selecionados.</p>}
       <div className="planejamento-lista">{dados.itens.map((item) => <article className="equipamento-secao planejamento-item" key={item.id}>
         <div className="planejamento-item-topo">
-          <h3>{item.titulo}{item.etapa ? ` · Etapa ${item.etapa}` : ''}</h3><span>{item.concluidaEm ? 'Concluída' : item.iniciadaEm ? 'Ativa' : 'Programada'} · {formatarDia(item.dataPrevista)}</span>
+          <h3>{item.titulo}{item.etapa ? ` · Etapa ${item.etapa}` : ''}</h3><span>{item.concluidaEm ? 'Concluída' : item.iniciadaEm ? (
+            item.chamadoPreventiva?.status === 'AGUARDANDO_AVALIACAO_TECNICA' ? 'Estudo de preventiva'
+              : item.chamadoPreventiva?.status === 'PENDENTE_APROVACAO' ? 'Preventiva agendada' : 'Ativa'
+          ) : 'Programada'} · {formatarDia(item.dataPrevista)}</span>
         </div>
         <p>{item.unidade.nome} · {item.modalidade ? modalidades[item.modalidade] : 'Modalidade não informada'}</p>
         {!!item.setoresLayout?.length && <p><strong>Setores</strong> · {item.setoresLayout.join(', ')}</p>}
@@ -163,15 +164,18 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
         </p>}
         {tipo === 'PREVENTIVA' && item.modalidade === 'CIVIL' && !item.iniciadaEm && !item.concluidaEm && (
           ativando === item.id ? <form className="planejamento-formulario" onSubmit={(evento) => void ativar(evento, item.id)}>
-            <label className="field">Número do chamado civil da unidade
-              <input value={numeroChamado} onChange={(e) => setNumeroChamado(e.target.value)} placeholder="MAN-0012" required />
+            <label className="field">Situação inicial
+              <select value={fase} onChange={(e) => setFase(e.target.value === 'AGENDADA' ? 'AGENDADA' : 'ESTUDO')}>
+                <option value="ESTUDO">Estudo de preventiva · avaliação técnica</option>
+                <option value="AGENDADA">Preventiva agendada · triagem</option>
+              </select>
             </label>
             <div className="actions-row">
               <button type="submit" className="btn btn-primary" disabled={gravandoAtivacao}>Confirmar ativação</button>
               <button type="button" className="btn btn-outline" disabled={gravandoAtivacao} onClick={() => setAtivando('')}>Cancelar</button>
             </div>
           </form> : <button type="button" className="btn btn-outline"
-            onClick={() => { setAtivando(item.id); setNumeroChamado(''); }}>Ativar preventiva</button>
+            onClick={() => { setAtivando(item.id); setFase('ESTUDO'); }}>Ativar preventiva</button>
         )}
         {!item.concluidaEm && <button className="btn btn-outline" type="button" disabled={concluindo !== null} onClick={() => void concluir(item.id)}>Marcar como concluída</button>}
       </article>)}</div>
@@ -232,6 +236,8 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const equipamentoInicial = layout ? params.get('equipamentoId') ?? '' : '';
   const unidadeInicial = equipamentoInicial ? params.get('unidadeId') ?? '' : '';
   const [form, setForm] = useState({ modalidade: modalidadeInicial, unidadeId: unidadeInicial, titulo: '', etapa: '', dataPrevista: '', observacoes: '' });
+  const preventivaCivil = !layout && form.modalidade === 'CIVIL';
+  const usaCategoriasCivis = layout || preventivaCivil;
   const preventivaEquipamentos = !layout && form.modalidade === 'EQUIPAMENTO';
   const [setores, setSetores] = useState<Setor[]>([]);
   const [erroSetores, setErroSetores] = useState('');
@@ -244,16 +250,16 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const [buscandoEquipamentos, setBuscandoEquipamentos] = useState(false);
   const [erroEquipamentos, setErroEquipamentos] = useState('');
   const [pba, setPba] = useState<File>();
-  const categorias = useCarga(() => api.get<CategoriaCivil[]>('/categorias-civis'), layout, 'Não foi possível carregar os tipos de serviço.');
+  const categorias = useCarga(() => api.get<CategoriaCivil[]>('/categorias-civis'), usaCategoriasCivis, 'Não foi possível carregar os tipos de serviço.');
 
   useEffect(() => {
-    if (!layout || !form.unidadeId) return;
+    if (!usaCategoriasCivis || !form.unidadeId) return;
     let ativo = true;
     api.get<Setor[]>(`/setores?unidadeId=${encodeURIComponent(form.unidadeId)}`)
       .then((lista) => { if (ativo) setSetores(lista.filter((setor) => setor.ativo && setor.unidadeId === form.unidadeId)); })
       .catch(() => { if (ativo) setErroSetores('Não foi possível carregar os setores da unidade.'); });
     return () => { ativo = false; };
-  }, [layout, form.unidadeId]);
+  }, [usaCategoriasCivis, form.unidadeId]);
   useEffect(() => {
     if (!layout || !vaiInstalar || !form.unidadeId) return;
     let ativo = true;
@@ -278,7 +284,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
     setGravando(true);
     setErro('');
     try {
-      const dados = { ...form, titulo: preventivaEquipamentos ? 'Preventiva de equipamentos' : form.titulo, etapa: form.etapa ? Number(form.etapa) : undefined, tipo, ...(layout && { setoresIds, servicosIds, processoSei,
+      const dados = { ...form, titulo: layout ? form.titulo : preventivaCivil ? 'Preventiva civil' : 'Preventiva de equipamentos', etapa: form.etapa ? Number(form.etapa) : undefined, tipo, ...(usaCategoriasCivis && { setoresIds, servicosIds }), ...(layout && { processoSei,
         ...(vaiInstalar && { equipamentoInstalacaoId }),
       }) };
       if (pba) {
@@ -298,7 +304,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
   return <section className="gestao-page" aria-labelledby="titulo-programacao">
     <header className="page-header"><h2 id="titulo-programacao">{tipo === 'PREVENTIVA' ? 'Nova preventiva' : 'Nova alteração de layout'}</h2></header>
     <form className="equipamento-secao planejamento-formulario" onSubmit={salvar}>
-      {!preventivaEquipamentos && <div className="field"><label htmlFor="programacao-titulo">Título</label>
+      {layout && <div className="field"><label htmlFor="programacao-titulo">Título</label>
         <input id="programacao-titulo" value={form.titulo} required minLength={3} maxLength={120} onChange={(evento) => setForm({ ...form, titulo: evento.target.value })} /></div>}
       <div className="field"><label htmlFor="programacao-etapa">Etapa</label>
         <select id="programacao-etapa" value={form.etapa} onChange={(e) => setForm({ ...form, etapa: e.target.value })}>
@@ -326,7 +332,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
         <EquipamentosDaPreventiva key={form.unidadeId} unidadeId={form.unidadeId} />}
       <div className="field"><label htmlFor="programacao-data">Data prevista</label>
         <input id="programacao-data" type="date" required value={form.dataPrevista} onChange={(evento) => setForm({ ...form, dataPrevista: evento.target.value })} /></div>
-      {layout && <>
+      {usaCategoriasCivis && <>
         <fieldset>
           <legend>Setores afetados</legend>
           {setores.length === 0 && <p>{erroSetores || (form.unidadeId ? 'Selecione os setores quando disponíveis.' : 'Selecione primeiro a unidade.')}</p>}
@@ -337,7 +343,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
           </label>)}
         </fieldset>
         <fieldset>
-          <legend>Categorias de serviço necessárias *</legend>
+          <legend>{layout ? 'Categorias de serviço necessárias *' : 'Categorias previstas na preventiva'}</legend>
           {categorias.falha && <p role="alert">{categorias.falha}</p>}
           {categorias.dados?.map((servico) => <label key={servico.id} className="checkbox-linha">
             <input type="checkbox" checked={servicosIds.includes(servico.id)}
@@ -345,6 +351,8 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
             {servico.nome}
           </label>)}
         </fieldset>
+      </>}
+      {layout && <>
         <div className="field"><label htmlFor="programacao-sei">Número do processo SEI *</label>
           <input id="programacao-sei" required value={processoSei} maxLength={80} onChange={(e) => setProcessoSei(e.target.value)} /></div>
         <label className="checkbox-linha">

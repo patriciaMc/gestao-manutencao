@@ -267,6 +267,7 @@ export interface EventoManutencao {
 }
 
 export interface Manutencao {
+  programacoesPreventivas?: { id: string; servicosLayout?: string[] }[];
   semCoberturaContrato?: boolean;
   id: string;
   numero: number;

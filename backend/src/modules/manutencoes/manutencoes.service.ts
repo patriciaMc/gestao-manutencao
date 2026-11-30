@@ -31,6 +31,7 @@ export const includePadrao = {
   decididoPor: { select: { nome: true } },
   setores: { select: { setor: { select: { id: true, nome: true } } } },
   categoriaCivil: { select: { id: true, nome: true } },
+  programacoesPreventivas: { select: { id: true, servicosLayout: true }, take: 1 },
   ordemServico: { include: { documentos: { orderBy: { enviadoEm: 'asc' as const } } } },
   cotacoes: { orderBy: [{ rodada: 'asc' as const }, { enviadoEm: 'asc' as const }] },
   respostas: { select: { id: true, perguntaTexto: true, resposta: true, ordem: true }, orderBy: { ordem: 'asc' as const } },
@@ -106,7 +107,7 @@ export async function sinalizarCobertura(usuario: AuthPayload, chamados: Awaited
   if (usuario.perfil !== 'OPERADOR' || !usuario.permissoes.includes('MANUTENCAO_TRIAR')) return chamados;
   const candidatos = new Set(chamados.filter((chamado) =>
     (chamado.status === 'PENDENTE_APROVACAO' || chamado.status === 'AVALIADO') &&
-    (chamado.tipo === 'CIVIL' ? chamado.categoriaCivilId : chamado.equipamento?.tipoEquipamento?.categoriaId),
+    (chamado.tipo === 'CIVIL' ? (chamado.categoriaCivilId || chamado.programacoesPreventivas?.[0]?.servicosLayout.length) : chamado.equipamento?.tipoEquipamento?.categoriaId),
   ).map((chamado) => chamado.id));
   if (!candidatos.size) return chamados;
   const dia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -116,7 +117,7 @@ export async function sinalizarCobertura(usuario: AuthPayload, chamados: Awaited
       modalidade: { not: null },
       contrato: { ativo: true, status: { not: 'EXPIRADO' }, vigenciaInicio: { lte: hoje }, vigenciaFim: { gte: hoje } },
     },
-    select: { modalidade: true, categoriaManual: true, categoriaCivilId: true, categoriaEquipamentoId: true, tipoEquipamentoId: true, corretiva: true },
+    select: { modalidade: true, categoriaManual: true, categoriaCivilId: true, categoriaEquipamentoId: true, tipoEquipamentoId: true, corretiva: true, preventiva: true, categoriaCivil: { select: { nome: true } } },
   });
   return chamados.map((chamado) => candidatos.has(chamado.id)
     ? { ...chamado, semCoberturaContrato: !itens.some((item) => itemCobreChamado(item, chamado)) }
@@ -288,11 +289,17 @@ function exigirEquipamento(m: ManutencaoCarregada) {
 // vigente. O saldo só é consumido no orçamento (ou no custo final) e nesse momento é conferido; a escolha do
 // item na triagem não é bloqueada por saldo. A linha do item fica travada até o fim da transação. Enquanto aguarda orçamento, o Administrador pode trocar o item ou negar o chamado.
 function itemCobreChamado(
-  item: { modalidade: string | null; categoriaManual?: string | null; categoriaCivilId: string | null; categoriaEquipamentoId: string | null; tipoEquipamentoId: string | null; corretiva: boolean | null },
-  chamado: { tipo: string; categoriaCivilId: string | null; equipamento?: { tipoEquipamentoId: string; tipoEquipamento?: { categoriaId: string } | null } | null },
+  item: { modalidade: string | null; categoriaManual?: string | null; categoriaCivilId: string | null; categoriaEquipamentoId: string | null; tipoEquipamentoId: string | null; corretiva: boolean | null; preventiva?: boolean | null; categoriaCivil?: { nome: string } | null },
+  chamado: { tipo: string; categoriaCivilId: string | null; programacoesPreventivas?: { id: string; servicosLayout: string[] }[]; equipamento?: { tipoEquipamentoId: string; tipoEquipamento?: { categoriaId: string } | null } | null },
 ) {
-  if (item.categoriaManual || item.corretiva === false || item.modalidade !== chamado.tipo) return false;
-  if (chamado.tipo === 'CIVIL') return item.categoriaCivilId === chamado.categoriaCivilId;
+  const preventiva = Boolean(chamado.programacoesPreventivas?.length);
+  if (item.categoriaManual || item.modalidade !== chamado.tipo ||
+    (preventiva ? item.preventiva !== true : item.corretiva === false)) return false;
+  if (chamado.tipo === 'CIVIL') {
+    const categorias = chamado.programacoesPreventivas?.[0]?.servicosLayout;
+    if (!chamado.categoriaCivilId && categorias?.length) return Boolean(item.categoriaCivil && categorias.includes(item.categoriaCivil.nome));
+    return item.categoriaCivilId === chamado.categoriaCivilId;
+  }
   const tipo = chamado.equipamento?.tipoEquipamento;
   return Boolean(tipo && item.categoriaEquipamentoId === tipo.categoriaId && (!item.tipoEquipamentoId || item.tipoEquipamentoId === chamado.equipamento?.tipoEquipamentoId));
 }
@@ -314,7 +321,7 @@ export async function vincularItem(
       id: true,
       contratoId: true,
       valor: true,
-      modalidade: true, categoriaManual: true, categoriaCivilId: true, categoriaEquipamentoId: true, tipoEquipamentoId: true, corretiva: true,
+      modalidade: true, categoriaManual: true, categoriaCivilId: true, categoriaEquipamentoId: true, tipoEquipamentoId: true, corretiva: true, preventiva: true, categoriaCivil: { select: { nome: true } },
       contrato: { select: { status: true, ativo: true, vigenciaInicio: true, vigenciaFim: true, saldoGlobal: true, valorTotal: true } },
     },
   });
@@ -333,10 +340,12 @@ export async function vincularItem(
     if (item.modalidade) {
       const chamado = alvo ?? await tx.manutencao.findUnique({
         where: { id: manutencaoId },
-        select: { tipo: true, categoriaCivilId: true, equipamento: { select: { tipoEquipamentoId: true, tipoEquipamento: { select: { categoriaId: true } } } } },
+        select: { tipo: true, categoriaCivilId: true, programacoesPreventivas: { select: { id: true, servicosLayout: true }, take: 1 }, equipamento: { select: { tipoEquipamentoId: true, tipoEquipamento: { select: { categoriaId: true } } } } },
       });
       if (!chamado || !itemCobreChamado(item, chamado)) {
-        throw new AppError('O item do contrato não cobre a manutenção corretiva deste chamado.', 422);
+        throw new AppError(chamado?.programacoesPreventivas?.length
+          ? 'O item do contrato não cobre a preventiva deste chamado.'
+          : 'O item do contrato não cobre a manutenção corretiva deste chamado.', 422);
       }
     }
   }
@@ -717,7 +726,7 @@ export async function editarAvaliacao(usuario: AuthPayload, id: string, dados: E
     if (dados.contratoItemId !== undefined && dados.contratoItemId !== atual.contratoItemId) {
       // O item define o prestador; confere vigência e saldo. O chamado só chega ao prestador ao encaminhar
       const vinculo = await vincularItem(tx, dados.contratoItemId, id, {
-        alvo: { tipo: atual.tipo, equipamento: equipamentoCobertura,
+        alvo: { tipo: atual.tipo, equipamento: equipamentoCobertura, programacoesPreventivas: atual.programacoesPreventivas,
           categoriaCivilId: dados.categoriaCivilId === undefined ? atual.categoriaCivilId : dados.categoriaCivilId },
       });
       if (atual.linhasRelatorio.some((linha) => linha.origemPreco) &&
