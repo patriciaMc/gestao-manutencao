@@ -39,10 +39,13 @@ export type TipoUnidade =
   | 'GALPAO'
   | 'OUTRO';
 
+export type ComplexidadeUnidade = 'BAIXA' | 'MEDIA' | 'ALTA' | 'APOIO';
+
 export interface Unidade {
   id: string;
   nome: string;
   tipo: TipoUnidade;
+  complexidade?: ComplexidadeUnidade | null;
   endereco?: string | null;
   emailBase?: string | null;
   responsavelId?: string | null;

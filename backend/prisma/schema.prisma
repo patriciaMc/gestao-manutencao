@@ -250,10 +250,18 @@ model Setor {
   @@map("setor")
 }
 
+enum ComplexidadeUnidade {
+  BAIXA
+  MEDIA
+  ALTA
+  APOIO
+}
+
 model Unidade {
   id            String      @id @default(uuid())
   nome          String      @unique
   tipo          TipoUnidade
+  complexidade  ComplexidadeUnidade?
   endereco      String?
   emailBase     String?     @map("email_base")
   // Responsável é um usuário do sistema (selecionado no cadastro)

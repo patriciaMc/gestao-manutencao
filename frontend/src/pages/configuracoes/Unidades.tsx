@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { ListaCadastro } from '../../components/ListaCadastro';
 import type { Unidade } from '../../types';
-import { ROTULO_TIPO_UNIDADE } from '../../utils/format';
+import { ROTULO_COMPLEXIDADE_UNIDADE, ROTULO_TIPO_UNIDADE } from '../../utils/format';
 import { StatusPill } from '../../components/StatusPill';
 
 import { ConsultarSetores } from './ConsultarSetores';
@@ -54,7 +54,7 @@ export function Unidades() {
       erro={erro}
       onRecarregar={carregar}
       chave={(u) => u.id}
-      textoBusca={(u) => [u.nome, ROTULO_TIPO_UNIDADE[u.tipo], u.responsavel?.nome, u.emailBase, u.endereco]}
+      textoBusca={(u) => [u.nome, ROTULO_TIPO_UNIDADE[u.tipo], u.responsavel?.nome, u.emailBase, u.endereco, u.complexidade && ROTULO_COMPLEXIDADE_UNIDADE[u.complexidade]]}
       visualizacoes={VISUALIZACOES}
       correspondeVisualizacao={(u, valor) => (valor === 'ativa' ? u.ativo : !u.ativo)}
       colunas={[
@@ -73,6 +73,7 @@ export function Unidades() {
             </>
           ),
         },
+        { titulo: 'Classificação', celula: (u) => u.complexidade ? ROTULO_COMPLEXIDADE_UNIDADE[u.complexidade] : '—' },
         { titulo: 'Endereço', celula: (u) => u.endereco ?? '—', larga: true },
         { titulo: 'Responsável', celula: (u) => u.responsavel?.nome ?? '—' },
         { titulo: 'E-mail', celula: (u) => u.emailBase ?? '—', larga: true },

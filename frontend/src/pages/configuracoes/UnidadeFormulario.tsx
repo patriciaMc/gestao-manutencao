@@ -6,13 +6,13 @@ import { api } from '../../api/client';
 import { PaginaCadastro } from '../../components/PaginaCadastro';
 import { useCarga } from '../../hooks/useCarga';
 import { useMensagemTemporaria } from '../../hooks/useMensagemTemporaria';
-import type { Unidade } from '../../types';
+import type { ComplexidadeUnidade, Unidade } from '../../types';
 import { semAlteracoes } from '../../utils/form';
-import { ROTULO_TIPO_UNIDADE } from '../../utils/format';
+import { ROTULO_COMPLEXIDADE_UNIDADE, ROTULO_TIPO_UNIDADE } from '../../utils/format';
 import type { UsuarioLista } from './Usuarios';
 import { SetoresDaUnidade } from './SetoresDaUnidade';
 
-const VAZIO = { nome: '', tipo: 'UBSF', endereco: '', emailBase: '', responsavelId: '', ativo: true };
+const VAZIO = { nome: '', tipo: 'UBSF', complexidade: '' as ComplexidadeUnidade | '', endereco: '', emailBase: '', responsavelId: '', ativo: true };
 
 export function UnidadeFormulario() {
   const { id } = useParams();
@@ -47,9 +47,10 @@ export function UnidadeFormulario() {
       setNaoEncontrada(true);
       return;
     }
-    const valores = {
+    const valores: typeof VAZIO = {
       nome: encontrada.nome,
       tipo: encontrada.tipo,
+      complexidade: encontrada.complexidade ?? '',
       endereco: encontrada.endereco ?? '',
       emailBase: encontrada.emailBase ?? '',
       responsavelId: encontrada.responsavel?.id ?? encontrada.responsavelId ?? '',
@@ -77,6 +78,7 @@ export function UnidadeFormulario() {
     const payload = {
       nome: form.nome,
       tipo: form.tipo,
+      ...(form.complexidade !== inicial.complexidade && { complexidade: form.complexidade || null }),
       endereco: form.endereco || null,
       emailBase: form.emailBase || null,
       ...(!unidade && form.responsavelId ? { responsavelId: form.responsavelId }
@@ -158,6 +160,16 @@ export function UnidadeFormulario() {
                 <option key={valor} value={valor}>
                   {rotulo}
                 </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="unidade-complexidade">Classificação da unidade</label>
+            <select id="unidade-complexidade" value={form.complexidade} disabled={bloqueado}
+              onChange={(e) => setForm({ ...form, complexidade: e.target.value as typeof form.complexidade })}>
+              <option value="">Sem classificação</option>
+              {Object.entries(ROTULO_COMPLEXIDADE_UNIDADE).map(([valor, rotulo]) => (
+                <option key={valor} value={valor}>{rotulo}</option>
               ))}
             </select>
           </div>

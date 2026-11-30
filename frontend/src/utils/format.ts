@@ -1,3 +1,5 @@
+import type { ComplexidadeUnidade } from '../types';
+
 export function formatarData(data: string | Date | null | undefined) {
   if (!data) return '—';
   return new Date(data).toLocaleDateString('pt-BR');
@@ -38,6 +40,13 @@ export const ROTULO_STATUS_EQUIPAMENTO: Record<string, string> = {
   EMPRESTADO: 'Emprestado',
   BAIXADO: 'Baixado',
   CEDIDO: 'Cedido (externo)',
+};
+
+export const ROTULO_COMPLEXIDADE_UNIDADE: Record<ComplexidadeUnidade, string> = {
+  BAIXA: 'Baixa complexidade',
+  MEDIA: 'Média complexidade',
+  ALTA: 'Alta complexidade',
+  APOIO: 'Apoio',
 };
 
 export const ROTULO_TIPO_UNIDADE: Record<string, string> = {

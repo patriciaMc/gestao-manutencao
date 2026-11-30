@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { TipoUnidade } from '@prisma/client';
+import { ComplexidadeUnidade, TipoUnidade } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -27,6 +27,7 @@ unidadesRouter.get('/', async (req, res) => {
 const unidadeSchema = z.object({
   nome: z.string().min(2),
   tipo: z.nativeEnum(TipoUnidade),
+  complexidade: z.nativeEnum(ComplexidadeUnidade).nullish(),
   endereco: z.string().nullable().optional(),
   emailBase: z.string().email().nullable().optional(),
   responsavelId: z.string().uuid().optional(),
@@ -90,6 +91,7 @@ unidadesRouter.post(
           dadosDepois: {
             nome: criada.nome,
             tipo: criada.tipo,
+            complexidade: criada.complexidade,
             responsavelId: criada.responsavelId,
             responsavelVinculadoAutomaticamente: Boolean(req.body.responsavelId),
           },

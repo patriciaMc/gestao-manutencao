@@ -264,8 +264,11 @@ describe('Unidades (RNF12)', () => {
     const res = await request(app)
       .post('/unidades')
       .set(auth('OPERADOR'))
-      .send({ nome: 'UBS Leste', tipo: 'UBSF', emailBase: 'leste@joinville.sc.gov.br' });
+      .send({ nome: 'UBS Leste', tipo: 'UBSF', emailBase: 'leste@joinville.sc.gov.br', complexidade: 'MEDIA' });
     expect(res.status).toBe(201);
+    expect(prismaMock.unidade.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ complexidade: 'MEDIA' }),
+    }));
   });
 
   it('na criação, vincula o responsável automaticamente à nova unidade', async () => {

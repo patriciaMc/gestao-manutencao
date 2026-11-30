@@ -291,6 +291,7 @@ describe('Configurações — cadastros em páginas', () => {
     render(<App />);
 
     await userEvent.type(await screen.findByLabelText('Nome da unidade'), 'UBS Aventureiro');
+    await userEvent.selectOptions(screen.getByLabelText('Classificação da unidade'), 'APOIO');
     await userEvent.type(screen.getByLabelText('Endereço'), 'Rua B, 20');
     await userEvent.type(screen.getByLabelText('E-mail'), 'aventureiro@joinville.sc.gov.br');
     await userEvent.selectOptions(await screen.findByLabelText('Responsável'), 'u2');
@@ -302,6 +303,7 @@ describe('Configurações — cadastros em páginas', () => {
       expect(JSON.parse(String(post!.init!.body))).toMatchObject({
         nome: 'UBS Aventureiro',
         tipo: 'UBSF',
+        complexidade: 'APOIO',
         responsavelId: 'u2',
       });
     });
