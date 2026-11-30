@@ -421,6 +421,7 @@ export function NovaSolicitacao() {
   const numeroPatrimonio = form.buscaTombamento.trim();
   const chavePatrimonio = tipo === 'MANUTENCAO' && unidadeManutencao && numeroPatrimonio
     ? JSON.stringify([unidadeManutencao, numeroPatrimonio]) : '';
+  const [buscaManual, setBuscaManual] = useState(false);
   const [consultaPatrimonio, setConsultaPatrimonio] = useState<{ chave: string; item?: Equipamento | null; falha?: boolean }>();
   useEffect(() => {
     if (!chavePatrimonio || !unidadeManutencao) return;
@@ -441,8 +442,7 @@ export function NovaSolicitacao() {
     : equipamentosDaCategoria.find((eq) => eq.id === form.equipamentoManutencaoId);
   const tiposDaCategoria = [...new Map(equipamentosDaCategoria.map(({ tipoEquipamento }) =>
     [tipoEquipamento.id, tipoEquipamento.nome] as const)).entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
-  const equipamentosParaManutencao = numeroPatrimonio ? (itemPorPatrimonio ? [itemPorPatrimonio] : [])
-    : equipamentosDaCategoria.filter((item) => !form.tipoEquipamentoManutencaoId || item.tipoEquipamento.id === form.tipoEquipamentoManutencaoId);
+  const equipamentosParaManutencao = equipamentosDaCategoria.filter((item) => !form.tipoEquipamentoManutencaoId || item.tipoEquipamento.id === form.tipoEquipamentoManutencaoId);
   const filtrarEquipamentos = (filtros: Partial<typeof form>) => {
     setForm((atual) => ({ ...atual, buscaTombamento: '', ...filtros, equipamentoManutencaoId: '' }));
   };
@@ -529,6 +529,7 @@ export function NovaSolicitacao() {
               <label htmlFor="manutencao-unidade">Unidade</label>
               <select id="manutencao-unidade" value={unidadeTriagem} required onChange={(evento) => {
                 setUnidadeTriagem(evento.target.value);
+                setBuscaManual(false);
                 setSetoresDaUnidade([]);
                 setAbertos([]);
                 setAcrescentarEm(null);
@@ -772,90 +773,106 @@ export function NovaSolicitacao() {
           {tipo === 'MANUTENCAO' && (
             <div className="form-secao">
               <div className="form-secao-titulo">Identificar equipamento</div>
-              {setoresDaUnidade.length > 0 && <div className="field">
-                <label htmlFor="manutencao-setor-equipamento">Setor do equipamento</label>
-                <select id="manutencao-setor-equipamento" value={form.setorEquipamentoId}
-                  onChange={(e) => filtrarEquipamentos({ setorEquipamentoId: e.target.value, categoriaEquipamentoId: '', tipoEquipamentoManutencaoId: '' })}>
-                  <option value="">Todos os setores da unidade</option>
-                  {setoresDaUnidade.map((setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
-                </select>
-                {form.setorEquipamentoId && !equipamentosDoSetor.length &&
-                  <small role="status">Nenhum equipamento ativo cadastrado neste setor.</small>}
-              </div>}
               <div className="field">
                 <label htmlFor="manutencao-busca-tombamento">Número de patrimônio</label>
                 <input id="manutencao-busca-tombamento" placeholder="Digite o número completo da etiqueta" maxLength={200} value={form.buscaTombamento}
-                  onChange={(e) => filtrarEquipamentos({ buscaTombamento: e.target.value })} />
+                  onChange={(e) => { setBuscaManual(false); filtrarEquipamentos({ buscaTombamento: e.target.value }); }} />
               </div>
               {chavePatrimonio && !resultadoPatrimonio && <p role="status">Buscando patrimônio na unidade…</p>}
               {resultadoPatrimonio?.falha && <p role="alert">Não foi possível consultar o patrimônio.</p>}
               {resultadoPatrimonio?.item === null && <p role="status">Nenhum equipamento ativo com esse patrimônio na unidade.</p>}
-              {!numeroPatrimonio && categoriasDaUnidade.length > 0 && <div className="field manutencao-categoria-campo">
-                <label htmlFor="manutencao-categoria">Categoria do equipamento</label>
-                <select id="manutencao-categoria" value={form.categoriaEquipamentoId}
-                  onChange={(e) => filtrarEquipamentos({ categoriaEquipamentoId: e.target.value, tipoEquipamentoManutencaoId: '' })}>
-                  <option value="">Selecione a categoria</option>
-                  {categoriasDaUnidade.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
-                </select>
-                {categoriaEscolhida && <small className="manutencao-categoria-nota">
-                  {categoriaEscolhida.descricao && `${categoriaEscolhida.descricao} `}Exemplos: {categoriaEscolhida.exemplos}.
-                </small>}
-                <button className="btn btn-outline manutencao-categoria-consultar" type="button"
-                  onClick={() => dialogoCategorias.current?.showModal()}>Consultar categorias</button>
-                <dialog ref={dialogoCategorias} className="manutencao-categorias-dialogo"
-                  aria-labelledby="manutencao-categorias-titulo">
-                  <div className="historico-cabecalho">
-                    <h3 id="manutencao-categorias-titulo">Categorias da unidade</h3>
-                    <button type="button" className="btn btn-outline" onClick={() => dialogoCategorias.current?.close()}>Fechar</button>
+              {!itemPorPatrimonio && <button className="btn btn-outline" type="button"
+                aria-expanded={buscaManual} aria-controls="manutencao-busca-manual" onClick={() => {
+                  if (!buscaManual && numeroPatrimonio) filtrarEquipamentos({ buscaTombamento: '' });
+                  setBuscaManual(!buscaManual);
+                }}>
+                {buscaManual ? 'Recolher busca por setor e categoria' : 'Buscar por setor e categoria'}
+              </button>}
+              <div id="manutencao-busca-manual" hidden={!buscaManual}>
+                {buscaManual && <>
+                  {setoresDaUnidade.length > 0 && <div className="field">
+                    <label htmlFor="manutencao-setor-equipamento">Setor do equipamento</label>
+                    <select id="manutencao-setor-equipamento" value={form.setorEquipamentoId}
+                      onChange={(e) => filtrarEquipamentos({ setorEquipamentoId: e.target.value, categoriaEquipamentoId: '', tipoEquipamentoManutencaoId: '' })}>
+                      <option value="">Todos os setores da unidade</option>
+                      {setoresDaUnidade.map((setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
+                    </select>
+                    {form.setorEquipamentoId && !equipamentosDoSetor.length &&
+                      <small role="status">Nenhum equipamento ativo cadastrado neste setor.</small>}
+                  </div>}
+                  {!numeroPatrimonio && categoriasDaUnidade.length > 0 && <div className="field manutencao-categoria-campo">
+                    <label htmlFor="manutencao-categoria">Categoria do equipamento</label>
+                    <select id="manutencao-categoria" value={form.categoriaEquipamentoId}
+                      onChange={(e) => filtrarEquipamentos({ categoriaEquipamentoId: e.target.value, tipoEquipamentoManutencaoId: '' })}>
+                      <option value="">Selecione a categoria</option>
+                      {categoriasDaUnidade.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+                    </select>
+                    {categoriaEscolhida && <small className="manutencao-categoria-nota">
+                      {categoriaEscolhida.descricao && `${categoriaEscolhida.descricao} `}Exemplos: {categoriaEscolhida.exemplos}.
+                    </small>}
+                    <button className="btn btn-outline manutencao-categoria-consultar" type="button"
+                      onClick={() => dialogoCategorias.current?.showModal()}>Consultar categorias</button>
+                    <dialog ref={dialogoCategorias} className="manutencao-categorias-dialogo"
+                      aria-labelledby="manutencao-categorias-titulo">
+                      <div className="historico-cabecalho">
+                        <h3 id="manutencao-categorias-titulo">Categorias da unidade</h3>
+                        <button type="button" className="btn btn-outline" onClick={() => dialogoCategorias.current?.close()}>Fechar</button>
+                      </div>
+                      <ul>
+                        {explicacoesCategorias.map((categoria) => <li key={categoria.id}>
+                          <button type="button" onClick={() => {
+                            filtrarEquipamentos({ categoriaEquipamentoId: categoria.id, tipoEquipamentoManutencaoId: '' });
+                            dialogoCategorias.current?.close();
+                          }}>
+                            <strong>{categoria.nome}</strong>
+                            <span>{categoria.descricao && `${categoria.descricao} `}Exemplos: {categoria.exemplos}.</span>
+                          </button>
+                        </li>)}
+                      </ul>
+                    </dialog>
+                  </div>}
+                  {!numeroPatrimonio && form.categoriaEquipamentoId && tiposDaCategoria.length > 1 && <div className="field">
+                    <label htmlFor="manutencao-tipo-equipamento">Tipo de equipamento</label>
+                    <select id="manutencao-tipo-equipamento" value={form.tipoEquipamentoManutencaoId}
+                      onChange={(e) => filtrarEquipamentos({ tipoEquipamentoManutencaoId: e.target.value })}>
+                      <option value="">Todos os tipos</option>
+                      {tiposDaCategoria.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+                    </select>
+                  </div>}
+                  <div className="field">
+                    <label htmlFor="manutencao-equipamento">Equipamento *</label>
+                    <select
+                      id="manutencao-equipamento"
+                      disabled={!equipamentosParaManutencao.length}
+                      value={equipamentoSelecionado?.id ?? ''}
+                      onChange={(e) => setForm({ ...form, equipamentoManutencaoId: e.target.value })}
+                      required
+                    >
+                      <option value="">{!numeroPatrimonio && !categoriaId && !itemVindoDaFicha ? 'Selecione primeiro a categoria' : 'Selecione o equipamento'}</option>
+                      {equipamentosParaManutencao.map((eq) => (
+                        <option key={eq.id} value={eq.id}>
+                          {eq.tipoEquipamento.nome} — {eq.tombamento}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                  <ul>
-                    {explicacoesCategorias.map((categoria) => <li key={categoria.id}>
-                      <button type="button" onClick={() => {
-                        filtrarEquipamentos({ categoriaEquipamentoId: categoria.id, tipoEquipamentoManutencaoId: '' });
-                        dialogoCategorias.current?.close();
-                      }}>
-                        <strong>{categoria.nome}</strong>
-                        <span>{categoria.descricao && `${categoria.descricao} `}Exemplos: {categoria.exemplos}.</span>
-                      </button>
-                    </li>)}
-                  </ul>
-                </dialog>
-              </div>}
-              {!numeroPatrimonio && form.categoriaEquipamentoId && tiposDaCategoria.length > 1 && <div className="field">
-                <label htmlFor="manutencao-tipo-equipamento">Tipo de equipamento</label>
-                <select id="manutencao-tipo-equipamento" value={form.tipoEquipamentoManutencaoId}
-                  onChange={(e) => filtrarEquipamentos({ tipoEquipamentoManutencaoId: e.target.value })}>
-                  <option value="">Todos os tipos</option>
-                  {tiposDaCategoria.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
-                </select>
-              </div>}
-              <div className="field">
-                <label htmlFor="manutencao-equipamento">Equipamento *</label>
-                <select
-                  id="manutencao-equipamento"
-                  disabled={!equipamentosParaManutencao.length}
-                  value={equipamentoSelecionado?.id ?? ''}
-                  onChange={(e) => setForm({ ...form, equipamentoManutencaoId: e.target.value })}
-                  required
-                >
-                  <option value="">{!numeroPatrimonio && !categoriaId && !itemVindoDaFicha ? 'Selecione primeiro a categoria' : 'Selecione o equipamento'}</option>
-                  {equipamentosParaManutencao.map((eq) => (
-                    <option key={eq.id} value={eq.id}>
-                      {eq.tipoEquipamento.nome} — {eq.tombamento}
-                    </option>
-                  ))}
-                </select>
+                  {chaveConsulta && !resultadoCategoria && <p role="status">Buscando equipamentos da unidade…</p>}
+                  {resultadoCategoria?.falha && <p role="alert">Não foi possível buscar os equipamentos. Selecione novamente a categoria.</p>}
+                  {!numeroPatrimonio && resultadoCategoria?.itens && !equipamentosParaManutencao.length && <p role="status">Nenhum equipamento encontrado nesta seleção.</p>}
+                </>}
               </div>
-              {chaveConsulta && !resultadoCategoria && <p role="status">Buscando equipamentos da unidade…</p>}
-              {resultadoCategoria?.falha && <p role="alert">Não foi possível buscar os equipamentos. Selecione novamente a categoria.</p>}
-              {!numeroPatrimonio && resultadoCategoria?.itens && !equipamentosParaManutencao.length && <p role="status">Nenhum equipamento encontrado nesta seleção.</p>}
-              {equipamentoSelecionado && <p>
-                {equipamentoSelecionado.descricao} · {equipamentoSelecionado.unidade.nome}
-                {equipamentoSelecionado.tipoEquipamento.categoria && ` · ${equipamentoSelecionado.tipoEquipamento.categoria.nome}`}
-                {equipamentoSelecionado.setor && ` · ${equipamentoSelecionado.setor.nome}`}
-                {equipamentoSelecionado.estadoConservacao && ` · Conservação: ${ROTULO_ESTADO[equipamentoSelecionado.estadoConservacao]}`}
-                {equipamentoSelecionado.nomenclaturaEpublica && ` · ${equipamentoSelecionado.nomenclaturaEpublica}`}
-              </p>}
+              {equipamentoSelecionado && <dl className="equipamento-dados" aria-label="Dados do equipamento encontrado">
+                <div><dt>Equipamento</dt><dd>{equipamentoSelecionado.tipoEquipamento.nome}</dd></div>
+                <div><dt>Patrimônio</dt><dd>{equipamentoSelecionado.tombamento}</dd></div>
+                {equipamentoSelecionado.descricao && equipamentoSelecionado.descricao !== equipamentoSelecionado.tipoEquipamento.nome &&
+                  <div><dt>Descrição</dt><dd>{equipamentoSelecionado.descricao}</dd></div>}
+                <div><dt>Categoria</dt><dd>{equipamentoSelecionado.tipoEquipamento.categoria?.nome ?? 'Sem categoria cadastrada'}</dd></div>
+                <div><dt>Unidade</dt><dd>{equipamentoSelecionado.unidade.nome}</dd></div>
+                <div><dt>Setor</dt><dd>{equipamentoSelecionado.setor?.nome ?? 'Sem setor cadastrado'}</dd></div>
+                <div><dt>Conservação</dt><dd>{ROTULO_ESTADO[equipamentoSelecionado.estadoConservacao] ?? 'Não informada'}</dd></div>
+                {equipamentoSelecionado.nomenclaturaEpublica &&
+                  <div><dt>Nomenclatura ePública</dt><dd>{equipamentoSelecionado.nomenclaturaEpublica}</dd></div>}
+              </dl>}
               <div className="field">
                 <label className="checkbox-linha interruptor-linha" htmlFor="manutencao-item-na-unidade">
                   <input

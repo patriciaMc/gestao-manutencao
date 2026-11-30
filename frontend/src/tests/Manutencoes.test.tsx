@@ -283,6 +283,7 @@ describe('Manutenções', () => {
     expect(enviar).toBeDisabled();
 
     // só os itens da própria unidade (o emprestado de outra unidade não aparece)
+    await userEvent.click(await screen.findByRole('button', { name: 'Buscar por setor e categoria' }));
     await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'sem-categoria');
     await screen.findByRole('option', { name: /12345\/2024/ });
     expect(screen.queryByRole('option', { name: /99999/ })).not.toBeInTheDocument();
@@ -755,6 +756,7 @@ it('habilita equipamentos da unidade somente após escolher a categoria', async 
   expect(within(painel).getByRole('link', { name: /Inventário da unidade/ })).toHaveAttribute('href', '/inventario');
   await userEvent.click(within(painel).getByRole('link', { name: /Manutenção de Equipamentos/ }));
   expect(screen.queryByLabelText('O que você precisa?')).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByRole('button', { name: 'Buscar por setor e categoria' }));
   expect(screen.getByLabelText('Equipamento *')).toBeDisabled();
   const categoria = await screen.findByLabelText('Categoria do equipamento');
   await userEvent.selectOptions(categoria, 'vertical');

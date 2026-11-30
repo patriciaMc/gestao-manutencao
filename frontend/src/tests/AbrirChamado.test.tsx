@@ -69,7 +69,7 @@ describe('Formulários abertos a partir do item', () => {
     });
     render(<App />);
     // O link antigo de "nova manutenção" abre o formulário de solicitação já no tipo Manutenção
-    await waitFor(() => expect(screen.getByLabelText('Equipamento *')).toHaveValue('e1'));
+    expect(await screen.findByText(equipamento.tombamento)).toBeVisible();
     expect(screen.getByLabelText('Tipo')).toHaveValue('MANUTENCAO');
     expect(screen.queryByLabelText('Justificativa')).not.toBeInTheDocument();
   });
@@ -86,10 +86,12 @@ describe('Formulários abertos a partir do item', () => {
       ...eu('UNIDADE'),
     });
     render(<App />);
+    expect(screen.queryByLabelText('Categoria do equipamento')).not.toBeInTheDocument();
     await userEvent.type(await screen.findByLabelText('Número de patrimônio'), equipamento.tombamento);
-    expect(await screen.findByRole('option', { name: /Autoclave Vertical.*12345/ })).toBeInTheDocument();
-    expect(screen.getByLabelText('Equipamento *')).toHaveValue('e1');
-    expect(screen.getByText(/Esterilização.*Expurgo/)).toBeVisible();
+    expect(await screen.findByText(equipamento.tombamento)).toBeVisible();
+    expect(screen.getByText('Esterilização')).toBeVisible();
+    expect(screen.getByText('Expurgo')).toBeVisible();
+    expect(screen.queryByLabelText('Equipamento *')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
     expect(chamadas.some(({ url }) => url.endsWith('por-patrimonio?numero=12345%2F2024&unidadeId=u1'))).toBe(true);
   });
@@ -109,6 +111,7 @@ describe('Formulários abertos a partir do item', () => {
       ...eu('UNIDADE'),
     });
     render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Buscar por setor e categoria' }));
     await userEvent.selectOptions(await screen.findByLabelText('Setor do equipamento'), 's1');
     await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'c1');
     await screen.findByRole('option', { name: /12345\/2024/ });
@@ -156,6 +159,7 @@ describe('"Não encontrou o item?"', () => {
 
   it('some quando não há contato configurado', async () => {
     abrirManutencao(null);
+    await userEvent.click(await screen.findByRole('button', { name: 'Buscar por setor e categoria' }));
     await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'c1');
     await screen.findByRole('option', { name: /12345\/2024/ });
     expect(screen.queryByText(/Não encontrou o item/)).not.toBeInTheDocument();
