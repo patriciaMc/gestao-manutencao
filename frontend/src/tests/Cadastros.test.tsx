@@ -175,7 +175,7 @@ describe('Contratos', () => {
     expect(screen.queryByText('CONT-2026-001')).not.toBeInTheDocument();
   });
 
-  it('a lista de contratos segue o padrão das atas: prestador sob o número, saldo, uso e vencimento', async () => {
+  it('agrupa contratos por prestador e mantém saldo, uso e vencimento', async () => {
     mockFetch({
       ...entrarComo('OPERADOR', '/contratos'),
       '/contratos': {
@@ -188,7 +188,12 @@ describe('Contratos', () => {
     render(<App />);
 
     const linha = (await screen.findByRole('link', { name: 'Editar contrato CONT-2026-001' })).closest('tr')!;
-    expect(within(linha).getByText('Tecnomed')).toBeInTheDocument();
+    const grupo = linha.closest('tbody')!;
+    expect(within(grupo).getByRole('button', { name: /Tecnomed/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(grupo).getByRole('link', { name: 'Editar contrato CONT-ANTIGO' })).toBeInTheDocument();
+    expect(within(linha).getByRole('link', { name: 'Aditivos' })).toHaveAttribute('href', '/contratos/c1/financeiro?aba=aditivos');
+    expect(within(linha).getByRole('link', { name: 'Empenhos' })).toHaveAttribute('href', '/contratos/c1/financeiro?aba=empenhos');
+    expect(within(linha).getByRole('link', { name: 'Dotações' })).toHaveAttribute('href', '/contratos/c1/financeiro?aba=dotacoes');
     expect(within(linha).getByText(/12\.000,00/)).toBeInTheDocument();
     expect(within(linha).getByText(/3\.000,00/)).toBeInTheDocument();
     expect(within(linha).getByLabelText('75% do saldo utilizado')).toBeInTheDocument();
@@ -197,6 +202,22 @@ describe('Contratos', () => {
     // contrato antigo, sem itens: sem saldo nem uso
     const antigo = screen.getByRole('link', { name: 'Editar contrato CONT-ANTIGO' }).closest('tr')!;
     expect(within(antigo).getAllByText('—')).toHaveLength(2);
+    await userEvent.click(within(grupo).getByRole('button', { name: /Tecnomed/ }));
+    expect(screen.queryByRole('link', { name: 'Editar contrato CONT-2026-001' })).not.toBeInTheDocument();
+  });
+
+  it('abre o financeiro diretamente na aba de dotações', async () => {
+    mockFetch({
+      ...entrarComo('OPERADOR', '/contratos/c1/financeiro?aba=dotacoes'),
+      '/contratos/c1/financeiro': { body: {
+        numero: contrato.numero, inicio: '2026-01-01', fim: '2026-12-31', vigente: true, ativo: true,
+        total: 1200000, saldo: 1200000, saldoMigracao: 1200000, solicitado: 0, empenhado: 0, anulado: 0,
+        dotacoes: [], empenhos: [], anulacoes: [], aditivos: [],
+      } },
+    });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Dotações' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Dotações' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('cadastra um contrato em página própria', async () => {

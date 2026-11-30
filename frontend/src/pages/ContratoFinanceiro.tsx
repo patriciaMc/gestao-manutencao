@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { pode } from '../utils/permissoes';
@@ -33,7 +33,9 @@ export function ContratoFinanceiro() {
   const [resumo, setResumo] = useState<Resumo | null>(null);
   const [erro, setErro] = useState('');
   const [gravando, setGravando] = useState(false);
-  const [aba, setAba] = useState('empenhos');
+  const [parametros, setParametros] = useSearchParams();
+  const abaInformada = parametros.get('aba');
+  const aba = abaInformada === 'aditivos' || abaInformada === 'dotacoes' ? abaInformada : 'empenhos';
   const [acao, setAcao] = useState<{ tipo: Acao; alvo?: string }>();
   const [modalidade, setModalidade] = useState('RENOVACAO');
   const [busca, setBusca] = useState('');
@@ -121,7 +123,7 @@ export function ContratoFinanceiro() {
       <div className="actions-row" role="group" aria-label="Seções financeiras">
         {Object.entries({ empenhos: 'Empenhos', dotacoes: 'Dotações', aditivos: 'Aditivos' }).map(([valor, rotulo]) =>
           <button key={valor} className="btn btn-outline" type="button" aria-pressed={aba === valor} disabled={gravando}
-            onClick={() => { setAba(valor); setAcao(undefined); setErro(''); }}>{rotulo}</button>)}
+            onClick={() => { setParametros({ aba: valor }, { replace: true }); setAcao(undefined); setErro(''); }}>{rotulo}</button>)}
       </div>
       <section className="equipamento-secao planejamento-lista" aria-label="Lançamentos financeiros">
         {aba === 'empenhos' && <>

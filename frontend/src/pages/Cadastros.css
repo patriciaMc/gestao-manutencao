@@ -34,3 +34,35 @@
   margin: 0 0 12px;
   justify-content: flex-start;
 }
+
+.contratos-prestador th {
+  padding: 8px 16px;
+  text-align: start;
+}
+
+.contratos-prestador-toggle,
+.contratos-atalhos-financeiros {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.contratos-prestador-toggle .cadastro-sub {
+  margin: 0;
+}
+
+.contratos-atalhos-financeiros {
+  margin-block-start: 8px;
+}
+
+.inventario-page .gestao-lista .lista-cartoes tbody tr.contratos-prestador {
+  display: table-row;
+}
+
+@media (max-width: 600px) {
+  .inventario-page .gestao-lista .lista-cartoes tbody tr.contratos-prestador,
+  .contratos-prestador th {
+    display: block;
+  }
+}

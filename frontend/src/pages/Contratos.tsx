@@ -13,6 +13,9 @@ import { StatusPill } from '../components/StatusPill';
 import { BarraConsulta } from '../components/BarraConsulta';
 
 const POR_PAGINA = 10;
+const SECOES_FINANCEIRAS = [
+  ['aditivos', 'Aditivos'], ['empenhos', 'Empenhos'], ['dotacoes', 'Dotações'],
+] as const;
 const VISUALIZACOES = [
   { valor: '', rotulo: 'Todos' },
   ...Object.entries(ROTULO_STATUS_CONTRATO).map(([valor, rotulo]) => ({ valor, rotulo })),
@@ -26,6 +29,8 @@ export function Contratos() {
     pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') || usuario?.perfil === 'TERCEIRIZADA';
   // A terceirizada consulta os contratos do próprio prestador, sem cadastrar nem editar
   const somenteLeitura = usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !pode(usuario, 'CONTRATOS_GERENCIAR'));
+  const podeConsultarFinanceiro = pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR');
+  const [prestadoresRecolhidos, setPrestadoresRecolhidos] = useState<string[]>([]);
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState('');
@@ -66,11 +71,12 @@ export function Contratos() {
         c.prestador.nome.toLowerCase().includes(alvo) ||
         c.itens.some((i) => i.servico.nome.toLowerCase().includes(alvo));
       return buscaOk && (!filtro || c.status === filtro);
-    });
+    }).sort((a, b) => a.prestador.nome.localeCompare(b.prestador.nome, 'pt-BR'));
   }, [contratos, busca, filtro, prestadorId]);
 
   useEffect(() => {
     setPagina(1);
+    setPrestadoresRecolhidos([]);
   }, [busca, filtro, prestadorId]);
 
   if (!permitido) return <Navigate to="/" replace />;
@@ -78,6 +84,13 @@ export function Contratos() {
   const totalPaginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
   const paginaAtual = Math.min(pagina, totalPaginas);
   const inicio = (paginaAtual - 1) * POR_PAGINA;
+  const gruposDaPagina = new Map<string, { nome: string; contratos: Contrato[] }>();
+  for (const contrato of visiveis.slice(inicio, inicio + POR_PAGINA)) {
+    const chave = contrato.prestadorId ?? contrato.prestador.id;
+    const grupo = gruposDaPagina.get(chave);
+    if (grupo) grupo.contratos.push(contrato);
+    else gruposDaPagina.set(chave, { nome: contrato.prestador.nome, contratos: [contrato] });
+  }
 
   return (
     <section className="gestao-page inventario-page cadastro-page" aria-labelledby="contratos-titulo">
@@ -128,11 +141,22 @@ export function Contratos() {
                 <th scope="col">Situação</th>
               </tr>
             </thead>
-            <tbody>
-              {carregando && <EsqueletoTabela colunas={6} />}
-              {!carregando &&
-                !falha &&
-                visiveis.slice(inicio, inicio + POR_PAGINA).map((c) => {
+            {carregando && <tbody><EsqueletoTabela colunas={6} /></tbody>}
+            {!carregando && !falha && Array.from(gruposDaPagina, ([chave, grupo]) => {
+              const aberto = !prestadoresRecolhidos.includes(chave);
+              return <tbody key={chave}>
+                <tr className="contratos-prestador">
+                  <th scope="rowgroup" colSpan={6}>
+                    <button type="button" className="btn btn-outline contratos-prestador-toggle" aria-expanded={aberto}
+                      onClick={() => setPrestadoresRecolhidos((lista) => aberto
+                        ? [...lista, chave] : lista.filter((id) => id !== chave))}>
+                      <strong>{grupo.nome}</strong>
+                      <span className="cadastro-sub">({grupo.contratos.length})</span>
+                      <span className="cadastro-sub" aria-hidden="true">{aberto ? '▾' : '▸'}</span>
+                    </button>
+                  </th>
+                </tr>
+                {aberto && grupo.contratos.map((c) => {
                   const a = analisarContrato(c);
                   return (
                     <tr key={c.id}>
@@ -144,8 +168,12 @@ export function Contratos() {
                         >
                           {c.numero}
                         </Link>
-                        <div className="cadastro-sub">{c.prestador.nome}</div>
                         {c.processoSei && <div className="cadastro-sub">SEI {c.processoSei}</div>}
+                        {podeConsultarFinanceiro && <div className="contratos-atalhos-financeiros" role="group"
+                          aria-label={`Financeiro do contrato ${c.numero}`}>
+                          {SECOES_FINANCEIRAS.map(([aba, rotulo]) => <Link key={aba} className="btn btn-outline"
+                            to={`/contratos/${c.id}/financeiro?aba=${aba}`}>{rotulo}</Link>)}
+                        </div>}
                       </td>
                       <td className="inventario-data cartao-valor" data-label="Valor total">
                         {a.valorTotal === null ? '—' : formatarMoeda(a.valorTotal)}
@@ -175,7 +203,8 @@ export function Contratos() {
                     </tr>
                   );
                 })}
-            </tbody>
+              </tbody>;
+            })}
           </table>
         </div>
         {!carregando && (falha || visiveis.length === 0) && (
