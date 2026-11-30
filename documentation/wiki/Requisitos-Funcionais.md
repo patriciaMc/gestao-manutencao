@@ -210,3 +210,9 @@ Na versão de origem com Keycloak, a identidade informava `sub`, e-mail, nome e 
 A ficha do prestador mostra os contratos da empresa e permite iniciar um novo com o prestador selecionado. No contrato, cada linha vincula um serviço do catálogo a uma categoria Civil ou de Equipamentos. Uma linha de Equipamentos pode abranger toda a categoria ou somente um tipo do Inventário. As linhas classificadas registram preventiva, corretiva e, para Civil, fornecimento de materiais. O serviço pode ser reutilizado em linhas com coberturas distintas.
 
 Para um novo encaminhamento corretivo, a triagem e a avaliação consideram a vigência, a habilitação e a cobertura do item. Contratos antigos sem classificação continuam disponíveis conforme suas regras anteriores. As opções de preventiva e materiais documentam o escopo contratado.
+
+### Tabelas de preços dos contratos civis
+
+Contratos com cobertura Civil permitem cadastrar uma referência SINAPI por competência, com desconto e BDI. A referência vence no último dia do mês correspondente no ano seguinte. O arquivo CSV ou tabulado registra código, descrição, unidade, tipo e valor base. No modelo PCI, a coluna Custo total é o valor base. Se o arquivo não classificar as linhas, importe um CSV com a coluna tipo ou um arquivo de um único tipo com essa indicação. A seção de orçamentos do arquivo PCI é tratada em cadastro separado.
+
+Os orçamentos da empresa aceitam itens manuais ou por arquivo. Cada orçamento vale por 90 dias corridos a partir da emissão e usa o valor unitário informado. Nos lançamentos civis, as novas linhas consultam as tabelas SINAPI da competência vigente mais recente do contrato e os orçamentos vigentes. Para a SINAPI, o sistema arredonda o preço com desconto em centavos antes de aplicar o BDI. A linha preserva o preço usado no lançamento. Os contratos sem tabelas cadastradas continuam com a tabela geral e o desconto do item do contrato.

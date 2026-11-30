@@ -7,6 +7,7 @@ import { permitirCom } from '../../middlewares/rbac';
 import { validarBody } from '../../middlewares/validate';
 import { AppError } from '../../errors/AppError';
 import { registrarAuditoria } from '../../services/auditoria.service';
+import { tabelasContratoRouter } from '../sinapi/tabelas-contrato.routes';
 import { comprometidoPorItem, saldoDoItem } from './saldo';
 
 // Contratos de manutenção, garantia e serviços (Configurações do Sistema)
@@ -19,6 +20,8 @@ contratosRouter.use((req, res, next) =>
     ? permitirCom(['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR'], Perfil.TERCEIRIZADA)(req, res, next)
     : permitirCom('CONTRATOS_GERENCIAR')(req, res, next),
 );
+
+contratosRouter.use('/:id/precos', permitirCom('CONTRATOS_GERENCIAR'), tabelasContratoRouter);
 
 const selecaoItens = {
   orderBy: { criadoEm: 'asc' },
@@ -354,6 +357,9 @@ contratosRouter.delete('/:id', permitirCom('CONTRATOS_GERENCIAR'), async (req, r
     await tx.$queryRaw`SELECT id FROM contrato WHERE id = ${contrato.id} FOR UPDATE`;
     if (await tx.contratoMovimento.count({ where: { contratoId: contrato.id } })) {
       throw new AppError('O contrato possui lançamentos financeiros. Desative o contrato para preservar o histórico.', 422);
+    }
+    if (await tx.tabelaPrecoContrato.count({ where: { contratoId: contrato.id } })) {
+      throw new AppError('O contrato possui tabelas de preços. Desative-o para preservar o histórico.', 422);
     }
     await tx.contrato.delete({ where: { id: contrato.id } });
   });

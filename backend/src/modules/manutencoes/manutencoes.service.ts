@@ -1,3 +1,4 @@
+import { valoresDoItemCivil } from '../sinapi/precos';
 import { comprometidoPorItem, saldoDoItem } from '../contratos/saldo';
 import {
   EstadoConservacao,
@@ -37,7 +38,7 @@ export const includePadrao = {
   chamadoOriginal: { select: { id: true, numero: true, titulo: true } },
   contrato: { select: { id: true, numero: true, prestadorId: true, prestador: { select: { nome: true } } } },
   contratoItem: {
-    select: { id: true, valor: true, descontoPercentual: true, servico: { select: { nome: true, exigeOrcamentoPrevio: true } } },
+    select: { id: true, contratoId: true, valor: true, descontoPercentual: true, servico: { select: { nome: true, exigeOrcamentoPrevio: true } } },
   },
   // Manutenção civil: serviços e materiais lançados pelo prestador
   linhasRelatorio: { orderBy: { criadoEm: 'asc' as const } },
@@ -687,13 +688,17 @@ export async function editarAvaliacao(usuario: AuthPayload, id: string, dados: E
         alvo: { tipo: atual.tipo, equipamento: equipamentoCobertura,
           categoriaCivilId: dados.categoriaCivilId === undefined ? atual.categoriaCivilId : dados.categoriaCivilId },
       });
+      if (atual.linhasRelatorio.some((linha) => linha.origemPreco) &&
+        vinculo.contratoId !== (atual.contratoItem?.contratoId ?? atual.contratoId)) {
+        throw new AppError('Remova os itens tabelados da avaliação antes de trocar de contrato.', 422);
+      }
       dadosNovos.contratoItemId = vinculo.contratoItemId;
       mudou('contratoItemId', atual.contratoItemId, vinculo.contratoItemId);
       // Os materiais previstos usam o desconto do item: recalcula os preços das linhas
       const novoItem = await tx.contratoItem.findUnique({ where: { id: vinculo.contratoItemId }, select: { descontoPercentual: true } });
       const desconto = Number(novoItem?.descontoPercentual ?? 0);
       for (const linha of atual.linhasRelatorio) {
-        if (linha.precoSinapi === null) continue;
+        if (linha.precoSinapi === null || linha.origemPreco) continue;
         await tx.linhaRelatorioManutencao.update({
           where: { id: linha.id },
           data: { descontoPercentual: desconto, valorUnitario: arredondar(Number(linha.precoSinapi) * (1 - desconto / 100)) },
@@ -735,10 +740,9 @@ export async function adicionarMaterialAvaliacao(usuario: AuthPayload, id: strin
   exigirEmAvaliacao(manutencao);
   exigirCivil(manutencao, 'A lista de materiais');
   if (!manutencao.contratoItem) throw new AppError('Escolha o item de contrato antes: é dele o desconto aplicado.', 422);
-  const itemSinapi = await prisma.itemSinapi.findUnique({ where: { id: dados.itemSinapiId } });
-  if (!itemSinapi || !itemSinapi.ativo) throw new AppError('Item da tabela SINAPI não encontrado.', 404);
-  const desconto = Number(manutencao.contratoItem.descontoPercentual);
-  const precoSinapi = Number(itemSinapi.preco);
+  const { item: itemSinapi, precoBase: precoSinapi, desconto, valorUnitario } = await valoresDoItemCivil(
+    dados.itemSinapiId, manutencao.contratoItem.contratoId ?? manutencao.contratoId, Number(manutencao.contratoItem.descontoPercentual),
+  );
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
     const atual = await tx.manutencao.findUniqueOrThrow({ where: { id }, include: { _count: { select: { linhasRelatorio: true } } } });
@@ -753,11 +757,12 @@ export async function adicionarMaterialAvaliacao(usuario: AuthPayload, id: strin
         descricao: itemSinapi.descricao,
         unidadeMedida: itemSinapi.unidade,
         quantidade: dados.quantidade,
-        valorUnitario: arredondar(precoSinapi * (1 - desconto / 100)),
+        valorUnitario,
         itemSinapiId: itemSinapi.id,
         codigoSinapi: itemSinapi.codigo,
         precoSinapi,
         descontoPercentual: desconto,
+        ...(itemSinapi.tabelaPreco && { origemPreco: itemSinapi.tabelaPreco.origem, bdiPercentual: itemSinapi.tabelaPreco.bdiPercentual }),
       },
     });
     await registrarAuditoria(
@@ -1520,12 +1525,9 @@ export async function adicionarLinhaRelatorio(
   if (!manutencao.contratoItem) {
     throw new AppError('O chamado ainda não tem item de contrato; não há desconto a aplicar.', 422);
   }
-  const itemSinapi = await prisma.itemSinapi.findUnique({ where: { id: dados.itemSinapiId } });
-  if (!itemSinapi || !itemSinapi.ativo) throw new AppError('Item da tabela SINAPI não encontrado.', 404);
-  // O prestador não informa preço: vale o da tabela com o desconto do item de contrato, congelado na linha
-  const desconto = Number(manutencao.contratoItem.descontoPercentual);
-  const precoSinapi = Number(itemSinapi.preco);
-  const valorUnitario = arredondar(precoSinapi * (1 - desconto / 100));
+  const { item: itemSinapi, precoBase: precoSinapi, desconto, valorUnitario } = await valoresDoItemCivil(
+    dados.itemSinapiId, manutencao.contratoItem.contratoId ?? manutencao.contratoId, Number(manutencao.contratoItem.descontoPercentual),
+  );
   return prisma.$transaction(async (tx) => {
     // Trava o chamado: finalização concorrente não pode deixar linha entrar depois do custoFinal
     await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
@@ -1551,6 +1553,7 @@ export async function adicionarLinhaRelatorio(
         codigoSinapi: itemSinapi.codigo,
         precoSinapi,
         descontoPercentual: desconto,
+        ...(itemSinapi.tabelaPreco && { origemPreco: itemSinapi.tabelaPreco.origem, bdiPercentual: itemSinapi.tabelaPreco.bdiPercentual }),
       },
     });
     await registrarAuditoria(

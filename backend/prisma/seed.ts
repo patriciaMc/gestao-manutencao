@@ -215,7 +215,8 @@ async function main() {
     { codigo: '99001', descricao: 'Troca de sifão de pia ou lavatório', unidade: 'un', tipo: 'SERVICO' as const, preco: 45, referencia: '2026-10' },
     { codigo: '99002', descricao: 'Mão de obra de encanador', unidade: 'h', tipo: 'SERVICO' as const, preco: 28, referencia: '2026-10' },
   ]) {
-    await prisma.itemSinapi.upsert({ where: { codigo: item.codigo }, update: {}, create: item });
+    const existe = await prisma.itemSinapi.findFirst({ where: { codigo: item.codigo, tabelaPrecoId: null } });
+    if (!existe) await prisma.itemSinapi.create({ data: item });
   }
 
   await prisma.contrato.upsert({

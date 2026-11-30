@@ -161,6 +161,8 @@ export interface ChamadoAberto {
 }
 
 export interface LinhaRelatorio {
+  origemPreco?: 'SINAPI' | 'ORCAMENTO' | null;
+  bdiPercentual?: string | null;
   id: string;
   tipo: 'SERVICO' | 'MATERIAL';
   descricao: string;
@@ -184,6 +186,7 @@ export interface Setor {
 }
 
 export interface ItemSinapi {
+  tabelaPreco?: { origem: 'SINAPI' | 'ORCAMENTO'; nome: string } | null;
   id: string;
   codigo: string;
   descricao: string;

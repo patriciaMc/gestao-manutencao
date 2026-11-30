@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ItemSinapi } from '../types';
 
-export const rotuloSinapi = (i: ItemSinapi) => `${i.codigo} · ${i.descricao}`;
+export const rotuloSinapi = (i: ItemSinapi) => [i.codigo, i.descricao, i.tabelaPreco?.nome].filter(Boolean).join(' · ');
 
 // Busca e seleção do item da tabela SINAPI: campo de texto com lista de resultados logo abaixo
 export function SelecaoItem({

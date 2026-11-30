@@ -53,7 +53,7 @@ function paraPerfil<T extends ComValores>(perfil: Perfil, manutencao: T): T {
   }
   const linhasRelatorio = manutencao.linhasRelatorio?.map((l) => {
     const sem = { ...l };
-    for (const campo of ['valorUnitario', 'precoSinapi', 'descontoPercentual']) delete sem[campo];
+    for (const campo of ['valorUnitario', 'precoSinapi', 'descontoPercentual', 'bdiPercentual']) delete sem[campo];
     return sem;
   });
   return { ...manutencao, unidade, custoFinal: null, orcamentoValor: null, contratoItem, linhasRelatorio } as T;

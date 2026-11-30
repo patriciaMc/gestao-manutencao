@@ -528,6 +528,8 @@ model LinhaRelatorioManutencao {
   codigoSinapi       String?            @map("codigo_sinapi") @db.VarChar(20)
   precoSinapi        Decimal?           @map("preco_sinapi") @db.Decimal(12, 2)
   descontoPercentual Decimal?           @map("desconto_percentual") @db.Decimal(5, 2)
+  origemPreco        OrigemTabelaPreco? @map("origem_preco")
+  bdiPercentual      Decimal?           @map("bdi_percentual") @db.Decimal(5, 2)
   criadoEm           DateTime           @default(now()) @map("criado_em")
 
   @@index([manutencaoId])
@@ -535,10 +537,33 @@ model LinhaRelatorioManutencao {
   @@map("linha_relatorio_manutencao")
 }
 
-// Tabela de referência SINAPI (preços de serviços e materiais da construção civil). Global, não por contrato.
+// Origem da tabela de preços do contrato civil.
+enum OrigemTabelaPreco {
+  SINAPI
+  ORCAMENTO
+}
+
+model TabelaPrecoContrato {
+  id                 String @id @default(uuid())
+  contratoId         String @map("contrato_id")
+  contrato           Contrato @relation(fields: [contratoId], references: [id], onDelete: Restrict)
+  nome               String
+  origem             OrigemTabelaPreco
+  dataBase           DateTime @map("data_base") @db.Date
+  validaAte          DateTime @map("valida_ate") @db.Date
+  descontoPercentual Decimal @default(0) @map("desconto_percentual") @db.Decimal(5, 2)
+  bdiPercentual      Decimal @default(0) @map("bdi_percentual") @db.Decimal(5, 2)
+  criadoEm           DateTime @default(now()) @map("criado_em")
+  itens              ItemSinapi[]
+
+  @@index([contratoId])
+  @@unique([contratoId, origem, nome, dataBase])
+  @@map("tabela_preco_contrato")
+}
+
 model ItemSinapi {
   id         String             @id @default(uuid())
-  codigo     String             @unique @db.VarChar(20)
+  codigo     String             @db.VarChar(20)
   descricao  String
   unidade    String             @db.VarChar(20)
   tipo       TipoLinhaRelatorio
@@ -548,8 +573,12 @@ model ItemSinapi {
   ativo      Boolean            @default(true)
   criadoEm   DateTime           @default(now()) @map("criado_em")
 
+  tabelaPrecoId String? @map("tabela_preco_id")
+  tabelaPreco   TabelaPrecoContrato? @relation(fields: [tabelaPrecoId], references: [id], onDelete: Restrict)
+
   linhas LinhaRelatorioManutencao[]
 
+  @@unique([tabelaPrecoId, codigo])
   @@map("item_sinapi")
 }
 
@@ -683,6 +712,7 @@ model Contrato {
   itens       ContratoItem[]
   manutencoes Manutencao[]
 
+  tabelasPreco TabelaPrecoContrato[]
   movimentos ContratoMovimento[]
 
   @@index([prestadorId])

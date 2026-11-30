@@ -235,13 +235,13 @@ export function AvaliacaoTecnica({
     if (!ativo || !civil) return;
     let vivo = true;
     api
-      .get<ItemSinapi[]>(`/sinapi${buscaSinapi.trim() ? `?busca=${encodeURIComponent(buscaSinapi.trim())}` : ''}`)
+      .get<ItemSinapi[]>(`/sinapi?manutencaoId=${encodeURIComponent(m.id)}&busca=${encodeURIComponent(buscaSinapi.trim())}`)
       .then((l) => vivo && setItensSinapi(l))
       .catch(() => vivo && setItensSinapi([]));
     return () => {
       vivo = false;
     };
-  }, [ativo, civil, buscaSinapi]);
+  }, [ativo, civil, buscaSinapi, m.id, m.contratoItem?.id]);
 
   if (!ativo) return null;
 

@@ -1,0 +1,194 @@
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../api/client';
+import { useCarga } from '../hooks/useCarga';
+import type { ItemSinapi } from '../types';
+import { formatarMoeda } from '../utils/format';
+
+type Tabela = {
+  id: string; nome: string; origem: 'SINAPI' | 'ORCAMENTO'; dataBase: string; validaAte: string;
+  descontoPercentual: string; bdiPercentual: string; _count: { itens: number };
+};
+const ITEM_VAZIO = { codigo: '', descricao: '', unidade: '', tipo: 'SERVICO', preco: '' };
+const ORIGEM = { SINAPI: 'SINAPI', ORCAMENTO: 'Orçamento da empresa' };
+const data = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
+
+function valorComAjustes(preco: string, tabela: Tabela | undefined) {
+  const desconto = Number(tabela?.descontoPercentual ?? 0);
+  const bdi = Number(tabela?.bdiPercentual ?? 0);
+  const descontado = Math.round(Number(preco) * (1 - desconto / 100) * 100) / 100;
+  return Math.round(descontado * (1 + bdi / 100) * 100) / 100;
+}
+
+export function ContratoPrecos() {
+  const { id } = useParams();
+  const rota = `/contratos/${id}/precos`;
+  const { dados, carregando, falha, recarregar } = useCarga(
+    () => api.get<Tabela[]>(rota), true, 'Não foi possível consultar as tabelas.',
+  );
+  const [origem, setOrigem] = useState<Tabela['origem']>('SINAPI');
+  const [nome, setNome] = useState('');
+  const [dataBase, setDataBase] = useState('');
+  const [bdi, setBdi] = useState('0');
+  const [desconto, setDesconto] = useState('0');
+  const [tipoPadrao, setTipoPadrao] = useState('');
+  const [arquivo, setArquivo] = useState<File>();
+  const campoArquivo = useRef<HTMLInputElement>(null);
+  const [itens, setItens] = useState([{ ...ITEM_VAZIO }]);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [sucesso, setSucesso] = useState('');
+  const [selecionada, setSelecionada] = useState('');
+  const [busca, setBusca] = useState('');
+  const [resultado, setResultado] = useState<{ itens?: ItemSinapi[]; falha?: string }>({});
+
+  useEffect(() => {
+    if (!selecionada) return;
+    let ativo = true;
+    const timer = window.setTimeout(() => {
+      api.get<ItemSinapi[]>(`${rota}/${selecionada}/itens?busca=${encodeURIComponent(busca.trim())}`)
+        .then((lista) => { if (ativo) setResultado({ itens: lista }); })
+        .catch(() => { if (ativo) setResultado({ falha: 'Não foi possível consultar os itens.' }); });
+    }, 200);
+    return () => { ativo = false; window.clearTimeout(timer); };
+  }, [rota, selecionada, busca]);
+
+  async function salvar(evento: FormEvent) {
+    evento.preventDefault();
+    if (enviando) return;
+    setErro('');
+    setSucesso('');
+    setEnviando(true);
+    try {
+      const campos = { nome: nome.trim(), origem, dataBase, desconto, bdi };
+      let corpo: FormData | Record<string, unknown>;
+      if (arquivo) {
+        const dadosArquivo = new FormData();
+        Object.entries(campos).forEach(([chave, valor]) => dadosArquivo.append(chave, valor));
+        dadosArquivo.append('arquivo', arquivo);
+        if (tipoPadrao) dadosArquivo.append('tipoPadrao', tipoPadrao);
+        corpo = dadosArquivo;
+      } else {
+        corpo = { ...campos, itens: itens.map((item) => ({ ...item, preco: Number(item.preco.replace(',', '.')) })) };
+      }
+      const tabela = await api.post<Tabela>(rota, corpo);
+      setSucesso(`${tabela._count.itens} item(ns) cadastrados. Validade até ${data(tabela.validaAte)}.`);
+      setArquivo(undefined);
+      if (campoArquivo.current) campoArquivo.current.value = '';
+      setNome('');
+      setItens([{ ...ITEM_VAZIO }]);
+      setBusca('');
+      setResultado({});
+      setSelecionada(tabela.id);
+      recarregar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível cadastrar os preços.');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const atualizarItem = (indice: number, campo: keyof typeof ITEM_VAZIO, valor: string) =>
+    setItens((atuais) => atuais.map((item, i) => i === indice ? { ...item, [campo]: valor } : item));
+
+  const tabelaSelecionada = dados?.find((tabela) => tabela.id === selecionada);
+
+  return <section className="gestao-page equipamento-pagina" aria-labelledby="precos-titulo">
+    <div className="page-header">
+      <h2 id="precos-titulo">SINAPI e orçamentos</h2>
+      <Link to={`/contratos/${id}`} className="btn btn-outline">Voltar ao contrato</Link>
+    </div>
+    <form className="equipamento-secao" onSubmit={(evento) => void salvar(evento)}>
+      <h3>Cadastrar tabela de preços</h3>
+      <fieldset disabled={enviando}>
+        <div className="novo-equipamento-grade">
+          <label className="field">Origem dos preços
+            <select value={origem} onChange={(e) => {
+              setOrigem(e.target.value as Tabela['origem']);
+              setDataBase('');
+              setArquivo(undefined);
+              if (campoArquivo.current) campoArquivo.current.value = '';
+            }}>
+              <option value="SINAPI">SINAPI</option>
+              <option value="ORCAMENTO">Orçamento da empresa</option>
+            </select>
+          </label>
+          <label className="field">{origem === 'SINAPI' ? 'Nome da referência SINAPI' : 'Nome ou número do orçamento'}
+            <input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={120} required />
+          </label>
+          <label className="field">{origem === 'SINAPI' ? 'Mês de referência' : 'Data de emissão'}
+            <input type={origem === 'SINAPI' ? 'month' : 'date'} value={dataBase} onChange={(e) => setDataBase(e.target.value)} required />
+            <small>{origem === 'SINAPI' ? 'Válida até o fim do mesmo mês no ano seguinte.' : 'Válido por 90 dias corridos a partir da emissão.'}</small>
+          </label>
+          {origem === 'SINAPI' && <>
+            <label className="field">Desconto contratual (%)
+              <input value={desconto} onChange={(e) => setDesconto(e.target.value)} inputMode="decimal" required />
+            </label>
+            <label className="field">BDI (%)
+              <input value={bdi} onChange={(e) => setBdi(e.target.value)} inputMode="decimal" required />
+            </label>
+          </>}
+          <label className="field">Importar itens
+            <input ref={campoArquivo} type="file" accept=".csv,.tsv,.txt" required={origem === 'SINAPI'}
+              onChange={(e) => setArquivo(e.target.files?.[0])} />
+            <small>CSV com código, descrição, unidade, tipo e valor, ou texto tabulado da planilha PCI.</small>
+            <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent('codigo;descricao;unidade;tipo;valor\nEX-01;Item de exemplo;UN;SERVICO;19,50\n')}
+              download="modelo-tabela-precos.csv">Baixar modelo CSV</a>
+          </label>
+          {arquivo && <label className="field">Tipo para arquivo sem coluna de classificação
+            <select value={tipoPadrao} onChange={(e) => setTipoPadrao(e.target.value)}>
+              <option value="">O arquivo informa o tipo de cada item</option>
+              <option value="SERVICO">Todos os itens são serviços</option>
+              <option value="MATERIAL">Todos os itens são materiais</option>
+            </select>
+          </label>}
+        </div>
+        {origem === 'ORCAMENTO' && !arquivo && <div>
+          <h4>Itens do orçamento</h4>
+          {itens.map((item, indice) => <div key={indice} className="novo-equipamento-grade" role="group" aria-label={`Item ${indice + 1}`}>
+            <label className="field">Código<input required maxLength={20} value={item.codigo} onChange={(e) => atualizarItem(indice, 'codigo', e.target.value)} /></label>
+            <label className="field">Descrição<input required maxLength={1500} value={item.descricao} onChange={(e) => atualizarItem(indice, 'descricao', e.target.value)} /></label>
+            <label className="field">Unidade<input required maxLength={20} value={item.unidade} onChange={(e) => atualizarItem(indice, 'unidade', e.target.value)} /></label>
+            <label className="field">Tipo<select value={item.tipo} onChange={(e) => atualizarItem(indice, 'tipo', e.target.value)}>
+              <option value="SERVICO">Serviço</option><option value="MATERIAL">Material</option>
+            </select></label>
+            <label className="field">Valor unitário (R$)<input type="number" step="0.01" min="0" required value={item.preco} onChange={(e) => atualizarItem(indice, 'preco', e.target.value)} /></label>
+            {itens.length > 1 && <button className="btn btn-outline" type="button" onClick={() => setItens((atuais) => atuais.filter((_, i) => i !== indice))}>Remover item {indice + 1}</button>}
+          </div>)}
+          <button type="button" className="btn btn-outline" onClick={() => setItens((atuais) => [...atuais, { ...ITEM_VAZIO }])}>Adicionar item</button>
+        </div>}
+        <button type="submit" className="btn btn-primary">{enviando ? 'Salvando…' : 'Salvar tabela'}</button>
+      </fieldset>
+      {erro && <p role="alert">{erro}</p>}
+      {sucesso && <p role="status">{sucesso}</p>}
+    </form>
+
+    <section className="equipamento-secao">
+      <h3>Tabelas cadastradas</h3>
+      {carregando && <p role="status">Carregando tabelas…</p>}
+      {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar novamente</button></p>}
+      {dados?.length === 0 && <p>Nenhuma tabela cadastrada.</p>}
+      {!!dados?.length && <div className="gestao-tabela-scroll"><table>
+        <thead><tr><th>Referência</th><th>Origem</th><th>Válida até</th><th>Desconto</th><th>BDI</th><th>Itens</th></tr></thead>
+        <tbody>{dados.map((tabela) => <tr key={tabela.id}>
+          <td>{tabela.nome}</td><td>{ORIGEM[tabela.origem]}</td><td>{data(tabela.validaAte)}</td>
+          <td>{Number(tabela.descontoPercentual).toLocaleString('pt-BR')}%</td><td>{Number(tabela.bdiPercentual).toLocaleString('pt-BR')}%</td>
+          <td><button type="button" className="btn btn-outline" aria-pressed={selecionada === tabela.id}
+            onClick={() => { setSelecionada(tabela.id); setBusca(''); setResultado({}); }}>Ver {tabela._count.itens} itens</button></td>
+        </tr>)}</tbody>
+      </table></div>}
+      {selecionada && <div className="field">
+        <label htmlFor="precos-busca">Buscar código ou descrição na tabela selecionada</label>
+        <input id="precos-busca" value={busca} onChange={(e) => { setBusca(e.target.value); setResultado({}); }} />
+        {resultado.falha && <p role="alert">{resultado.falha}</p>}
+        {!resultado.itens && !resultado.falha && <p role="status">Consultando itens…</p>}
+        {resultado.itens?.length === 0 && <p>Nenhum item encontrado.</p>}
+        {!!resultado.itens?.length && <div className="gestao-tabela-scroll"><table>
+          <thead><tr><th>Código</th><th>Descrição</th><th>Unidade</th><th>Valor base</th><th>Valor aplicado</th></tr></thead>
+          <tbody>{resultado.itens.map((item) => <tr key={item.id}><td>{item.codigo}</td><td>{item.descricao}</td>
+            <td>{item.unidade}</td><td>{formatarMoeda(item.preco)}</td><td>{formatarMoeda(valorComAjustes(item.preco, tabelaSelecionada))}</td></tr>)}</tbody>
+        </table></div>}
+      </div>}
+    </section>
+  </section>;
+}

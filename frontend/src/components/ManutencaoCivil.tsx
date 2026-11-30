@@ -42,7 +42,7 @@ export function FotosCivil({ fotos }: { fotos: string[] }) {
 // Preço de uma linha com a origem: tabela SINAPI e desconto do item de contrato
 const origemPreco = (l: LinhaRelatorio) =>
   l.codigoSinapi && l.precoSinapi
-    ? `SINAPI ${l.codigoSinapi} · ${formatarMoeda(l.precoSinapi)}${Number(l.descontoPercentual) > 0 ? ` com ${Number(l.descontoPercentual)}% de desconto` : ''}`
+    ? `${l.origemPreco === 'ORCAMENTO' ? 'Orçamento' : 'SINAPI'} ${l.codigoSinapi} · ${formatarMoeda(l.precoSinapi)}${Number(l.descontoPercentual) > 0 ? ` com ${Number(l.descontoPercentual)}% de desconto` : ''}${Number(l.bdiPercentual) > 0 ? ` e ${Number(l.bdiPercentual)}% de BDI` : ''}`
     : null;
 
 // Tabela de itens (serviços e materiais da tabela SINAPI) com quantidade, valor unitário e total. Usada nos itens
@@ -85,7 +85,7 @@ export function TabelaItens({
                 <div className="relatorio-civil-sub">
                   {l.tipo === 'MATERIAL' ? 'Material' : 'Serviço'}
                   {!semValores && origemPreco(l) ? ` · ${origemPreco(l)}` : ''}
-                  {semValores && l.codigoSinapi ? ` · SINAPI ${l.codigoSinapi}` : ''}
+                  {semValores && l.codigoSinapi ? ` · ${l.origemPreco === 'ORCAMENTO' ? 'Orçamento' : 'SINAPI'} ${l.codigoSinapi}` : ''}
                 </div>
               </td>
               <td className="relatorio-civil-num" data-label="Qtd.">
@@ -153,7 +153,7 @@ export function RelatorioCivil({
     let ativo = true;
     setFalhaSinapi(false);
     api
-      .get<ItemSinapi[]>(`/sinapi${buscaSinapi.trim() ? `?busca=${encodeURIComponent(buscaSinapi.trim())}` : ''}`)
+      .get<ItemSinapi[]>(`/sinapi?manutencaoId=${encodeURIComponent(m.id)}&busca=${encodeURIComponent(buscaSinapi.trim())}`)
       .then((itens) => {
         if (ativo) setItensSinapi(itens);
       })
@@ -163,7 +163,7 @@ export function RelatorioCivil({
     return () => {
       ativo = false;
     };
-  }, [registrando, buscaSinapi]);
+  }, [registrando, buscaSinapi, m.id]);
 
   const linhas = m.linhasRelatorio ?? [];
   // Os itens previstos ficam no box da avaliação técnica (antes de iniciar a execução)
@@ -200,7 +200,7 @@ export function RelatorioCivil({
           )}
           {falhaSinapi && (
             <div className="aviso-manutencao" role="alert">
-              Não foi possível carregar a tabela SINAPI. Altere a busca para tentar novamente.
+              Não foi possível carregar a tabela de preços. Altere a busca para tentar novamente.
             </div>
           )}
           <div className="field">

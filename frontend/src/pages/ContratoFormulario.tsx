@@ -254,6 +254,8 @@ export function ContratoFormulario() {
           <h2 id="contrato-titulo">{editando ? `Contrato ${contrato?.numero ?? ''}`.trim() : 'Novo contrato'}</h2>
         </div>
         <div className="novo-equipamento-acoes">
+          {contrato && podeGerenciar && contrato.itens.some((item) => item.modalidade === 'CIVIL') &&
+            <Link className="btn btn-outline" to={`/contratos/${contrato.id}/precos`}>SINAPI e orçamentos</Link>}
           {contrato && pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') && (
             <Link className="btn btn-outline" to={`/contratos/${contrato.id}/financeiro`}>Empenhos e aditivos</Link>
           )}
