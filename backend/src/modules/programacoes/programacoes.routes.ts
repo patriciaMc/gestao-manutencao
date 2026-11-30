@@ -16,6 +16,7 @@ const tipoSchema = z.enum(['PREVENTIVA', 'ALTERACAO_LAYOUT']);
 const modalidadeSchema = z.enum(['CIVIL', 'EQUIPAMENTO']);
 const select = {
   id: true, tipo: true, modalidade: true, titulo: true, observacoes: true, dataPrevista: true, concluidaEm: true,
+  equipamentoInstalacao: { select: { id: true, tombamento: true, descricao: true } },
   setoresLayout: true, servicosLayout: true, processoSei: true, pbaFormato: true,
   unidade: { select: { id: true, nome: true } },
 } as const;
@@ -27,6 +28,7 @@ const entrada = z.object({
   dataPrevista: z.iso.date(),
   observacoes: z.string().trim().max(2000).optional(),
   processoSei: z.string().trim().max(80).optional(),
+  equipamentoInstalacaoId: z.string().uuid().optional(),
   setoresIds: z.array(z.string().uuid()).max(100).optional().transform((ids) => [...new Set(ids)]),
   servicosIds: z.array(z.string().uuid()).max(100).optional().transform((ids) => [...new Set(ids)]),
 });
@@ -51,6 +53,16 @@ programacoesRouter.get('/', async (req, res) => {
   res.json({ itens, total, porPagina: POR_PAGINA });
 });
 
+programacoesRouter.get('/equipamentos-instalacao', async (req, res) => {
+  const unidade = z.string().uuid().safeParse(req.query.unidadeId);
+  if (!unidade.success) throw new AppError('Selecione uma unidade válida.', 422);
+  res.json(await prisma.equipamento.findMany({
+    where: { unidadeId: unidade.data, unidadeTemporariaId: null, status: 'ATIVO' },
+    select: { id: true, tombamento: true, descricao: true },
+    orderBy: { tombamento: 'asc' },
+  }));
+});
+
 const pbaUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, fields: 1, files: 1 } });
 
 programacoesRouter.post('/', pbaUpload.single('pba'), (req, _res, next) => {
@@ -62,14 +74,20 @@ programacoesRouter.post('/', pbaUpload.single('pba'), (req, _res, next) => {
 }, validarBody(entrada), async (req, res) => {
   const { setoresIds, servicosIds, ...dados } = req.body as z.infer<typeof entrada>;
   const layout = dados.tipo === 'ALTERACAO_LAYOUT';
-  if (!layout && (req.file || setoresIds.length || servicosIds.length || dados.processoSei)) {
+  if (!layout && (req.file || setoresIds.length || servicosIds.length || dados.processoSei || dados.equipamentoInstalacaoId)) {
     throw new AppError('Os dados de PBA, serviços, setores e SEI são da alteração de layout.', 422);
   }
+  if (layout && !dados.processoSei) throw new AppError('Informe o número do processo SEI.', 422);
+  if (layout && !servicosIds.length) throw new AppError('Selecione ao menos uma categoria de serviço.', 422);
   const formato = req.file ? detectarFormato(req.file.buffer) : null;
   if (req.file && !formato) throw new AppError('Envie o PBA em PDF, JPEG, PNG ou WebP.', 422);
   const item = await prisma.$transaction(async (tx) => {
     const unidade = await tx.unidade.findFirst({ where: { id: dados.unidadeId, ativo: true }, select: { id: true } });
     if (!unidade) throw new AppError('Selecione uma unidade ativa.', 422);
+    if (dados.equipamentoInstalacaoId && !await tx.equipamento.findFirst({
+      where: { id: dados.equipamentoInstalacaoId, unidadeId: dados.unidadeId, unidadeTemporariaId: null, status: 'ATIVO' },
+      select: { id: true },
+    })) throw new AppError('Selecione um equipamento ativo já entregue à unidade escolhida.', 422);
     const setores = setoresIds.length ? await tx.setor.findMany({
       where: { id: { in: setoresIds }, unidadeId: dados.unidadeId, ativo: true },
       select: { nome: true }, orderBy: { nome: 'asc' },

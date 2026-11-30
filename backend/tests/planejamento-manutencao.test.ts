@@ -145,11 +145,12 @@ describe('Avaliação, agenda e programação de manutenção', () => {
   });
 
   it('cadastra programação de layout apenas para unidade ativa e perfil de triagem', async () => {
-    const body = { tipo: 'ALTERACAO_LAYOUT', modalidade: 'EQUIPAMENTO', unidadeId, titulo: 'Adequar recepção', dataPrevista: '2026-12-04' };
+    const body = { tipo: 'ALTERACAO_LAYOUT', modalidade: 'EQUIPAMENTO', unidadeId, titulo: 'Adequar recepção', dataPrevista: '2026-12-04', processoSei: '26.0.123456-7', servicosIds: [unidadeId] };
     expect((await request(app).post('/programacoes-manutencao').set(tecnico).send(body)).status).toBe(403);
     prismaMock.unidade.findFirst.mockResolvedValue(null);
     expect((await request(app).post('/programacoes-manutencao').set(administrador).send(body)).status).toBe(422);
     prismaMock.unidade.findFirst.mockResolvedValue({ id: unidadeId } as never);
+    prismaMock.categoriaCivil.findMany.mockResolvedValue([{ nome: 'Elétrica' }] as never);
     prismaMock.programacaoManutencao.create.mockResolvedValue({ id: 'programacao' } as never);
     expect((await request(app).post('/programacoes-manutencao').set(administrador).send(body)).status).toBe(201);
     expect(prismaMock.programacaoManutencao.create.mock.calls[0][0].data).toMatchObject({
@@ -161,7 +162,7 @@ describe('Avaliação, agenda e programação de manutenção', () => {
     const arquivo = Buffer.from('%PDF-1.4\n');
     const dados = {
       tipo: 'ALTERACAO_LAYOUT', modalidade: 'CIVIL', unidadeId, titulo: 'Adequar recepção',
-      dataPrevista: '2026-12-04', processoSei: '26.0.123456-7', setoresIds: [unidadeId], servicosIds: [unidadeId],
+      dataPrevista: '2026-12-04', processoSei: '26.0.123456-7', setoresIds: [unidadeId], servicosIds: [unidadeId], equipamentoInstalacaoId: unidadeId,
     };
     prismaMock.unidade.findFirst.mockResolvedValue({ id: unidadeId } as never);
     prismaMock.setor.findMany.mockResolvedValue([{ nome: 'Recepção' }] as never);
@@ -171,9 +172,11 @@ describe('Avaliação, agenda e programação de manutenção', () => {
       .field('dados', JSON.stringify(dados)).attach('pba', conteudo, 'pba.pdf');
 
     expect((await enviar(Buffer.from('arquivo inválido'))).status).toBe(422);
+    prismaMock.equipamento.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: unidadeId } as never);
+    expect((await enviar(arquivo)).status).toBe(422);
     expect((await enviar(arquivo)).status).toBe(201);
     expect(prismaMock.programacaoManutencao.create.mock.calls[0][0].data).toMatchObject({
-      setoresLayout: ['Recepção'], servicosLayout: ['Elétrica'], processoSei: dados.processoSei, pbaFormato: 'pdf', pbaArquivo: arquivo,
+      setoresLayout: ['Recepção'], servicosLayout: ['Elétrica'], processoSei: dados.processoSei, equipamentoInstalacaoId: unidadeId, pbaFormato: 'pdf', pbaArquivo: arquivo,
     });
 
     prismaMock.programacaoManutencao.findUnique.mockResolvedValue({ pbaFormato: 'pdf', pbaArquivo: arquivo } as never);

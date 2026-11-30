@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, baixarArquivoProtegido } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
-import type { CategoriaCivil, Setor, Unidade } from '../types';
+import type { CategoriaCivil, Equipamento, Setor, Unidade } from '../types';
 import './PlanejamentoManutencao.css';
 
 export type TipoProgramacao = 'PREVENTIVA' | 'ALTERACAO_LAYOUT';
@@ -15,9 +15,12 @@ function consultaModalidade(modalidade: Modalidade | '') {
   return modalidade ? `?modalidade=${modalidade}` : '';
 }
 
+type EquipamentoInstalavel = Pick<Equipamento, 'id' | 'tombamento' | 'descricao'>;
+
 interface Programacao {
   modalidade?: Modalidade | null;
   id: string; titulo: string; observacoes?: string; unidade: { nome: string };
+  equipamentoInstalacao?: EquipamentoInstalavel | null;
   setoresLayout?: string[]; servicosLayout?: string[]; processoSei?: string; pbaFormato?: string;
   dataPrevista: string; concluidaEm: string | null;
 }
@@ -121,7 +124,10 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
         {!!item.setoresLayout?.length && <p><strong>Setores</strong> · {item.setoresLayout.join(', ')}</p>}
         {!!item.servicosLayout?.length && <p><strong>Serviços</strong> · {item.servicosLayout.join(', ')}</p>}
         {item.processoSei && <p><strong>Processo SEI</strong> · {item.processoSei}</p>}
-        {item.pbaFormato && <button className="btn btn-outline" type="button" onClick={() => void baixarPba(item)}>Baixar PBA</button>}
+        {item.equipamentoInstalacao && <p><strong>Instalação de item do Patrimônio</strong> ·{' '}
+          <Link to={`/inventario/${item.equipamentoInstalacao.id}`}>{item.equipamentoInstalacao.tombamento} · {item.equipamentoInstalacao.descricao}</Link>
+        </p>}
+        {item.pbaFormato && <button className="btn btn-outline" type="button" onClick={() => void baixarPba(item)}>Baixar planta ou foto</button>}
         {item.observacoes && <p>{item.observacoes}</p>}
         {!item.concluidaEm && <button className="btn btn-outline" type="button" disabled={concluindo !== null} onClick={() => void concluir(item.id)}>Marcar como concluída</button>}
       </article>)}</div>
@@ -146,6 +152,11 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const [setoresIds, setSetoresIds] = useState<string[]>([]);
   const [servicosIds, setServicosIds] = useState<string[]>([]);
   const [processoSei, setProcessoSei] = useState('');
+  const [vaiInstalar, setVaiInstalar] = useState(false);
+  const [equipamentoInstalacaoId, setEquipamentoInstalacaoId] = useState('');
+  const [equipamentos, setEquipamentos] = useState<EquipamentoInstalavel[]>([]);
+  const [buscandoEquipamentos, setBuscandoEquipamentos] = useState(false);
+  const [erroEquipamentos, setErroEquipamentos] = useState('');
   const [pba, setPba] = useState<File>();
   const categorias = useCarga(() => api.get<CategoriaCivil[]>('/categorias-civis'), layout, 'Não foi possível carregar os tipos de serviço.');
 
@@ -157,6 +168,18 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
       .catch(() => { if (ativo) setErroSetores('Não foi possível carregar os setores da unidade.'); });
     return () => { ativo = false; };
   }, [layout, form.unidadeId]);
+  useEffect(() => {
+    if (!layout || !vaiInstalar || !form.unidadeId) return;
+    let ativo = true;
+    setBuscandoEquipamentos(true);
+    setErroEquipamentos('');
+    api.get<EquipamentoInstalavel[]>(`/programacoes-manutencao/equipamentos-instalacao?unidadeId=${encodeURIComponent(form.unidadeId)}`)
+      .then((itens) => { if (ativo) setEquipamentos(itens); })
+      .catch(() => { if (ativo) setErroEquipamentos('Não foi possível carregar o inventário da unidade.'); })
+      .finally(() => { if (ativo) setBuscandoEquipamentos(false); });
+    return () => { ativo = false; };
+  }, [layout, vaiInstalar, form.unidadeId]);
+
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState('');
   async function salvar(evento: FormEvent) {
@@ -165,7 +188,9 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
     setGravando(true);
     setErro('');
     try {
-      const dados = { ...form, tipo, ...(layout && { setoresIds, servicosIds, processoSei }) };
+      const dados = { ...form, tipo, ...(layout && { setoresIds, servicosIds, processoSei,
+        ...(vaiInstalar && { equipamentoInstalacaoId }),
+      }) };
       if (pba) {
         const corpo = new FormData();
         corpo.set('dados', JSON.stringify(dados));
@@ -193,6 +218,8 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
       <div className="field"><label htmlFor="programacao-unidade">Unidade</label>
         <select id="programacao-unidade" value={form.unidadeId} required onChange={(evento) => {
           setSetores([]);
+          setEquipamentos([]);
+          setEquipamentoInstalacaoId('');
           setSetoresIds([]);
           setErroSetores('');
           setForm({ ...form, unidadeId: evento.target.value });
@@ -213,7 +240,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
           </label>)}
         </fieldset>
         <fieldset>
-          <legend>Tipos de serviço necessários</legend>
+          <legend>Categorias de serviço necessárias *</legend>
           {categorias.falha && <p role="alert">{categorias.falha}</p>}
           {categorias.dados?.map((servico) => <label key={servico.id} className="checkbox-linha">
             <input type="checkbox" checked={servicosIds.includes(servico.id)}
@@ -221,9 +248,30 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
             {servico.nome}
           </label>)}
         </fieldset>
-        <div className="field"><label htmlFor="programacao-sei">Número do processo SEI</label>
-          <input id="programacao-sei" value={processoSei} maxLength={80} onChange={(e) => setProcessoSei(e.target.value)} /></div>
-        <div className="field"><label htmlFor="programacao-pba">Anexar PBA</label>
+        <div className="field"><label htmlFor="programacao-sei">Número do processo SEI *</label>
+          <input id="programacao-sei" required value={processoSei} maxLength={80} onChange={(e) => setProcessoSei(e.target.value)} /></div>
+        <label className="checkbox-linha">
+          <input type="checkbox" checked={vaiInstalar} onChange={(e) => {
+            setVaiInstalar(e.target.checked);
+            setEquipamentos([]);
+            setEquipamentoInstalacaoId('');
+          }} />
+          Inclui instalação de item já fornecido pelo Patrimônio
+        </label>
+        {vaiInstalar && <div className="field">
+          <label htmlFor="programacao-equipamento">Equipamento do inventário da unidade *</label>
+          <select id="programacao-equipamento" value={equipamentoInstalacaoId} required
+            disabled={!form.unidadeId || buscandoEquipamentos || Boolean(erroEquipamentos)}
+            onChange={(e) => setEquipamentoInstalacaoId(e.target.value)}>
+            <option value="">{!form.unidadeId ? 'Selecione a unidade' : buscandoEquipamentos ? 'Carregando equipamentos…'
+              : equipamentos.length ? 'Selecione o equipamento' : 'Nenhum equipamento disponível'}</option>
+            {equipamentos.map((item) => <option key={item.id} value={item.id}>
+              {item.tombamento} · {item.descricao}
+            </option>)}
+          </select>
+          {erroEquipamentos && <p role="alert">{erroEquipamentos}</p>}
+        </div>}
+        <div className="field"><label htmlFor="programacao-pba">Anexar planta (PBA) ou foto</label>
           <input id="programacao-pba" type="file" accept=".pdf,.jpeg,.jpg,.png,.webp"
             aria-describedby="programacao-pba-ajuda" onChange={(e) => {
               const arquivo = e.target.files?.[0];
@@ -237,7 +285,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
         <textarea id="programacao-observacao" rows={3} maxLength={2000} value={form.observacoes} onChange={(evento) => setForm({ ...form, observacoes: evento.target.value })} /></div>
       {(erro || unidades.falha) && <p role="alert">{erro || unidades.falha}</p>}
       <div className="actions-row"><Link className="btn btn-outline" to={caminhoCronograma(tipo) + consultaModalidade(modalidadeInicial)}>Cancelar</Link>
-        <button className="btn btn-primary" type="submit" disabled={gravando || !form.unidadeId || !form.modalidade}>Salvar programação</button></div>
+        <button className="btn btn-primary" type="submit" disabled={gravando || !form.unidadeId || !form.modalidade || (layout && (!processoSei.trim() || !servicosIds.length || (vaiInstalar && !equipamentoInstalacaoId)))}>Salvar programação</button></div>
     </form>
   </section>;
 }

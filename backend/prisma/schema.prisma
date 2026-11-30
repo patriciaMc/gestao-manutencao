@@ -366,6 +366,7 @@ model Equipamento {
   criadoEm               DateTime          @default(now()) @map("criado_em")
   atualizadoEm           DateTime          @updatedAt @map("atualizado_em")
 
+  instalacoesLayout ProgramacaoManutencao[]
   movimentacoes Movimentacao[]
   manutencoes   Manutencao[]
   solicitacoes  Solicitacao[]
@@ -1145,6 +1146,8 @@ model ProgramacaoManutencao {
   setoresLayout  String[]                 @default([]) @map("setores_layout")
   servicosLayout String[]                 @default([]) @map("servicos_layout")
   processoSei    String?                  @map("processo_sei")
+  equipamentoInstalacaoId String?          @map("equipamento_instalacao_id")
+  equipamentoInstalacao   Equipamento?      @relation(fields: [equipamentoInstalacaoId], references: [id], onDelete: SetNull)
   pbaFormato     String?                  @map("pba_formato")
   pbaArquivo     Bytes?                   @map("pba_arquivo")
   dataPrevista   DateTime                 @map("data_prevista") @db.Date
