@@ -379,24 +379,21 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     expect(JSON.parse(String(post?.init?.body))).toEqual({ email: 'tecnico@exemplo.org' });
   });
 
-  it('mostra contratos do prestador e abre os preços civis pelo cadastro existente', async () => {
+  it('abre a área de contratos sem mostrar os dados contratuais na ficha do prestador', async () => {
     mockFetch({
       ...usuarioLogado('OPERADOR'),
       '/prestadores': { body: [{ id: 'pr1', nome: 'TecSaúde Ltda.', _count: { contratos: 1 } }] },
-      '/contratos': { body: [
-        { id: 'c1', numero: 'C-01', prestadorId: 'pr1', itens: [{ id: 'i1', modalidade: 'CIVIL', servico: { nome: 'Hidráulica' } }] },
-        { id: 'c2', numero: 'C-02', prestadorId: 'pr2', itens: [] },
-      ] },
+      '/contratos': { body: [] },
     });
-    window.history.replaceState(null, '', '/configuracoes/servicos/prestadores');
+    window.history.replaceState(null, '', '/configuracoes/servicos/prestadores/pr1');
     render(<App />);
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Ver contratos de TecSaúde Ltda.' }));
-    const contratos = await screen.findByRole('region', { name: 'Contratos e serviços' });
-    expect(await within(contratos).findByRole('link', { name: 'Contrato C-01' })).toHaveAttribute('href', '/contratos/c1');
-    expect(within(contratos).getByRole('link', { name: 'Cadastrar SINAPI' })).toHaveAttribute('href', '/contratos/c1/precos?origem=SINAPI');
-    expect(within(contratos).getByRole('link', { name: 'Cadastrar categorias' })).toHaveAttribute('href', '/contratos/c1#ct-categorias');
-    expect(within(contratos).queryByRole('link', { name: 'Contrato C-02' })).not.toBeInTheDocument();
+    const bloco = await screen.findByRole('region', { name: 'Contratos e serviços' });
+    const link = within(bloco).getByRole('link', { name: 'Ver contratos do prestador' });
+    expect(link).toHaveAttribute('href', '/contratos?prestadorId=pr1');
+    expect(within(bloco).getAllByRole('link')).toHaveLength(2);
+    await userEvent.click(link);
+    expect(await screen.findByRole('heading', { name: 'Contratos' })).toBeVisible();
   });
 
   it('mostra as três opções civis e continua direto para o orçamento após salvar prestador e contrato', async () => {

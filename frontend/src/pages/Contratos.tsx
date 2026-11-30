@@ -1,6 +1,6 @@
 import { pode } from '../utils/permissoes';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import type { Contrato } from '../types';
@@ -20,6 +20,8 @@ const VISUALIZACOES = [
 
 export function Contratos() {
   const { usuario } = useAuth();
+  const [parametros] = useSearchParams();
+  const prestadorId = parametros.get('prestadorId');
   const permitido =
     pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') || usuario?.perfil === 'TERCEIRIZADA';
   // A terceirizada consulta os contratos do próprio prestador, sem cadastrar nem editar
@@ -57,6 +59,7 @@ export function Contratos() {
   const visiveis = useMemo(() => {
     const alvo = busca.trim().toLowerCase();
     return contratos.filter((c) => {
+      if (prestadorId && (c.prestadorId ?? c.prestador?.id) !== prestadorId) return false;
       const buscaOk =
         !alvo ||
         [c.numero, c.processoSei, c.objeto].some((valor) => valor?.toLowerCase().includes(alvo)) ||
@@ -64,11 +67,11 @@ export function Contratos() {
         c.itens.some((i) => i.servico.nome.toLowerCase().includes(alvo));
       return buscaOk && (!filtro || c.status === filtro);
     });
-  }, [contratos, busca, filtro]);
+  }, [contratos, busca, filtro, prestadorId]);
 
   useEffect(() => {
     setPagina(1);
-  }, [busca, filtro]);
+  }, [busca, filtro, prestadorId]);
 
   if (!permitido) return <Navigate to="/" replace />;
 
@@ -81,6 +84,7 @@ export function Contratos() {
       <div className="page-header inventario-cabecalho">
         <div>
           <h2 id="contratos-titulo">Contratos</h2>
+          {prestadorId && <Link to="/contratos" className="btn btn-outline">Ver todos os contratos</Link>}
         </div>
         {!somenteLeitura && (
           <div className="inventario-lista-acoes">

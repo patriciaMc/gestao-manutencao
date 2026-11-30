@@ -16,9 +16,6 @@ export function novoContratoDoPrestador(prestadorId: string, modalidade: string,
   return `/contratos/novo?${parametros}${secao}`;
 }
 
-export function cadastroDoContrato(id: string, etapa: typeof ACOES_CONTRATO[number]['id']) {
-  const rota = `/contratos/${id}`;
-  if (etapa === 'CATEGORIAS') return `${rota}#ct-categorias`;
-  if (etapa === 'ITENS') return `${rota}#ct-itens-titulo`;
-  return `${rota}/precos?origem=${etapa}`;
+export function listaContratosDoPrestador(prestadorId: string) {
+  return `/contratos?${new URLSearchParams({ prestadorId })}`;
 }

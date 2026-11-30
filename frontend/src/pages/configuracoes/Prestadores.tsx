@@ -1,3 +1,4 @@
+import { listaContratosDoPrestador } from './fluxoPrestador';
 import { Link } from 'react-router-dom';
 import { ListaCadastro } from '../../components/ListaCadastro';
 import { useListaCadastro } from '../../hooks/useCadastro';
@@ -53,7 +54,7 @@ export function Prestadores() {
           titulo: 'Contratos',
           celula: (p) => (
             <Link className="inventario-equipamento-link"
-              to={`/configuracoes/servicos/prestadores/${p.id}#contratos-vinculados`}
+              to={listaContratosDoPrestador(p.id)}
               aria-label={`Ver contratos de ${p.nome}`}>{p._count.contratos}</Link>
           ),
         },
