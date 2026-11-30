@@ -14,6 +14,7 @@ import {
 } from '../utils/format';
 import { EsqueletoDetalhe } from '../components/Esqueletos';
 import { LocalizacaoEquipamento } from '../components/LocalizacaoEquipamento';
+import { localDaEtiqueta } from '../utils/etiquetasInventario';
 import { pode } from '../utils/permissoes';
 import { DepreciacaoEquipamento } from '../components/DepreciacaoEquipamento';
 import { StatusPill } from '../components/StatusPill';
@@ -48,6 +49,8 @@ export function EquipamentoDetalhe() {
     return <EsqueletoDetalhe rotulo="Carregando equipamento…" />;
   }
 
+  const localEtiqueta = localDaEtiqueta(equipamento);
+
   async function salvarValor(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (!id || valorEmEdicao === null || salvandoValor) return;
@@ -77,10 +80,12 @@ export function EquipamentoDetalhe() {
           <div className="equipamento-tombamento-linha">
             <span className="equipamento-tombamento">Tombamento {equipamento.tombamento}</span>
             <QrCodeEquipamento
+              key={equipamento.id}
               equipamentoId={equipamento.id}
               tombamento={equipamento.tombamento}
               descricao={equipamento.descricao ?? equipamento.tipoEquipamento.nome}
-              unidade={equipamento.unidade.nome}
+              unidade={localEtiqueta.unidade}
+              setor={localEtiqueta.setor}
             />
           </div>
         </div>

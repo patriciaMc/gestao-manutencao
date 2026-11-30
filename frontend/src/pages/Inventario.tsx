@@ -19,6 +19,7 @@ import { EsqueletoTabela } from '../components/Esqueletos';
 import { useAlertaNativo } from '../hooks/useAlertaNativo';
 import { MiniaturaItem } from '../components/MiniaturaItem';
 import { StatusPill } from '../components/StatusPill';
+import { ExportarEtiquetasInventario } from '../components/ExportarEtiquetasInventario';
 import { ExportarRelatorio } from '../components/ExportarRelatorio';
 import { InventarioPainel } from './InventarioPainel';
 
@@ -188,6 +189,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
           <h2 id="inventario-titulo">{modoRelatorio ? 'Relatórios de patrimônio' : 'Inventário'}</h2>
         </div>
         <div className="inventario-lista-acoes">
+          {!modoRelatorio && <ExportarEtiquetasInventario itens={equipamentosOrdenados} desabilitado={carregando || falhaCarregamento} />}
           {modoRelatorio && exibePainel && <a href="#tabela-equipamentos" className="btn btn-outline">Abrir lista de equipamentos</a>}
           {modoRelatorio && <ExportarRelatorio titulo="Relatório de inventário" nome="patrimonio-inventario"
             colunas={['Patrimônio', 'Descrição', 'Categoria', 'Tipo de item', 'Unidade proprietária', 'Unidade temporária', 'Setor', 'Status', 'Conservação', 'Aquisição']}

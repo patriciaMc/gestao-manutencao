@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { enderecoEquipamento } from '../utils/etiquetasInventario';
 import { IconeQrCode } from './icons';
 
 interface QrCodeEquipamentoProps {
@@ -7,12 +8,13 @@ interface QrCodeEquipamentoProps {
   tombamento: string;
   descricao: string;
   unidade: string;
+  setor?: string | null;
 }
 
 // Ícone ao lado do tombamento: ao clicar, gera o QR Code do equipamento e abre a impressão da
 // etiqueta (QR + tombamento + descrição + unidade). O QR é gerado no navegador e codifica só o
 // endereço do detalhe: quem ler precisa estar autenticado e ter permissão para ver o equipamento.
-export function QrCodeEquipamento({ equipamentoId, tombamento, descricao, unidade }: QrCodeEquipamentoProps) {
+export function QrCodeEquipamento({ equipamentoId, tombamento, descricao, unidade, setor }: QrCodeEquipamentoProps) {
   const [imagem, setImagem] = useState<string | null>(null);
   const [imprimir, setImprimir] = useState(false);
   const [gerando, setGerando] = useState(false);
@@ -26,8 +28,8 @@ export function QrCodeEquipamento({ equipamentoId, tombamento, descricao, unidad
     }
     setGerando(true);
     try {
-      const endereco = `${window.location.origin}/inventario/${equipamentoId}`;
-      setImagem(await QRCode.toDataURL(endereco, { width: 640, margin: 2, errorCorrectionLevel: 'M' }));
+      const endereco = enderecoEquipamento(equipamentoId);
+      setImagem(await QRCode.toDataURL(endereco, { width: 640, margin: 4, errorCorrectionLevel: 'M' }));
       setImprimir(true);
     } catch {
       setFalha(true);
@@ -58,13 +60,13 @@ export function QrCodeEquipamento({ equipamentoId, tombamento, descricao, unidad
     <>
       <button
         type="button"
-        className="qr-botao"
+        className="btn btn-outline qr-botao-destaque"
         onClick={aoClicar}
         disabled={gerando}
         aria-label="Imprimir etiqueta com QR Code"
         title="Imprimir etiqueta com QR Code"
       >
-        <IconeQrCode />
+        <IconeQrCode /> {gerando ? 'Gerando…' : 'Imprimir QR Code'}
       </button>
       {falha && <span className="qr-erro" role="alert">Não foi possível gerar o QR Code.</span>}
       {imagem && (
@@ -73,6 +75,7 @@ export function QrCodeEquipamento({ equipamentoId, tombamento, descricao, unidad
           <strong>{tombamento}</strong>
           <span>{descricao}</span>
           <span>{unidade}</span>
+          <span>Sala / setor: {setor ?? 'Não informado'}</span>
         </div>
       )}
     </>
