@@ -97,8 +97,11 @@ export function ContratoFormulario() {
   const [prestadores, setPrestadores] = useState<PrestadorServico[]>([]);
   const [servicos, setServicos] = useState<ServicoContrato[] | null>(null);
   const [categorias, setCategorias] = useState<{ CIVIL: Array<{ id: string; nome: string }>; EQUIPAMENTO: Categoria[] } | null>(null);
+  const prestadorDoContrato = prestadores.find((p) => p.id === form.prestadorId);
+  const prestadorTemCategorias = Boolean(prestadorDoContrato?.categoriasCivisIds?.length ||
+    prestadorDoContrato?.categoriasEquipamentosIds?.length);
   const precisaServicos = form.itens.some((item) => !item.manual && !item.somenteCobertura && !item.id);
-  const precisaCategorias = form.itens.some((item) => item.modalidade && !item.manual);
+  const precisaCategorias = prestadorTemCategorias || form.itens.some((item) => item.modalidade && !item.manual);
   useEffect(() => {
     if (!podeGerenciar || !precisaCategorias || categorias) return;
     let ativo = true;
@@ -329,12 +332,11 @@ export function ContratoFormulario() {
 
   const bloqueado = carregando || Boolean(falha) || somenteLeitura;
   const temItemCivil = form.itens.some((item) => item.modalidade === 'CIVIL');
-  const prestadorDoContrato = prestadores.find((p) => p.id === form.prestadorId);
   const permiteSinapi = prestadorDoContrato?.manutencaoPredial !== false;
   const categoriasDoPrestador = [
     ...(prestadorDoContrato?.categoriasCivisIds ?? []).map((id) => ({ id, modalidade: 'CIVIL' as const })),
     ...(prestadorDoContrato?.categoriasEquipamentosIds ?? []).map((id) => ({ id, modalidade: 'EQUIPAMENTO' as const })),
-  ];
+  ].filter(({ id, modalidade }) => categorias?.[modalidade].some((categoria) => categoria.id === id));
 
   return (
     <section className="gestao-page equipamento-pagina novo-equipamento contrato-pagina" aria-labelledby="contrato-titulo">
