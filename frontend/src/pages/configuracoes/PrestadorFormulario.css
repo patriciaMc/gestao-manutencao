@@ -1,0 +1,47 @@
+.prestador-categorias {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+.prestador-categorias-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-block-start: 12px;
+}
+
+.prestador-categoria {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.prestador-categoria input {
+  margin-block-start: 3px;
+}
+
+.prestador-categoria label {
+  display: block;
+  font-weight: 600;
+}
+
+.prestador-categoria small {
+  display: block;
+  margin-block-start: 4px;
+}
+
+@container (min-width: 36rem) {
+  .prestador-categorias-grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 60rem) {
+  .prestador-categorias-grade {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -9,7 +9,11 @@ import { ContratosDoPrestador } from './ContratosDoPrestador';
 import { UsuariosDoPrestador } from './UsuariosDoPrestador';
 import { PaginaCadastro } from '../../components/PaginaCadastro';
 import { useFormularioCadastro } from '../../hooks/useCadastro';
-import type { PrestadorServico } from '../../types';
+import type { CategoriaCivil, PrestadorServico } from '../../types';
+
+import './PrestadorFormulario.css';
+
+type CategoriaAtendimento = Pick<CategoriaCivil, 'id' | 'nome' | 'significado'>;
 
 const VAZIO = { nome: '', cnpj: '', telefone: '', email: '', categoriasCivisIds: [] as string[],
   categoriasEquipamentosIds: [] as string[], manutencaoPredial: null as boolean | null };
@@ -48,14 +52,17 @@ export function PrestadorFormulario() {
   });
   const { form, setForm, bloqueado } = c;
   const categoriasCivis = useCarga(
-    () => api.get<Array<{ id: string; nome: string; significado?: string | null }>>('/categorias-civis'), civil, 'Não foi possível carregar as categorias civis.',
+    () => api.get<CategoriaAtendimento[]>('/categorias-civis'), civil, 'Não foi possível carregar as categorias civis.',
   );
   const categoriasEquipamentos = useCarga(
-    () => api.get<Array<{ id: string; nome: string }>>('/categorias'), modalidade === 'EQUIPAMENTO',
+    () => api.get<CategoriaAtendimento[]>('/categorias'), modalidade === 'EQUIPAMENTO',
     'Não foi possível carregar as categorias de equipamentos.',
   );
   const { dados: categorias, carregando: carregandoCategorias, falha: falhaCategorias, recarregar: recarregarCategorias } =
     civil ? categoriasCivis : categoriasEquipamentos;
+  const categoriasOrdenadas = Array.isArray(categorias)
+    ? [...categorias].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    : [];
   const campoCategorias = civil ? 'categoriasCivisIds' : 'categoriasEquipamentosIds';
 
   const temPrestador = Boolean(c.item);
@@ -153,28 +160,36 @@ export function PrestadorFormulario() {
             onChange={(e) => setForm({ ...form, manutencaoPredial: e.target.checked })} />
           Empresa de manutenção predial (usa SINAPI)
         </label>}
-        {modalidade && <fieldset disabled={bloqueado || c.enviando}>
+        {modalidade && <fieldset className="prestador-categorias" disabled={bloqueado || c.enviando}>
           <legend>Categorias atendidas</legend>
           {carregandoCategorias && <p role="status">Carregando categorias…</p>}
           {falhaCategorias && <p role="alert">{falhaCategorias} <button type="button" className="btn btn-outline" onClick={recarregarCategorias}>Tentar novamente</button></p>}
-          {civil && !carregandoCategorias && !falhaCategorias && !!categorias?.length && (
+          {civil && !carregandoCategorias && !falhaCategorias && categoriasOrdenadas.length > 0 && (
             <button type="button" className="btn btn-outline"
-              disabled={categorias.every(({ id }) => form.categoriasCivisIds.includes(id))}
+              disabled={categoriasOrdenadas.every(({ id }) => form.categoriasCivisIds.includes(id))}
               onClick={() => setForm({ ...form, categoriasCivisIds: [...new Set([
-                ...form.categoriasCivisIds, ...categorias.map(({ id }) => id),
+                ...form.categoriasCivisIds, ...categoriasOrdenadas.map(({ id }) => id),
               ])] })}>Selecionar todas as categorias civis</button>
           )}
-          {Array.isArray(categorias) && categorias.map((categoria) => <label key={categoria.id} className="checkbox-linha">
-            <input type="checkbox" checked={form[campoCategorias].includes(categoria.id)}
-              onChange={(e) => setForm({ ...form, [campoCategorias]: e.target.checked
-                ? [...form[campoCategorias], categoria.id]
-                : form[campoCategorias].filter((id) => id !== categoria.id) })} />
-            <span>{categoria.nome}
-              {('significado' in categoria && typeof categoria.significado === 'string' && categoria.significado) && <small className="dado-apoio" style={{ display: 'block' }}>
-                {categoria.significado}
-              </small>}
-            </span>
-          </label>)}
+          <div className="prestador-categorias-grade">
+            {categoriasOrdenadas.map((categoria) => {
+              const significado = categoria.significado?.trim();
+              const ajudaId = `prestador-categoria-ajuda-${categoria.id}`;
+              const exibirAjuda = Boolean(significado && significado.localeCompare(categoria.nome.trim(), 'pt-BR', { sensitivity: 'base' }) !== 0);
+              return <div key={categoria.id} className="prestador-categoria">
+                <input id={`prestador-categoria-${categoria.id}`} type="checkbox"
+                  aria-describedby={exibirAjuda ? ajudaId : undefined}
+                  checked={form[campoCategorias].includes(categoria.id)}
+                  onChange={(e) => setForm({ ...form, [campoCategorias]: e.target.checked
+                    ? [...form[campoCategorias], categoria.id]
+                    : form[campoCategorias].filter((id) => id !== categoria.id) })} />
+                <div>
+                  <label htmlFor={`prestador-categoria-${categoria.id}`}>{categoria.nome}</label>
+                  {exibirAjuda && <small id={ajudaId} className="dado-apoio">{significado}</small>}
+                </div>
+              </div>;
+            })}
+          </div>
         </fieldset>}
         {modalidade && !c.editando && <>
           <p>Ao escolher uma opção, o sistema salva a empresa e abre um contrato na modalidade selecionada.</p>
