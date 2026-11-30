@@ -484,6 +484,7 @@ export function Solicitacoes() {
           <h2 id="solicitacoes-titulo">{patrimonial ? 'Solicitações patrimoniais' : modalidadeModulo === 'CIVIL'
             ? 'Manutenção civil' : modalidadeModulo === 'EQUIPAMENTO' ? 'Manutenção de equipamentos' : 'Solicitações'}</h2>
         </div>
+        {(patrimonial || modalidadeModulo) && <a className="btn btn-outline" href="#buscar-chamados">Buscar chamados</a>}
         {pode(usuario, 'RELATORIOS_VISUALIZAR') && <Link to={caminhoRelatorio} className="btn btn-outline">Relatórios</Link>}
       </div>
 
@@ -561,6 +562,7 @@ export function Solicitacoes() {
               <div className="inventario-consulta-busca">
                 <IconeBusca />
                 <input
+                  id="buscar-chamados"
                   aria-label={naTriagem ? "Buscar chamados" : "Buscar solicitações"}
                   placeholder="Número, título, unidade, serviço ou prestador"
                   value={busca}

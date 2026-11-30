@@ -1,6 +1,6 @@
 import './ContratoCadastro.css';
 import { acoesContrato } from './configuracoes/fluxoPrestador';
-import { pode } from '../utils/permissoes';
+import { pode, podeConsultarMedicao } from '../utils/permissoes';
 import { CSSProperties, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -432,6 +432,12 @@ export function ContratoFormulario() {
           {contrato && pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') && (
             <Link className="btn contrato-financeiro-destaque" to={`/contratos/${contrato.id}/financeiro`}>Empenhos e aditivos</Link>
           )}
+          {contrato && podeConsultarMedicao(usuario) && (['CIVIL', 'EQUIPAMENTO'] as const)
+            .filter((tipo) => contrato.itens.some((item) => item.modalidade === tipo))
+            .map((tipo) => <Link key={tipo} className="btn btn-outline"
+              to={`/medicao/${tipo === 'CIVIL' ? 'civil' : 'equipamentos'}?contratoId=${contrato.id}`}>
+              {tipo === 'CIVIL' ? 'Medição civil' : 'Medição de equipamentos'}
+            </Link>)}
           {editando && podeExcluir && contrato && (
             <button type="button" className="btn btn-outline" disabled={enviando} onClick={excluir}>
               Excluir

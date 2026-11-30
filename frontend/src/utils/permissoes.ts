@@ -36,3 +36,8 @@ export type Permissao = (typeof GRUPOS_PERMISSOES)[number]['permissoes'][number]
 export function pode(usuario: Pick<Usuario, 'perfil' | 'permissoes'> | null | undefined, ...permissoes: Permissao[]) {
   return usuario?.perfil === 'OPERADOR' && permissoes.some((p) => usuario.permissoes?.includes(p));
 }
+
+export function podeConsultarMedicao(usuario: Parameters<typeof pode>[0]) {
+  return pode(usuario, 'MANUTENCAO_CONSULTAR') && pode(usuario,
+    'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR');
+}

@@ -23,6 +23,7 @@ import { ContratoFormulario } from './pages/ContratoFormulario';
 import { MovimentacaoEstoque } from './pages/MovimentacaoEstoque';
 import { Conversas, ConversaPagina } from './pages/conversas/Conversas';
 import { Relatorios } from './pages/Relatorios';
+import { MedicaoContratual } from './pages/MedicaoContratual';
 import { AvaliacaoTecnicaFila } from './pages/AvaliacaoTecnicaFila';
 import { CronogramaManutencao, NovaProgramacaoManutencao } from './pages/CronogramaManutencao';
 import { RotaRestrita } from './components/RotaRestrita';
@@ -112,6 +113,8 @@ function RotasProtegidas() {
           <Route path="/inventario/:id" element={<EquipamentoDetalhe />} />
           {/* A manutenção virou um tipo de solicitação: a lista e o formulário são os de Solicitações */}
           <Route path="/manutencoes" element={<Navigate to="/solicitacoes?tipo=MANUTENCAO" replace />} />
+          <Route path="/medicao/civil" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR']}><MedicaoContratual key="civil" modalidade="CIVIL" /></Restrita></Restrita>} />
+          <Route path="/medicao/equipamentos" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR']}><MedicaoContratual key="equipamentos" modalidade="EQUIPAMENTO" /></Restrita></Restrita>} />
           <Route path="/avaliacao-tecnica" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR']}><AvaliacaoTecnicaFila key="fila" visao="fila" /></Restrita></Restrita>} />
           <Route path="/avaliacao-tecnica/agenda" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR']}><AvaliacaoTecnicaFila key="agenda" visao="agenda" /></Restrita></Restrita>} />
           <Route path="/avaliacao-tecnica/pareceres" element={<Navigate to="/avaliacao-tecnica" replace />} />

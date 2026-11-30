@@ -1,4 +1,4 @@
-import { pode, type Permissao } from '../utils/permissoes';
+import { pode, podeConsultarMedicao, type Permissao } from '../utils/permissoes';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import './Gestao.css';
 import './Polaris.css';
@@ -297,6 +297,12 @@ export function Layout() {
                           {rotulo}
                         </Link>;
                       })}
+                      {podeConsultarMedicao(usuario) && <>
+                        <NavLink to={`/medicao/${chave}`} onClick={fecharSidebar}
+                          className={({ isActive }) => `sidebar-sublink sidebar-triagem${isActive ? ' active' : ''}`}>
+                          {chave === 'civil' ? 'Medição civil' : 'Medição de equipamentos'}
+                        </NavLink>
+                      </>}
                       {chave === 'civil' && pode(usuario, 'MANUTENCAO_TRIAR') && (
                         [['/programacoes/preventivas', 'Preventivas'], ['/programacoes/layout', 'Alteração de layout']].map(([rota, rotulo]) =>
                           <Link key={rota} to={`${rota}?modalidade=CIVIL`} onClick={fecharSidebar}

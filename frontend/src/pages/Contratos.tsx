@@ -1,4 +1,4 @@
-import { pode } from '../utils/permissoes';
+import { pode, podeConsultarMedicao } from '../utils/permissoes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -24,6 +24,7 @@ const VISUALIZACOES = [
 export function Contratos() {
   const { usuario } = useAuth();
   const [parametros] = useSearchParams();
+  const modalidade = parametros.get('modalidade');
   const prestadorId = parametros.get('prestadorId');
   const permitido =
     pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') || usuario?.perfil === 'TERCEIRIZADA';
@@ -65,6 +66,7 @@ export function Contratos() {
     const alvo = busca.trim().toLowerCase();
     return contratos.filter((c) => {
       if (prestadorId && (c.prestadorId ?? c.prestador?.id) !== prestadorId) return false;
+      if ((modalidade === 'CIVIL' || modalidade === 'EQUIPAMENTO') && !c.itens.some((item) => item.modalidade === modalidade)) return false;
       const buscaOk =
         !alvo ||
         [c.numero, c.processoSei, c.objeto].some((valor) => valor?.toLowerCase().includes(alvo)) ||
@@ -72,12 +74,12 @@ export function Contratos() {
         c.itens.some((i) => i.servico.nome.toLowerCase().includes(alvo));
       return buscaOk && (!filtro || c.status === filtro);
     }).sort((a, b) => a.prestador.nome.localeCompare(b.prestador.nome, 'pt-BR'));
-  }, [contratos, busca, filtro, prestadorId]);
+  }, [contratos, busca, filtro, prestadorId, modalidade]);
 
   useEffect(() => {
     setPagina(1);
     setPrestadoresRecolhidos([]);
-  }, [busca, filtro, prestadorId]);
+  }, [busca, filtro, prestadorId, modalidade]);
 
   if (!permitido) return <Navigate to="/" replace />;
 
@@ -96,7 +98,7 @@ export function Contratos() {
     <section className="gestao-page inventario-page cadastro-page" aria-labelledby="contratos-titulo">
       <div className="page-header inventario-cabecalho">
         <div>
-          <h2 id="contratos-titulo">Contratos</h2>
+          <h2 id="contratos-titulo">{modalidade === 'CIVIL' ? 'Contratos civis' : modalidade === 'EQUIPAMENTO' ? 'Contratos de equipamentos' : 'Contratos'}</h2>
           {prestadorId && <Link to="/contratos" className="btn btn-outline">Ver todos os contratos</Link>}
         </div>
         {!somenteLeitura && (
@@ -111,6 +113,8 @@ export function Contratos() {
 
       {usuario?.perfil === 'OPERADOR' && <nav className="actions-row cadastros-atalhos" aria-label="Cadastros relacionados">
         {pode(usuario, 'ATAS_GERENCIAR') && <Link className="btn btn-outline" to="/atas">Atas</Link>}
+        <Link className="btn btn-outline" to="/contratos?modalidade=CIVIL">Contratos civis</Link>
+        <Link className="btn btn-outline" to="/contratos?modalidade=EQUIPAMENTO">Contratos de equipamentos</Link>
         {!somenteLeitura && <>
           <Link className="btn btn-outline" to="/contratos/prestadores">Prestadores de serviço</Link>
           <Link className="btn btn-outline" to="/configuracoes/servicos/tipos">Serviços de contrato</Link>
@@ -173,6 +177,12 @@ export function Contratos() {
                           aria-label={`Financeiro do contrato ${c.numero}`}>
                           {SECOES_FINANCEIRAS.map(([aba, rotulo]) => <Link key={aba} className="btn btn-outline"
                             to={`/contratos/${c.id}/financeiro?aba=${aba}`}>{rotulo}</Link>)}
+                        </div>}
+                        {podeConsultarMedicao(usuario) && <div className="contratos-atalhos-financeiros">
+                          {(!modalidade || modalidade === 'CIVIL') && c.itens.some((item) => item.modalidade === 'CIVIL') &&
+                            <Link className="btn btn-outline" to={`/medicao/civil?contratoId=${c.id}`}>Medição civil</Link>}
+                          {(!modalidade || modalidade === 'EQUIPAMENTO') && c.itens.some((item) => item.modalidade === 'EQUIPAMENTO') &&
+                            <Link className="btn btn-outline" to={`/medicao/equipamentos?contratoId=${c.id}`}>Medição de equipamentos</Link>}
                         </div>}
                       </td>
                       <td className="inventario-data cartao-valor" data-label="Valor total">
