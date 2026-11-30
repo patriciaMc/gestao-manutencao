@@ -371,6 +371,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     window.history.replaceState(null, '', '/configuracoes/servicos/prestadores/pr1');
     render(<App />);
     expect(await screen.findByText('Nenhum usuário cadastrado ainda.')).toBeVisible();
+    expect(window.location.pathname).toBe('/contratos/prestadores/pr1');
     expect(screen.queryByLabelText('E-mail do usuário')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar usuário' }));
     expect(await screen.findByLabelText('Tipo da conta')).toHaveValue('Terceiros');
@@ -390,7 +391,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
       '/prestadores': { body: [{ id: 'pr1', nome: 'TecSaúde Ltda.', _count: { contratos: 1 } }] },
       '/contratos': { body: [] },
     });
-    window.history.replaceState(null, '', '/configuracoes/servicos/prestadores/pr1');
+    window.history.replaceState(null, '', '/contratos/prestadores/pr1');
     render(<App />);
 
     const bloco = await screen.findByRole('region', { name: 'Contratos e serviços' });
@@ -413,7 +414,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
       '/contratos/c1/precos': { body: [] },
       '/contratos': (init) => init?.method === 'POST' ? { status: 201, body: { id: 'c1' } } : { body: [] },
     });
-    window.history.replaceState(null, '', '/configuracoes/servicos/prestadores/novo');
+    window.history.replaceState(null, '', '/contratos/prestadores/novo');
     render(<App />);
     await userEvent.type(await screen.findByLabelText('Nome da empresa'), 'Empresa Teste');
     await userEvent.selectOptions(screen.getByLabelText('Modalidade'), 'EQUIPAMENTO');
@@ -467,7 +468,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
       '/prestadores': (init) => (init?.method === 'POST' ? { status: 201, body: {} } : { body: [] }),
       '/dashboard/alertas': { body: [] },
     });
-    window.history.replaceState(null, '', '/configuracoes/servicos/prestadores/novo');
+    window.history.replaceState(null, '', '/contratos/prestadores/novo');
     render(<App />);
 
     await userEvent.type(await screen.findByLabelText('Nome da empresa'), 'TecSaúde Ltda.');
@@ -488,13 +489,13 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     expect(await screen.findByRole('heading', { name: 'Prestadores de serviço' })).toBeInTheDocument();
   });
 
-  it('cadastra um tipo de serviço e o menu Serviços mostra seus submenus de Configurações', async () => {
+  it('cadastra um tipo de serviço pela lista de prestadores em Contratos', async () => {
     const chamadas = mockFetch({
       ...usuarioLogado('OPERADOR'),
       '/servicos-contrato': (init) => (init?.method === 'POST' ? { status: 201, body: {} } : { body: [] }),
       '/dashboard/alertas': { body: [] },
     });
-    window.history.replaceState(null, '', '/configuracoes/servicos/prestadores');
+    window.history.replaceState(null, '', '/contratos/prestadores');
     render(<App />);
 
     await userEvent.click(await screen.findByRole('link', { name: 'Tipos de serviço' }));
@@ -553,7 +554,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
 
   it.each([
     ['tipo de serviço', '/configuracoes/servicos/tipos/sv1', '/servicos-contrato', 'Nome do tipo de serviço', 'Tipos de serviço'],
-    ['prestador', '/configuracoes/servicos/prestadores/pr1', '/prestadores', 'Nome da empresa', 'Prestadores de serviço'],
+    ['prestador', '/contratos/prestadores/pr1', '/prestadores', 'Nome da empresa', 'Prestadores de serviço'],
   ])('edita e exclui um %s com confirmação e volta à lista', async (_nome, caminho, rota, rotuloCampo, tituloLista) => {
     const id = caminho.split('/').at(-1)!;
     const item = { id, nome: 'Cadastro X', descricao: null, cnpj: null, telefone: null, email: null, cobrePreventiva: true, cobreCorretiva: true, _count: { itens: 0, contratos: 0 } };
@@ -587,7 +588,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
 
   it('um cadastro inexistente mostra o aviso e não permite salvar', async () => {
     mockFetch({ ...usuarioLogado('OPERADOR'), '/prestadores': { body: [] }, '/dashboard/alertas': { body: [] } });
-    window.history.replaceState(null, '', '/configuracoes/servicos/prestadores/nao-existe');
+    window.history.replaceState(null, '', '/contratos/prestadores/nao-existe');
     render(<App />);
     expect(await screen.findByText('Cadastro não encontrado.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();

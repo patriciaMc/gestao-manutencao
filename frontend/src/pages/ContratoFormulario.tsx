@@ -98,7 +98,7 @@ export function ContratoFormulario() {
   const modalidadeInicial = parametros.get('modalidade');
   const modalidade: ItemForm['modalidade'] = prestadorInicial && (modalidadeInicial === 'CIVIL' || modalidadeInicial === 'EQUIPAMENTO') ? modalidadeInicial : undefined;
   const precos = modalidade === 'CIVIL' ? parametros.get('precos') : null;
-  const destino = prestadorInicial ? `/configuracoes/servicos/prestadores/${encodeURIComponent(prestadorInicial)}${modalidade ? `?modalidade=${modalidade}` : ''}` : '/contratos';
+  const destino = prestadorInicial ? `/contratos/prestadores/${encodeURIComponent(prestadorInicial)}${modalidade ? `?modalidade=${modalidade}` : ''}` : '/contratos';
   // A terceirizada vê o contrato do próprio prestador exatamente como o gestor, com tudo bloqueado
   const podeGerenciar = pode(usuario, 'CONTRATOS_GERENCIAR');
   const somenteLeitura = usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !podeGerenciar);
@@ -600,7 +600,7 @@ export function ContratoFormulario() {
             </div>
           )}
           {(precisaConfigurarCobertura || (predialCivilGlobal && !coberturaCivilDisponivel)) && (
-            <p>Defina as categorias na <Link to={`/configuracoes/servicos/prestadores/${encodeURIComponent(form.prestadorId)}${areaGlobal ? `?modalidade=${areaGlobal}` : ''}`}>ficha do prestador</Link>.</p>
+            <p>Defina as categorias na <Link to={`/contratos/prestadores/${encodeURIComponent(form.prestadorId)}${areaGlobal ? `?modalidade=${areaGlobal}` : ''}`}>ficha do prestador</Link>.</p>
           )}
           {!saldoGlobal && <>
           <div

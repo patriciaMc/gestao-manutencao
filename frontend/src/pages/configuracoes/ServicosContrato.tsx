@@ -21,8 +21,8 @@ export function ServicosContrato() {
       }}
       acoes={
         <>
-          <Link to="/configuracoes/servicos/prestadores" className="btn btn-outline">Prestadores de serviço</Link>
-          <Link to="/configuracoes/servicos/prestadores/tipos/novo" className="btn btn-primary">
+          <Link to="/contratos/prestadores" className="btn btn-outline">Prestadores de serviço</Link>
+          <Link to="/contratos/prestadores/tipos/novo" className="btn btn-primary">
             Novo tipo de serviço
           </Link>
         </>
@@ -39,7 +39,7 @@ export function ServicosContrato() {
           celula: (s) => (
             <Link
               className="inventario-equipamento-link"
-              to={`/configuracoes/servicos/prestadores/tipos/${s.id}`}
+              to={`/contratos/prestadores/tipos/${s.id}`}
               aria-label={`Editar tipo de serviço ${s.nome}`}
             >
               {s.nome}

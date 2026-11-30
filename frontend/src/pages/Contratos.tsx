@@ -112,7 +112,7 @@ export function Contratos() {
       {usuario?.perfil === 'OPERADOR' && <nav className="actions-row cadastros-atalhos" aria-label="Cadastros relacionados">
         {pode(usuario, 'ATAS_GERENCIAR') && <Link className="btn btn-outline" to="/atas">Atas</Link>}
         {!somenteLeitura && <>
-          <Link className="btn btn-outline" to="/configuracoes/servicos/prestadores">Fornecedores</Link>
+          <Link className="btn btn-outline" to="/contratos/prestadores">Prestadores de serviço</Link>
           <Link className="btn btn-outline" to="/configuracoes/servicos/tipos">Serviços de contrato</Link>
         </>}
       </nav>}

@@ -88,7 +88,7 @@ export function Atas() {
 
       {pode(usuario, 'CONTRATOS_GERENCIAR') && <nav className="actions-row cadastros-atalhos" aria-label="Cadastros relacionados">
         <Link className="btn btn-outline" to="/contratos">Contratos</Link>
-        <Link className="btn btn-outline" to="/configuracoes/servicos/prestadores">Fornecedores</Link>
+        <Link className="btn btn-outline" to="/contratos/prestadores">Fornecedores</Link>
       </nav>}
       <div className="gestao-lista inventario-lista">
         <BarraConsulta

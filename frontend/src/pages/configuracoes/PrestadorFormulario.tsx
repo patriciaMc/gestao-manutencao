@@ -30,7 +30,7 @@ export function PrestadorFormulario() {
   const [listaRecolhida, setListaRecolhida] = useState(false);
   const c = useFormularioCadastro<PrestadorServico, typeof VAZIO>({
     rotaApi: '/prestadores',
-    rotaLista: '/configuracoes/servicos/prestadores',
+    rotaLista: '/contratos/prestadores',
     rotulo: 'o prestador',
     vazio: VAZIO,
     doItem: (p) => ({ nome: p.nome, cnpj: p.cnpj ?? '', telefone: p.telefone ?? '', email: p.email ?? '',
@@ -48,8 +48,8 @@ export function PrestadorFormulario() {
     nomeDoItem: (p) => p.nome,
     destinoAposCriar: (p, etapa) => etapa
       ? novoContratoDoPrestador(p.id, modalidade, etapa)
-      : modalidade ? `/configuracoes/servicos/prestadores/${encodeURIComponent(p.id)}?modalidade=${modalidade}`
-        : '/configuracoes/servicos/prestadores',
+      : modalidade ? `/contratos/prestadores/${encodeURIComponent(p.id)}?modalidade=${modalidade}`
+        : '/contratos/prestadores',
   });
   const { form, setForm, bloqueado } = c;
   const categoriasCivis = useCarga(
@@ -147,6 +147,7 @@ export function PrestadorFormulario() {
       </section>
       <section className="equipamento-secao" aria-labelledby="prestador-modalidade-titulo">
         <h3 id="prestador-modalidade-titulo">Categorias de atendimento</h3>
+        <p className="dado-apoio">Marque as categorias que o prestador atende para aproveitar essa seleção nos contratos.</p>
         <div className="field">
           <label htmlFor="prestador-modalidade">Modalidade</label>
           <select id="prestador-modalidade" value={modalidade} disabled={bloqueado || c.enviando}

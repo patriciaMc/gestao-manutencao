@@ -6,7 +6,7 @@ import { CamposTipoServico, TIPO_SERVICO_VAZIO as VAZIO, dadosTipoServico } from
 export function ServicoContratoFormulario() {
   const c = useFormularioCadastro<ServicoContrato, typeof VAZIO>({
     rotaApi: '/servicos-contrato',
-    rotaLista: '/configuracoes/servicos/prestadores/tipos',
+    rotaLista: '/contratos/prestadores/tipos',
     rotulo: 'o tipo de serviço',
     vazio: VAZIO,
     doItem: (s) => ({ nome: s.nome, descricao: s.descricao ?? '', exigeAvaliacaoTecnica: s.exigeAvaliacaoTecnica, exigeOrcamentoPrevio: s.exigeOrcamentoPrevio }),

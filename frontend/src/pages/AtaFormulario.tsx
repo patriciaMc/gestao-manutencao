@@ -154,7 +154,7 @@ export function AtaFormulario() {
                 </option>
                 {prestadores.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}
               </select>
-              {pode(usuario, 'CONTRATOS_GERENCIAR') && <Link to="/configuracoes/servicos/prestadores">Gerenciar fornecedores</Link>}
+              {pode(usuario, 'CONTRATOS_GERENCIAR') && <Link to="/contratos/prestadores">Gerenciar fornecedores</Link>}
             </div>
             <div className="field">
               <label htmlFor="ata-processo-sei">Processo SEI</label>

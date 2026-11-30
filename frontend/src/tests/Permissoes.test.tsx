@@ -45,10 +45,11 @@ describe('Menu e rotas conforme as permissões do operador', () => {
     expect(screen.queryByRole('link', { name: 'Configurações' })).not.toBeInTheDocument();
   });
 
-  it('o link de Configurações aparece com qualquer permissão de cadastro', async () => {
-    mockFetch({ ...operador(['CONTRATOS_GERENCIAR']) });
-    abrir('/');
-    expect(await screen.findByRole('link', { name: 'Configurações' })).toBeInTheDocument();
+  it('apresenta o cadastro de prestadores em Contratos para quem só gerencia contratos', async () => {
+    mockFetch({ ...operador(['CONTRATOS_GERENCIAR']), '/contratos': { body: [] } });
+    abrir('/contratos');
+    expect(await screen.findByRole('link', { name: 'Prestadores de serviço' })).toHaveAttribute('href', '/contratos/prestadores');
+    expect(screen.queryByRole('link', { name: 'Configurações' })).not.toBeInTheDocument();
   });
 
   it('endereço de uma área sem permissão volta ao início', async () => {
