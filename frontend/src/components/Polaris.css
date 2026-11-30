@@ -918,6 +918,7 @@
 .app-shell--gestao button.sidebar-sublink { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; }
 .app-shell--gestao .sidebar-sublink:hover { background: #e1e1e1; color: #303030; }
 .app-shell--gestao .sidebar-sublink.active { background: #fff; color: #303030; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .04); }
+.app-shell--gestao .sidebar-submenu .sidebar-sublink--com-icone { font-weight: 700; }
 
 /* Transição suave entre páginas: o conteúdo entra com um leve fade/deslize */
 @keyframes pagina-entrada{
