@@ -375,3 +375,15 @@
 .sidebar-modulo { display: grid; gap: 3px; margin: 8px 0; }
 .sidebar-modulo-titulo { padding: 6px 12px 2px; font-size: var(--fonte-secundaria); font-weight: 650; }
 .sidebar-triagem { margin-left: 10px; }
+
+.sidebar-submenu .sidebar-sublink--com-icone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sidebar-sublink--com-icone svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}

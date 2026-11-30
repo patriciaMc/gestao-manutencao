@@ -279,7 +279,11 @@ export function Layout() {
                     const triagemAtiva = listaSolicitacoes && busca.get('tipo') === fila;
                     return <Fragment key={chave}>
                       <Link to={`/solicitacoes?modulo=${chave}`} onClick={fecharSidebar}
-                        className={`sidebar-sublink${ativo ? ' active' : ''}`} aria-current={ativo ? 'page' : undefined}>{nome}</Link>
+                        className={`sidebar-sublink sidebar-sublink--com-icone${ativo ? ' active' : ''}`}
+                        aria-current={ativo ? 'page' : undefined}>
+                        {chave === 'civil' ? <IconeUnidades /> : <IconeInventario />}
+                        {nome}
+                      </Link>
                       {pode(usuario, 'MANUTENCAO_TRIAR') && <Link to={`/solicitacoes?tipo=${fila}`} onClick={fecharSidebar}
                         className={`sidebar-sublink sidebar-triagem${triagemAtiva ? ' active' : ''}`}
                         aria-current={triagemAtiva ? 'page' : undefined}>{`Triagem ${nome}`}</Link>}
