@@ -1017,8 +1017,12 @@ describe('Exclusões e edições das Configurações do Sistema', () => {
     const res = await request(app)
       .patch('/categorias/tipos/tipo-1')
       .set(auth('OPERADOR'))
-      .send({ descricao: 'Autoclave de pequeno porte' });
+      .send({ descricao: 'Autoclave de pequeno porte', requerHidraulica: true, requerEletrica: true });
     expect(res.status).toBe(200);
+    expect(prismaMock.tipoEquipamento.update).toHaveBeenCalledWith({
+      where: { id: 'tipo-1' },
+      data: { descricao: 'Autoclave de pequeno porte', requerHidraulica: true, requerEletrica: true },
+    });
   });
 
   it('cadastra ata com fornecedor e unidade específica', async () => {

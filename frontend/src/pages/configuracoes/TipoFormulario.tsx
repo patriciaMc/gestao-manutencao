@@ -18,6 +18,8 @@ const VAZIO = {
   preco: '',
   permitePreventiva: true,
   permiteCorretiva: true,
+  requerHidraulica: false,
+  requerEletrica: false,
 };
 
 export function TipoFormulario() {
@@ -72,6 +74,8 @@ export function TipoFormulario() {
       preco: encontrado.preco ?? '',
       permitePreventiva: encontrado.permitePreventiva ?? true,
       permiteCorretiva: encontrado.permiteCorretiva ?? true,
+      requerHidraulica: encontrado.requerHidraulica ?? false,
+      requerEletrica: encontrado.requerEletrica ?? false,
     };
     setTipo(encontrado);
     setImagemAtual(encontrado.imagemUrl ?? null);
@@ -273,6 +277,22 @@ export function TipoFormulario() {
               disabled={bloqueado}
             />
           </div>
+        </div>
+      </section>
+      <section className="equipamento-secao">
+        <h3>Infraestrutura para instalação</h3>
+        <p className="dado-apoio">Marque os pontos que a unidade precisa ter para instalar este tipo de equipamento.</p>
+        <div className="novo-equipamento-grade">
+          <label className="checkbox-linha">
+            <input type="checkbox" checked={form.requerHidraulica} disabled={bloqueado || enviando}
+              onChange={(e) => setForm({ ...form, requerHidraulica: e.target.checked })} />
+            Requer infraestrutura hidráulica
+          </label>
+          <label className="checkbox-linha">
+            <input type="checkbox" checked={form.requerEletrica} disabled={bloqueado || enviando}
+              onChange={(e) => setForm({ ...form, requerEletrica: e.target.checked })} />
+            Requer infraestrutura elétrica
+          </label>
         </div>
       </section>
     </PaginaCadastro>

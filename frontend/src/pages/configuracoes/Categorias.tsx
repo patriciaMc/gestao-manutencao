@@ -26,7 +26,7 @@ export function Categorias() {
   return (
     <ListaCadastro
       id="categorias"
-      titulo={emChamados ? 'Categorias de equipamentos' : 'Categorias de itens'}
+      titulo={emChamados ? 'Perguntas e instalação de equipamentos' : 'Categorias de itens'}
       nomes={{
         singular: 'categoria',
         plural: 'categorias',
@@ -59,6 +59,10 @@ export function Categorias() {
             </>
           ),
         },
+        ...(emChamados ? [
+          { titulo: 'Perguntas', celula: (c: Categoria) => c.perguntasChamado?.length ?? 0 },
+          { titulo: 'Tipos com infraestrutura', celula: (c: Categoria) => c.tipos.filter((tipo) => tipo.requerHidraulica || tipo.requerEletrica).length },
+        ] : []),
         { titulo: 'Descrição', celula: (c) => c.descricao ?? '—' },
         { titulo: 'Equipamentos', celula: (c) => c.tipos.filter((tipo) => tipo.grupoChamado !== 'PERIFERICO').length },
         { titulo: 'Periféricos', celula: (c) => c.tipos.filter((tipo) => tipo.grupoChamado === 'PERIFERICO').length },

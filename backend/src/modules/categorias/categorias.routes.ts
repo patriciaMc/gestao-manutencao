@@ -119,6 +119,8 @@ const tipoSchema = z.object({
   preco: z.number().positive().nullable().optional(),
   permitePreventiva: z.boolean().default(true),
   permiteCorretiva: z.boolean().default(true),
+  requerHidraulica: z.boolean().optional(),
+  requerEletrica: z.boolean().optional(),
   categoriaId: z.string().uuid(),
 });
 

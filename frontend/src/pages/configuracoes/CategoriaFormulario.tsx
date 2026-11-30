@@ -149,6 +149,7 @@ export function CategoriaFormulario() {
       </section>
       {categoria && <section className="equipamento-secao">
         <h3>Tipos desta categoria</h3>
+        {emChamados && <p className="dado-apoio">Abra um tipo abaixo para configurar a infraestrutura de instalação.</p>}
         {([['EQUIPAMENTO', 'Equipamentos'], ['PERIFERICO', 'Periféricos']] as const).map(([grupo, rotulo]) => (
           <div key={grupo} className="field">
             <h4>{rotulo}</h4>
