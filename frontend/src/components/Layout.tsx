@@ -134,6 +134,8 @@ export function Layout() {
           ? 'Avaliação Técnica'
         : location.pathname.startsWith('/programacoes')
           ? 'Preventivas e layout'
+        : location.pathname === '/minha-unidade'
+          ? 'Minha unidade'
         : location.pathname.startsWith('/estoque')
           ? 'Estoque'
         : location.pathname.startsWith('/atas')

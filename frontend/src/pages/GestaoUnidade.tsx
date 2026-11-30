@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { api, baixarArquivoProtegido } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import { ROTULO_TIPO_UNIDADE } from '../utils/format';
-import './PlanejamentoManutencao.css';
+import './GestaoUnidade.css';
 
 const TIPOS_RESIDUO = [
   ['COMUM', 'Lixo comum'], ['RECICLAVEL', 'Reciclável'],
@@ -110,43 +110,67 @@ function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: stri
     }
   }
 
-  return <section className="gestao-page equipamento-pagina" aria-labelledby="gestao-unidade-titulo">
-    <div className="page-header"><h2 id="gestao-unidade-titulo">{minha ? 'Minha unidade' : 'Gestão da unidade'}</h2></div>
-    <p><strong>{unidade.nome}</strong> · {ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</p>
+  const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+  const termo = normalizar(busca.trim());
+  const setoresVisiveis = unidade.setores.filter(({ nome }) => normalizar(nome).includes(termo));
+
+  return <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidade-titulo">
+    <header className="page-header">
+      <div>
+        <h2 id="gestao-unidade-titulo">{minha ? 'Minha unidade' : 'Gestão da unidade'}</h2>
+        <p className="unidade-identificacao"><strong>{unidade.nome}</strong> · {ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</p>
+      </div>
+    </header>
     {mensagem && <p role="status">{mensagem}</p>}
     {erro && <p role="alert" className="error-banner">{erro}</p>}
-    <section className="equipamento-secao">
-      <h3>Salas e setores</h3>
-      <label className="field">Buscar sala ou setor<input value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
-      {unidade.setores.length ? <ul>{unidade.setores.filter(({ nome }) =>
-        nome.toLocaleLowerCase('pt-BR').includes(busca.trim().toLocaleLowerCase('pt-BR'))).map(({ id, nome }) => <li key={id}>{nome}</li>)}</ul>
-        : <p>Nenhuma sala ou setor cadastrado no Inventário.</p>}
+    <section className="equipamento-secao" aria-labelledby="unidade-setores">
+      <div className="unidade-secao-topo">
+        <h3 id="unidade-setores">Salas e setores</h3>
+        <span>{termo ? `${setoresVisiveis.length} de ${unidade.setores.length}` : unidade.setores.length} {unidade.setores.length === 1 ? 'local' : 'locais'}</span>
+      </div>
+      {unidade.setores.length > 0 && <label className="field unidade-busca">Buscar sala ou setor
+        <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      </label>}
+      {setoresVisiveis.length > 0 ? <ul className="unidade-setores-lista">
+        {setoresVisiveis.map(({ id, nome }) => <li key={id}>{nome}</li>)}
+      </ul> : <p className="unidade-texto-secundario">{unidade.setores.length
+        ? 'Nenhuma sala ou setor encontrado para essa busca.'
+        : 'Nenhuma sala ou setor cadastrado no Inventário.'}</p>}
     </section>
-    <form className="equipamento-secao planejamento-formulario" onSubmit={salvarInfra}>
+    <form className="equipamento-secao" onSubmit={salvarInfra}>
       <h3>Infraestrutura e resíduos</h3>
-      <div className="novo-equipamento-grade">
+      <fieldset className="unidade-grupo">
+        <legend>Proteção contra incêndio</legend>
+        <div className="unidade-campos">
         {CAMPOS_INCENDIO.map(([campo, rotulo]) => <label key={campo} className="field">{rotulo}
           <select value={infra[campo]} onChange={(e) => setInfra({ ...infra, [campo]: e.target.value })}>
             {Object.entries(PRESENCA).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
           </select></label>)}
         {infra.bombasIncendio === 'SIM' && <label className="field">Modelos das bombas de incêndio
           <input value={infra.modeloBombas} maxLength={240} onChange={(e) => setInfra({ ...infra, modeloBombas: e.target.value })} /></label>}
-        <label className="field">Capacidade das caixas-d’água em litros
+        </div>
+      </fieldset>
+      <fieldset className="unidade-grupo">
+        <legend>Abastecimento de água</legend>
+        <label className="field unidade-capacidades">Capacidade das caixas-d’água em litros
           <textarea rows={3} value={reservatorios} onChange={(e) => setReservatorios(e.target.value)} />
           <small>Informe a capacidade de cada caixa, uma por linha.</small>
         </label>
-      </div>
-      <fieldset><legend>Resíduos gerados na unidade</legend>
+      </fieldset>
+      <fieldset className="unidade-grupo"><legend>Resíduos gerados na unidade</legend>
+        <div className="unidade-campos">
         {TIPOS_RESIDUO.map(([tipo, rotulo]) => <label className="checkbox-linha" key={tipo}>
           <input type="checkbox" checked={infra.residuos.includes(tipo)} onChange={(e) => setInfra({ ...infra,
             residuos: e.target.checked ? [...infra.residuos, tipo] : infra.residuos.filter((r) => r !== tipo),
           })} />{rotulo}
         </label>)}
+        </div>
       </fieldset>
       <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar dados da unidade</button>
     </form>
-    <section className="equipamento-secao planejamento-formulario">
+    <section className="equipamento-secao">
       <h3>PBA aprovado pela Vigilância Sanitária e laudos</h3>
+      <div className="unidade-campos unidade-documentos">
       {(['PBA', 'LAUDO'] as const).map((tipo) => <div key={tipo}>
         <h4>{tipo === 'PBA' ? 'Plantas aprovadas' : 'Laudos da unidade'}</h4>
         {documentos.some((item) => item.tipo === tipo) ? <ul>{documentos.filter((item) => item.tipo === tipo).map((item) =>
@@ -154,8 +178,9 @@ function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: stri
             {' · '}{item.data.slice(0, 10).split('-').reverse().join('/')}{item.referencia && ` · ${item.referencia}`}</li>)}</ul>
           : <p>Nenhum documento registrado.</p>}
       </div>)}
-      <form className="planejamento-formulario" onSubmit={anexar}>
-        <div className="novo-equipamento-grade">
+      </div>
+      <form className="unidade-anexo" onSubmit={anexar}>
+        <div className="unidade-campos">
           <label className="field">Tipo de documento<select name="tipo" value={tipoDocumento} onChange={(e) => setTipoDocumento(e.target.value)}>
             <option value="LAUDO">Laudo</option>{!minha && <option value="PBA">PBA aprovado</option>}
           </select></label>
