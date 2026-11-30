@@ -134,6 +134,8 @@ export function Layout() {
           ? 'Avaliação Técnica'
         : location.pathname.startsWith('/programacoes')
           ? 'Preventivas e layout'
+        : location.pathname.startsWith('/manutencao/unidades')
+          ? 'Gestão das unidades'
         : location.pathname === '/minha-unidade'
           ? 'Minha unidade'
         : location.pathname.startsWith('/estoque')
@@ -269,7 +271,8 @@ export function Layout() {
             const itens = modulo.rotas.flatMap((rota) => tabs.filter((tab) => tab.para === rota));
             const veFilas = modulo.nome === 'Manutenção' && (pode(usuario, 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR') ||
               usuario.perfil === 'UNIDADE' || usuario.perfil === 'TERCEIRIZADA');
-            if (!itens.length && !veFilas) return null;
+            const veGestaoUnidades = modulo.nome === 'Manutenção' && pode(usuario, 'MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR');
+            if (!itens.length && !veFilas && !veGestaoUnidades) return null;
             const busca = new URLSearchParams(location.search);
             const listaSolicitacoes = location.pathname.replace(/\/$/, '') === '/solicitacoes';
             return <div key={modulo.nome} className="sidebar-modulo" role="group" aria-label={modulo.nome}>
@@ -329,6 +332,10 @@ export function Layout() {
                   })}
                 </div>
               )}
+              {veGestaoUnidades && <NavLink to="/manutencao/unidades" onClick={fecharSidebar}
+                className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
+                <IconeUnidades /> Gestão das unidades
+              </NavLink>}
               {itens.map((tab) => tab.para === '/solicitacoes' ? (
                 <Fragment key={tab.para}>
                   <Link to="/solicitacoes?modulo=patrimonio" onClick={fecharSidebar}

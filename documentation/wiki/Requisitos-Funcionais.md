@@ -240,3 +240,5 @@ Na abertura de uma preventiva de Equipamentos, o cronograma permite consultar os
 Na preventiva Civil, o formulário gera o título e permite definir os setores afetados e as categorias do serviço. Ao ativar, a equipe escolhe Estudo de preventiva (avaliação técnica) ou Preventiva agendada (triagem). O sistema cria um chamado MAN e o vincula ao cronograma na mesma transação. As conversas e o andamento usam esse chamado, que chega à medição pelo fluxo de execução existente. O encaminhamento exige cobertura preventiva quando o item de contrato é classificado.
 
 O cadastro do tipo de equipamento permite marcar a necessidade de ponto de dreno para instalação de equipamento novo. Essa indicação não gera exigência para corretivas ou movimentações do inventário.
+
+Em Manutenção › Gestão das unidades, a equipe com permissão de triagem ou configurações seleciona uma unidade e acessa a mesma ficha de infraestrutura, PBA e laudos. O abastecimento registra o tipo de reservatório, a quantidade e a capacidade em litros de cada caixa-d’água ou cisterna. Capacidades cadastradas no formato antigo aparecem como caixas individuais.

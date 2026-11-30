@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { api, baixarArquivoProtegido } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import { ROTULO_TIPO_UNIDADE } from '../utils/format';
@@ -16,12 +16,15 @@ const CAMPOS_INCENDIO = [
   ['sprinklers', 'Sprinklers (chuveiros automáticos)'],
 ] as const;
 type Presenca = keyof typeof PRESENCA;
+type Reservatorio = { tipo: 'CAIXA_DAGUA' | 'CISTERNA'; quantidade: number; capacidadeLitros: number };
+const TIPOS_RESERVATORIO = { CAIXA_DAGUA: 'Caixa-d’água', CISTERNA: 'Cisterna' } as const;
+
 interface Infraestrutura {
   hidrantes: Presenca;
   bombasIncendio: Presenca;
   modeloBombas: string;
   sprinklers: Presenca;
-  reservatorios: number[];
+  reservatorios: Array<Reservatorio | number>;
   residuos: Array<(typeof TIPOS_RESIDUO)[number][0]>;
 }
 type Documento = { id: string; tipo: 'PBA' | 'LAUDO'; titulo: string; data: string; formato: string; referencia?: string };
@@ -30,6 +33,29 @@ const INICIAL: Infraestrutura = {
   hidrantes: 'DESCONHECIDO', bombasIncendio: 'DESCONHECIDO', modeloBombas: '',
   sprinklers: 'DESCONHECIDO', reservatorios: [], residuos: [],
 };
+
+export function GestaoUnidadesManutencao() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const unidades = useCarga(() => api.get<Pick<Unidade, 'id' | 'nome'>[]>('/unidades'), true, 'Não foi possível carregar as unidades.');
+
+  return <>
+    <section className="gestao-page equipamento-pagina gestao-unidade">
+      <header className="page-header"><h2>Gestão das unidades</h2></header>
+      <div className="equipamento-secao">
+        <label className="field unidade-capacidades">Unidade
+          <select value={id ?? ''} disabled={unidades.carregando} onChange={(e) =>
+            void navigate(e.target.value ? `/manutencao/unidades/${encodeURIComponent(e.target.value)}` : '/manutencao/unidades')}>
+            <option value="">{unidades.carregando ? 'Carregando unidades…' : 'Selecione uma unidade'}</option>
+            {unidades.dados?.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
+          </select>
+        </label>
+        {unidades.falha && <p role="alert">{unidades.falha}</p>}
+      </div>
+    </section>
+    {id && <GestaoUnidade key={id} />}
+  </>;
+}
 
 export function GestaoUnidade({ minha }: { minha?: boolean }) {
   const { id } = useParams();
@@ -42,7 +68,14 @@ export function GestaoUnidade({ minha }: { minha?: boolean }) {
 
 function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: string; minha: boolean }) {
   const [infra, setInfra] = useState(unidade.dadosGestao ?? INICIAL);
-  const [reservatorios, setReservatorios] = useState((unidade.dadosGestao?.reservatorios ?? []).join('\n'));
+  const [reservatorios, setReservatorios] = useState<Reservatorio[]>(() =>
+    (unidade.dadosGestao?.reservatorios ?? []).map((item) => typeof item === 'number'
+      ? { tipo: 'CAIXA_DAGUA', quantidade: 1, capacidadeLitros: item } : item),
+  );
+
+  function editarReservatorio(indice: number, campos: Partial<Reservatorio>) {
+    setReservatorios((atuais) => atuais.map((item, i) => i === indice ? { ...item, ...campos } : item));
+  }
   const [documentos, setDocumentos] = useState(unidade.documentosGestao);
   const [busca, setBusca] = useState('');
   const [mensagem, setMensagem] = useState('');
@@ -53,16 +86,11 @@ function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: stri
     evento.preventDefault();
     setErro('');
     setMensagem('');
-    const capacidades = reservatorios.split('\n').map((linha) => linha.trim()).filter(Boolean);
-    if (capacidades.some((linha) => !/^\d+(?:[,.]\d+)?$/.test(linha) || Number(linha.replace(',', '.')) <= 0)) {
-      setErro('Informe a capacidade em litros, com um valor positivo por linha.');
-      return;
-    }
     setSalvando(true);
     try {
       const salvo = await api.patch<Infraestrutura>(rota, { ...infra,
         modeloBombas: infra.bombasIncendio === 'SIM' ? infra.modeloBombas : '',
-        reservatorios: capacidades.map((linha) => Number(linha.replace(',', '.'))),
+        reservatorios,
       });
       setInfra(salvo);
       setMensagem('Dados da unidade salvos.');
@@ -151,10 +179,29 @@ function DadosDaUnidade({ unidade, rota, minha }: { unidade: Unidade; rota: stri
       </fieldset>
       <fieldset className="unidade-grupo">
         <legend>Abastecimento de água</legend>
-        <label className="field unidade-capacidades">Capacidade das caixas-d’água em litros
-          <textarea rows={3} value={reservatorios} onChange={(e) => setReservatorios(e.target.value)} />
-          <small>Informe a capacidade de cada caixa, uma por linha.</small>
-        </label>
+        <p className="unidade-texto-secundario">Agrupe os reservatórios de mesmo tipo e capacidade em uma linha.</p>
+        {!reservatorios.length && <p>Nenhum reservatório registrado.</p>}
+        {reservatorios.map((item, indice) => <div key={indice} className="unidade-reservatorio" role="group" aria-label={`Reservatório ${indice + 1}`}>
+          <label className="field">Tipo de reservatório
+            <select value={item.tipo} onChange={(e) => editarReservatorio(indice, { tipo: e.target.value === 'CISTERNA' ? 'CISTERNA' : 'CAIXA_DAGUA' })}>
+              {Object.entries(TIPOS_RESERVATORIO).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
+            </select>
+          </label>
+          <label className="field">Quantidade
+            <input type="number" required min={1} max={1000} value={item.quantidade || ''}
+              onChange={(e) => editarReservatorio(indice, { quantidade: Number(e.target.value) })} />
+          </label>
+          <label className="field">Capacidade de cada reservatório (L)
+            <input type="number" step="any" required min={0.01} max={10_000_000} value={item.capacidadeLitros || ''}
+              onChange={(e) => editarReservatorio(indice, { capacidadeLitros: Number(e.target.value) })} />
+          </label>
+          <button className="btn btn-outline" type="button" aria-label={`Remover reservatório ${indice + 1}`}
+            onClick={() => setReservatorios((atuais) => atuais.filter((_, i) => i !== indice))}>Remover</button>
+        </div>)}
+        <button className="btn btn-outline" type="button" disabled={reservatorios.length >= 30} onClick={() =>
+          setReservatorios((atuais) => [...atuais, { tipo: 'CAIXA_DAGUA', quantidade: 1, capacidadeLitros: 0 }])}>
+          Adicionar reservatório
+        </button>
       </fieldset>
       <fieldset className="unidade-grupo"><legend>Resíduos gerados na unidade</legend>
         <div className="unidade-campos">

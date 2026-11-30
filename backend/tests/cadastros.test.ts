@@ -260,6 +260,25 @@ describe('Unidades (RNF12)', () => {
     expect(prismaMock.unidade.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: UUID } }));
   });
 
+  it('salva caixas e cisternas por quantidade e capacidade para a manutenção', async () => {
+    const credencial = auth('OPERADOR', { permissoes: ['MANUTENCAO_TRIAR'] });
+    const rota = `/unidades/${UUID}/gestao`;
+    prismaMock.unidade.findUnique.mockResolvedValue({ id: UUID, dadosGestao: null } as never);
+    const dadosGestao = {
+      hidrantes: 'SIM', bombasIncendio: 'NAO', modeloBombas: '', sprinklers: 'DESCONHECIDO',
+      reservatorios: [
+        { tipo: 'CAIXA_DAGUA', quantidade: 2, capacidadeLitros: 1000 },
+        { tipo: 'CISTERNA', quantidade: 1, capacidadeLitros: 5000 },
+      ],
+      residuos: [],
+    };
+    expect((await request(app).patch(rota).set(credencial).send({
+      ...dadosGestao, reservatorios: [{ tipo: 'CISTERNA', quantidade: 0, capacidadeLitros: 1000 }],
+    })).status).toBe(422);
+    expect((await request(app).patch(rota).set(credencial).send(dadosGestao)).body).toEqual(dadosGestao);
+    expect(prismaMock.unidade.update).toHaveBeenCalledWith({ where: { id: UUID }, data: { dadosGestao } });
+  });
+
   it('permite à unidade anexar PBA com referência somente na própria unidade', async () => {
     const credencial = auth('UNIDADE', { unidadeId: UUID });
     prismaMock.unidade.findUnique.mockResolvedValue({ id: UUID } as never);

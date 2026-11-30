@@ -30,3 +30,13 @@
 .unidade-documentos li { padding: 6px 0; overflow-wrap: anywhere; }
 .unidade-anexo { border-top: 1px solid var(--border, #d6d9dd); margin-top: 16px; padding-top: 16px; }
 .unidade-anexo > button { margin-top: 16px; }
+
+.unidade-reservatorio {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 10px 16px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+.unidade-reservatorio .field { margin-bottom: 0; }
+.unidade-reservatorio .btn { justify-self: start; }

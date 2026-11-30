@@ -27,12 +27,18 @@ unidadesRouter.get('/', async (req, res) => {
 });
 
 const acessoGestao = permitirCom(['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'], 'UNIDADE');
+const capacidadeReservatorio = z.number().positive().max(10_000_000);
+const reservatorio = z.object({
+  tipo: z.enum(['CAIXA_DAGUA', 'CISTERNA']),
+  quantidade: z.number().int().min(1).max(1000),
+  capacidadeLitros: capacidadeReservatorio,
+});
 const cadastroGestao = z.object({
   hidrantes: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
   bombasIncendio: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
   modeloBombas: z.string().trim().max(240),
   sprinklers: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
-  reservatorios: z.array(z.number().positive().max(10_000_000)).max(30),
+  reservatorios: z.array(z.union([reservatorio, capacidadeReservatorio])).max(30),
   residuos: z.array(z.enum(['COMUM', 'RECICLAVEL', 'PERFUROCORTANTE', 'MEDICAMENTOS'])).max(4),
 });
 const metadadosDocumento = {
