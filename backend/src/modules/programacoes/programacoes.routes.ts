@@ -77,6 +77,22 @@ programacoesRouter.get('/equipamentos-instalacao', async (req, res) => {
   }));
 });
 
+programacoesRouter.get('/equipamentos-preventiva', async (req, res) => {
+  const unidade = z.string().uuid().safeParse(req.query.unidadeId);
+  if (!unidade.success) throw new AppError('Selecione uma unidade válida.', 422);
+  res.json(await prisma.equipamento.findMany({
+    where: {
+      status: { not: 'BAIXADO' },
+      OR: [{ unidadeTemporariaId: unidade.data }, { unidadeId: unidade.data, unidadeTemporariaId: null }],
+    },
+    select: {
+      id: true, tombamento: true, descricao: true, setor: { select: { nome: true } },
+      tipoEquipamento: { select: { categoria: { select: { nome: true } } } },
+    },
+    orderBy: [{ descricao: 'asc' }, { tombamento: 'asc' }],
+  }));
+});
+
 const pbaUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, fields: 1, files: 1 } });
 
 programacoesRouter.post('/', pbaUpload.single('pba'), (req, _res, next) => {

@@ -10,6 +10,24 @@ const administrador = auth('OPERADOR');
 const tecnico = auth('OPERADOR', { permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR'] });
 
 describe('Avaliação, agenda e programação de manutenção', () => {
+  it('consulta equipamentos da localização atual com categoria, sem bens baixados', async () => {
+    const rota = '/programacoes-manutencao/equipamentos-preventiva';
+    const item = { id: 'bem', tombamento: '123', descricao: 'Cadeira odontológica',
+      setor: { nome: 'Odontologia' }, tipoEquipamento: { categoria: { nome: 'Equipamentos odontológicos' } } };
+    prismaMock.equipamento.findMany.mockResolvedValue([item] as never);
+    expect((await request(app).get(rota).query({ unidadeId }).set(tecnico)).status).toBe(403);
+    expect((await request(app).get(rota).set(administrador)).status).toBe(422);
+    const resposta = await request(app).get(rota).query({ unidadeId }).set(administrador);
+    expect(resposta.status).toBe(200);
+    expect(resposta.body).toEqual([item]);
+    expect(prismaMock.equipamento.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: {
+        status: { not: 'BAIXADO' },
+        OR: [{ unidadeTemporariaId: unidadeId }, { unidadeId, unidadeTemporariaId: null }],
+      },
+    }));
+  });
+
   it('a triagem solicita avaliação sem vincular contrato nem enviar ao prestador', async () => {
     prismaMock.manutencao.findUnique.mockResolvedValue({ id: chamadoId, tipo: 'CIVIL', status: 'PENDENTE_APROVACAO' } as never);
     prismaMock.manutencao.updateMany.mockResolvedValue({ count: 1 });

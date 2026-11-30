@@ -30,3 +30,11 @@
 .planejamento-formulario fieldset .checkbox-linha {
   margin-block: 6px;
 }
+
+.preventiva-equipamentos { margin-bottom: 20px; }
+.preventiva-equipamentos h3 { margin: 0 0 6px; }
+.preventiva-equipamentos p { margin: 6px 0 12px; }
+.preventiva-equipamentos details { border: 1px solid var(--border, #d6d9dd); border-radius: 8px; margin-bottom: 8px; }
+.preventiva-equipamentos summary { padding: 10px 12px; cursor: pointer; font-weight: 650; }
+.preventiva-equipamentos ul { margin: 0; padding: 0 12px; list-style: none; max-height: 20rem; overflow: auto; }
+.preventiva-equipamentos li { display: grid; gap: 3px; padding: 8px 0; border-top: 1px solid var(--border, #d6d9dd); }

@@ -234,3 +234,5 @@ O catálogo civil inclui as categorias de atendimento e suas explicações. O fo
 Em contrato civil de manutenção predial com valor global, a seção de preços usa as categorias de cobertura já cadastradas. A importação do texto tabulado PCI preenche competência, emissão, localidade, validade, desconto e BDI quando constam no cabeçalho. Esses campos podem ser conferidos antes de salvar.
 
 Em Configurações › Chamados, Categorias civis e Categorias de equipamentos usam os mesmos cadastros selecionados na ficha do prestador. Categorias civis têm questionário configurável com opções ou texto. Nas categorias de equipamentos, cada tipo pode ser classificado como Equipamento ou Periférico, e a categoria pode fornecer perguntas opcionais para a abertura do chamado. Essas respostas aparecem na descrição registrada.
+
+Na abertura de uma preventiva de Equipamentos, o cronograma permite consultar os bens do Inventário agrupados por categoria da unidade selecionada. A consulta usa a localização atual do bem, inclui itens sob guarda temporária da unidade e omite bens baixados. Cada item apresenta descrição, tombamento e setor quando disponível.

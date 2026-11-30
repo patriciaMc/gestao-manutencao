@@ -184,6 +184,45 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
   </section>;
 }
 
+type EquipamentoPreventiva = EquipamentoInstalavel & {
+  setor?: { nome: string } | null;
+  tipoEquipamento: { categoria?: { nome: string } | null };
+};
+
+function EquipamentosDaPreventiva({ unidadeId }: { unidadeId: string }) {
+  const { dados, carregando, falha, recarregar } = useCarga(
+    () => api.get<EquipamentoPreventiva[]>(`/programacoes-manutencao/equipamentos-preventiva?unidadeId=${encodeURIComponent(unidadeId)}`),
+    Boolean(unidadeId),
+    'Não foi possível carregar os equipamentos da unidade.',
+  );
+  const grupos = new Map<string, EquipamentoPreventiva[]>();
+  for (const item of dados ?? []) {
+    const categoria = item.tipoEquipamento.categoria?.nome || 'Sem categoria';
+    const grupo = grupos.get(categoria);
+    if (grupo) grupo.push(item);
+    else grupos.set(categoria, [item]);
+  }
+
+  return <section className="preventiva-equipamentos" aria-labelledby="preventiva-equipamentos-titulo">
+    <h3 id="preventiva-equipamentos-titulo">Equipamentos da unidade</h3>
+    {!unidadeId && <p>Selecione uma unidade para consultar o inventário.</p>}
+    {carregando && <p role="status">Carregando equipamentos…</p>}
+    {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar novamente</button></p>}
+    {!carregando && !falha && dados && (dados.length ? <>
+      <p>{dados.length} {dados.length === 1 ? 'equipamento no inventário' : 'equipamentos no inventário'}. Abra uma categoria para consultar os itens.</p>
+      {Array.from(grupos).sort(([a], [b]) => a.localeCompare(b, 'pt-BR')).map(([categoria, itens]) => (
+        <details key={categoria}>
+          <summary>{categoria} <span>({itens.length})</span></summary>
+          <ul>{itens.map((item) => <li key={item.id}>
+            <strong>{item.descricao}</strong>
+            <span>Patrimônio {item.tombamento}{item.setor ? ` · ${item.setor.nome}` : ''}</span>
+          </li>)}</ul>
+        </details>
+      ))}
+    </> : <p>Nenhum equipamento encontrado para esta unidade.</p>)}
+  </section>;
+}
+
 export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -282,6 +321,8 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
           <option value="">{unidades.carregando ? 'Carregando unidades…' : 'Selecione uma unidade'}</option>
           {unidades.dados?.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
         </select></div>
+      {!layout && form.modalidade === 'EQUIPAMENTO' &&
+        <EquipamentosDaPreventiva key={form.unidadeId} unidadeId={form.unidadeId} />}
       <div className="field"><label htmlFor="programacao-data">Data prevista</label>
         <input id="programacao-data" type="date" required value={form.dataPrevista} onChange={(evento) => setForm({ ...form, dataPrevista: evento.target.value })} /></div>
       {layout && <>
