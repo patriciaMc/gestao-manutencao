@@ -15,6 +15,7 @@ import {
 import { EsqueletoDetalhe } from '../components/Esqueletos';
 import { LocalizacaoEquipamento } from '../components/LocalizacaoEquipamento';
 import { pode } from '../utils/permissoes';
+import { DepreciacaoEquipamento } from '../components/DepreciacaoEquipamento';
 import { StatusPill } from '../components/StatusPill';
 
 export function EquipamentoDetalhe() {
@@ -166,6 +167,10 @@ export function EquipamentoDetalhe() {
               </div>
             </dl>
           </section>
+
+          {pode(usuario, 'INVENTARIO_GERENCIAR') && (
+            <DepreciacaoEquipamento key={`${equipamento.id}-${equipamento.valorAquisicao}`} valorAquisicao={equipamento.valorAquisicao} />
+          )}
 
           {equipamento.observacoes && (
             <section className="equipamento-secao">
