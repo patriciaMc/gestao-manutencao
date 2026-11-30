@@ -1,8 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
-import { useAuth } from '../../auth/AuthContext';
-import { pode } from '../../utils/permissoes';
-import { ImportacaoSCI } from './ImportacaoSCI';
 
 type Presenca = 'SIM' | 'NAO' | 'DESCONHECIDO';
 type Documento = { existencia: string; emissor: string; processo: string; numero: string; re: string; aprovacao: string; emissao: string; validade: string; observacoes: string };
@@ -25,15 +22,13 @@ function validade(d:Documento) {
 }
 export function SegurancaIncendio({rota,inicial}:{rota:string;inicial:Edificacao[]}) {
   const [lista,setLista]=useState(inicial); const [mensagem,setMensagem]=useState('');const [salvando,setSalvando]=useState(false);
-  const {usuario}=useAuth();
   const [selecionada,setSelecionada]=useState(inicial[0]?.id??'');
   const [aba,setAba]=useState<'documentos'|'historico'|'sistemas'|'observacoes'>('documentos');
   const [alterado,setAlterado]=useState(false);
   function editar(id:string, campos:Partial<Edificacao>){setAlterado(true);setLista(a=>a.map(x=>x.id===id?{...x,...campos}:x))}
   async function salvar(e:FormEvent){e.preventDefault();if(lista.some(ed=>!ed.nome.trim()||DOCUMENTOS.some(([k])=>ed[k].existencia==='NAO_APLICAVEL'&&!ed[k].observacoes.trim()))){setMensagem('Informe o nome de todas as edificações e as justificativas de não aplicabilidade.');return;}setSalvando(true);setMensagem('');try{await api.patch(rota,{edificacoes:lista});setAlterado(false);setMensagem('Segurança contra incêndio: dados salvos.')}catch(err){setMensagem(err instanceof Error?err.message:'Falha ao salvar.')}finally{setSalvando(false)}}
   return <section className="equipamento-secao sci-painel"><div className="sci-topo"><div><h3>Segurança Contra Incêndio</h3><p className="unidade-texto-secundario">Gestão técnica por edificação</p></div><span className="sci-chip">Acesso técnico</span></div>
-    {pode(usuario,'CONFIGURACOES_GERENCIAR')&&!alterado&&<ImportacaoSCI aoImportar={()=>{window.location.reload();}}/>}
-    {alterado&&<p className="unidade-texto-secundario">Salve suas alterações antes de importar dados.</p>}
+    {alterado&&<p className="unidade-texto-secundario">Existem alterações SCI ainda não salvas.</p>}
     <form onSubmit={salvar} noValidate>
     <p>Cadastro preliminar por edificação. A ausência de PPCI não implica irregularidade automática. Quantitativo desconhecido deve permanecer em branco.</p>
     <div className="sci-indicadores"><div><span>Edificações</span><strong>{lista.length}</strong></div><div><span>Com atestado informado</span><strong>{lista.filter(e=>e.atestado.existencia==='SIM').length}</strong></div><div><span>Atestados vencidos</span><strong>{lista.filter(e=>validade(e.atestado).startsWith('Vencido')).length}</strong></div><div><span>PPCI não informado</span><strong>{lista.filter(e=>e.ppci.existencia==='DESCONHECIDO').length}</strong></div></div>

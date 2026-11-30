@@ -4,6 +4,9 @@ import { api, baixarArquivoProtegido } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import { ROTULO_TIPO_UNIDADE } from '../utils/format';
 import './GestaoUnidade.css';
+import { useAuth } from '../auth/AuthContext';
+import { pode } from '../utils/permissoes';
+import { ImportacaoSCI } from './gestao-unidade/ImportacaoSCI';
 import { DadosSimplesUnidade, type DadosSimples } from './gestao-unidade/DadosSimplesUnidade';
 import { SegurancaIncendio, type Edificacao } from './gestao-unidade/SegurancaIncendio';
 
@@ -40,6 +43,7 @@ const INICIAL: Infraestrutura = {
 export function GestaoUnidadesManutencao() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { usuario } = useAuth();
   const unidades = useCarga(() => api.get<Pick<Unidade, 'id' | 'nome'>[]>('/unidades'), true, 'Não foi possível carregar as unidades.');
 
   return <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidades-titulo">
@@ -56,7 +60,15 @@ export function GestaoUnidadesManutencao() {
         {unidades.falha && <p role="alert">{unidades.falha}</p>}
       </div>
     </header>
-    {id && <GestaoUnidade key={id} embutida />}
+    {!id && <>
+      {pode(usuario, 'CONFIGURACOES_GERENCIAR') && <section className="equipamento-secao" aria-labelledby="sci-importacao-geral">
+        <h3 id="sci-importacao-geral">Importação de Segurança Contra Incêndio</h3>
+        <p className="unidade-texto-secundario">Importe os registros SCI de várias unidades cadastradas de uma só vez, sem selecionar uma unidade.</p>
+        <ImportacaoSCI aoImportar={unidades.recarregar} />
+      </section>}
+      <section className="equipamento-secao"><h3>Consultar dados da unidade</h3><p>Selecione uma unidade acima para consultar ou editar exclusivamente seu cadastro e suas edificações.</p></section>
+    </>}
+    {id && <><div className="sci-acoes"><button type="button" className="btn btn-outline" onClick={() => void navigate('/manutencao/unidades')}>Voltar à gestão das unidades</button></div><GestaoUnidade key={id} embutida /></>}
   </section>;
 }
 

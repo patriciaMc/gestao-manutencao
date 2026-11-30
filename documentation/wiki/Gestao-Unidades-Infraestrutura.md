@@ -16,3 +16,6 @@ Armazenamento: usa o JSON dadosGestao existente, sem migração destrutiva; atua
 
 ## Importação SCI e layout
 Importação exclusiva das três abas SCI exportadas como CSV UTF-8 (não XLSX direto). Administrador com CONFIGURACOES_GERENCIAR; prévia sem gravação, confirmação com verificação da versão dos dados, transação e auditoria. Nome exato da unidade ativa e nome de edificação único por unidade; referência da edificação vincula as três tabelas dentro do lote. Campos vazios/DESCONHECIDO preservam valores, zero explícito é aceito. Sem upload de documentos. Elevador de passageiros e plataforma elevatória de acessibilidade permanecem campos independentes no JSON existente. Testes unitários adicionados; executar build, lint, cobertura e testes reais de RBAC e concorrência antes de merge. A importação utiliza arquivos CSV, inclusive exportados do modelo Excel já entregue.
+
+## Local da importação em massa
+A importação SCI fica exclusivamente na página inicial Gestão das unidades (sem unidade selecionada), para operador com CONFIGURACOES_GERENCIAR. A seleção de unidade abre apenas o cadastro individual; voltar à gestão retorna à importação. O resultado do lote permanece visível sem recarregar a página. A API de importação e suas permissões permanecem inalteradas.
