@@ -405,7 +405,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
         ? { status: 201, body: { id: 'pr1', nome: 'Empresa Teste' } }
         : { body: [{ id: 'pr1', nome: 'Empresa Teste', categoriasCivisIds: ['cat-1'] }] },
       '/servicos-contrato': { body: [{ id: 'sv1', nome: 'Manutenção predial' }] },
-      '/categorias-civis': { body: [{ id: 'cat-1', nome: 'Hidráulica' }] },
+      '/categorias-civis': { body: [{ id: 'cat-1', nome: 'Hidráulica' }, { id: 'cat-2', nome: 'Elétrica' }] },
       '/categorias': { body: [] },
       '/contratos/c1/precos': { body: [] },
       '/contratos': (init) => init?.method === 'POST' ? { status: 201, body: { id: 'c1' } } : { body: [] },
@@ -420,7 +420,10 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     await userEvent.selectOptions(screen.getByLabelText('Modalidade'), 'CIVIL');
     expect(screen.getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Cadastrar itens do contrato' })).toBeEnabled();
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Hidráulica' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Selecionar todas as categorias civis' }));
+    expect(screen.getByRole('checkbox', { name: 'Hidráulica' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Elétrica' })).toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Elétrica' }));
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamento' }));
     expect(await screen.findByRole('heading', { name: 'Novo contrato' })).toBeVisible();
     expect(screen.getByLabelText('Modalidade')).toHaveValue('CIVIL');

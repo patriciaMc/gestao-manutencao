@@ -157,6 +157,13 @@ export function PrestadorFormulario() {
           <legend>Categorias atendidas</legend>
           {carregandoCategorias && <p role="status">Carregando categorias…</p>}
           {falhaCategorias && <p role="alert">{falhaCategorias} <button type="button" className="btn btn-outline" onClick={recarregarCategorias}>Tentar novamente</button></p>}
+          {civil && !carregandoCategorias && !falhaCategorias && !!categorias?.length && (
+            <button type="button" className="btn btn-outline"
+              disabled={categorias.every(({ id }) => form.categoriasCivisIds.includes(id))}
+              onClick={() => setForm({ ...form, categoriasCivisIds: [...new Set([
+                ...form.categoriasCivisIds, ...categorias.map(({ id }) => id),
+              ])] })}>Selecionar todas as categorias civis</button>
+          )}
           {Array.isArray(categorias) && categorias.map((categoria) => <label key={categoria.id} className="checkbox-linha">
             <input type="checkbox" checked={form[campoCategorias].includes(categoria.id)}
               onChange={(e) => setForm({ ...form, [campoCategorias]: e.target.checked
