@@ -8,7 +8,7 @@ export const itemPrecoSchema = z.object({
   descricao: z.string().trim().min(1).max(1500),
   unidade: z.string().trim().min(1).max(20),
   categoria: z.string().trim().min(1).max(160).optional(),
-  tipo: z.enum(['SERVICO', 'MATERIAL']),
+  tipo: z.enum(['SERVICO', 'MATERIAL', 'COMPOSICAO']),
   preco: z.number().min(0).max(999_999_999.99),
 });
 export type ItemPreco = z.infer<typeof itemPrecoSchema>;
@@ -43,13 +43,13 @@ export function lerItensPreco(csv: Buffer | string, tipoPadrao?: TipoLinhaRelato
   const tipo = cabecalho.indexOf('tipo');
   const categoria = cabecalho.indexOf('categoria');
   if ([descricao, unidade, preco].includes(-1)) throw new AppError('Informe código, descrição, unidade e valor no arquivo.', 422);
-  if (tipo < 0 && !tipoPadrao) throw new AppError('O arquivo não informa o tipo. Use um CSV com a coluna tipo ou separe os itens em serviços e materiais.', 422);
+  if (tipo < 0 && !tipoPadrao) throw new AppError('O arquivo não informa o tipo. Use um CSV com a coluna tipo ou selecione o tipo padrão.', 422);
   const itens: ItemPreco[] = [];
   const codigos = new Set<string>();
   for (const [indice, linha] of linhas.slice(inicio + 1).entries()) {
     if (layoutPci && /^orcamentos\b/.test(chave(linha[0] ?? ''))) break;
     if (!linha.some(Boolean)) continue;
-    const tipoItem = tipo >= 0 ? chave(linha[tipo] ?? '').toUpperCase() : tipoPadrao;
+    const tipoItem = (tipo >= 0 ? chave(linha[tipo] ?? '').toUpperCase() : '') || tipoPadrao;
     const item = itemPrecoSchema.safeParse({ codigo: linha[0], descricao: linha[descricao], unidade: linha[unidade],
       preco: numeroPreco(linha[preco] ?? ''), tipo: tipoItem,
       ...(categoria >= 0 && linha[categoria]?.trim() ? { categoria: linha[categoria] } : {}) });

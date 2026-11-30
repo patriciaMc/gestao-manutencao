@@ -83,7 +83,7 @@ export function TabelaItens({
               <td className="relatorio-civil-descricao">
                 <div className="relatorio-civil-nome">{l.descricao}</div>
                 <div className="relatorio-civil-sub">
-                  {l.tipo === 'MATERIAL' ? 'Material' : 'Serviço'}
+                  {l.tipo === 'COMPOSICAO' ? 'Composição' : l.tipo === 'MATERIAL' ? 'Material' : 'Serviço'}
                   {!semValores && origemPreco(l) ? ` · ${origemPreco(l)}` : ''}
                   {semValores && l.codigoSinapi ? ` · ${l.origemPreco === 'ORCAMENTO' ? 'Orçamento' : 'SINAPI'} ${l.codigoSinapi}` : ''}
                 </div>

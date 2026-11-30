@@ -42,6 +42,18 @@ describe('Preços do contrato civil', () => {
     ]);
   });
 
+  it('importa composição explícita e usa o tipo padrão apenas quando a linha está em branco', () => {
+    const itens = lerItensPreco([
+      'codigo;descricao;unidade;tipo;valor;categoria',
+      'P1;Instalação com fornecimento;UN;Composição;120,00;Hidráulica',
+      'P2;Torneira;UN;MATERIAL;80,00;Hidráulica',
+      'P3;Fornecimento e instalação de sifão;UN;;50,00;',
+    ].join('\n'), 'COMPOSICAO');
+    expect(itens.map(({ tipo, categoria }) => [tipo, categoria])).toEqual([
+      ['COMPOSICAO', 'Hidráulica'], ['MATERIAL', 'Hidráulica'], ['COMPOSICAO', undefined],
+    ]);
+  });
+
   it('importa a categoria do item pelo CSV', () => {
     const itens = lerItensPreco('codigo;descricao;unidade;tipo;valor;categoria\nP1;Sifão;UN;MATERIAL;19,50;Hidráulica');
     expect(itens).toEqual([{ codigo: 'P1', descricao: 'Sifão', unidade: 'UN', tipo: 'MATERIAL', preco: 19.5, categoria: 'Hidráulica' }]);
@@ -54,14 +66,15 @@ describe('Preços do contrato civil', () => {
     prismaMock.tabelaPrecoContrato.create.mockResolvedValue({ id: 't1', origem: 'SINAPI' } as never);
     const res = await request(app).post('/contratos/contrato-1/precos').set(auth('OPERADOR')).send({
       nome: 'Referência', origem: 'SINAPI', dataBase: '2026-08', emitidaEm: '2026-09-11', localidade: 'FLORIANÓPOLIS', desconto: '0', bdi: '0',
-      itens: [{ codigo: 'P1', descricao: 'Sifão', unidade: 'UN', tipo: 'MATERIAL', preco: 19.5, categoria: 'Hidráulica' }],
+      categoria: 'Hidráulica',
+      itens: [{ codigo: 'P1', descricao: 'Fornecimento e instalação de sifão', unidade: 'UN', tipo: 'COMPOSICAO', preco: 19.5 }],
     });
     expect(res.status).toBe(201);
     expect(prismaMock.tabelaPrecoContrato.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ emitidaEm: new Date('2026-09-11'), localidade: 'FLORIANÓPOLIS' }),
     });
     expect(prismaMock.itemSinapi.createMany).toHaveBeenCalledWith({
-      data: [expect.objectContaining({ codigo: 'P1', categoriaCivilId: 'hidraulica', tabelaPrecoId: 't1' })],
+      data: [expect.objectContaining({ codigo: 'P1', tipo: 'COMPOSICAO', categoriaCivilId: 'hidraulica', tabelaPrecoId: 't1' })],
     });
   });
 

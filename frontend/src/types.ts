@@ -1,3 +1,5 @@
+export type TipoItemPreco = 'SERVICO' | 'MATERIAL' | 'COMPOSICAO';
+
 export type Perfil = 'OPERADOR' | 'UNIDADE' | 'GALPAO' | 'TERCEIRIZADA' | 'SEM_ACESSO';
 
 export type EstadoConservacao = 'OTIMO' | 'BOM' | 'REGULAR' | 'RUIM' | 'PESSIMO';
@@ -167,7 +169,7 @@ export interface LinhaRelatorio {
   origemPreco?: 'SINAPI' | 'ORCAMENTO' | null;
   bdiPercentual?: string | null;
   id: string;
-  tipo: 'SERVICO' | 'MATERIAL';
+  tipo: TipoItemPreco;
   descricao: string;
   unidadeMedida: string | null;
   quantidade: string;
@@ -195,7 +197,7 @@ export interface ItemSinapi {
   codigo: string;
   descricao: string;
   unidade: string;
-  tipo: 'SERVICO' | 'MATERIAL';
+  tipo: TipoItemPreco;
   preco: string;
   referencia: string;
 }

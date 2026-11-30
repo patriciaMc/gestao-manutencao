@@ -1,0 +1,1 @@
+ALTER TYPE "TipoLinhaRelatorio" ADD VALUE 'COMPOSICAO';

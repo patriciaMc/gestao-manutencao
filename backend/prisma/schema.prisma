@@ -79,6 +79,7 @@ enum TipoPergunta {
 enum TipoLinhaRelatorio {
   SERVICO
   MATERIAL
+  COMPOSICAO
 }
 
 enum PrioridadeCivil {

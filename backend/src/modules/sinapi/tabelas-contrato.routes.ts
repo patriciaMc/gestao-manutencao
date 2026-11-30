@@ -24,7 +24,7 @@ const schema = z.object({
   validaAte: z.string().optional(),
   desconto: percentual,
   bdi: percentual,
-  tipoPadrao: z.enum(['SERVICO', 'MATERIAL']).optional(),
+  tipoPadrao: itemPrecoSchema.shape.tipo.optional(),
   itens: z.array(itemPrecoSchema).min(1).max(20000).optional(),
 });
 
