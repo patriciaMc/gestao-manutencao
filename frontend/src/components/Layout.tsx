@@ -51,8 +51,6 @@ const TABS: TabDef[] = [
   { para: '/solicitacoes', rotulo: 'Solicitações patrimoniais', icone: <IconeSolicitacoes />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO'], permissoes: ['SOLICITACOES_GERENCIAR'] },
   { para: '/avaliacao-tecnica', rotulo: 'Avaliação Técnica', icone: <IconeManutencoes />, perfis: ['OPERADOR'], permissoes: ['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'],
     sub: [{ para: '/avaliacao-tecnica/agenda', rotulo: 'Agenda de visitas' }] },
-  { para: '/programacoes', rotulo: 'Preventivas e layout', icone: <IconeManutencoes />, perfis: ['OPERADOR'], permissoes: ['MANUTENCAO_TRIAR'],
-    sub: [{ para: '/programacoes/preventivas', rotulo: 'Cronograma preventivas' }, { para: '/programacoes/layout', rotulo: 'Alteração de layout' }] },
   { para: '/estoque', rotulo: 'Estoque', icone: <IconeEstoque />, perfis: ['OPERADOR', 'GALPAO'], permissoes: ['ESTOQUE_GERENCIAR'] },
   { para: '/atas', rotulo: 'Atas', icone: <IconeAtas />, perfis: ['OPERADOR'], permissoes: ['ATAS_GERENCIAR'] },
   { para: '/contratos', rotulo: 'Contratos', icone: <IconeContratos />, perfis: ['OPERADOR', 'TERCEIRIZADA'], permissoes: ['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR'] },
@@ -262,10 +260,10 @@ export function Layout() {
           ))}
           {[
             { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque', '/atas'] },
-            { nome: 'Manutenção', rotas: ['/avaliacao-tecnica', '/programacoes', '/contratos'] },
+            { nome: 'Manutenção', rotas: ['/avaliacao-tecnica', '/contratos'] },
           ].map((modulo) => {
             const itens = modulo.rotas.flatMap((rota) => tabs.filter((tab) => tab.para === rota));
-            const veFilas = modulo.nome === 'Manutenção' && (pode(usuario, 'MANUTENCAO_CONSULTAR') ||
+            const veFilas = modulo.nome === 'Manutenção' && (pode(usuario, 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR') ||
               usuario.perfil === 'UNIDADE' || usuario.perfil === 'TERCEIRIZADA');
             if (!itens.length && !veFilas) return null;
             const busca = new URLSearchParams(location.search);
@@ -287,6 +285,13 @@ export function Layout() {
                       {pode(usuario, 'MANUTENCAO_TRIAR') && <Link to={`/solicitacoes?tipo=${fila}`} onClick={fecharSidebar}
                         className={`sidebar-sublink sidebar-triagem${triagemAtiva ? ' active' : ''}`}
                         aria-current={triagemAtiva ? 'page' : undefined}>{`Triagem ${nome}`}</Link>}
+                      {chave === 'civil' && pode(usuario, 'MANUTENCAO_TRIAR') && (
+                        [['/programacoes/preventivas', 'Preventivas'], ['/programacoes/layout', 'Alteração de layout']].map(([rota, rotulo]) =>
+                          <Link key={rota} to={`${rota}?modalidade=CIVIL`} onClick={fecharSidebar}
+                            className={`sidebar-sublink sidebar-triagem${location.pathname.startsWith(rota) && busca.get('modalidade') === 'CIVIL' ? ' active' : ''}`}>
+                            {rotulo}
+                          </Link>)
+                      )}
                     </Fragment>;
                   })}
                 </div>

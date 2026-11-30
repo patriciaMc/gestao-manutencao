@@ -1,8 +1,8 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api } from '../api/client';
+import { api, baixarArquivoProtegido } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
-import type { Unidade } from '../types';
+import type { CategoriaCivil, Setor, Unidade } from '../types';
 import './PlanejamentoManutencao.css';
 
 export type TipoProgramacao = 'PREVENTIVA' | 'ALTERACAO_LAYOUT';
@@ -18,6 +18,7 @@ function consultaModalidade(modalidade: Modalidade | '') {
 interface Programacao {
   modalidade?: Modalidade | null;
   id: string; titulo: string; observacoes?: string; unidade: { nome: string };
+  setoresLayout?: string[]; servicosLayout?: string[]; processoSei?: string; pbaFormato?: string;
   dataPrevista: string; concluidaEm: string | null;
 }
 interface Resultado { itens: Programacao[]; total: number; porPagina: number }
@@ -67,6 +68,19 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
     }
   }
 
+  async function baixarPba(item: Programacao) {
+    try {
+      const url = await baixarArquivoProtegido(`/programacoes-manutencao/${item.id}/pba`);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `pba.${item.pbaFormato}`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : 'Não foi possível baixar o PBA.');
+    }
+  }
+
   return <section className="gestao-page" aria-labelledby="titulo-cronograma">
     <header className="page-header">
       <h2 id="titulo-cronograma">{titulo(tipo)}</h2>
@@ -104,6 +118,10 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
           <h3>{item.titulo}</h3><span>{item.concluidaEm ? 'Concluída' : 'Programada'} · {formatarDia(item.dataPrevista)}</span>
         </div>
         <p>{item.unidade.nome} · {item.modalidade ? modalidades[item.modalidade] : 'Modalidade não informada'}</p>
+        {!!item.setoresLayout?.length && <p><strong>Setores</strong> · {item.setoresLayout.join(', ')}</p>}
+        {!!item.servicosLayout?.length && <p><strong>Serviços</strong> · {item.servicosLayout.join(', ')}</p>}
+        {item.processoSei && <p><strong>Processo SEI</strong> · {item.processoSei}</p>}
+        {item.pbaFormato && <button className="btn btn-outline" type="button" onClick={() => void baixarPba(item)}>Baixar PBA</button>}
         {item.observacoes && <p>{item.observacoes}</p>}
         {!item.concluidaEm && <button className="btn btn-outline" type="button" disabled={concluindo !== null} onClick={() => void concluir(item.id)}>Marcar como concluída</button>}
       </article>)}</div>
@@ -121,7 +139,24 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const [params] = useSearchParams();
   const modalidadeInicial = modalidadeValida(params.get('modalidade'));
   const unidades = useCarga(() => api.get<Unidade[]>('/unidades'), true, 'Não foi possível carregar as unidades.');
+  const layout = tipo === 'ALTERACAO_LAYOUT';
   const [form, setForm] = useState({ modalidade: modalidadeInicial, unidadeId: '', titulo: '', dataPrevista: '', observacoes: '' });
+  const [setores, setSetores] = useState<Setor[]>([]);
+  const [erroSetores, setErroSetores] = useState('');
+  const [setoresIds, setSetoresIds] = useState<string[]>([]);
+  const [servicosIds, setServicosIds] = useState<string[]>([]);
+  const [processoSei, setProcessoSei] = useState('');
+  const [pba, setPba] = useState<File>();
+  const categorias = useCarga(() => api.get<CategoriaCivil[]>('/categorias-civis'), layout, 'Não foi possível carregar os tipos de serviço.');
+
+  useEffect(() => {
+    if (!layout || !form.unidadeId) return;
+    let ativo = true;
+    api.get<Setor[]>(`/setores?unidadeId=${encodeURIComponent(form.unidadeId)}`)
+      .then((lista) => { if (ativo) setSetores(lista.filter((setor) => setor.ativo && setor.unidadeId === form.unidadeId)); })
+      .catch(() => { if (ativo) setErroSetores('Não foi possível carregar os setores da unidade.'); });
+    return () => { ativo = false; };
+  }, [layout, form.unidadeId]);
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState('');
   async function salvar(evento: FormEvent) {
@@ -130,7 +165,15 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
     setGravando(true);
     setErro('');
     try {
-      await api.post('/programacoes-manutencao', { ...form, tipo });
+      const dados = { ...form, tipo, ...(layout && { setoresIds, servicosIds, processoSei }) };
+      if (pba) {
+        const corpo = new FormData();
+        corpo.set('dados', JSON.stringify(dados));
+        corpo.set('pba', pba);
+        await api.post('/programacoes-manutencao', corpo);
+      } else {
+        await api.post('/programacoes-manutencao', dados);
+      }
       void navigate(caminhoCronograma(tipo) + consultaModalidade(form.modalidade), { replace: true });
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : 'Não foi possível salvar a programação.');
@@ -148,12 +191,48 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
           {Object.entries(modalidades).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
         </select></div>
       <div className="field"><label htmlFor="programacao-unidade">Unidade</label>
-        <select id="programacao-unidade" value={form.unidadeId} required onChange={(evento) => setForm({ ...form, unidadeId: evento.target.value })}>
+        <select id="programacao-unidade" value={form.unidadeId} required onChange={(evento) => {
+          setSetores([]);
+          setSetoresIds([]);
+          setErroSetores('');
+          setForm({ ...form, unidadeId: evento.target.value });
+        }}>
           <option value="">{unidades.carregando ? 'Carregando unidades…' : 'Selecione uma unidade'}</option>
           {unidades.dados?.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
         </select></div>
       <div className="field"><label htmlFor="programacao-data">Data prevista</label>
         <input id="programacao-data" type="date" required value={form.dataPrevista} onChange={(evento) => setForm({ ...form, dataPrevista: evento.target.value })} /></div>
+      {layout && <>
+        <fieldset>
+          <legend>Setores afetados</legend>
+          {setores.length === 0 && <p>{erroSetores || (form.unidadeId ? 'Selecione os setores quando disponíveis.' : 'Selecione primeiro a unidade.')}</p>}
+          {setores.map((setor) => <label key={setor.id} className="checkbox-linha">
+            <input type="checkbox" checked={setoresIds.includes(setor.id)}
+              onChange={(e) => setSetoresIds((ids) => e.target.checked ? [...ids, setor.id] : ids.filter((id) => id !== setor.id))} />
+            {setor.nome}
+          </label>)}
+        </fieldset>
+        <fieldset>
+          <legend>Tipos de serviço necessários</legend>
+          {categorias.falha && <p role="alert">{categorias.falha}</p>}
+          {categorias.dados?.map((servico) => <label key={servico.id} className="checkbox-linha">
+            <input type="checkbox" checked={servicosIds.includes(servico.id)}
+              onChange={(e) => setServicosIds((ids) => e.target.checked ? [...ids, servico.id] : ids.filter((id) => id !== servico.id))} />
+            {servico.nome}
+          </label>)}
+        </fieldset>
+        <div className="field"><label htmlFor="programacao-sei">Número do processo SEI</label>
+          <input id="programacao-sei" value={processoSei} maxLength={80} onChange={(e) => setProcessoSei(e.target.value)} /></div>
+        <div className="field"><label htmlFor="programacao-pba">Anexar PBA</label>
+          <input id="programacao-pba" type="file" accept=".pdf,.jpeg,.jpg,.png,.webp"
+            aria-describedby="programacao-pba-ajuda" onChange={(e) => {
+              const arquivo = e.target.files?.[0];
+              e.target.setCustomValidity(arquivo && arquivo.size > 2 * 1024 * 1024 ? 'O PBA deve ter até 2 MB.' : '');
+              e.target.reportValidity();
+              setPba(arquivo);
+            }} />
+          <small id="programacao-pba-ajuda">PDF, JPEG, PNG ou WebP de até 2 MB.</small></div>
+      </>}
       <div className="field"><label htmlFor="programacao-observacao">Observações</label>
         <textarea id="programacao-observacao" rows={3} maxLength={2000} value={form.observacoes} onChange={(evento) => setForm({ ...form, observacoes: evento.target.value })} /></div>
       {(erro || unidades.falha) && <p role="alert">{erro || unidades.falha}</p>}

@@ -136,7 +136,7 @@ export async function removerArquivosUpload(arquivos: Express.Multer.File[]) {
 // arquivo gravado (assinatura) e descarta o upload se não for do tipo esperado.
 type Formato = 'pdf' | 'jpg' | 'png' | 'webp';
 
-function detectarFormato(cabecalho: Buffer): Formato | null {
+export function detectarFormato(cabecalho: Buffer): Formato | null {
   if (cabecalho.subarray(0, 4).toString('latin1') === '%PDF') return 'pdf';
   if (cabecalho[0] === 0xff && cabecalho[1] === 0xd8 && cabecalho[2] === 0xff) return 'jpg';
   if (cabecalho.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';

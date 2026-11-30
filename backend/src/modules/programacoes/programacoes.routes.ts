@@ -1,3 +1,5 @@
+import multer from 'multer';
+import { detectarFormato } from '../../lib/uploads';
 import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../errors/AppError';
@@ -14,6 +16,7 @@ const tipoSchema = z.enum(['PREVENTIVA', 'ALTERACAO_LAYOUT']);
 const modalidadeSchema = z.enum(['CIVIL', 'EQUIPAMENTO']);
 const select = {
   id: true, tipo: true, modalidade: true, titulo: true, observacoes: true, dataPrevista: true, concluidaEm: true,
+  setoresLayout: true, servicosLayout: true, processoSei: true, pbaFormato: true,
   unidade: { select: { id: true, nome: true } },
 } as const;
 const entrada = z.object({
@@ -23,6 +26,9 @@ const entrada = z.object({
   titulo: z.string().trim().min(3).max(120),
   dataPrevista: z.iso.date(),
   observacoes: z.string().trim().max(2000).optional(),
+  processoSei: z.string().trim().max(80).optional(),
+  setoresIds: z.array(z.string().uuid()).max(100).optional().transform((ids) => [...new Set(ids)]),
+  servicosIds: z.array(z.string().uuid()).max(100).optional().transform((ids) => [...new Set(ids)]),
 });
 const consulta = z.object({
   tipo: tipoSchema,
@@ -45,22 +51,56 @@ programacoesRouter.get('/', async (req, res) => {
   res.json({ itens, total, porPagina: POR_PAGINA });
 });
 
-programacoesRouter.post('/', validarBody(entrada), async (req, res) => {
-  const dados = req.body as z.infer<typeof entrada>;
+const pbaUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, fields: 1, files: 1 } });
+
+programacoesRouter.post('/', pbaUpload.single('pba'), (req, _res, next) => {
+  if (req.is('multipart/form-data')) {
+    try { req.body = JSON.parse(req.body.dados); }
+    catch { return next(new AppError('Dados da programação inválidos.', 422)); }
+  }
+  next();
+}, validarBody(entrada), async (req, res) => {
+  const { setoresIds, servicosIds, ...dados } = req.body as z.infer<typeof entrada>;
+  const layout = dados.tipo === 'ALTERACAO_LAYOUT';
+  if (!layout && (req.file || setoresIds.length || servicosIds.length || dados.processoSei)) {
+    throw new AppError('Os dados de PBA, serviços, setores e SEI são da alteração de layout.', 422);
+  }
+  const formato = req.file ? detectarFormato(req.file.buffer) : null;
+  if (req.file && !formato) throw new AppError('Envie o PBA em PDF, JPEG, PNG ou WebP.', 422);
   const item = await prisma.$transaction(async (tx) => {
     const unidade = await tx.unidade.findFirst({ where: { id: dados.unidadeId, ativo: true }, select: { id: true } });
     if (!unidade) throw new AppError('Selecione uma unidade ativa.', 422);
+    const setores = setoresIds.length ? await tx.setor.findMany({
+      where: { id: { in: setoresIds }, unidadeId: dados.unidadeId, ativo: true },
+      select: { nome: true }, orderBy: { nome: 'asc' },
+    }) : [];
+    const servicos = servicosIds.length ? await tx.categoriaCivil.findMany({
+      where: { id: { in: servicosIds }, ativo: true }, select: { nome: true }, orderBy: { nome: 'asc' },
+    }) : [];
+    if (setores.length !== setoresIds.length) throw new AppError('Selecione setores ativos da unidade escolhida.', 422);
+    if (servicos.length !== servicosIds.length) throw new AppError('Selecione categorias civis ativas.', 422);
+    const detalhes = { setoresLayout: setores.map(({ nome }) => nome), servicosLayout: servicos.map(({ nome }) => nome), pbaFormato: formato };
     const novo = await tx.programacaoManutencao.create({
-      data: { ...dados, dataPrevista: new Date(`${dados.dataPrevista}T00:00:00Z`), criadoPorId: req.usuario!.sub },
+      data: { ...dados, ...detalhes, processoSei: dados.processoSei || null, pbaArquivo: req.file?.buffer, dataPrevista: new Date(`${dados.dataPrevista}T00:00:00Z`), criadoPorId: req.usuario!.sub },
       select,
     });
     await registrarAuditoria({
       usuarioId: req.usuario!.sub, acao: 'CRIAR_PROGRAMACAO_MANUTENCAO', entidade: 'programacao_manutencao', entidadeId: novo.id,
-      dadosDepois: dados,
+      dadosDepois: { ...dados, ...detalhes },
     }, tx);
     return novo;
   });
   res.status(201).json(item);
+});
+
+programacoesRouter.get('/:id/pba', async (req, res) => {
+  const item = await prisma.programacaoManutencao.findUnique({
+    where: { id: req.params.id }, select: { pbaArquivo: true, pbaFormato: true },
+  });
+  if (!item?.pbaArquivo || !item.pbaFormato) throw new AppError('PBA não encontrado.', 404);
+  res.set('Cache-Control', 'private, no-store');
+  res.set('Content-Disposition', `attachment; filename="pba.${item.pbaFormato}"`);
+  res.type(item.pbaFormato).send(item.pbaArquivo);
 });
 
 programacoesRouter.patch('/:id/concluir', async (req, res) => {

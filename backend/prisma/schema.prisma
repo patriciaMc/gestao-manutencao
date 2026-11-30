@@ -1142,6 +1142,11 @@ model ProgramacaoManutencao {
   unidade        Unidade                  @relation(fields: [unidadeId], references: [id], onDelete: Restrict)
   titulo         String
   observacoes    String?
+  setoresLayout  String[]                 @default([]) @map("setores_layout")
+  servicosLayout String[]                 @default([]) @map("servicos_layout")
+  processoSei    String?                  @map("processo_sei")
+  pbaFormato     String?                  @map("pba_formato")
+  pbaArquivo     Bytes?                   @map("pba_arquivo")
   dataPrevista   DateTime                 @map("data_prevista") @db.Date
   concluidaEm    DateTime?                @map("concluida_em")
   criadoPorId    String                   @map("criado_por_id")

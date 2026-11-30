@@ -156,4 +156,29 @@ describe('Avaliação, agenda e programação de manutenção', () => {
       unidadeId, tipo: 'ALTERACAO_LAYOUT', modalidade: 'EQUIPAMENTO', dataPrevista: new Date('2026-12-04T00:00:00Z'), criadoPorId: 'user-1',
     });
   });
+
+  it('salva setores, categorias civis, processo SEI e PBA no mesmo cadastro', async () => {
+    const arquivo = Buffer.from('%PDF-1.4\n');
+    const dados = {
+      tipo: 'ALTERACAO_LAYOUT', modalidade: 'CIVIL', unidadeId, titulo: 'Adequar recepção',
+      dataPrevista: '2026-12-04', processoSei: '26.0.123456-7', setoresIds: [unidadeId], servicosIds: [unidadeId],
+    };
+    prismaMock.unidade.findFirst.mockResolvedValue({ id: unidadeId } as never);
+    prismaMock.setor.findMany.mockResolvedValue([{ nome: 'Recepção' }] as never);
+    prismaMock.categoriaCivil.findMany.mockResolvedValue([{ nome: 'Elétrica' }] as never);
+    prismaMock.programacaoManutencao.create.mockResolvedValue({ id: 'programacao' } as never);
+    const enviar = (conteudo: Buffer) => request(app).post('/programacoes-manutencao').set(administrador)
+      .field('dados', JSON.stringify(dados)).attach('pba', conteudo, 'pba.pdf');
+
+    expect((await enviar(Buffer.from('arquivo inválido'))).status).toBe(422);
+    expect((await enviar(arquivo)).status).toBe(201);
+    expect(prismaMock.programacaoManutencao.create.mock.calls[0][0].data).toMatchObject({
+      setoresLayout: ['Recepção'], servicosLayout: ['Elétrica'], processoSei: dados.processoSei, pbaFormato: 'pdf', pbaArquivo: arquivo,
+    });
+
+    prismaMock.programacaoManutencao.findUnique.mockResolvedValue({ pbaFormato: 'pdf', pbaArquivo: arquivo } as never);
+    const download = await request(app).get('/programacoes-manutencao/programacao/pba').set(administrador);
+    expect(download.status).toBe(200);
+    expect(download.headers['content-type']).toMatch(/^application\/pdf/);
+  });
 });

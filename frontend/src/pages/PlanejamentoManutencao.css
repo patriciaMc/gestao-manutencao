@@ -16,3 +16,17 @@
 
 .planejamento-nota-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .planejamento-notas [aria-pressed="true"] { background: var(--surface-subtle); font-weight: 650; }
+
+.planejamento-formulario fieldset {
+  max-height: 14rem;
+  overflow: auto;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--border, #d6d9dd);
+  border-radius: 8px;
+}
+
+.planejamento-formulario fieldset .checkbox-linha {
+  margin-block: 6px;
+}
