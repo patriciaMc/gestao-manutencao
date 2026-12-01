@@ -6,25 +6,13 @@ export const SUBMENUS_RELATORIOS: Array<{ valor: OpcaoRelatorio; rotulo: string 
     valor: 'visao-geral',
     rotulo: 'Visão geral',
   },
+  { valor: 'manutencoes', rotulo: 'Todas as manutenções' },
   { valor: 'inventario', rotulo: 'Dashboard de patrimônio' },
+  { valor: 'emprestimos', rotulo: 'Empréstimos' },
+  { valor: 'cessoes', rotulo: 'Cessões de uso' },
   { valor: 'manutencao-civil', rotulo: 'Dashboard de manutenção civil' },
+  { valor: 'ampliacao', rotulo: 'Ampliação' },
   { valor: 'manutencao-equipamentos', rotulo: 'Dashboard de equipamentos' },
-  {
-    valor: 'ampliacao',
-    rotulo: 'Ampliação',
-  },
-  {
-    valor: 'emprestimos',
-    rotulo: 'Empréstimos',
-  },
-  {
-    valor: 'cessoes',
-    rotulo: 'Cessões de uso',
-  },
-  {
-    valor: 'manutencoes',
-    rotulo: 'Manutenções',
-  },
 ];
 
 export const RELATORIO_PADRAO: OpcaoRelatorio = 'visao-geral';
