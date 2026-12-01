@@ -68,7 +68,7 @@ export function GestaoUnidadesManutencao() {
       </section>}
       <section className="equipamento-secao"><h3>Consultar dados da unidade</h3><p>Selecione uma unidade acima para consultar ou editar exclusivamente seu cadastro e suas edificações.</p></section>
     </>}
-    {id && <><div className="sci-acoes"><button type="button" className="btn btn-outline" onClick={() => void navigate('/manutencao/unidades')}>Voltar à gestão das unidades</button></div><GestaoUnidade key={id} embutida /></>}
+    {id && <><div className="sci-acoes"><button type="button" className="btn btn-outline" onClick={() => void navigate('/manutencao/unidades')}>Trocar de unidade</button></div><GestaoUnidade key={id} embutida /></>}
   </section>;
 }
 
