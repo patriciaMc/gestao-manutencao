@@ -239,6 +239,7 @@ export function Solicitacoes() {
   const veSolicitacoes = usuario?.perfil !== 'TERCEIRIZADA';
   const [params, setParams] = useSearchParams();
   const location = useLocation();
+  const buscandoChamados = location.hash === '#buscar-chamados';
   const campoBusca = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (location.hash === '#buscar-chamados') campoBusca.current?.focus();
@@ -506,11 +507,14 @@ export function Solicitacoes() {
           <h2 id="solicitacoes-titulo">{patrimonial ? 'Solicitações patrimoniais' : modalidadeModulo === 'CIVIL'
             ? 'Manutenção civil' : modalidadeModulo === 'EQUIPAMENTO' ? 'Manutenção de equipamentos' : 'Solicitações'}</h2>
         </div>
-        {(patrimonial || modalidadeModulo) && <a className="btn btn-outline" href="#buscar-chamados">Buscar chamados</a>}
+        {(patrimonial || modalidadeModulo) && (!buscandoChamados || modalidadeAtual) &&
+          <Link className="btn btn-outline" to={{ pathname: location.pathname, search: location.search, hash: buscandoChamados ? '' : '#buscar-chamados' }}>
+            {buscandoChamados ? 'Ver painel de SLA' : 'Buscar chamados'}
+          </Link>}
         {pode(usuario, 'RELATORIOS_VISUALIZAR') && <Link to={caminhoRelatorio} className="btn btn-outline">Relatórios</Link>}
       </div>
 
-      {modalidadeAtual && <section className="equipamento-secao chamados-painel" aria-labelledby="chamados-painel-sla">
+      {modalidadeAtual && !buscandoChamados && <section className="equipamento-secao chamados-painel" aria-labelledby="chamados-painel-sla">
         <div className="page-header">
           <h3 id="chamados-painel-sla">{modalidadeAtual === 'CIVIL' ? 'Painel de SLA civil' : 'Painel de SLA de equipamentos'}</h3>
           <ExportarRelatorio titulo={modalidadeAtual === 'CIVIL' ? 'Chamados civis' : 'Chamados de equipamentos'}

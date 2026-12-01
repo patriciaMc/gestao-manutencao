@@ -39,6 +39,7 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
     const submenus = await screen.findByRole('group', { name: 'Submódulos de Manutenção' });
     expect(within(submenus).getByRole('link', { name: 'Civil' })).toHaveAttribute('href', '/solicitacoes?modulo=civil');
     expect(within(submenus).getByRole('link', { name: 'Equipamentos' })).toHaveAttribute('href', '/solicitacoes?modulo=equipamentos');
+    await userEvent.click(within(submenus).getByRole('button', { name: 'Expandir opções de Civil' }));
     await userEvent.click(within(submenus).getByRole('link', { name: 'Triagem Civil' }));
     await screen.findByText('Vazamento contínuo');
     expect(screen.getByRole('link', { name: 'Abrir chamado civil' })).toHaveAttribute(
@@ -63,6 +64,7 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
     expect(screen.getByLabelText('Unidade')).toHaveValue('');
     expect(screen.getByLabelText('Status')).toHaveValue('');
+    await userEvent.click(within(submenus).getByRole('button', { name: 'Expandir opções de Equipamentos' }));
     await userEvent.click(within(submenus).getByRole('link', { name: 'Triagem Equipamentos' }));
     expect(await within(tabela).findByText('MAN-0003')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Abrir chamado de equipamentos' })).toHaveAttribute(
@@ -574,6 +576,11 @@ it('filtra os chamados pelo card de SLA vencido na lista civil', async () => {
   await userEvent.click(within(painel).getByRole('button', { name: /^Vencido/ }));
   expect(within(tabela).getByText('Chamado vencido')).toBeVisible();
   expect(within(tabela).queryByText('Chamado no prazo')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: 'Buscar chamados' }));
+  expect(screen.queryByRole('region', { name: 'Painel de SLA civil' })).not.toBeInTheDocument();
+  expect(within(tabela).getByText('Chamado vencido')).toBeVisible();
+  await userEvent.click(screen.getByRole('link', { name: 'Ver painel de SLA' }));
+  expect(screen.getByRole('region', { name: 'Painel de SLA civil' })).toBeVisible();
 });
 
 it('mostra os mesmos indicadores em equipamentos sem inventar prazos de SLA', async () => {

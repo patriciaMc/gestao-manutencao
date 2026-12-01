@@ -409,7 +409,9 @@ export function Layout() {
                       {([['CIVIL', 'Contratos Civis'], ['EQUIPAMENTO', 'Contratos de Equipamentos']] as const).map(([modalidade, rotulo]) => {
                         const ativo = location.pathname.startsWith('/contratos') && busca.get('modalidade') === modalidade;
                         return <Link key={modalidade} to={`/contratos?modalidade=${modalidade}`} onClick={fecharSidebar}
-                          className={`sidebar-sublink${ativo ? ' active' : ''}`} aria-current={ativo ? 'page' : undefined}>{rotulo}</Link>;
+                          className={`sidebar-sublink sidebar-sublink--com-icone${ativo ? ' active' : ''}`} aria-current={ativo ? 'page' : undefined}>
+                          {modalidade === 'CIVIL' ? <IconeUnidades /> : <IconeInventario />} {rotulo}
+                        </Link>;
                       })}
                     </div>
                   )}
