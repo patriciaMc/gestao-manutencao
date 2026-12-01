@@ -1,4 +1,29 @@
-.gestao-unidade > .equipamento-secao { margin-top: 16px; }
+.gestao-unidade {
+  max-width: 1380px;
+  margin-inline: auto;
+  padding-bottom: 48px;
+}
+.gestao-unidade > .equipamento-secao { margin-top: 20px; }
+.gestao-unidade > .equipamento-secao,
+.gestao-unidade > form.equipamento-secao {
+  border: 1px solid #d8dee6;
+  box-shadow: 0 4px 16px rgba(20, 35, 52, .06);
+}
+.gestao-unidade .page-header {
+  padding: 8px 0 18px;
+  border-bottom: 1px solid #d8dee6;
+  margin-bottom: 4px;
+}
+.gestao-unidade .page-header h2 { font-size: clamp(24px, 2.4vw, 32px); letter-spacing: -.02em; }
+.gestao-unidade .unidade-identificacao strong { color: #173f67; }
+.unidade-cabecalho { background: linear-gradient(135deg, #f7fbff, #fff); border-radius: 12px; padding: 18px 20px !important; }
+.unidade-cabecalho .unidade-seletor { flex-basis: 28rem; }
+.gestao-unidade > .equipamento-secao > h3,
+.gestao-unidade > form.equipamento-secao > h3 {
+  color: #173f67;
+  letter-spacing: -.01em;
+}
+.gestao-unidade .unidade-secao-topo h3 { margin: 0; }
 .unidade-identificacao { margin: 6px 0 0; color: var(--text-secondary); }
 .unidade-secao-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .unidade-secao-topo span, .unidade-texto-secundario { color: var(--text-secondary); }
@@ -14,7 +39,10 @@
   border-radius: 8px;
   padding: 8px 12px;
   overflow-wrap: anywhere;
+  background: #fbfcfe;
+  transition: border-color .15s ease, background .15s ease, transform .15s ease;
 }
+.unidade-setores-lista li:hover { border-color: #8db8ed; background: #f1f7ff; transform: translateY(-1px); }
 .unidade-grupo {
   min-width: 0;
   border: 0;
@@ -48,6 +76,8 @@
 
 /* Gestão técnica: agrupamentos compactos, controles nativos e tabelas responsivas. */
 .sci-topo,.sci-acoes{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sci-painel { border-top: 3px solid #b42318 !important; }
+.sci-painel .sci-topo h3 { color: #8b1e17; }
 .sci-topo h3,.sci-topo p{margin:0}.sci-topo p{margin-top:5px}
 .sci-chip{font-size:12px;background:#eef1f4;color:#334155;border-radius:5px;padding:4px 8px;white-space:normal}
 .sci-indicadores{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:12px;margin:16px 0}
