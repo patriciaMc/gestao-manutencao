@@ -401,6 +401,8 @@
 .sidebar-modulo { display: grid; gap: 3px; margin: 8px 0; }
 .sidebar-modulo-titulo { padding: 6px 12px 2px; font-size: var(--fonte-secundaria); font-weight: 650; }
 .sidebar-triagem { margin-left: 10px; }
+.sidebar-acao-destaque { font-weight: 700; color: #174a7c; background: #e8f1ff; border: 1px solid #9fc3ee; border-radius: 8px; margin-top: 3px; }
+.sidebar-acao-destaque:hover, .sidebar-acao-destaque:focus-visible { background: #d6e8ff; }
 
 .sidebar-submenu .sidebar-sublink--com-icone {
   display: flex;

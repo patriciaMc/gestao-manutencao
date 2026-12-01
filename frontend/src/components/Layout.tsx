@@ -347,6 +347,10 @@ export function Layout() {
                         aria-label={chave === 'civil' ? 'Buscar chamados civis' : 'Buscar chamados de equipamentos'}>
                         Buscar Chamados
                       </Link>
+                      <Link to={chave === 'civil' ? '/solicitacoes/nova?tipo=MANUTENCAO&natureza=CIVIL' : '/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&natureza=EQUIPAMENTO'} onClick={fecharSidebar}
+                        className="sidebar-sublink sidebar-triagem sidebar-acao-destaque">
+                        Abrir Chamado
+                      </Link>
                       {pode(usuario, 'MANUTENCAO_TRIAR') && <Link to={`/solicitacoes?tipo=${fila}`} onClick={fecharSidebar}
                         className={`sidebar-sublink sidebar-triagem${triagemAtiva ? ' active' : ''}`}
                         aria-current={triagemAtiva ? 'page' : undefined}>{`Triagem ${nome}`}</Link>}
