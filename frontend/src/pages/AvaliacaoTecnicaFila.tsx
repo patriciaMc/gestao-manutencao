@@ -6,6 +6,7 @@ import { useCarga } from '../hooks/useCarga';
 import type { Manutencao, Unidade } from '../types';
 import { codigoManutencao, formatarDataHora, statusManutencaoExibido } from '../utils/format';
 import './PlanejamentoManutencao.css';
+import { AnotacoesChamado } from '../components/AnotacoesChamado';
 
 type Visao = 'fila' | 'agenda';
 type Chamado = Pick<Manutencao, 'id' | 'numero' | 'tipo' | 'titulo' | 'descricaoProblema' | 'status' | 'criadoEm' | 'unidade' | 'parecerTecnico' | 'parecerVistoria'> & {
@@ -146,6 +147,7 @@ function ListaAvaliacaoTecnica({ visao, modalidade }: { visao: Visao; modalidade
             <p>{chamado.vistoriaAgendadaEm ? formatarDataHora(chamado.vistoriaAgendadaEm) : 'Sem data agendada'}{chamado.vistoriaResponsavel ? ` · ${chamado.vistoriaResponsavel}` : ''}</p>
             {chamado.status === 'AGUARDANDO_VISTORIA' && <Agendamento chamado={chamado} aoGravar={recarregar} />}
             {chamado.parecerVistoria && <p><strong>Parecer da vistoria</strong><br />{chamado.parecerVistoria}</p>}
+            <AnotacoesChamado chamadoId={chamado.id} aoAtualizar={recarregar} />
           </>}
         </article>;
       })}</div>
