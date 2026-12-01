@@ -46,3 +46,10 @@
 .cronograma-acoes { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border, #d6d9dd); }
 .cronograma-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
 .cronograma-acoes .field { max-width: 28rem; }
+.cronograma-tipos { margin-bottom: 16px; }
+.cronograma-tipos-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-top:14px; }
+.cronograma-tipo-card { display:flex; flex-direction:column; gap:7px; min-height:112px; padding:14px; border:1px solid var(--border,#d6d9dd); border-radius:10px; background:#fff; color:inherit; text-decoration:none; transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease; }
+.cronograma-tipo-card:hover { border-color:#7aa7dc; box-shadow:0 3px 10px rgba(20,60,100,.12); transform:translateY(-1px); }
+.cronograma-tipo-card strong { color:#193c52; font-size:15px; }
+.cronograma-tipo-card span { color:var(--text-secondary,#667085); font-size:13px; line-height:1.35; }
+.cronograma-tipo-card small { margin-top:auto; color:#1769aa; font-weight:600; }

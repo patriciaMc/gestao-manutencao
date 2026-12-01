@@ -35,6 +35,14 @@ interface Resultado { itens: Programacao[]; total: number; porPagina: number }
 export const caminhoCronograma = (tipo: TipoProgramacao) => `/programacoes/${tipo === 'PREVENTIVA' ? 'preventivas' : 'layout'}`;
 const titulo = (tipo: TipoProgramacao) => tipo === 'PREVENTIVA' ? 'Cronograma de Preventivas' : 'Cronograma de alterações de layout';
 const formatarDia = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
+const TIPOS_CRONOGRAMA = [
+  ['ROÇADA', 'Roçada e áreas externas', 'Manutenção de gramados, canteiros e vegetação da unidade.'],
+  ['CAIXA_DAGUA', 'Limpeza de caixa d’água', 'Limpeza e higienização periódica dos reservatórios.'],
+  ['DEDETIZAÇÃO', 'Dedetização', 'Controle de pragas com registro do serviço e laudo.'],
+  ['PREVENTIVA_CIVIL', 'Preventiva civil', 'Inspeções e pequenos reparos prediais programados.'],
+  ['CALHAS', 'Calhas e drenagem', 'Limpeza, revisão e correção de calhas e escoamento pluvial.'],
+  ['SPLASH_FONTANARIO', 'Splash ou fontanário', 'Limpeza, conservação e funcionamento dos pontos de água.'],
+] as const;
 
 export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const [params, setParams] = useSearchParams();
@@ -116,6 +124,14 @@ export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
       {programacaoId && <Link className="btn btn-outline" to={caminhoCronograma(tipo) + consultaModalidade(modalidade)}>Ver cronograma completo</Link>}
       <Link className="btn btn-primary" to={`${caminhoCronograma(tipo)}/nova${consultaModalidade(modalidade)}`}>{tipo === 'PREVENTIVA' ? 'Nova preventiva' : 'Nova alteração de layout'}</Link>
     </header>
+    {tipo === 'PREVENTIVA' && <section className="equipamento-secao cronograma-tipos" aria-label="Tipos de cronograma">
+      <div className="unidade-secao-topo"><h3>Tipos de manutenção programada</h3><span>Escolha uma categoria para cadastrar</span></div>
+      <div className="cronograma-tipos-grid">{TIPOS_CRONOGRAMA.map(([valor, nome, descricao]) =>
+        <Link key={valor} className="cronograma-tipo-card" to={`${caminhoCronograma(tipo)}/nova${modalidade ? `?modalidade=${modalidade}&` : '?'}categoria=${encodeURIComponent(valor)}`}>
+          <strong>{nome}</strong><span>{descricao}</span><small>Nova programação →</small>
+        </Link>)}
+      </div>
+    </section>}
     <section className="equipamento-secao planejamento-filtros" aria-label="Filtros do cronograma">
       <div className="field"><label htmlFor="cronograma-unidade">Unidade</label>
         <select id="cronograma-unidade" value={unidadeId} onChange={(evento) => { setPagina(1); setUnidadeId(evento.target.value); }}>
