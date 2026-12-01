@@ -100,3 +100,5 @@
 .sci-import-arquivo{min-width:0;background:white;border:1px solid var(--border,#d6d9dd);border-radius:7px;padding:10px}.sci-import-arquivo input{max-width:100%}
 .sci-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:640px){.sci-documento summary{grid-template-columns:1fr;gap:5px}.sci-abas button{flex:1 1 auto}.sci-acoes .btn{width:100%}}
+.sci-mapa-dados { display:grid; gap:6px; margin:12px 0 16px; padding:12px 14px; border-left:3px solid #b42318; background:#fff8f7; color:var(--text-secondary,#555); font-size:var(--fonte-secundaria); line-height:1.45; }
+.sci-mapa-dados strong { color:var(--text); }
