@@ -14,7 +14,7 @@ export function DadosSimplesUnidade({ unidade, rota, inicial }: { unidade: { end
     catch (erro) { setMensagem(erro instanceof Error ? erro.message : 'Não foi possível salvar.'); }
     finally { setSalvando(false); }
   }
-  return <details className="equipamento-secao unidade-detalhe" open><summary><h3>Dados da unidade</h3></summary><form onSubmit={salvar}>
+  return <details className="equipamento-secao unidade-detalhe" open><summary><h3>Dados da Unidade</h3></summary><form onSubmit={salvar}>
     <p>Endereço: {unidade.endereco || 'Não informado'}</p>
     <p>E-mail: {unidade.emailBase || 'Não informado'}</p>
     <p>Responsável cadastrado: {unidade.responsavel?.nome || 'Não informado'}</p>

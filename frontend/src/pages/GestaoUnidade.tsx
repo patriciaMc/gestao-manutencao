@@ -215,9 +215,9 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
         </div>
       </fieldset>
       <fieldset className="unidade-grupo unidade-predio">
-        <legend>Informações do prédio</legend>
+        <legend>Informações do Prédio</legend>
         <fieldset className="unidade-grupo unidade-abastecimento">
-        <legend>Abastecimento de água</legend>
+        <legend>Abastecimento de Água</legend>
         <p className="unidade-texto-secundario">Agrupe os reservatórios de mesmo tipo e capacidade em uma linha.</p>
         {!reservatorios.length && <p>Nenhum reservatório registrado.</p>}
         {reservatorios.map((item, indice) => <div key={indice} className="unidade-reservatorio" role="group" aria-label={`Reservatório ${indice + 1}`}>
@@ -246,7 +246,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
       <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar infraestrutura</button>
     </form></details>}
     <details className="equipamento-secao unidade-detalhe" open><summary className="unidade-secao-topo">
-        <h3>Resíduos gerados na unidade</h3>
+        <h3>Resíduos Gerados na Unidade</h3>
         {!editandoResiduos && <button type="button" className="btn btn-outline" disabled={salvando} onClick={() => {
           setResiduos(infra.residuos);
           setEditandoResiduos(true);

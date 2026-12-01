@@ -664,7 +664,7 @@ export function Solicitacoes() {
                   }}>
                   <option value="">{carregandoUnidades ? 'Carregando unidades…' : 'Todas as unidades'}</option>
                   {filtroUnidade && !unidadesDisponiveis?.some((u) => u.id === filtroUnidade) &&
-                    <option value={filtroUnidade}>Unidade selecionada</option>}
+                    <option value={filtroUnidade}>Unidade Selecionada</option>}
                   {unidadesDisponiveis?.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
                 </select>
                 {falhaUnidades && <small role="status">Não foi possível carregar as unidades.</small>}
