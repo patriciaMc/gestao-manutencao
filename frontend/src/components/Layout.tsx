@@ -101,6 +101,13 @@ const SECOES_CONFIGURACOES: SecaoConfiguracoes[] = [
   { para: '/configuracoes/relatos', rotulo: 'Bugs reportados', icone: <IconeSolicitacoes />, permissoes: ['USUARIOS_ADMINISTRAR'] },
 ];
 
+function AlternarOpcoes({ id, nome, aberto, alternar }: { id: string; nome: string; aberto: boolean; alternar: () => void }) {
+  return <button className="sidebar-alternar-opcoes" type="button" aria-expanded={aberto} aria-controls={id}
+    aria-label={`${aberto ? 'Recolher' : 'Expandir'} opções de ${nome}`} onClick={alternar}>
+    <IconeChevron />
+  </button>;
+}
+
 export function Layout() {
   const { usuario, sair: encerrarSessao, impersonando, podeTrocarUsuario } = useAuth();
   const donoMenuUsuario = useRef<HTMLDivElement>(null);
@@ -111,6 +118,17 @@ export function Layout() {
   const [sidebarAberta, setSidebarAberta] = useState(false);
   const [sidebarRecolhida, setSidebarRecolhida] = useState(() => localStorage.getItem('sgp_sidebar_recolhida') === 'true');
   const [saindo, setSaindo] = useState(false);
+
+  const [gruposMenu, setGruposMenu] = useState<{ rota: string; escolhas: Record<string, boolean> }>({ rota: '', escolhas: {} });
+  const rotaMenu = location.pathname + location.search;
+  const grupoAberto = (grupo: string, padrao: boolean) =>
+    (gruposMenu.rota === rotaMenu ? gruposMenu.escolhas[grupo] : undefined) ?? padrao;
+  function alternarGrupo(grupo: string, aberto: boolean) {
+    setGruposMenu((anterior) => ({
+      rota: rotaMenu,
+      escolhas: { ...(anterior.rota === rotaMenu ? anterior.escolhas : {}), [grupo]: !aberto },
+    }));
+  }
 
   if (!usuario) return null;
 
@@ -133,7 +151,7 @@ export function Layout() {
         : location.pathname.startsWith('/avaliacao-tecnica')
           ? 'Avaliação Técnica'
         : location.pathname.startsWith('/medicao/')
-          ? (location.pathname === '/medicao/civil' ? 'Medição civil' : 'Medição de equipamentos')
+          ? (location.pathname === '/medicao/civil' ? 'Medição Civil' : 'Medição de Equipamentos')
         : location.pathname.startsWith('/programacoes')
           ? 'Preventivas e layout'
         : location.pathname.startsWith('/manutencao/unidades')
@@ -276,6 +294,7 @@ export function Layout() {
             const veGestaoUnidades = modulo.nome === 'Manutenção' && pode(usuario, 'MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR');
             if (!itens.length && !veFilas && !veGestaoUnidades) return null;
             const busca = new URLSearchParams(location.search);
+            const contratosAbertos = grupoAberto('contratos', location.pathname.startsWith('/contratos'));
             const listaSolicitacoes = location.pathname.replace(/\/$/, '') === '/solicitacoes';
             return <div key={modulo.nome} className="sidebar-modulo" role="group" aria-label={modulo.nome}>
               <span className="sidebar-modulo-titulo">{modulo.nome}</span>
@@ -287,24 +306,33 @@ export function Layout() {
                     const modalidadeAvaliacao = chave === 'civil' ? 'CIVIL' : 'EQUIPAMENTO';
                     const podeAvaliar = usuario.perfil === 'OPERADOR' && pode(usuario, 'MANUTENCAO_CONSULTAR') &&
                       pode(usuario, 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR');
+                    const submenuId = `sidebar-opcoes-${chave}`;
+                    const rotaAtiva = ativo || triagemAtiva || location.pathname === `/medicao/${chave}` ||
+                      (location.pathname.startsWith('/avaliacao-tecnica') && busca.get('tipo') === modalidadeAvaliacao) ||
+                      (location.pathname.startsWith('/programacoes') && busca.get('modalidade') === modalidadeAvaliacao);
+                    const aberto = grupoAberto(chave, rotaAtiva);
                     return <Fragment key={chave}>
+                      <div className="sidebar-grupo-cabecalho">
                       <Link to={`/solicitacoes?modulo=${chave}`} onClick={fecharSidebar}
                         className={`sidebar-sublink sidebar-sublink--com-icone${ativo ? ' active' : ''}`}
                         aria-current={ativo ? 'page' : undefined}>
                         {chave === 'civil' ? <IconeUnidades /> : <IconeInventario />}
                         {nome}
                       </Link>
+                      <AlternarOpcoes id={submenuId} nome={nome} aberto={aberto} alternar={() => alternarGrupo(chave, aberto)} />
+                      </div>
+                      <div id={submenuId} className="sidebar-grupo-opcoes" hidden={!aberto}>
                       <Link to={`/solicitacoes?modulo=${chave}#buscar-chamados`} onClick={fecharSidebar}
                         className="sidebar-sublink sidebar-triagem"
                         aria-label={chave === 'civil' ? 'Buscar chamados civis' : 'Buscar chamados de equipamentos'}>
-                        Buscar chamados
+                        Buscar Chamados
                       </Link>
                       {pode(usuario, 'MANUTENCAO_TRIAR') && <Link to={`/solicitacoes?tipo=${fila}`} onClick={fecharSidebar}
                         className={`sidebar-sublink sidebar-triagem${triagemAtiva ? ' active' : ''}`}
                         aria-current={triagemAtiva ? 'page' : undefined}>{`Triagem ${nome}`}</Link>}
                       {podeAvaliar && [
-                        ['/avaliacao-tecnica', `Avaliação técnica ${nome === 'Civil' ? 'civil' : 'de equipamentos'}`],
-                        ['/avaliacao-tecnica/agenda', `Agenda de visitas ${nome === 'Civil' ? 'civil' : 'de equipamentos'}`],
+                        ['/avaliacao-tecnica', `Avaliação Técnica ${nome === 'Civil' ? 'Civil' : 'de Equipamentos'}`],
+                        ['/avaliacao-tecnica/agenda', `Agenda de Visitas ${nome === 'Civil' ? 'Civil' : 'de Equipamentos'}`],
                       ].map(([rota, rotulo]) => {
                         const selecionada = location.pathname === rota && busca.get('tipo') === modalidadeAvaliacao;
                         return <Link key={rota} to={`${rota}?tipo=${modalidadeAvaliacao}`} onClick={fecharSidebar}
@@ -316,7 +344,7 @@ export function Layout() {
                       {podeConsultarMedicao(usuario) && <>
                         <NavLink to={`/medicao/${chave}`} onClick={fecharSidebar}
                           className={({ isActive }) => `sidebar-sublink sidebar-triagem${isActive ? ' active' : ''}`}>
-                          {chave === 'civil' ? 'Medição civil' : 'Medição de equipamentos'}
+                          {chave === 'civil' ? 'Medição Civil' : 'Medição de Equipamentos'}
                         </NavLink>
                       </>}
                       {pode(usuario, 'MANUTENCAO_TRIAR') && <>
@@ -327,16 +355,17 @@ export function Layout() {
                         </Link>
                         {chave === 'civil' && <Link to="/programacoes/layout?modalidade=CIVIL" onClick={fecharSidebar}
                           className={`sidebar-sublink sidebar-triagem${location.pathname.startsWith('/programacoes/layout') && busca.get('modalidade') === 'CIVIL' ? ' active' : ''}`}>
-                          Alteração de layout
+                          Alteração de Layout
                         </Link>}
                       </>}
+                      </div>
                     </Fragment>;
                   })}
                 </div>
               )}
               {veGestaoUnidades && <NavLink to="/manutencao/unidades" onClick={fecharSidebar}
                 className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
-                <IconeUnidades /> Gestão das unidades
+                <IconeUnidades /> Gestão das Unidades
               </NavLink>}
               {itens.map((tab) => tab.para === '/solicitacoes' ? (
                 <Fragment key={tab.para}>
@@ -347,19 +376,24 @@ export function Layout() {
                   <div className="sidebar-submenu">
                     <Link to="/solicitacoes?modulo=patrimonio#buscar-chamados" onClick={fecharSidebar}
                       aria-label="Buscar chamados do patrimônio" className="sidebar-sublink">
-                      Buscar chamados
+                      Buscar Chamados
                     </Link>
                   </div>
                 </Fragment>
               ) : (
                 <Fragment key={tab.para}>
+                  <div className={tab.para === '/contratos' ? 'sidebar-grupo-cabecalho' : undefined}>
                   <NavLink to={tab.para} end={Boolean(tab.sub)} onClick={fecharSidebar}
                     className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
                     {tab.icone} {tab.rotulo}
                   </NavLink>
+                  {tab.para === '/contratos' && <AlternarOpcoes id="sidebar-opcoes-contratos" nome="Contratos"
+                    aberto={contratosAbertos} alternar={() => alternarGrupo('contratos', contratosAbertos)} />}
+                  </div>
                   {tab.para === '/contratos' && (
-                    <div className="sidebar-submenu" role="group" aria-label="Modalidades de contrato">
-                      {([['CIVIL', 'Contratos civis'], ['EQUIPAMENTO', 'Contratos de equipamentos']] as const).map(([modalidade, rotulo]) => {
+                    <div id="sidebar-opcoes-contratos" className="sidebar-submenu sidebar-grupo-opcoes"
+                      role="group" aria-label="Modalidades de contrato" hidden={!contratosAbertos}>
+                      {([['CIVIL', 'Contratos Civis'], ['EQUIPAMENTO', 'Contratos de Equipamentos']] as const).map(([modalidade, rotulo]) => {
                         const ativo = location.pathname.startsWith('/contratos') && busca.get('modalidade') === modalidade;
                         return <Link key={modalidade} to={`/contratos?modalidade=${modalidade}`} onClick={fecharSidebar}
                           className={`sidebar-sublink${ativo ? ' active' : ''}`} aria-current={ativo ? 'page' : undefined}>{rotulo}</Link>;
