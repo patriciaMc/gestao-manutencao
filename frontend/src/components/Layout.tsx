@@ -338,11 +338,12 @@ export function Layout() {
                       <Link to={`/solicitacoes?modulo=${chave}#buscar-chamados`} onClick={fecharSidebar}
                         className="sidebar-sublink sidebar-triagem"
                         aria-label={chave === 'civil' ? 'Buscar chamados civis' : 'Buscar chamados de equipamentos'}>
+                        <IconeSolicitacoes />
                         Buscar Chamados
                       </Link>
                       {pode(usuario, 'MANUTENCAO_TRIAR') && <Link to={`/solicitacoes?tipo=${fila}`} onClick={fecharSidebar}
                         className={`sidebar-sublink sidebar-triagem${triagemAtiva ? ' active' : ''}`}
-                        aria-current={triagemAtiva ? 'page' : undefined}>{`Triagem ${nome}`}</Link>}
+                        aria-current={triagemAtiva ? 'page' : undefined}><IconeSolicitacoes />{`Triagem ${nome}`}</Link>}
                       {podeAvaliar && [
                         ['/avaliacao-tecnica', `Avaliação Técnica ${nome === 'Civil' ? 'Civil' : 'de Equipamentos'}`],
                         ['/avaliacao-tecnica/agenda', `Agenda de Visitas ${nome === 'Civil' ? 'Civil' : 'de Equipamentos'}`],
@@ -351,12 +352,14 @@ export function Layout() {
                         return <Link key={rota} to={`${rota}?tipo=${modalidadeAvaliacao}`} onClick={fecharSidebar}
                           aria-current={selecionada ? 'page' : undefined}
                           className={`sidebar-sublink sidebar-triagem${selecionada ? ' active' : ''}`}>
+                          <IconeManutencoes />
                           {rotulo}
                         </Link>;
                       })}
                       {podeConsultarMedicao(usuario) && <>
                         <NavLink to={`/medicao/${chave}`} onClick={fecharSidebar}
                           className={({ isActive }) => `sidebar-sublink sidebar-triagem${isActive ? ' active' : ''}`}>
+                          <IconeRelatorios />
                           {chave === 'civil' ? 'Medição Civil' : 'Medição de Equipamentos'}
                         </NavLink>
                       </>}
@@ -364,10 +367,12 @@ export function Layout() {
                         <Link to={`/programacoes/preventivas?modalidade=${modalidadeAvaliacao}`} onClick={fecharSidebar}
                           aria-label={chave === 'civil' ? 'Preventivas civis' : 'Preventivas de equipamentos'}
                           className={`sidebar-sublink sidebar-triagem${location.pathname.startsWith('/programacoes/preventivas') && busca.get('modalidade') === modalidadeAvaliacao ? ' active' : ''}`}>
+                          <IconeManutencoes />
                           Preventivas
                         </Link>
                         {chave === 'civil' && <Link to="/programacoes/layout?modalidade=CIVIL" onClick={fecharSidebar}
                           className={`sidebar-sublink sidebar-triagem${location.pathname.startsWith('/programacoes/layout') && busca.get('modalidade') === 'CIVIL' ? ' active' : ''}`}>
+                          <IconeManutencoes />
                           Alteração de Layout
                         </Link>}
                       </>}
@@ -389,6 +394,7 @@ export function Layout() {
                   <div className="sidebar-submenu">
                     <Link to="/solicitacoes?modulo=patrimonio#buscar-chamados" onClick={fecharSidebar}
                       aria-label="Buscar chamados do patrimônio" className="sidebar-sublink">
+                      <IconeSolicitacoes />
                       Buscar Chamados
                     </Link>
                   </div>
