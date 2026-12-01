@@ -190,6 +190,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
         </div>
         <div className="inventario-lista-acoes">
           {!modoRelatorio && <ExportarEtiquetasInventario itens={equipamentosOrdenados} desabilitado={carregando || falhaCarregamento} />}
+          {modoRelatorio && <Link to="/relatorios" className="btn btn-outline">Voltar aos relatórios</Link>}
           {modoRelatorio && exibePainel && <a href="#tabela-equipamentos" className="btn btn-outline">Abrir lista de equipamentos</a>}
           {modoRelatorio && <ExportarRelatorio titulo="Relatório de inventário" nome="patrimonio-inventario"
             colunas={['Patrimônio', 'Descrição', 'Categoria', 'Tipo de item', 'Unidade proprietária', 'Unidade temporária', 'Setor', 'Status', 'Conservação', 'Aquisição']}

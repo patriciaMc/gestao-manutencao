@@ -6,9 +6,9 @@ export const SUBMENUS_RELATORIOS: Array<{ valor: OpcaoRelatorio; rotulo: string 
     valor: 'visao-geral',
     rotulo: 'Visão geral',
   },
-  { valor: 'inventario', rotulo: 'Patrimônio' },
-  { valor: 'manutencao-civil', rotulo: 'Manutenção civil' },
-  { valor: 'manutencao-equipamentos', rotulo: 'Manutenção de equipamentos' },
+  { valor: 'inventario', rotulo: 'Dashboard de patrimônio' },
+  { valor: 'manutencao-civil', rotulo: 'Dashboard de manutenção civil' },
+  { valor: 'manutencao-equipamentos', rotulo: 'Dashboard de equipamentos' },
   {
     valor: 'ampliacao',
     rotulo: 'Ampliação',

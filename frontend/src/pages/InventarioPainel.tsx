@@ -123,12 +123,16 @@ export function InventarioPainel({ filtros, selecionar, versao = 0, unidadesPain
     ['Unidades com itens', unidadesComDados], ['Unidades sem itens', semDados.length],
     ['Tipos de itens', resumo?.familias], ['Categorias', resumo?.categorias],
   ] as const;
+  const filtrosAtivos = Number(Boolean(unidadeId)) + Number(Boolean(categoriaId)) + Number(Boolean(tipoEquipamentoId));
 
   return <div className={`inventario-painel${compacto ? ' inventario-painel--compacto' : ''}`} aria-label={compacto ? 'Painel gerencial do inventário' : 'Painel do inventário'} aria-busy={carregando}>
     <div className="inventario-painel-linha">
       <div><h3 className="inventario-painel-titulo">{compacto ? 'Visão gerencial' : 'Inventário em números'}</h3>
         <span role="status" className="inventario-painel-nota">{carregando ? 'Atualizando indicadores…' : `Atualizado às ${new Date(resumo!.atualizadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}</span></div>
-      <button type="button" className="btn btn-outline" onClick={() => setTentativa((valor) => valor + 1)} disabled={carregando}>Atualizar painel</button>
+      <div className="inventario-painel-acoes">
+        {filtrosAtivos > 0 && <span className="inventario-filtro-resumo">{filtrosAtivos} filtro{filtrosAtivos > 1 ? 's' : ''} aplicado{filtrosAtivos > 1 ? 's' : ''}</span>}
+        <button type="button" className="btn btn-outline" onClick={() => setTentativa((valor) => valor + 1)} disabled={carregando}>Atualizar painel</button>
+      </div>
     </div>
     <div className="inventario-indicadores">
       {indicadores.map(([nome, valor]) => <div className="inventario-indicador" key={nome}><strong>{carregando ? '—' : numero(valor ?? 0)}</strong><span>{nome}</span></div>)}

@@ -1,5 +1,7 @@
 .inventario-painel { margin: 18px 0 24px; }
 .inventario-painel-linha,.inventario-painel-contexto { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
+.inventario-painel-acoes { display:flex;align-items:center;gap:10px;flex-wrap:wrap; }
+.inventario-filtro-resumo { color:var(--text-secondary,#616161);font-size:var(--fonte-legenda); }
 .inventario-painel-nota { color:var(--text-secondary,#616161);font-size: var(--fonte-secundaria);line-height:1.5; }
 .inventario-indicadores { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0; }
 .inventario-indicador { background:var(--surface,#fff);border:1px solid var(--border,#ddd);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:8px; }
@@ -37,7 +39,8 @@
 .inventario-graficos { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 .inventario-graficos h3 { margin: 0 0 12px; }
 .inventario-categorias-grafico { display: grid; grid-template-columns: minmax(105px, .8fr) minmax(0, 1.6fr); align-items: center; gap: 16px; }
-.inventario-anel { aspect-ratio: 1; border-radius: 50%; width: 100%; max-width: 170px; display: grid; place-items: center; }
+.inventario-anel { aspect-ratio: 1; border-radius: 50%; width: 100%; max-width: 170px; display: grid; place-items: center; position:relative; }
+.inventario-anel::after { content:'Clique na legenda para filtrar'; position:absolute; transform:translateY(104px); color:var(--text-secondary,#616161); font-size:var(--fonte-legenda); white-space:nowrap; }
 .inventario-anel > div { border-radius: 50%; background: var(--surface, #fff); width: 72%; aspect-ratio: 1; display: grid; align-content: center; text-align: center; }
 .inventario-anel strong { font-size: clamp(var(--fonte-base), 2vw, var(--fonte-titulo)); }
 .inventario-legenda li { margin: 0; }
