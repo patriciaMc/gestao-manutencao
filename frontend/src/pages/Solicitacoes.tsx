@@ -507,10 +507,8 @@ export function Solicitacoes() {
           <h2 id="solicitacoes-titulo">{patrimonial ? 'Solicitações patrimoniais' : modalidadeModulo === 'CIVIL'
             ? 'Manutenção civil' : modalidadeModulo === 'EQUIPAMENTO' ? 'Manutenção de equipamentos' : 'Solicitações'}</h2>
         </div>
-        {(patrimonial || modalidadeModulo) && (!buscandoChamados || modalidadeAtual) &&
-          <Link className="btn btn-outline" to={{ pathname: location.pathname, search: location.search, hash: buscandoChamados ? '' : '#buscar-chamados' }}>
-            {buscandoChamados ? 'Ver painel de SLA' : 'Buscar chamados'}
-          </Link>}
+        {buscandoChamados && modalidadeAtual &&
+          <Link className="btn btn-outline" to={{ pathname: location.pathname, search: location.search }}>Ver painel de SLA</Link>}
         {pode(usuario, 'RELATORIOS_VISUALIZAR') && <Link to={caminhoRelatorio} className="btn btn-outline">Relatórios</Link>}
       </div>
 

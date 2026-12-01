@@ -576,7 +576,8 @@ it('filtra os chamados pelo card de SLA vencido na lista civil', async () => {
   await userEvent.click(within(painel).getByRole('button', { name: /^Vencido/ }));
   expect(within(tabela).getByText('Chamado vencido')).toBeVisible();
   expect(within(tabela).queryByText('Chamado no prazo')).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('link', { name: 'Buscar chamados' }));
+  expect(screen.queryByRole('link', { name: 'Buscar chamados' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: 'Buscar chamados civis' }));
   expect(screen.queryByRole('region', { name: 'Painel de SLA civil' })).not.toBeInTheDocument();
   expect(within(tabela).getByText('Chamado vencido')).toBeVisible();
   await userEvent.click(screen.getByRole('link', { name: 'Ver painel de SLA' }));
