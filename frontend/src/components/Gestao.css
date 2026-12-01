@@ -337,14 +337,29 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 8px;
+  min-width: 42px;
+  min-height: 42px;
+  justify-content: center;
+  padding: 8px 10px;
   border-radius: 8px;
   list-style: none;
   cursor: pointer;
+  color: #d9e8ff;
+  border: 1px solid transparent;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
 }
 .topbar-notificacoes summary::-webkit-details-marker { display: none; }
 .topbar-notificacoes summary:hover,
-.topbar-notificacoes[open] summary { background: #ffffff20; }
+.topbar-notificacoes[open] summary,
+.topbar-notificacoes summary:focus-visible { background: #ffffff20; border-color: #8db8ed; color: #fff; outline: none; }
+.topbar-notificacoes:has(.contagem-nao-lidas) summary {
+  background: #214f83;
+  border-color: #8db8ed;
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(141, 184, 237, .18);
+}
+.topbar-notificacoes:has(.contagem-nao-lidas) summary svg { animation: sino-pulsar 2s ease-in-out infinite; }
+@keyframes sino-pulsar { 0%, 100% { transform: rotate(0); } 8%, 24% { transform: rotate(-10deg); } 16%, 32% { transform: rotate(10deg); } 40% { transform: rotate(0); } }
 .topbar-notificacoes-painel {
   position: absolute;
   z-index: 30;
