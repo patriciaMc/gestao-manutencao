@@ -575,3 +575,5 @@
 
 .rel-dashboard-titulo { margin-top: 20px; }
 .relatorios-page--manutencoes .rel-graficos-manutencao--civil { grid-template-columns: minmax(0, 1fr); }
+.relatorios-acoes { display:flex; flex-wrap:wrap; gap:8px; margin: -6px 0 18px; }
+.relatorios-acoes .btn { font-weight:600; }

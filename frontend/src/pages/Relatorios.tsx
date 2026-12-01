@@ -1,4 +1,4 @@
-import { Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import './Relatorios.css';
 import { Inventario } from './Inventario';
 import { RelatorioCessoes } from './relatorios/Cessoes';
@@ -28,6 +28,12 @@ export function Relatorios() {
           <h2 id="relatorios-titulo">{atual.rotulo}</h2>
         </div>
       </div>
+      <nav className="relatorios-acoes" aria-label="Escolher relatório">
+        <Link className="btn btn-outline" to={caminhoRelatorio('visao-geral')}>Visão Geral</Link>
+        <Link className="btn btn-outline" to={caminhoRelatorio('manutencao-civil')}>Manutenção Civil</Link>
+        <Link className="btn btn-outline" to={caminhoRelatorio('manutencao-equipamentos')}>Manutenção de Equipamentos</Link>
+        <Link className="btn btn-outline" to={caminhoRelatorio('inventario')}>Patrimônio</Link>
+      </nav>
       {atual.valor === 'visao-geral' && <RelatorioVisaoGeral />}
       {atual.valor === 'manutencoes' && <RelatorioManutencoes key={atual.valor} />}
       {atual.valor === 'manutencao-civil' && <RelatorioManutencoes key={atual.valor} modalidade="CIVIL" />}

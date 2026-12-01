@@ -371,6 +371,10 @@ export function Layout() {
                           {chave === 'civil' ? 'Medição Civil' : 'Medição de Equipamentos'}
                         </NavLink>
                       </>}
+                      <Link to={`/relatorios/${chave === 'civil' ? 'manutencao-civil' : 'manutencao-equipamentos'}`} onClick={fecharSidebar}
+                        className={`sidebar-sublink sidebar-triagem${location.pathname === `/relatorios/${chave === 'civil' ? 'manutencao-civil' : 'manutencao-equipamentos'}` ? ' active' : ''}`}>
+                        Relatórios
+                      </Link>
                       {pode(usuario, 'MANUTENCAO_TRIAR') && <>
                         <Link to={`/programacoes/preventivas?modalidade=${modalidadeAvaliacao}`} onClick={fecharSidebar}
                           aria-label={chave === 'civil' ? 'Preventivas civis' : 'Preventivas de equipamentos'}
