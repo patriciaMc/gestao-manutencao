@@ -19,6 +19,16 @@
   background: var(--bg);
 }
 
+/* As telas de gestão aproveitam toda a área disponível; o limite estreito
+   da página pública deixava grandes margens laterais nos formulários. */
+.app-shell--gestao .page {
+  max-width: none;
+  width: 100%;
+  box-sizing: border-box;
+  padding-left: clamp(20px, 3vw, 48px);
+  padding-right: clamp(20px, 3vw, 48px);
+}
+
 .app-shell--gestao .sidebar-nav {
   gap: 2px;
   padding: 12px 8px;
