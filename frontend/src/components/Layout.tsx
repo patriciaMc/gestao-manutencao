@@ -101,6 +101,13 @@ const SECOES_CONFIGURACOES: SecaoConfiguracoes[] = [
   { para: '/configuracoes/relatos', rotulo: 'Bugs reportados', icone: <IconeSolicitacoes />, permissoes: ['USUARIOS_ADMINISTRAR'] },
 ];
 
+const conectivosMenu = new Set(['a', 'as', 'o', 'os', 'da', 'das', 'de', 'do', 'dos', 'e', 'em', 'para', 'por']);
+function rotuloMenu(rotulo: string) {
+  return rotulo.split(' ').map((palavra, indice) =>
+    indice > 0 && conectivosMenu.has(palavra) ? palavra : palavra.charAt(0).toLocaleUpperCase('pt-BR') + palavra.slice(1),
+  ).join(' ');
+}
+
 function AlternarOpcoes({ id, nome, aberto, alternar }: { id: string; nome: string; aberto: boolean; alternar: () => void }) {
   return <button className="sidebar-alternar-opcoes" type="button" aria-expanded={aberto} aria-controls={id}
     aria-label={`${aberto ? 'Recolher' : 'Expandir'} opções de ${nome}`} onClick={alternar}>
@@ -255,7 +262,7 @@ export function Layout() {
                 className={({ isActive }) => `sidebar-link${isActive && !item.sub ? ' active' : ''}`}
                 onClick={fecharSidebar}
               >
-                {item.icone} {item.rotulo}
+                {item.icone} {rotuloMenu(item.rotulo)}
               </NavLink>
               {item.sub && item.prefixo && location.pathname.startsWith(item.prefixo) && (
                 <div className="sidebar-submenu" role="group" aria-label={`Submenus de ${item.rotulo}`}>
@@ -266,7 +273,7 @@ export function Layout() {
                       onClick={fecharSidebar}
                       className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`}
                     >
-                      {sub.rotulo}
+                      {rotuloMenu(sub.rotulo)}
                     </NavLink>
                   ))}
                 </div>
@@ -278,11 +285,11 @@ export function Layout() {
         <nav className="sidebar-nav" aria-label="Navegação principal">
           {tabs.filter((tab) => tab.para === '/').map((tab) => (
             <NavLink key={tab.para} to={tab.para} end onClick={fecharSidebar}
-              className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone} {tab.rotulo}</NavLink>
+              className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone} {rotuloMenu(tab.rotulo)}</NavLink>
           ))}
           {usuario.perfil === 'UNIDADE' && <NavLink to="/minha-unidade" onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
-            <IconeUnidades /> Minha unidade
+            <IconeUnidades /> Minha Unidade
           </NavLink>}
           {[
             { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque', '/atas'] },
@@ -296,8 +303,14 @@ export function Layout() {
             const busca = new URLSearchParams(location.search);
             const contratosAbertos = grupoAberto('contratos', location.pathname.startsWith('/contratos'));
             const listaSolicitacoes = location.pathname.replace(/\/$/, '') === '/solicitacoes';
+            const moduloId = modulo.nome === 'Patrimônio' ? 'sidebar-opcoes-patrimonio' : 'sidebar-opcoes-manutencao';
+            const moduloAberto = grupoAberto(moduloId, true);
             return <div key={modulo.nome} className="sidebar-modulo" role="group" aria-label={modulo.nome}>
-              <span className="sidebar-modulo-titulo">{modulo.nome}</span>
+              <button className="sidebar-modulo-titulo sidebar-modulo-toggle" type="button" aria-expanded={moduloAberto}
+                aria-controls={moduloId} onClick={() => alternarGrupo(moduloId, moduloAberto)}>
+                {modulo.nome}<IconeChevron />
+              </button>
+              <div id={moduloId} className="sidebar-modulo-opcoes" hidden={!moduloAberto}>
               {veFilas && (
                 <div className="sidebar-submenu" role="group" aria-label="Submódulos de Manutenção">
                   {([['civil', 'Civil', 'TRIAGEM_CIVIL'], ['equipamentos', 'Equipamentos', 'TRIAGEM_EQUIPAMENTOS']] as const).map(([chave, nome, fila]) => {
@@ -371,7 +384,7 @@ export function Layout() {
                 <Fragment key={tab.para}>
                   <Link to="/solicitacoes?modulo=patrimonio" onClick={fecharSidebar}
                     className={`sidebar-link${listaSolicitacoes && busca.get('modulo') === 'patrimonio' ? ' active' : ''}`}>
-                    {tab.icone} {tab.rotulo}
+                    {tab.icone} {rotuloMenu(tab.rotulo)}
                   </Link>
                   <div className="sidebar-submenu">
                     <Link to="/solicitacoes?modulo=patrimonio#buscar-chamados" onClick={fecharSidebar}
@@ -385,7 +398,7 @@ export function Layout() {
                   <div className={tab.para === '/contratos' ? 'sidebar-grupo-cabecalho' : undefined}>
                   <NavLink to={tab.para} end={Boolean(tab.sub)} onClick={fecharSidebar}
                     className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
-                    {tab.icone} {tab.rotulo}
+                    {tab.icone} {rotuloMenu(tab.rotulo)}
                   </NavLink>
                   {tab.para === '/contratos' && <AlternarOpcoes id="sidebar-opcoes-contratos" nome="Contratos"
                     aberto={contratosAbertos} alternar={() => alternarGrupo('contratos', contratosAbertos)} />}
@@ -403,20 +416,20 @@ export function Layout() {
                   {tab.para === '/inventario' && usuario.perfil !== 'UNIDADE' && /^\/inventario\/?$/.test(location.pathname) && (
                     <div className="sidebar-submenu" role="group" aria-label="Ações do inventário">
                       {pode(usuario, 'RELATORIOS_VISUALIZAR') &&
-                        <Link to="/relatorios/inventario" className="sidebar-sublink" onClick={fecharSidebar}>Relatórios de patrimônio</Link>}
+                        <Link to="/relatorios/inventario" className="sidebar-sublink" onClick={fecharSidebar}>Relatórios de Patrimônio</Link>}
                       {usuario.perfil === 'OPERADOR' &&
-                        <a href="#tabela-equipamentos" className="sidebar-sublink" onClick={fecharSidebar}>Abrir lista de equipamentos</a>}
+                        <a href="#tabela-equipamentos" className="sidebar-sublink" onClick={fecharSidebar}>Abrir Lista de Equipamentos</a>}
                       {pode(usuario, 'CONFIGURACOES_GERENCIAR') && <>
-                        <Link to="/configuracoes/unidades/nova" className="sidebar-sublink" onClick={fecharSidebar}>Cadastrar unidade</Link>
-                        <Link to="/configuracoes/itens/categorias/nova" className="sidebar-sublink" onClick={fecharSidebar}>Cadastrar categoria</Link>
-                        <Link to="/configuracoes/itens/tipos/novo" className="sidebar-sublink" onClick={fecharSidebar}>Cadastrar tipo de item</Link>
+                        <Link to="/configuracoes/unidades/nova" className="sidebar-sublink" onClick={fecharSidebar}>Cadastrar Unidade</Link>
+                        <Link to="/configuracoes/itens/categorias/nova" className="sidebar-sublink" onClick={fecharSidebar}>Cadastrar Categoria</Link>
+                        <Link to="/configuracoes/itens/tipos/novo" className="sidebar-sublink" onClick={fecharSidebar}>Cadastrar Tipo de Item</Link>
                       </>}
                       {(usuario.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR')) && <>
                         <button type="button" className="sidebar-sublink" aria-label="Importar arquivo CSV" onClick={() => {
                           document.getElementById('inventario-arquivo-csv')?.click();
                           fecharSidebar();
                         }}>Importar</button>
-                        <Link to="/inventario/novo" className="sidebar-sublink" onClick={fecharSidebar}>Novo equipamento</Link>
+                        <Link to="/inventario/novo" className="sidebar-sublink" onClick={fecharSidebar}>Novo Equipamento</Link>
                       </>}
                     </div>
                   )}
@@ -424,21 +437,22 @@ export function Layout() {
                     <div className="sidebar-submenu" role="group" aria-label={`Submenus de ${tab.rotulo}`}>
                       {tab.sub.map((item) => (
                         <NavLink key={item.para} to={item.para} onClick={fecharSidebar}
-                          className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`}>{item.rotulo}</NavLink>
+                          className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`}>{rotuloMenu(item.rotulo)}</NavLink>
                       ))}
                     </div>
                   )}
                 </Fragment>
               ))}
+              </div>
             </div>;
           })}
           {tabs.filter((tab) => tab.para === '/relatorios').map((tab) => (
             <Fragment key={tab.para}>
               <NavLink to={tab.para} end onClick={fecharSidebar}
-                className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone} {tab.rotulo}</NavLink>
+                className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone} {rotuloMenu(tab.rotulo)}</NavLink>
               {location.pathname.startsWith(tab.para) && <div className="sidebar-submenu" role="group" aria-label="Submenus de Relatórios">
                 {tab.sub?.map((item) => <NavLink key={item.para} to={item.para} onClick={fecharSidebar}
-                  className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`}>{item.rotulo}</NavLink>)}
+                  className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`}>{rotuloMenu(item.rotulo)}</NavLink>)}
               </div>}
             </Fragment>
           ))}

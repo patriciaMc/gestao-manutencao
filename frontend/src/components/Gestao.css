@@ -417,3 +417,22 @@
 .sidebar-alternar-opcoes:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 .sidebar-alternar-opcoes svg { width: 14px; height: 14px; transform: rotate(-90deg); }
 .sidebar-alternar-opcoes[aria-expanded="true"] svg { transform: none; }
+
+.sidebar-modulo-opcoes:not([hidden]) { display: grid; gap: 3px; }
+.sidebar-modulo-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sidebar-modulo-toggle:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.sidebar-modulo-toggle svg { width: 14px; height: 14px; }
+.sidebar-modulo-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
