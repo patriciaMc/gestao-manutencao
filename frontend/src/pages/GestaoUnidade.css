@@ -102,3 +102,6 @@
 @media(max-width:640px){.sci-documento summary{grid-template-columns:1fr;gap:5px}.sci-abas button{flex:1 1 auto}.sci-acoes .btn{width:100%}}
 .sci-mapa-dados { display:grid; gap:6px; margin:12px 0 16px; padding:12px 14px; border-left:3px solid #b42318; background:#fff8f7; color:var(--text-secondary,#555); font-size:var(--fonte-secundaria); line-height:1.45; }
 .sci-mapa-dados strong { color:var(--text); }
+.unidade-cabecalho--embutido { margin: 4px 0 16px; padding: 0; }
+.unidade-cabecalho--embutido h2 { margin: 0; }
+.unidade-cabecalho--embutido .unidade-identificacao { margin: 4px 0 0; }

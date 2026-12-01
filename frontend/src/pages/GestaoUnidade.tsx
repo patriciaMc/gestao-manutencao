@@ -177,7 +177,9 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
   const setoresVisiveis = unidade.setores.filter(({ nome }) => normalizar(nome).includes(termo));
 
   return <>
-    {embutida ? <p className="unidade-identificacao unidade-identificacao--selecao">{ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</p> : <header className="page-header">
+    {embutida ? <header className="unidade-cabecalho unidade-cabecalho--embutido">
+      <div><h2 id="gestao-unidade-titulo">{unidade.nome}</h2><p className="unidade-identificacao"><strong>{ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</strong></p></div>
+    </header> : <header className="page-header">
       <div>
         <h2 id="gestao-unidade-titulo">{minha ? 'Minha unidade' : 'Gestão da unidade'}</h2>
         <p className="unidade-identificacao"><strong>{unidade.nome}</strong> · {ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</p>
