@@ -57,6 +57,8 @@
   margin: 16px 0;
 }
 .unidade-grupo legend { font-weight: 650; padding-right: 10px; }
+.unidade-predio { border-top: 1px solid var(--border, #d6d9dd); margin-top: 18px; padding-top: 14px; }
+.unidade-abastecimento { border: 0; margin: 0; padding: 8px 0 0; }
 .unidade-campos .field, .unidade-capacidades { margin-bottom: 0; }
 .unidade-capacidades { max-width: 32rem; }
 .unidade-grupo .checkbox-linha { padding: 9px 12px; border: 1px solid var(--border, #d6d9dd); border-radius: 8px; }

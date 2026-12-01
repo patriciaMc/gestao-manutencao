@@ -214,7 +214,9 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
           <input value={infra.modeloBombas} maxLength={240} onChange={(e) => setInfra({ ...infra, modeloBombas: e.target.value })} /></label>}
         </div>
       </fieldset>
-      <fieldset className="unidade-grupo">
+      <fieldset className="unidade-grupo unidade-predio">
+        <legend>Informações do prédio</legend>
+        <fieldset className="unidade-grupo unidade-abastecimento">
         <legend>Abastecimento de água</legend>
         <p className="unidade-texto-secundario">Agrupe os reservatórios de mesmo tipo e capacidade em uma linha.</p>
         {!reservatorios.length && <p>Nenhum reservatório registrado.</p>}
@@ -239,6 +241,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
           setReservatorios((atuais) => [...atuais, { tipo: 'CAIXA_DAGUA', quantidade: 1, capacidadeLitros: 0 }])}>
           Adicionar reservatório
         </button>
+        </fieldset>
       </fieldset>
       <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar infraestrutura</button>
     </form></details>}
