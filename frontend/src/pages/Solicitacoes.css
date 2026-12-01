@@ -163,11 +163,11 @@
   /* Campos de filtro precisam de espaço para exibir os rótulos completos
      (especialmente Situação, SLA e Prestador). Em vez de comprimir oito
      selects numa única linha, o grid cria novas linhas automaticamente. */
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   align-items: end;
 }
 .chamados-filtros .field { min-width: 0; }
-.chamados-filtros .field > label { min-height: 2.5em; display: flex; align-items: end; }
+.chamados-filtros .field > label { min-height: 2.5em; display: flex; align-items: end; white-space: normal; line-height: 1.25; }
 .chamados-filtros select,
 .chamados-filtros input[type='date'] { min-width: 0; }
 .chamados-filtros > .btn { min-width: 150px; white-space: nowrap; }
