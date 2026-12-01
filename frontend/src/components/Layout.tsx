@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useConversas, useNaoLidas } from '../hooks/useConversas';
 import { caminhoConversa, codigoConversa, tituloConversa } from '../utils/conversas';
-import { caminhoRelatorio, SUBMENUS_RELATORIOS } from '../utils/relatorios';
+import { caminhoRelatorio, SUBMENUS_RELATORIOS, type OpcaoRelatorio } from '../utils/relatorios';
 import { EntrarComoMenu } from './EntrarComoMenu';
 import { ContagemNaoLidas } from './ContagemNaoLidas';
 import { LogoSistema } from './LogoSistema';
@@ -102,6 +102,13 @@ const SECOES_CONFIGURACOES: SecaoConfiguracoes[] = [
 ];
 
 const conectivosMenu = new Set(['a', 'as', 'o', 'os', 'da', 'das', 'de', 'do', 'dos', 'e', 'em', 'para', 'por']);
+function grupoRelatorio(para: string): string {
+  const valor = para.split('/').pop() as OpcaoRelatorio;
+  if (valor === 'inventario' || valor === 'emprestimos' || valor === 'cessoes') return 'Patrimônio';
+  if (valor === 'manutencao-civil' || valor === 'ampliacao') return 'Manutenção Civil';
+  if (valor === 'manutencao-equipamentos') return 'Manutenção de Equipamentos';
+  return 'Visão Geral';
+}
 function rotuloMenu(rotulo: string) {
   return rotulo.split(' ').map((palavra, indice) =>
     indice > 0 && conectivosMenu.has(palavra) ? palavra : palavra.charAt(0).toLocaleUpperCase('pt-BR') + palavra.slice(1),
@@ -459,8 +466,12 @@ export function Layout() {
               <NavLink to={tab.para} end onClick={fecharSidebar}
                 className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone} {rotuloMenu(tab.rotulo)}</NavLink>
               {location.pathname.startsWith(tab.para) && <div className="sidebar-submenu" role="group" aria-label="Submenus de Relatórios">
-                {tab.sub?.map((item) => <NavLink key={item.para} to={item.para} onClick={fecharSidebar}
-                  className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`}>{rotuloMenu(item.rotulo)}</NavLink>)}
+                {tab.sub?.map((item, indice) => <Fragment key={item.para}>
+                  {(indice === 0 || grupoRelatorio(item.para) !== grupoRelatorio(tab.sub?.[indice - 1]?.para ?? '')) &&
+                    <div className="sidebar-relatorios-grupo" role="heading" aria-level={3}>{grupoRelatorio(item.para)}</div>}
+                  <NavLink to={item.para} onClick={fecharSidebar}
+                    className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`}>{rotuloMenu(item.rotulo)}</NavLink>
+                </Fragment>)}
               </div>}
             </Fragment>
           ))}

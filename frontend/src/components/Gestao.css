@@ -333,6 +333,17 @@
 }
 
 .topbar-notificacoes { position: relative; }
+.sidebar-relatorios-grupo {
+  margin: 12px 12px 3px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: var(--fonte-legenda);
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.sidebar-relatorios-grupo:first-child { margin-top: 2px; border-top: 0; }
 .topbar-notificacoes summary {
   display: flex;
   align-items: center;
