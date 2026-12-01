@@ -1,0 +1,398 @@
+[
+  {
+    "nome": "UBSF SIMULADA 001",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 001 — Município Simulado",
+    "emailBase": "unidade001@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 002",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 002 — Município Simulado",
+    "emailBase": "unidade002@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 003",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 003 — Município Simulado",
+    "emailBase": "unidade003@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 004",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 004 — Município Simulado",
+    "emailBase": "unidade004@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 005",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 005 — Município Simulado",
+    "emailBase": "unidade005@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 006",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 006 — Município Simulado",
+    "emailBase": "unidade006@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 007",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 007 — Município Simulado",
+    "emailBase": "unidade007@example.invalid"
+  },
+  {
+    "nome": "FARMACIA SIMULADA 008",
+    "tipo": "FARMACIA",
+    "endereco": "Endereço fictício 008 — Município Simulado",
+    "emailBase": "unidade008@example.invalid"
+  },
+  {
+    "nome": "PA SIMULADA 009",
+    "tipo": "PA",
+    "endereco": "Endereço fictício 009 — Município Simulado",
+    "emailBase": "unidade009@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 010",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 010 — Município Simulado",
+    "emailBase": "unidade010@example.invalid"
+  },
+  {
+    "nome": "UPA SIMULADA 011",
+    "tipo": "UPA",
+    "endereco": "Endereço fictício 011 — Município Simulado",
+    "emailBase": "unidade011@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 012",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 012 — Município Simulado",
+    "emailBase": "unidade012@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 013",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 013 — Município Simulado",
+    "emailBase": "unidade013@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 014",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 014 — Município Simulado",
+    "emailBase": "unidade014@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 015",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 015 — Município Simulado",
+    "emailBase": "unidade015@example.invalid"
+  },
+  {
+    "nome": "SERVICO VIGILANCIA SIMULADA 016",
+    "tipo": "SERVICO_VIGILANCIA",
+    "endereco": "Endereço fictício 016 — Município Simulado",
+    "emailBase": "unidade016@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 017",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 017 — Município Simulado",
+    "emailBase": "unidade017@example.invalid"
+  },
+  {
+    "nome": "PA SIMULADA 018",
+    "tipo": "PA",
+    "endereco": "Endereço fictício 018 — Município Simulado",
+    "emailBase": "unidade018@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 019",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 019 — Município Simulado",
+    "emailBase": "unidade019@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 020",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 020 — Município Simulado",
+    "emailBase": "unidade020@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 021",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 021 — Município Simulado",
+    "emailBase": "unidade021@example.invalid"
+  },
+  {
+    "nome": "UPA SIMULADA 022",
+    "tipo": "UPA",
+    "endereco": "Endereço fictício 022 — Município Simulado",
+    "emailBase": "unidade022@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 023",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 023 — Município Simulado",
+    "emailBase": "unidade023@example.invalid"
+  },
+  {
+    "nome": "UNIDADE ADMINISTRATIVA SIMULADA 024",
+    "tipo": "UNIDADE_ADMINISTRATIVA",
+    "endereco": "Endereço fictício 024 — Município Simulado",
+    "emailBase": "unidade024@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 025",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 025 — Município Simulado",
+    "emailBase": "unidade025@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 026",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 026 — Município Simulado",
+    "emailBase": "unidade026@example.invalid"
+  },
+  {
+    "nome": "PA SIMULADA 027",
+    "tipo": "PA",
+    "endereco": "Endereço fictício 027 — Município Simulado",
+    "emailBase": "unidade027@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 028",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 028 — Município Simulado",
+    "emailBase": "unidade028@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 029",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 029 — Município Simulado",
+    "emailBase": "unidade029@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 030",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 030 — Município Simulado",
+    "emailBase": "unidade030@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 031",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 031 — Município Simulado",
+    "emailBase": "unidade031@example.invalid"
+  },
+  {
+    "nome": "SERVICO ESPECIAL SIMULADA 032",
+    "tipo": "SERVICO_ESPECIAL",
+    "endereco": "Endereço fictício 032 — Município Simulado",
+    "emailBase": "unidade032@example.invalid"
+  },
+  {
+    "nome": "UPA SIMULADA 033",
+    "tipo": "UPA",
+    "endereco": "Endereço fictício 033 — Município Simulado",
+    "emailBase": "unidade033@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 034",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 034 — Município Simulado",
+    "emailBase": "unidade034@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 035",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 035 — Município Simulado",
+    "emailBase": "unidade035@example.invalid"
+  },
+  {
+    "nome": "PA SIMULADA 036",
+    "tipo": "PA",
+    "endereco": "Endereço fictício 036 — Município Simulado",
+    "emailBase": "unidade036@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 037",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 037 — Município Simulado",
+    "emailBase": "unidade037@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 038",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 038 — Município Simulado",
+    "emailBase": "unidade038@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 039",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 039 — Município Simulado",
+    "emailBase": "unidade039@example.invalid"
+  },
+  {
+    "nome": "FARMACIA SIMULADA 040",
+    "tipo": "FARMACIA",
+    "endereco": "Endereço fictício 040 — Município Simulado",
+    "emailBase": "unidade040@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 041",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 041 — Município Simulado",
+    "emailBase": "unidade041@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 042",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 042 — Município Simulado",
+    "emailBase": "unidade042@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 043",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 043 — Município Simulado",
+    "emailBase": "unidade043@example.invalid"
+  },
+  {
+    "nome": "UPA SIMULADA 044",
+    "tipo": "UPA",
+    "endereco": "Endereço fictício 044 — Município Simulado",
+    "emailBase": "unidade044@example.invalid"
+  },
+  {
+    "nome": "PA SIMULADA 045",
+    "tipo": "PA",
+    "endereco": "Endereço fictício 045 — Município Simulado",
+    "emailBase": "unidade045@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 046",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 046 — Município Simulado",
+    "emailBase": "unidade046@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 047",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 047 — Município Simulado",
+    "emailBase": "unidade047@example.invalid"
+  },
+  {
+    "nome": "SERVICO VIGILANCIA SIMULADA 048",
+    "tipo": "SERVICO_VIGILANCIA",
+    "endereco": "Endereço fictício 048 — Município Simulado",
+    "emailBase": "unidade048@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 049",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 049 — Município Simulado",
+    "emailBase": "unidade049@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 050",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 050 — Município Simulado",
+    "emailBase": "unidade050@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 051",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 051 — Município Simulado",
+    "emailBase": "unidade051@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 052",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 052 — Município Simulado",
+    "emailBase": "unidade052@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 053",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 053 — Município Simulado",
+    "emailBase": "unidade053@example.invalid"
+  },
+  {
+    "nome": "PA SIMULADA 054",
+    "tipo": "PA",
+    "endereco": "Endereço fictício 054 — Município Simulado",
+    "emailBase": "unidade054@example.invalid"
+  },
+  {
+    "nome": "UPA SIMULADA 055",
+    "tipo": "UPA",
+    "endereco": "Endereço fictício 055 — Município Simulado",
+    "emailBase": "unidade055@example.invalid"
+  },
+  {
+    "nome": "UNIDADE ADMINISTRATIVA SIMULADA 056",
+    "tipo": "UNIDADE_ADMINISTRATIVA",
+    "endereco": "Endereço fictício 056 — Município Simulado",
+    "emailBase": "unidade056@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 057",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 057 — Município Simulado",
+    "emailBase": "unidade057@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 058",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 058 — Município Simulado",
+    "emailBase": "unidade058@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 059",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 059 — Município Simulado",
+    "emailBase": "unidade059@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 060",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 060 — Município Simulado",
+    "emailBase": "unidade060@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 061",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 061 — Município Simulado",
+    "emailBase": "unidade061@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 062",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 062 — Município Simulado",
+    "emailBase": "unidade062@example.invalid"
+  },
+  {
+    "nome": "PA SIMULADA 063",
+    "tipo": "PA",
+    "endereco": "Endereço fictício 063 — Município Simulado",
+    "emailBase": "unidade063@example.invalid"
+  },
+  {
+    "nome": "SERVICO ESPECIAL SIMULADA 064",
+    "tipo": "SERVICO_ESPECIAL",
+    "endereco": "Endereço fictício 064 — Município Simulado",
+    "emailBase": "unidade064@example.invalid"
+  },
+  {
+    "nome": "UBSF SIMULADA 065",
+    "tipo": "UBSF",
+    "endereco": "Endereço fictício 065 — Município Simulado",
+    "emailBase": "unidade065@example.invalid"
+  },
+  {
+    "nome": "UPA SIMULADA 066",
+    "tipo": "UPA",
+    "endereco": "Endereço fictício 066 — Município Simulado",
+    "emailBase": "unidade066@example.invalid"
+  }
+]

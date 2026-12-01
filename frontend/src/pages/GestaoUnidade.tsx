@@ -4,6 +4,11 @@ import { api, baixarArquivoProtegido } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import { ROTULO_TIPO_UNIDADE } from '../utils/format';
 import './GestaoUnidade.css';
+import { useAuth } from '../auth/AuthContext';
+import { pode } from '../utils/permissoes';
+import { ImportacaoSCI } from './gestao-unidade/ImportacaoSCI';
+import { DadosSimplesUnidade, type DadosSimples } from './gestao-unidade/DadosSimplesUnidade';
+import { SegurancaIncendio, type Edificacao } from './gestao-unidade/SegurancaIncendio';
 
 const TIPOS_RESIDUO = [
   ['COMUM', 'Lixo comum'], ['RECICLAVEL', 'Reciclável'],
@@ -19,7 +24,8 @@ type Presenca = keyof typeof PRESENCA;
 type Reservatorio = { tipo: 'CAIXA_DAGUA' | 'CISTERNA'; quantidade: number; capacidadeLitros: number };
 const TIPOS_RESERVATORIO = { CAIXA_DAGUA: 'Caixa-d’água', CISTERNA: 'Cisterna' } as const;
 
-interface Infraestrutura {
+interface Infraestrutura extends DadosSimples {
+  edificacoes?: Edificacao[];
   hidrantes: Presenca;
   bombasIncendio: Presenca;
   modeloBombas: string;
@@ -28,7 +34,7 @@ interface Infraestrutura {
   residuos: Array<(typeof TIPOS_RESIDUO)[number][0]>;
 }
 type Documento = { id: string; tipo: 'PBA' | 'LAUDO'; titulo: string; data: string; formato: string; referencia?: string };
-type Unidade = { id: string; nome: string; tipo: string; setores: { id: string; nome: string }[]; dadosGestao: Infraestrutura | null; documentosGestao: Documento[] };
+type Unidade = { id: string; nome: string; tipo: string; endereco?: string | null; emailBase?: string | null; responsavel?: { nome: string } | null; setores: { id: string; nome: string }[]; dadosGestao: Infraestrutura | null; documentosGestao: Documento[] };
 const INICIAL: Infraestrutura = {
   hidrantes: 'DESCONHECIDO', bombasIncendio: 'DESCONHECIDO', modeloBombas: '',
   sprinklers: 'DESCONHECIDO', reservatorios: [], residuos: [],
@@ -37,6 +43,7 @@ const INICIAL: Infraestrutura = {
 export function GestaoUnidadesManutencao() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { usuario } = useAuth();
   const unidades = useCarga(() => api.get<Pick<Unidade, 'id' | 'nome'>[]>('/unidades'), true, 'Não foi possível carregar as unidades.');
 
   return <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidades-titulo">
@@ -53,7 +60,15 @@ export function GestaoUnidadesManutencao() {
         {unidades.falha && <p role="alert">{unidades.falha}</p>}
       </div>
     </header>
-    {id && <GestaoUnidade key={id} embutida />}
+    {!id && <>
+      {pode(usuario, 'CONFIGURACOES_GERENCIAR') && <section className="equipamento-secao" aria-labelledby="sci-importacao-geral">
+        <h3 id="sci-importacao-geral">Importação de Segurança Contra Incêndio</h3>
+        <p className="unidade-texto-secundario">Importe os registros SCI de várias unidades cadastradas de uma só vez, sem selecionar uma unidade.</p>
+        <ImportacaoSCI aoImportar={unidades.recarregar} />
+      </section>}
+      <section className="equipamento-secao"><h3>Consultar dados da unidade</h3><p>Selecione uma unidade acima para consultar ou editar exclusivamente seu cadastro e suas edificações.</p></section>
+    </>}
+    {id && <><div className="sci-acoes"><button type="button" className="btn btn-outline" onClick={() => void navigate('/manutencao/unidades')}>Voltar à gestão das unidades</button></div><GestaoUnidade key={id} embutida /></>}
   </section>;
 }
 
@@ -68,7 +83,7 @@ export function GestaoUnidade({ minha, embutida }: { minha?: boolean; embutida?:
 }
 
 function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; rota: string; minha: boolean; embutida: boolean }) {
-  const [infra, setInfra] = useState(unidade.dadosGestao ?? INICIAL);
+  const [infra, setInfra] = useState({ ...INICIAL, ...unidade.dadosGestao });
   const [reservatorios, setReservatorios] = useState<Reservatorio[]>(() =>
     (unidade.dadosGestao?.reservatorios ?? []).map((item) => typeof item === 'number'
       ? { tipo: 'CAIXA_DAGUA', quantidade: 1, capacidadeLitros: item } : item),
@@ -77,6 +92,8 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
   function editarReservatorio(indice: number, campos: Partial<Reservatorio>) {
     setReservatorios((atuais) => atuais.map((item, i) => i === indice ? { ...item, ...campos } : item));
   }
+  const [editandoResiduos, setEditandoResiduos] = useState(false);
+  const [residuos, setResiduos] = useState(infra.residuos);
   const [documentos, setDocumentos] = useState(unidade.documentosGestao);
   const [busca, setBusca] = useState('');
   const [mensagem, setMensagem] = useState('');
@@ -89,7 +106,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
     setMensagem('');
     setSalvando(true);
     try {
-      const salvo = await api.patch<Infraestrutura>(rota, { ...infra,
+      const salvo = await api.patch<Infraestrutura>(rota, { hidrantes: infra.hidrantes, bombasIncendio: infra.bombasIncendio, sprinklers: infra.sprinklers,
         modeloBombas: infra.bombasIncendio === 'SIM' ? infra.modeloBombas : '',
         reservatorios,
       });
@@ -97,6 +114,23 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
       setMensagem('Dados da unidade salvos.');
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : 'Não foi possível salvar os dados.');
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function salvarResiduos(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    setErro('');
+    setMensagem('');
+    setSalvando(true);
+    try {
+      const salvo = await api.patch<Pick<Infraestrutura, 'residuos'>>(rota, { residuos });
+      setInfra((anterior) => ({ ...anterior, residuos: salvo.residuos }));
+      setEditandoResiduos(false);
+      setMensagem('Resíduos da unidade salvos.');
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : 'Não foi possível salvar os resíduos.');
     } finally {
       setSalvando(false);
     }
@@ -165,8 +199,9 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
         ? 'Nenhuma sala ou setor encontrado para essa busca.'
         : 'Nenhuma sala ou setor cadastrado no Inventário.'}</p>}
     </section>
-    <form className="equipamento-secao" onSubmit={salvarInfra}>
-      <h3>Infraestrutura e resíduos</h3>
+    <DadosSimplesUnidade unidade={unidade} rota={rota} inicial={unidade.dadosGestao ?? {}} />
+    {!minha && <form className="equipamento-secao" onSubmit={salvarInfra}>
+      <h3>Infraestrutura</h3>
       <fieldset className="unidade-grupo">
         <legend>Proteção contra incêndio</legend>
         <div className="unidade-campos">
@@ -204,17 +239,35 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
           Adicionar reservatório
         </button>
       </fieldset>
-      <fieldset className="unidade-grupo"><legend>Resíduos gerados na unidade</legend>
+      <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar infraestrutura</button>
+    </form>}
+    <form className="equipamento-secao" onSubmit={salvarResiduos}>
+      <div className="unidade-secao-topo">
+        <h3>Resíduos gerados na unidade</h3>
+        {!editandoResiduos && <button type="button" className="btn btn-outline" disabled={salvando} onClick={() => {
+          setResiduos(infra.residuos);
+          setEditandoResiduos(true);
+        }}>Editar resíduos</button>}
+      </div>
+      <fieldset className="unidade-grupo" disabled={!editandoResiduos || salvando}>
+        <legend className="gestao-sr-only">Tipos de resíduos</legend>
         <div className="unidade-campos">
-        {TIPOS_RESIDUO.map(([tipo, rotulo]) => <label className="checkbox-linha" key={tipo}>
-          <input type="checkbox" checked={infra.residuos.includes(tipo)} onChange={(e) => setInfra({ ...infra,
-            residuos: e.target.checked ? [...infra.residuos, tipo] : infra.residuos.filter((r) => r !== tipo),
-          })} />{rotulo}
-        </label>)}
+          {TIPOS_RESIDUO.map(([tipo, rotulo]) => <label className="checkbox-linha" key={tipo}>
+            <input type="checkbox" checked={residuos.includes(tipo)} onChange={(e) => setResiduos((anteriores) =>
+              e.target.checked ? [...anteriores, tipo] : anteriores.filter((item) => item !== tipo))} />
+            {rotulo}
+          </label>)}
         </div>
       </fieldset>
-      <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar dados da unidade</button>
+      {editandoResiduos && <div className="actions-row">
+        <button type="button" className="btn btn-outline" disabled={salvando} onClick={() => {
+          setResiduos(infra.residuos);
+          setEditandoResiduos(false);
+        }}>Cancelar</button>
+        <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar resíduos</button>
+      </div>}
     </form>
+    {!minha && <SegurancaIncendio rota={rota} inicial={unidade.dadosGestao?.edificacoes ?? []} />}
     {(['PBA', 'LAUDO'] as const).map((tipo) => {
       const pba = tipo === 'PBA';
       const registrados = documentos.filter((item) => item.tipo === tipo);

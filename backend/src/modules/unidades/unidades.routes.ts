@@ -1,4 +1,8 @@
 import multer from 'multer';
+import { importarSCI, MODELOS } from './sci-importacao.service';
+import { limitarFrequencia } from '../../middlewares/rateLimit';
+import { env } from '../../config/env';
+import { dadosSimplesSchema, dadosVisiveisUnidade, edificacoesSchema, objetoGestao } from './gestao-unidade.schema';
 import { detectarFormato } from '../../lib/uploads';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -26,6 +30,19 @@ unidadesRouter.get('/', async (req, res) => {
   res.json(unidades.map(({ dadosGestao: _dadosGestao, ...unidade }) => unidade));
 });
 
+
+const uploadSCI = multer({storage:multer.memoryStorage(),limits:{fileSize:2*1024*1024,files:3,fields:2}});
+const limiteSCI = limitarFrequencia({janelaMs:15*60*1000,max:20,chave:req=>req.usuario?.sub??req.ip??'desconhecido'});
+unidadesRouter.post('/gestao/sci/importar', permitirCom('CONFIGURACOES_GERENCIAR'),
+  (req,res,next)=>env.rateLimitAtivo?limiteSCI(req,res,next):next(),
+  uploadSCI.fields(Object.keys(MODELOS).map(name=>({name,maxCount:1}))), async(req,res)=>{
+    const entrada=z.object({confirmar:z.enum(['true','false']),versao:z.string().regex(/^[a-f0-9]{64}$/).optional()}).strict().safeParse(req.body);
+    if(!entrada.success) throw new AppError('Modo de importação inválido.',422);
+    const arquivos=req.files as Record<string,Express.Multer.File[]>|undefined;
+    const buffers=Object.fromEntries(Object.keys(MODELOS).filter(k=>arquivos?.[k]?.[0]).map(k=>[k,arquivos![k][0].buffer]));
+    res.json(await importarSCI(req.usuario!.sub,buffers,entrada.data.confirmar==='true',entrada.data.versao));
+  });
+
 const acessoGestao = permitirCom(['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'], 'UNIDADE');
 const capacidadeReservatorio = z.number().positive().max(10_000_000);
 const reservatorio = z.object({
@@ -39,8 +56,7 @@ const cadastroGestao = z.object({
   modeloBombas: z.string().trim().max(240),
   sprinklers: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
   reservatorios: z.array(z.union([reservatorio, capacidadeReservatorio])).max(30),
-  residuos: z.array(z.enum(['COMUM', 'RECICLAVEL', 'PERFUROCORTANTE', 'MEDICAMENTOS'])).max(4),
-});
+}).extend(dadosSimplesSchema.shape).extend({ edificacoes: edificacoesSchema.optional() }).partial().strict();
 const metadadosDocumento = {
   id: true, tipo: true, titulo: true, referencia: true, data: true, formato: true,
 } as const;
@@ -64,25 +80,30 @@ unidadesRouter.get('/:id/gestao', acessoGestao, async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
   const unidade = await prisma.unidade.findUnique({
     where: { id },
-    select: { id: true, nome: true, tipo: true, dadosGestao: true,
+    select: { id: true, nome: true, tipo: true, endereco: true, emailBase: true, responsavel: { select: { nome: true } }, dadosGestao: true,
       setores: { where: { ativo: true }, select: { id: true, nome: true }, orderBy: { nome: 'asc' } },
       documentosGestao: { select: metadadosDocumento, orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }] },
     },
   });
   if (!unidade) throw new AppError('Unidade não encontrada.', 404);
-  res.json(unidade);
+  res.json(req.usuario!.perfil === 'UNIDADE' ? { ...unidade, dadosGestao: dadosVisiveisUnidade(unidade.dadosGestao) } : unidade);
 });
 
-unidadesRouter.patch('/:id/gestao', acessoGestao, validarBody(cadastroGestao), async (req, res) => {
+unidadesRouter.patch('/:id/gestao', acessoGestao, async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
-  const dados = req.body as z.infer<typeof cadastroGestao>;
+  const simples = req.usuario!.perfil === 'UNIDADE';
+  const resultado = (simples ? dadosSimplesSchema : cadastroGestao).safeParse(req.body);
+  if (!resultado.success) throw new AppError('Campos inválidos ou não autorizados para este perfil.', 422);
+  const dados = resultado.data;
   const atual = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM unidade WHERE id = ${id} FOR UPDATE`;
     const unidade = await tx.unidade.findUnique({ where: { id }, select: { dadosGestao: true } });
     if (!unidade) throw new AppError('Unidade não encontrada.', 404);
-    await tx.unidade.update({ where: { id }, data: { dadosGestao: dados } });
+    const mesclado = { ...objetoGestao(unidade.dadosGestao), ...dados } as Prisma.InputJsonObject;
+    await tx.unidade.update({ where: { id }, data: { dadosGestao: mesclado } });
     await registrarAuditoria({ usuarioId: req.usuario!.sub, acao: 'ATUALIZAR_GESTAO_UNIDADE', entidade: 'unidade', entidadeId: id,
-      dadosAntes: unidade.dadosGestao as Prisma.InputJsonValue, dadosDepois: dados }, tx);
-    return dados;
+      dadosAntes: unidade.dadosGestao as Prisma.InputJsonValue, dadosDepois: mesclado }, tx);
+    return simples ? dadosVisiveisUnidade(mesclado) : mesclado;
   });
   res.json(atual);
 });
