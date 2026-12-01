@@ -187,11 +187,11 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
     </header>}
     {mensagem && <p role="status">{mensagem}</p>}
     {erro && <p role="alert" className="error-banner">{erro}</p>}
-    <section className="equipamento-secao" aria-labelledby="unidade-setores">
-      <div className="unidade-secao-topo">
-        <h3 id="unidade-setores">Salas e setores</h3>
+    <details className="equipamento-secao unidade-detalhe" open>
+      <summary className="unidade-secao-topo" id="unidade-setores">
+        <h3>Salas e setores</h3>
         <span>{termo ? `${setoresVisiveis.length} de ${unidade.setores.length}` : unidade.setores.length} {unidade.setores.length === 1 ? 'local' : 'locais'}</span>
-      </div>
+      </summary>
       {unidade.setores.length > 0 && <label className="field unidade-busca">Buscar sala ou setor
         <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </label>}
@@ -200,10 +200,9 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
       </ul> : <p className="unidade-texto-secundario">{unidade.setores.length
         ? 'Nenhuma sala ou setor encontrado para essa busca.'
         : 'Nenhuma sala ou setor cadastrado no Inventário.'}</p>}
-    </section>
+    </details>
     <DadosSimplesUnidade unidade={unidade} rota={rota} inicial={unidade.dadosGestao ?? {}} />
-    {!minha && <form className="equipamento-secao" onSubmit={salvarInfra}>
-      <h3>Infraestrutura</h3>
+    {!minha && <details className="equipamento-secao unidade-detalhe" open><summary><h3>Infraestrutura</h3></summary><form onSubmit={salvarInfra}>
       <fieldset className="unidade-grupo">
         <legend>Proteção contra incêndio</legend>
         <div className="unidade-campos">
@@ -242,15 +241,14 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
         </button>
       </fieldset>
       <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar infraestrutura</button>
-    </form>}
-    <form className="equipamento-secao" onSubmit={salvarResiduos}>
-      <div className="unidade-secao-topo">
+    </form></details>}
+    <details className="equipamento-secao unidade-detalhe" open><summary className="unidade-secao-topo">
         <h3>Resíduos gerados na unidade</h3>
         {!editandoResiduos && <button type="button" className="btn btn-outline" disabled={salvando} onClick={() => {
           setResiduos(infra.residuos);
           setEditandoResiduos(true);
         }}>Editar resíduos</button>}
-      </div>
+      </summary><form onSubmit={salvarResiduos}>
       <fieldset className="unidade-grupo" disabled={!editandoResiduos || salvando}>
         <legend className="gestao-sr-only">Tipos de resíduos</legend>
         <div className="unidade-campos">
@@ -268,13 +266,13 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
         }}>Cancelar</button>
         <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar resíduos</button>
       </div>}
-    </form>
+    </form></details>
     {!minha && <SegurancaIncendio rota={rota} inicial={unidade.dadosGestao?.edificacoes ?? []} />}
     {(['PBA', 'LAUDO'] as const).map((tipo) => {
       const pba = tipo === 'PBA';
       const registrados = documentos.filter((item) => item.tipo === tipo);
-      return <section key={tipo} className="equipamento-secao unidade-documentos" aria-labelledby={`unidade-documento-${tipo}`}>
-        <h3 id={`unidade-documento-${tipo}`}>{pba ? 'PBA aprovado pela Vigilância Sanitária' : 'Laudos da unidade'}</h3>
+      return <details key={tipo} className="equipamento-secao unidade-documentos unidade-detalhe" open>
+        <summary><h3 id={`unidade-documento-${tipo}`}>{pba ? 'PBA aprovado pela Vigilância Sanitária' : 'Laudos da unidade'}</h3></summary>
         {registrados.length > 0 ? <ul>{registrados.map((item) =>
           <li key={item.id}><button type="button" className="btn btn-outline" onClick={() => void baixar(item)}>{item.titulo}</button>
             {' · '}{item.data.slice(0, 10).split('-').reverse().join('/')}{item.referencia && ` · ${item.referencia}`}</li>)}</ul>
@@ -291,7 +289,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
           </div>
           <button type="submit" className="btn btn-primary" disabled={salvando}>{pba ? 'Anexar PBA aprovado' : 'Anexar laudo'}</button>
         </form>
-      </section>;
+      </details>;
     })}
   </>;
 }
