@@ -434,7 +434,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
       item.osExecutada !== false && item.osAssinada !== false && item.linhas.length > 0) && <p role="status">O chamado selecionado já foi medido ou está indisponível para medição.</p>}
     {chamadoId && dados && !escolhidos.length && !ultimo && <p role="status">Chamado indisponível para medição ou já medido.</p>}
     {!chamadoId && !historicoChamado && dados && <section className="equipamento-secao" aria-labelledby="medicao-executados">
-      <h3 id="medicao-executados">{novaMedicao ? 'Escolher Chamado' : emitidas ? 'Chamados com medição emitida' : 'Buscar Chamados e Medições'}</h3>
+      <h3 id="medicao-executados">{novaMedicao ? 'Escolher Chamado' : emitidas ? 'Chamados com medição emitida' : 'Buscar Chamados'}</h3>
       <form className="medicao-busca-numero" role="search" onSubmit={(evento) => {
         evento.preventDefault();
         setBusca(buscaDigitada.trim());
@@ -454,17 +454,17 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
           <tbody>{visiveis.map((chamado) => {
             const item = emitidas ? undefined : pendentes.get(chamado.id);
             const incluido = selecionados.includes(chamado.id);
-            const totalMedicoes = medicoesPorChamado.get(chamado.id)?.medicoes.length ?? 0;
+            const temHistorico = medicoesPorChamado.has(chamado.id);
             return <tr key={chamado.id}>
               <td><NumeroChamado codigo={codigoManutencao(chamado.numero)}
-                para={totalMedicoes && !novaMedicao ? rotaHistorico(chamado.id) : `/manutencoes/${chamado.id}`} />
+                para={temHistorico && !novaMedicao ? rotaHistorico(chamado.id) : `/manutencoes/${chamado.id}`} />
                 {chamado.titulo && ` · ${chamado.titulo}`}</td>
               <td>{chamado.unidade}</td><td>{chamadosPorId.get(chamado.id)?.contrato || '—'}
                 {item?.periodo && !incluido && <small className="medicao-competencia-linha">Medição nº {item.periodo.numero} · {mesMedicao(item.periodo.competencia)}</small>}
               </td>
               <td><div className="actions-row">
-                {totalMedicoes > 0 && !novaMedicao && <Link className="btn btn-outline" to={rotaHistorico(chamado.id)}>
-                  Ver histórico · {totalMedicoes} {totalMedicoes === 1 ? 'medição' : 'medições'}
+                {temHistorico && !novaMedicao && <Link className="btn btn-outline" to={rotaHistorico(chamado.id)}>
+                  Ver Histórico
                 </Link>}
                 {item && (equipamento ? <Link className="btn btn-primary" to={`/medicao/prestador?modalidade=EQUIPAMENTO&preparar=${encodeURIComponent(item.id)}`}>Iniciar medição</Link> : novaMedicao ? <Link className="btn btn-outline" to={`/manutencoes/${item.id}`}>Abrir Chamado</Link> : item.osExecutada === false ? <span>Sem execução registrada na OS</span> : item.osAssinada === false || !item.linhas.length ? <div><Link className="btn btn-primary" to={`/medicao/prestador?preparar=${encodeURIComponent(item.id)}`}>Preparar Medição</Link>{item.osAssinada === false && <small> OS assinada pendente</small>}</div> : item.linhas.length ? <button type="button" className={`btn ${incluido || escolhidos.length ? 'btn-outline' : 'btn-primary'}`}
                 onClick={() => setSelecionados((atuais) => incluido ? atuais.filter((id) => id !== item.id) : [...atuais, item.id])}

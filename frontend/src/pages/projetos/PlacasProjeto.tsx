@@ -38,13 +38,13 @@ export function PlacasProjeto() {
   }
 
   return <section className="equipamento-secao projeto-secao">
-    <header className="projeto-secao-topo"><h3>Modelos de placas e manuais</h3>
+    <header className="projeto-secao-topo"><h3>Modelos de Placas e Manuais</h3>
       {!adicionando && <button type="button" className="btn btn-primary" onClick={() => { setMensagem(''); setAdicionando(true); }}>Cadastrar modelo ou manual</button>}
     </header>
     {mensagem && <p role="status">{mensagem}</p>}
     {adicionando && <form className="projeto-formulario" onSubmit={salvar}>
       <fieldset disabled={ocupado}>
-        <legend>Modelo ou manual de placas</legend>
+        <legend>Modelo ou Manual de Placas</legend>
         <div className="projeto-campos">
           <label className="field">Nome<input name="titulo" minLength={3} maxLength={160} required /></label>
           <label className="field">Aplicação
@@ -54,7 +54,7 @@ export function PlacasProjeto() {
           </label>
           <label className="field">Revisão<input name="revisao" maxLength={40} required /></label>
         </div>
-        <label className="field">Manual ou modelo em PDF
+        <label className="field">Manual ou Modelo em PDF
           <input name="arquivo" type="file" accept=".pdf,application/pdf" required />
           <small>PDF de até 5 MB.</small>
         </label>
@@ -67,7 +67,7 @@ export function PlacasProjeto() {
     </form>}
     {carga.falha && <p role="alert">{carga.falha}</p>}
     {carga.carregando && <p role="status">Carregando modelos…</p>}
-    {!!carga.dados?.length && <label className="field projeto-filtro-manual">Filtrar por aplicação
+    {!!carga.dados?.length && <label className="field projeto-filtro-manual">Filtrar por Aplicação
       <select value={aplicacao} onChange={evento => setAplicacao(evento.target.value)}>
         <option value="">Todas</option>
         {Object.entries(APLICACOES_PLACAS).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}

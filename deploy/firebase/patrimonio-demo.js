@@ -72,6 +72,7 @@
     if (rota === '/solicitacoes/triagem' && metodo === 'GET') {
       if (!patrimonio) return erro('Acesso restrito.', 403);
       return json(pedidos.filter(item => item.status === 'PENDENTE_APROVACAO')
+        .map(item => ({ ...item, unidadeOrigem: selecao.get(item.unidadeOrigem.id) ?? item.unidadeOrigem }))
         .sort((a, b) => (a.prioridadeTriagem ?? 4) - (b.prioridadeTriagem ?? 4) || a.numero - b.numero));
     }
     if (rota === '/solicitacoes') {
@@ -97,7 +98,17 @@
       if (dados.layout && (!layout || !['AMPLIACAO', 'SUBSTITUICAO'].includes(tipo))) return erro('Selecione uma alteração de layout da unidade.', 422);
       if (layout?.processoSei && normSei(layout.processoSei) !== normSei(processoSei)) return erro('Informe o mesmo SEI da alteração de layout.', 422);
       const documento = multipart && opcoes.body.get('documento');
-      if (exigenciaLegal && (!(documento instanceof File) || !documento.size || documento.size > 5 * 1024 * 1024)) return erro('Anexe o comprovante de até 5 MB.', 422);
+      if (exigenciaLegal) {
+        if (!(documento instanceof File) || !documento.size || documento.size > 5 * 1024 * 1024) {
+          return erro('Anexe o comprovante de até 5 MB.', 422);
+        }
+        const assinatura = [...new Uint8Array(await documento.slice(0, 12).arrayBuffer())];
+        const inicio = String.fromCharCode(...assinatura);
+        const valido = inicio.startsWith('%PDF-') || inicio.startsWith('RIFF') && inicio.slice(8) === 'WEBP'
+          || assinatura.slice(0, 3).join(',') === '255,216,255'
+          || assinatura.slice(0, 8).join(',') === '137,80,78,71,13,10,26,10';
+        if (!valido) return erro('Anexe um PDF, PNG, JPG ou WebP válido.', 422);
+      }
       const unidadeDestino = selecao.get(dados.unidadeDestinoId);
       if (tipo === 'EMPRESTIMO' && (!unidadeDestino || unidadeDestino.id === origem.id || !dados.dataRetornoPrevista)) {
         return erro('Informe a outra unidade e a data de retorno.', 422);

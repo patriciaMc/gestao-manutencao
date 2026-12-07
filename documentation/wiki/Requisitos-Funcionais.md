@@ -105,15 +105,15 @@ As etiquetas de inventário, individuais e em lote, exibem o número do patrimô
 
 ### Triagem patrimonial
 
-A abertura de Ampliação, Substituição, Recolha ou Empréstimo exige ambiente de uso e impacto no atendimento. Inauguração e Reforma são finalidades opcionais, pois o tipo continua identificando o fluxo patrimonial. Se a solicitação decorrer de notificação sanitária ou determinação judicial, o comprovante deve ser enviado junto com a abertura, em PDF, JPEG, PNG ou WebP de até 5 MB. Um comprovante pode atender aos itens enviados juntos. A unidade solicitante e os operadores com permissão de gerenciar solicitações podem abrir o documento. A cessão de uso realizada pelo operador e os pedidos automáticos de baixa seguem seus fluxos próprios.
+A abertura de Ampliação, Substituição, Recolha ou Empréstimo exige ambiente de uso e impacto no atendimento. Inauguração e Reforma são finalidades opcionais, pois o tipo continua identificando o fluxo patrimonial. Se a solicitação decorrer de notificação sanitária ou determinação judicial, o comprovante deve ser enviado junto com a abertura, em PDF, JPEG, PNG ou WebP de até 5 MB. O comprovante é selecionado no campo Anexo do formulário. Em Substituição, basta anexá-lo a um dos itens enviados juntos para liberar o envio. A unidade solicitante e os operadores com permissão de gerenciar solicitações podem abrir o documento. A cessão de uso realizada pelo operador e os pedidos automáticos de baixa seguem seus fluxos próprios.
 
 | Prioridade | Regra, em ordem de aplicação | Orientação na fila |
 |---|---|---|
 | P1 | Exigência legal comprovada ou paralisação de serviço essencial em ambiente assistencial | Reserva técnica, 24–48 h |
 | P2 | Redução da capacidade de atendimento ou finalidade Inauguração/Reforma | Próxima rota logística, 5–7 dias úteis |
-| P3 | Demais casos | Fila ordinária por unidade, com endereço para organizar a rota |
+| P3 | Demais casos | Fila ordinária agrupada por distrito, com unidade e endereço para organizar a rota |
 
-**Patrimônio → Solicitações patrimoniais → Triagem** fica disponível a operadores com a permissão de gerenciar solicitações. A fila mostra pendências de aprovação, ordenadas por prioridade, com busca por número, título, unidade, endereço e tombamento. Os chamados antigos ou automáticos sem dados de impacto aparecem como **Sem classificação**. Na aprovação de Ampliação ou Substituição, a classificação automática também define a prioridade de estoque. Para pedidos legados nesses dois fluxos, a prioridade continua sendo informada na aprovação.
+**Patrimônio → Solicitações patrimoniais → Triagem** fica disponível a operadores com a permissão de gerenciar solicitações. A fila mostra pendências de aprovação, ordenadas por prioridade, com busca por número, título, unidade, distrito, endereço e tombamento. Os chamados antigos ou automáticos sem dados de impacto aparecem como **Sem classificação**. Na aprovação de Ampliação ou Substituição, a classificação automática também define a prioridade de estoque. Para pedidos legados nesses dois fluxos, a prioridade continua sendo informada na aprovação.
 
 ### Processo SEI e inclusão patrimonial em alteração de layout
 

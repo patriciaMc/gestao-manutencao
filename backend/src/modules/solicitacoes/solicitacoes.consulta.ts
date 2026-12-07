@@ -24,18 +24,23 @@ function ocultarDadosInternos<T extends {
 }
 
 export async function listarTriagem() {
-  return prisma.solicitacao.findMany({
+  const pendentes = await prisma.solicitacao.findMany({
     where: { status: 'PENDENTE_APROVACAO' },
     select: {
       id: true, numero: true, titulo: true, tipo: true, criadoEm: true, prioridadeTriagem: true,
       ambienteUso: true, impactoAtendimento: true, finalidadePatrimonial: true,
       documentoExigenciaUrl: true,
-      unidadeOrigem: { select: { id: true, nome: true, endereco: true } },
+      unidadeOrigem: { select: {
+        id: true, nome: true, endereco: true, distrito: true, unidadePrincipal: { select: { distrito: true } },
+      } },
       equipamento: { select: { tombamento: true, descricao: true } },
       tipoEquipamento: { select: { nome: true } },
     },
     orderBy: [{ prioridadeTriagem: { sort: 'asc', nulls: 'last' } }, { criadoEm: 'asc' }, { numero: 'asc' }],
   });
+  return pendentes.map(({ unidadeOrigem: { unidadePrincipal, ...unidade }, ...pedido }) => ({
+    ...pedido, unidadeOrigem: { ...unidade, distrito: unidadePrincipal?.distrito ?? unidade.distrito },
+  }));
 }
 
 export async function listar(usuario: AuthPayload, filtros: { tipo?: string; status?: string; busca?: string }) {

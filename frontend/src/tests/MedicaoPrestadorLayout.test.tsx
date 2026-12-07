@@ -85,7 +85,7 @@ it('filtra o histórico pelo chamado e mantém todas as suas emissões', async (
   expect(screen.getAllByText('MAN-0015')).toHaveLength(1);
   expect(screen.queryByText('Medição 8')).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Histórico de Medições do Chamado' })).toBeVisible();
-  expect(screen.queryByRole('heading', { name: 'Buscar chamados e medições' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Buscar Chamados' })).not.toBeInTheDocument();
 });
 
 it('oferece preparação para executado sem assinatura e bloqueia apenas a emissão final', async () => {
@@ -136,7 +136,9 @@ it('lista uma vez o chamado disponível para medir mesmo com várias emissões e
   const link = await screen.findByRole('link', { name: 'Número do chamado MAN-0015' });
   const linhaChamado = within(link.closest('tr')!);
   expect(linhaChamado.getByRole('link', { name: 'Iniciar medição' })).toBeVisible();
-  expect(linhaChamado.getByRole('link', { name: 'Ver histórico · 2 medições' })).toBeVisible();
+  expect(linhaChamado.getByRole('link', { name: 'Ver Histórico' })).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Medições Emitidas' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Mais Detalhes')).not.toBeInTheDocument();
 
   await userEvent.click(link);
   const lista = await screen.findByRole('list');

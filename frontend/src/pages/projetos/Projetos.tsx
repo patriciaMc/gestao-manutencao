@@ -9,9 +9,9 @@ import './Projetos.css';
 
 const abas = [
   { rota: '/projetos', titulo: 'Quantitativos da PBA' },
-  { rota: '/projetos/pbas', titulo: 'PBAs da unidade' },
-  { rota: '/projetos/layout', titulo: 'Alterações de layout' },
-  { rota: '/projetos/placas', titulo: 'Placas e manuais' },
+  { rota: '/projetos/pbas', titulo: 'PBAs da Unidade' },
+  { rota: '/projetos/layout', titulo: 'Alterações de Layout' },
+  { rota: '/projetos/placas', titulo: 'Placas e Manuais' },
 ] as const;
 
 export function Projetos({ patrimonio = false, tela = 'quantitativos' }: {
@@ -25,20 +25,21 @@ export function Projetos({ patrimonio = false, tela = 'quantitativos' }: {
   );
 
   return <section className="gestao-page projetos-pagina" aria-labelledby="titulo-projetos">
-    <header className="page-header"><h2 id="titulo-projetos">{patrimonio ? 'Padronização por unidade' : 'Projetos'}</h2></header>
+    <header className="page-header"><h2 id="titulo-projetos">{patrimonio ? 'Padronização por Unidade' : 'Projetos'}</h2></header>
     {!patrimonio && <nav className="projeto-navegacao" aria-label="Registros de Projetos">
       {abas.map(({ rota, titulo }) => <NavLink key={rota} end to={`${rota}${unidadeId ? `?unidade=${encodeURIComponent(unidadeId)}` : ''}`}
         className={({ isActive }) => `btn ${isActive ? 'btn-primary' : 'btn-outline'}`}>{titulo}</NavLink>)}
     </nav>}
     {usaUnidade ? <>
       <div className="equipamento-secao projeto-unidade">
-        <label className="field">Unidade
-          <select value={unidadeId} disabled={unidades.carregando || Boolean(unidades.falha)}
+        <div className="field">
+          <label htmlFor="projeto-unidade">Unidade</label>
+          <select id="projeto-unidade" value={unidadeId} disabled={unidades.carregando || Boolean(unidades.falha)}
             onChange={e => setParams(e.target.value ? { unidade: e.target.value } : {})}>
             <option value="">Selecione a unidade</option>
             {unidades.dados?.map(unidade => <option value={unidade.id} key={unidade.id}>{unidade.nome}</option>)}
           </select>
-        </label>
+        </div>
         {unidades.falha && <p role="alert">{unidades.falha}</p>}
         {!unidadeId && !unidades.falha && <p>Selecione uma unidade para consultar o cadastro.</p>}
       </div>

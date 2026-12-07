@@ -146,7 +146,7 @@ export function TipoFormulario() {
   return (
     <PaginaCadastro
       id="tipo"
-      titulo={editando ? (tipo?.nome ?? 'Tipo de item') : 'Novo tipo de item'}
+      titulo={editando ? (tipo?.nome ?? 'Tipo de Item') : 'Novo Tipo de Item'}
       formId="form-tipo"
       onCancelar={voltar}
       onEnviar={aoEnviar}

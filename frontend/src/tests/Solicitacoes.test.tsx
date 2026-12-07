@@ -137,7 +137,8 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
     await userEvent.selectOptions(screen.getByLabelText(/ambiente de uso/i), 'ADMINISTRATIVO');
     await userEvent.click(screen.getByRole('radio', { name: /sem impacto assistencial/i }));
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
-    await userEvent.selectOptions(screen.getByLabelText('Alteração de layout'), 'layout-1');
+    await userEvent.click(screen.getByText('Dados Complementares'));
+    await userEvent.selectOptions(screen.getByLabelText('Alteração de Layout'), 'layout-1');
     expect(screen.getByLabelText(/número do processo sei/i)).toHaveValue('26.0.000123-4');
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));

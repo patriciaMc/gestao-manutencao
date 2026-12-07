@@ -35,7 +35,7 @@ export function QuantitativosPba({ unidade, editavel, atualizar }: {
         </LinkArquivoProtegido>}
       </div>
       {cadastra && !editando && <button className="btn btn-primary" type="button" onClick={() => { setMensagem(''); setEditando(true); }}>
-        {padrao ? 'Editar quantitativos' : 'Cadastrar quantitativos'}
+        {padrao ? 'Editar Quantitativos' : 'Cadastrar Quantitativos'}
       </button>}
     </header>
     {mensagem && <p role="status">{mensagem}</p>}
@@ -45,7 +45,7 @@ export function QuantitativosPba({ unidade, editavel, atualizar }: {
       salvo={() => { setEditando(false); setMensagem('Quantitativos salvos.'); atualizar(); }} />}
     {!!padrao?.itens.length && <>
       <div className="projeto-campos">
-        <label className="field">Buscar item
+        <label className="field">Buscar Item
           <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome, código ou categoria" />
         </label>
         <label className="field">Situação
@@ -115,8 +115,8 @@ function EditorQuantitativos({ unidade, cancelar, salvo }: { unidade: UnidadePro
 
   return <form className="projeto-formulario" onSubmit={salvar}>
     <fieldset disabled={gravando}>
-      <legend>Editar padronização</legend>
-      <label className="field">PBA aprovada de referência
+      <legend>Editar Padronização</legend>
+      <label className="field">PBA Aprovada de Referência
         <select required value={documento} onChange={e => setDocumento(e.target.value)}>
           <option value="">Selecione o documento</option>
           {unidade.documentosGestao.filter(pba => pba.referencia).map(pba =>
@@ -124,17 +124,17 @@ function EditorQuantitativos({ unidade, cancelar, salvo }: { unidade: UnidadePro
         </select>
       </label>
       <div className="projeto-campos">
-        <label className="field">Filtrar catálogo
+        <label className="field">Filtrar Catálogo
           <input type="search" value={busca} onChange={e => { setBusca(e.target.value); setTipo(''); }} placeholder="Ex. cadeira, longarina ou periférico" />
         </label>
-        <label className="field">Tipo de item
+        <label className="field">Tipo de Item
           <select value={tipo} disabled={catalogo.carregando || Boolean(catalogo.falha)} onChange={e => setTipo(e.target.value)}>
             <option value="">Selecione um tipo</option>
             {opcoes.map(item => <option key={item.id} value={item.id}>{item.nome} · {item.codigo}</option>)}
           </select>
         </label>
         <button className="btn btn-outline" type="button" disabled={!tipo || linhas.length >= 1000}
-          onClick={() => { setLinhas([...linhas, { tipoEquipamentoId: tipo, minimo: '', aprovado: '' }]); setTipo(''); }}>Adicionar item</button>
+          onClick={() => { setLinhas([...linhas, { tipoEquipamentoId: tipo, minimo: '', aprovado: '' }]); setTipo(''); }}>Adicionar Item</button>
       </div>
       {catalogo.falha && <p role="alert">{catalogo.falha} <button type="button" className="btn btn-outline" onClick={catalogo.recarregar}>Tentar novamente</button></p>}
       {!!linhas.length && <p>Com o mínimo em branco, vale a quantidade aprovada.</p>}

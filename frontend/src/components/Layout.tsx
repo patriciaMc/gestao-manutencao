@@ -146,6 +146,8 @@ export function Layout() {
       ? 'Início'
       : location.pathname.startsWith('/inventario')
       ? 'Inventário'
+      : location.pathname === '/projetos' || location.pathname.startsWith('/projetos/')
+        ? 'Projetos'
       : location.pathname.startsWith('/solicitacoes') || location.pathname.startsWith('/manutencoes')
         ? 'Solicitações'
         : location.pathname.startsWith('/avaliacao-tecnica')

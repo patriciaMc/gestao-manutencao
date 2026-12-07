@@ -139,7 +139,6 @@ function FormularioNovaSolicitacao() {
   const [impactoAtendimento, setImpactoAtendimento] = useState('');
   const [finalidadePatrimonial, setFinalidadePatrimonial] = useState('');
   const [exigenciaLegal, setExigenciaLegal] = useState(false);
-  const [documentoLegal, setDocumentoLegal] = useState<File | null>(null);
   const [anexo, setAnexo] = useState<File | null>(null);
   const solicitaPlaca = tipo === 'MANUTENCAO_CIVIL' && opcaoCivil?.id === 'PLACAS';
   const [placa, setPlaca] = useState(placaInicial);
@@ -369,8 +368,10 @@ function FormularioNovaSolicitacao() {
   const layoutSelecionado = layouts.find((item) => item.id === layoutPatrimonial);
   const faltaSei = (comunicadoLayout || exigeSeiPatrimonial) && !processoSei.trim();
   const exigeClassificacao = Boolean(tipo && !eManutencao && tipo !== 'CESSAO_USO');
+  const anexosDoPedido = tipo === 'SUBSTITUICAO' ? form.itensSubstituicao.map((item) => item.anexo) : [anexo];
   const anexoComprovante = exigeClassificacao && exigenciaLegal
-    ? documentoLegal ?? (tipo === 'SUBSTITUICAO' ? form.itensSubstituicao.find((item) => item.anexo)?.anexo : anexo)
+    ? anexosDoPedido.find((arquivo) => arquivo && arquivo.size > 0 && arquivo.size <= 5 * 1024 * 1024
+      && ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(arquivo.type))
     : null;
   const classificacaoIncompleta = exigeClassificacao &&
     (!ambienteUso || !impactoAtendimento || (exigenciaLegal && !anexoComprovante));
@@ -674,7 +675,7 @@ function FormularioNovaSolicitacao() {
   const infoTipo = CATALOGO_TIPOS.find((item) => item.tipo === tipoBase);
 
   return (
-    <section className={`gestao-page equipamento-pagina nova-solicitacao${eManutencao ? ' nova-solicitacao--manutencao' : ''}`} aria-labelledby="nova-solicitacao-titulo">
+    <section className={`gestao-page equipamento-pagina nova-solicitacao${eManutencao ? ' nova-solicitacao--manutencao' : tipo === 'SUBSTITUICAO' ? ' nova-solicitacao--substituicao' : ''}`} aria-labelledby="nova-solicitacao-titulo">
       <div className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
           <h2 id="nova-solicitacao-titulo">
@@ -733,7 +734,12 @@ function FormularioNovaSolicitacao() {
           </div>
         </section>}
         {(tipo !== 'MANUTENCAO' || !noModuloManutencao || operadorAbreManutencao) && <section className="equipamento-secao">
-          <h3>{tipoPredefinido ? 'Dados do Chamado' : 'Tipo de Solicitação'}</h3>
+          <h3>{tipoPredefinido && tipo !== 'SUBSTITUICAO' ? 'Dados do Chamado' : 'Tipo de Solicitação'}</h3>
+          {tipoPredefinido && tipo === 'SUBSTITUICAO' && <div className="field nova-solicitacao-campo-tipo">
+            <label htmlFor="nova-solicitacao-tipo-fixo">Tipo</label>
+            <input id="nova-solicitacao-tipo-fixo" value="Substituição" readOnly />
+            {infoTipo?.descricao && <p className="nova-solicitacao-descricao">{infoTipo.descricao}</p>}
+          </div>}
           {!tipoPredefinido && <div className="field nova-solicitacao-campo-tipo">
             <label htmlFor="nova-solicitacao-tipo">Tipo</label>
             <select
@@ -826,6 +832,7 @@ function FormularioNovaSolicitacao() {
             </div>}
           </>}
           {!eManutencao && (
+          <>
           <div className="patrimonio-abertura-campos">
           <div className="field nova-solicitacao-campo-titulo">
             <label htmlFor="nova-solicitacao-titulo-campo">Título</label>
@@ -839,19 +846,30 @@ function FormularioNovaSolicitacao() {
             />
           </div>
           {exigeClassificacao && <div className="field">
-            <label htmlFor="patrimonio-ambiente">Ambiente de uso *</label>
+            <label htmlFor="patrimonio-ambiente">Ambiente de Uso *</label>
             <select id="patrimonio-ambiente" value={ambienteUso} onChange={(e) => setAmbienteUso(e.target.value)} required>
-              <option value="">Selecione o ambiente</option>
+              <option value="">Selecione a sala ou setor…</option>
               {Object.entries(AMBIENTES_PATRIMONIAIS).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
             </select>
           </div>}
           {exigeSeiPatrimonial && <div className="field">
-            <label htmlFor="patrimonio-sei">Número do processo SEI *</label>
+            <label htmlFor="patrimonio-sei">Número do Processo SEI *</label>
             <input id="patrimonio-sei" value={processoSei} maxLength={60} required
               onChange={(e) => setProcessoSei(e.target.value)} />
           </div>}
+          </div>
+          {exigeClassificacao && <details className="patrimonio-dados-complementares">
+            <summary>Dados Complementares</summary>
+            <div className="patrimonio-abertura-campos">
+          <div className="field patrimonio-finalidade">
+            <label htmlFor="patrimonio-finalidade">Finalidade (opcional)</label>
+            <select id="patrimonio-finalidade" value={finalidadePatrimonial} onChange={(e) => setFinalidadePatrimonial(e.target.value)}>
+              <option value="">Nenhuma das opções</option>
+              {Object.entries(FINALIDADES_PATRIMONIAIS).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
+            </select>
+          </div>
           {aceitaLayoutPatrimonial && <div className="field">
-            <label htmlFor="patrimonio-layout">Alteração de layout</label>
+            <label htmlFor="patrimonio-layout">Alteração de Layout</label>
             <select id="patrimonio-layout" disabled={cargaLayouts.carregando || Boolean(cargaLayouts.falha)}
               value={layoutPatrimonial} onChange={(e) => {
                 const id = e.target.value;
@@ -866,14 +884,16 @@ function FormularioNovaSolicitacao() {
             </select>
             {cargaLayouts.falha && <small role="alert">{cargaLayouts.falha}</small>}
           </div>}
-          </div>
+            </div>
+          </details>}
+          </>
           )}
         </section>}
 
         {exigeClassificacao && <section className="form-secao patrimonio-impacto">
-          <h3>Classificação de impacto (triagem)</h3>
+          <h3>Classificação de Impacto (Triagem)</h3>
           <fieldset className="opcoes-radio opcoes-radio--grupo">
-            <legend>Impacto no atendimento atual *</legend>
+            <legend>Impacto no Atendimento Atual *</legend>
             {Object.entries(IMPACTOS_PATRIMONIAIS).map(([valor, rotulo]) => (
               <label className="opcao-radio" key={valor}>
                 <input type="radio" name="impacto-patrimonial" value={valor} checked={impactoAtendimento === valor}
@@ -882,23 +902,10 @@ function FormularioNovaSolicitacao() {
               </label>
             ))}
           </fieldset>
-          <div className="field patrimonio-finalidade">
-            <label htmlFor="patrimonio-finalidade">Finalidade (opcional)</label>
-            <select id="patrimonio-finalidade" value={finalidadePatrimonial} onChange={(e) => setFinalidadePatrimonial(e.target.value)}>
-              <option value="">Nenhuma das opções</option>
-              {Object.entries(FINALIDADES_PATRIMONIAIS).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
-            </select>
-          </div>
           <label className="opcao-radio">
             <input type="checkbox" checked={exigenciaLegal} onChange={(e) => setExigenciaLegal(e.target.checked)} />
-            Decorre de notificação sanitária ou determinação judicial
+            Decorre de notificação sanitária ou determinação judicial (anexar documento)
           </label>
-          {exigenciaLegal && <div className="patrimonio-comprovante">
-            <strong>Comprovante obrigatório</strong>
-            <p>Anexe o documento aqui ou use o campo de anexo da solicitação.</p>
-            <CampoAnexo arquivo={documentoLegal} preview={null} onSelecionar={setDocumentoLegal}
-              onRemover={() => setDocumentoLegal(null)} />
-          </div>}
         </section>}
 
         {tipo && (
@@ -908,6 +915,9 @@ function FormularioNovaSolicitacao() {
           {tipo === 'SUBSTITUICAO' && (
             <div className="form-secao">
               <div className="form-secao-titulo">Itens a Substituir</div>
+              {exigenciaLegal && <p className="patrimonio-comprovante" role="status">
+                {anexoComprovante ? 'Comprovante legal anexado.' : 'Anexe o comprovante legal em pelo menos um item. PDF, PNG, JPG ou WebP até 5 MB.'}
+              </p>}
               <div className="itens-lista" style={{ '--colunas': 'minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr) 112px 34px' } as React.CSSProperties}>
                 <div className="itens-cabecalho" aria-hidden>
                   <span>Item a substituir</span>
@@ -1348,7 +1358,9 @@ function FormularioNovaSolicitacao() {
               </div>
             </div>
             <div className="field">
-              <span className="campo-rotulo">Anexo</span>
+              <span className="campo-rotulo">{exigeClassificacao && exigenciaLegal ? 'Anexo obrigatório' : 'Anexo'}</span>
+              {exigeClassificacao && exigenciaLegal && !anexoComprovante &&
+                <small role="status">Anexe a notificação sanitária ou a determinação judicial para enviar.</small>}
               <CampoAnexo
                 arquivo={anexo}
                 preview={previewAnexo}

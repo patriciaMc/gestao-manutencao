@@ -25,7 +25,7 @@ it('sinaliza sobras e faltas na consulta de inventário e permite filtrar sem ed
   expect(tabela.getByText('Acima do aprovado · +1')).toBeVisible();
   expect(tabela.getByText('Abaixo do mínimo · faltam 1')).toBeVisible();
   expect(tabela.getByText('Dentro do previsto')).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Editar quantitativos' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Editar Quantitativos' })).not.toBeInTheDocument();
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Situação' }), 'excesso');
   expect(tabela.getByText('Cadeira odontológica')).toBeVisible();
   expect(tabela.queryByText('Longarina')).not.toBeInTheDocument();
@@ -38,11 +38,11 @@ it('abre a edição de quantitativos com a PBA referenciada e tipos do catálogo
     '/unidades': { body: [unidade] },
   });
   render(<MemoryRouter initialEntries={['/projetos?unidade=u1']}><Projetos /></MemoryRouter>);
-  await userEvent.click(await screen.findByRole('button', { name: 'Cadastrar quantitativos' }));
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'PBA aprovada de referência' }), 'pba1');
+  await userEvent.click(await screen.findByRole('button', { name: 'Cadastrar Quantitativos' }));
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'PBA Aprovada de Referência' }), 'pba1');
   await screen.findByRole('option', { name: 'Refletor · 2' });
-  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tipo de item' }), 'luz');
-  await userEvent.click(screen.getByRole('button', { name: 'Adicionar item' }));
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tipo de Item' }), 'luz');
+  await userEvent.click(screen.getByRole('button', { name: 'Adicionar Item' }));
   expect(screen.getByRole('spinbutton', { name: 'Aprovado na PBA para Refletor' })).toBeRequired();
   expect(screen.getByRole('spinbutton', { name: 'Mínimo de Refletor' })).toHaveValue(null);
 });

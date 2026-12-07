@@ -30,7 +30,8 @@ Tokens globais em `frontend/src/styles.css`; padrões das telas autenticadas em 
 - Raios de 8–12 px; sombras excepcionais; bordas finas.
 - Os campos usam fonte de 16 px; para o iOS não dar zoom na tela ao focá-los, o viewport recebe `maximum-scale=1` **só enquanto um campo está em foco** (`utils/zoomCampos.ts`). Fora disso o zoom por pinça fica liberado (acessibilidade). Se o zoom voltar em algum aparelho, a alternativa é fonte de 16 px nos campos em telas de toque.
 - Tipografia: pilha nativa do sistema, sem fonte externa. A escala em rem fica nos tokens `--fonte-*` de `styles.css`. Texto principal e campos usam 16 px. Rótulos, filtros, botões e texto secundário usam 14 px. Datas, selos e legendas compactas usam 12 px. Títulos de seção usam 18 ou 20 px e títulos de página, 24 px. Indicadores em destaque usam 32 ou 40 px.
-- Menus, títulos, botões e rótulos usam capitalização natural em português, com artigos, preposições e conjunções em minúscula quando usados no meio do texto, como em “Novo Equipamento”, “Dados da Unidade” e “Salvar e Continuar”. Preserve siglas e nomes próprios.
+- **Nomes de interface:** títulos de tela e seção, menus, botões e rótulos usam inicial maiúscula nas palavras principais. Artigos, preposições e conjunções no meio do nome ficam em minúsculas, incluindo `da`, `de`, `do`, `em`, `para`, `com`, `e` e `ou`. Exemplos: **Novo Tipo de Item**, **Dados da Unidade**, **Classificação de Impacto** e **Salvar e Continuar**.
+- Mensagens de ajuda, instruções e mensagens de erro seguem a capitalização de uma frase. Preserve siglas e nomes próprios. Escreva o rótulo no componente para que a interface e os leitores de tela usem o mesmo texto.
 
 ## Padrão único de formulário e componentes
 
@@ -92,6 +93,10 @@ Uma única regra para todas as telas, definida em `frontend/src/components/Statu
 | Turquesa | Aguardando início da execução | Aguardando Execução |
 
 Os indicadores dos relatórios usam grafite e cinza de propósito (gráficos sóbrios) e não seguem esta tabela.
+
+### Prioridades da Triagem Patrimonial
+
+Use vermelho para **P1**, amarelo para **P2** e verde-azulado para **P3**, com o código visível em todas as prioridades. Essas cores identificam a classificação da fila. O status do chamado continua com o selo de situação do sistema.
 
 ## Listas (resource index)
 

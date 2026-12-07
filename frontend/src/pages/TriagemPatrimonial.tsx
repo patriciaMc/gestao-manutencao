@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -12,7 +12,7 @@ import './TriagemPatrimonial.css';
 type Pendente = Pick<Solicitacao,
   'id' | 'numero' | 'titulo' | 'tipo' | 'criadoEm' | 'prioridadeTriagem' |
   'ambienteUso' | 'documentoExigenciaUrl' | 'equipamento' | 'tipoEquipamento'
-> & { unidadeOrigem: Solicitacao['unidadeOrigem'] & { endereco: string | null } };
+> & { unidadeOrigem: Solicitacao['unidadeOrigem'] & { endereco: string | null; distrito?: string | null } };
 
 const FILAS = [
   { valor: '', rotulo: 'Todas' },
@@ -24,6 +24,10 @@ const FILAS = [
 
 function fila(s: Pendente) {
   return s.prioridadeTriagem ? String(s.prioridadeTriagem) : 'sem-classificacao';
+}
+
+function rotaGeografica(solicitacao: Pendente) {
+  return solicitacao.unidadeOrigem.distrito || 'Sem distrito cadastrado';
 }
 
 function normalizar(busca: string) {
@@ -46,27 +50,29 @@ export function TriagemPatrimonial() {
   const termo = normalizar(busca);
   const encontrados = pendentes.filter((s) =>
     (!unidadeId || s.unidadeOrigem.id === unidadeId) && normalizar([
-      codigoSolicitacao(s.numero), s.titulo, s.unidadeOrigem.nome, s.unidadeOrigem.endereco,
+      codigoSolicitacao(s.numero), s.titulo, s.unidadeOrigem.nome, s.unidadeOrigem.endereco, s.unidadeOrigem.distrito,
       s.equipamento?.tombamento, s.equipamento?.descricao, s.tipoEquipamento?.nome,
     ].join(' ')).includes(termo));
   const visiveis = encontrados.filter((s) => !prioridade || fila(s) === prioridade);
   visiveis.sort((a, b) => {
     const diferencaPrioridade = (a.prioridadeTriagem ?? 4) - (b.prioridadeTriagem ?? 4);
     if (diferencaPrioridade) return diferencaPrioridade;
-    return a.prioridadeTriagem === 3 ? a.unidadeOrigem.nome.localeCompare(b.unidadeOrigem.nome, 'pt-BR') : 0;
+    if (a.prioridadeTriagem !== 3) return 0;
+    return rotaGeografica(a).localeCompare(rotaGeografica(b), 'pt-BR')
+      || a.unidadeOrigem.nome.localeCompare(b.unidadeOrigem.nome, 'pt-BR');
   });
 
   return <section className="gestao-page equipamento-pagina triagem-patrimonial">
     <div className="equipamento-pagina-cabecalho">
-      <h2>Triagem patrimonial</h2>
-      <Link className="btn btn-outline" to="/solicitacoes?modulo=patrimonio#buscar-chamados">Todos os chamados</Link>
+      <h2>Triagem Patrimonial</h2>
+      <Link className="btn btn-outline" to="/solicitacoes?modulo=patrimonio#buscar-chamados">Todos os Chamados</Link>
     </div>
 
     <section className="form-secao triagem-patrimonial-filtros" aria-label="Filtrar solicitações aguardando triagem">
       <div className="triagem-patrimonial-campos">
         <div className="field">
-          <label htmlFor="busca-triagem-patrimonial">Buscar solicitação</label>
-          <input id="busca-triagem-patrimonial" type="search" placeholder="Número, título, unidade ou tombamento"
+          <label htmlFor="busca-triagem-patrimonial">Buscar Solicitação</label>
+          <input id="busca-triagem-patrimonial" type="search" placeholder="Número, título, unidade, distrito ou tombamento"
             value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
         <div className="field">
@@ -87,14 +93,22 @@ export function TriagemPatrimonial() {
     </section>
 
     <section className="form-secao" aria-labelledby="pendentes-patrimonio">
-      <h3 id="pendentes-patrimonio">Aguardando triagem</h3>
+      <h3 id="pendentes-patrimonio">Aguardando Triagem</h3>
       {carga.falha ? <p role="alert">{carga.falha}</p> : carga.carregando ? <p role="status">Carregando solicitações…</p>
         : visiveis.length === 0 ? <p role="status">Nenhuma solicitação encontrada.</p>
           : <div className="triagem-patrimonial-tabela">
             <table>
               <thead><tr><th scope="col">Prioridade</th><th scope="col">Solicitação</th><th scope="col">Unidade</th>
                 <th scope="col">Recebida em</th><th scope="col">Ação</th></tr></thead>
-              <tbody>{visiveis.map((s) => <tr key={s.id}>
+              <tbody>{visiveis.map((s, indice) => {
+                const anterior = visiveis[indice - 1];
+                const iniciaRota = s.prioridadeTriagem === 3 &&
+                  (anterior?.prioridadeTriagem !== 3 || rotaGeografica(anterior) !== rotaGeografica(s));
+                return <Fragment key={s.id}>
+                  {iniciaRota && <tr className="triagem-patrimonial-rota">
+                    <th colSpan={5}>P3 · {rotaGeografica(s)}</th>
+                  </tr>}
+                  <tr>
                 <td>
                   <span className={`triagem-patrimonial-prioridade prioridade-${fila(s)}`}>
                     {s.prioridadeTriagem ? `P${s.prioridadeTriagem}` : 'Sem classificação'}
@@ -113,7 +127,9 @@ export function TriagemPatrimonial() {
                 <td>{new Date(s.criadoEm).toLocaleDateString('pt-BR')}</td>
                 <td><Link className="btn btn-outline" to={`/solicitacoes/${s.id}`}
                   aria-label={`Revisar ${codigoSolicitacao(s.numero)}`}>Revisar</Link></td>
-              </tr>)}</tbody>
+                  </tr>
+                </Fragment>;
+              })}</tbody>
             </table>
           </div>}
     </section>

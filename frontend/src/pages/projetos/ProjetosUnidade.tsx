@@ -37,17 +37,17 @@ export function PbasDaUnidade({ unidade, atualizar }: { unidade: UnidadeProjeto;
   }
 
   return <section className="equipamento-secao projeto-secao">
-    <header className="projeto-secao-topo"><h3>PBAs da unidade</h3>
+    <header className="projeto-secao-topo"><h3>PBAs da Unidade</h3>
       {!adicionando && <button className="btn btn-primary" type="button" onClick={() => { setMensagem(''); setAdicionando(true); }}>Anexar PBA aprovada</button>}
     </header>
     {mensagem && <p role="status">{mensagem}</p>}
     {adicionando && <form className="projeto-formulario" onSubmit={enviar}>
       <fieldset disabled={ocupado}>
-        <legend>Documento aprovado pela Vigilância Sanitária</legend>
+        <legend>Documento Aprovado pela Vigilância Sanitária</legend>
         <div className="projeto-campos">
           <label className="field">Título<input name="titulo" required minLength={2} maxLength={160} /></label>
-          <label className="field">Referência da aprovação<input name="referencia" required maxLength={100} /></label>
-          <label className="field">Data da aprovação<input name="data" type="date" required /></label>
+          <label className="field">Referência da Aprovação<input name="referencia" required maxLength={100} /></label>
+          <label className="field">Data da Aprovação<input name="data" type="date" required /></label>
         </div>
         <label className="field">Arquivo da PBA
           <input name="arquivo" type="file" required accept=".pdf,.png,.jpg,.jpeg,.webp" />
@@ -107,12 +107,12 @@ export function AlteracoesLayoutProjeto({ unidade, atualizar }: { unidade: Unida
   }
 
   return <section className="equipamento-secao projeto-secao">
-    <header className="projeto-secao-topo"><h3>Alterações de layout</h3>
-      {!adicionando && <button className="btn btn-primary" type="button" onClick={() => abrir()}>Registrar alteração</button>}
+    <header className="projeto-secao-topo"><h3>Alterações de Layout</h3>
+      {!adicionando && <button className="btn btn-primary" type="button" onClick={() => abrir()}>Registrar Alteração</button>}
     </header>
     {adicionando && <form className="projeto-formulario" key={registro?.id ?? 'nova'} onSubmit={salvar}>
       <fieldset disabled={ocupado}>
-        <legend>{registro ? 'Editar alteração de layout' : 'Nova alteração de layout'}</legend>
+        <legend>{registro ? 'Editar Alteração de Layout' : 'Nova Alteração de Layout'}</legend>
         <div className="projeto-campos">
           <label className="field">Título<input name="titulo" defaultValue={registro?.titulo} required minLength={3} maxLength={160} /></label>
           <label className="field">Processo SEI<input name="processoSei" defaultValue={registro?.processoSei ?? ''} maxLength={100} /></label>
@@ -121,7 +121,7 @@ export function AlteracoesLayoutProjeto({ unidade, atualizar }: { unidade: Unida
               {Object.entries(SITUACOES_LAYOUT).map(([valor, texto]) => <option key={valor} value={valor}>{texto}</option>)}
             </select>
           </label>
-          <label className="field">PBA relacionada
+          <label className="field">PBA Relacionada
             <select name="pbaId" defaultValue={registro?.pba?.id ?? ''}>
               <option value="">A definir</option>
               {unidade.documentosGestao.filter(pba => pba.referencia).map(pba =>
@@ -129,11 +129,11 @@ export function AlteracoesLayoutProjeto({ unidade, atualizar }: { unidade: Unida
             </select>
           </label>
         </div>
-        <label className="field">Descrição da alteração<textarea name="descricao" required minLength={3} maxLength={4000} rows={4}
+        <label className="field">Descrição da Alteração<textarea name="descricao" required minLength={3} maxLength={4000} rows={4}
           defaultValue={registro?.descricao} placeholder="Ambientes, adequações propostas e observações" /></label>
         {erro && <p role="alert">{erro}</p>}
         <div className="actions-row">
-          <button type="submit" className="btn btn-primary">{ocupado ? 'Salvando…' : 'Salvar alteração'}</button>
+          <button type="submit" className="btn btn-primary">{ocupado ? 'Salvando…' : 'Salvar Alteração'}</button>
           <button type="button" className="btn btn-outline" onClick={() => setAdicionando(false)}>Cancelar</button>
         </div>
       </fieldset>
@@ -143,13 +143,13 @@ export function AlteracoesLayoutProjeto({ unidade, atualizar }: { unidade: Unida
         <div><strong>{item.titulo}</strong> · {SITUACOES_LAYOUT[item.situacao]}
           <p className="projeto-descricao">{item.descricao}</p>
           {item.processoSei && <p>Processo SEI {item.processoSei}</p>}
-          {item.pba && <LinkArquivoProtegido caminho={arquivoPba(unidade.id, item.pba.id)}>Abrir PBA relacionada</LinkArquivoProtegido>}
+          {item.pba && <LinkArquivoProtegido caminho={arquivoPba(unidade.id, item.pba.id)}>Abrir PBA Relacionada</LinkArquivoProtegido>}
         </div>
         {!adicionando && <button type="button" className="btn btn-outline" onClick={() => abrir(item)}>Editar</button>}
       </li>)}
     </ul>}
     {!!unidade.programacoesManutencao?.length && <section aria-label="Cronograma de manutenção">
-      <h4>Alterações no cronograma de manutenção</h4>
+      <h4>Alterações no Cronograma de Manutenção</h4>
       <ul className="projeto-lista">
         {unidade.programacoesManutencao.map(item => <li key={item.id}>
           <div><strong>{item.titulo}</strong>
