@@ -12,10 +12,12 @@ interface QrCodeEquipamentoProps {
 }
 
 // Ícone ao lado do tombamento: ao clicar, gera o QR Code do equipamento e abre a impressão da
-// etiqueta (QR + tombamento + descrição + unidade). O QR é gerado no navegador e codifica só o
-// endereço do detalhe: quem ler precisa estar autenticado e ter permissão para ver o equipamento.
+// etiqueta (QR + tombamento + descrição + unidade). O QR é gerado no navegador e codifica o
+// endereço do detalhe com o tombamento: quem ler precisa estar autenticado e ter permissão para ver o equipamento.
 export function QrCodeEquipamento({ equipamentoId, tombamento, descricao, unidade, setor }: QrCodeEquipamentoProps) {
-  const [imagem, setImagem] = useState<string | null>(null);
+  const endereco = enderecoEquipamento(equipamentoId, tombamento);
+  const [etiqueta, setEtiqueta] = useState<{ endereco: string; imagem: string } | null>(null);
+  const imagem = etiqueta?.endereco === endereco ? etiqueta.imagem : null;
   const [imprimir, setImprimir] = useState(false);
   const [gerando, setGerando] = useState(false);
   const [falha, setFalha] = useState(false);
@@ -28,8 +30,8 @@ export function QrCodeEquipamento({ equipamentoId, tombamento, descricao, unidad
     }
     setGerando(true);
     try {
-      const endereco = enderecoEquipamento(equipamentoId);
-      setImagem(await QRCode.toDataURL(endereco, { width: 640, margin: 4, errorCorrectionLevel: 'M' }));
+      const qr = await QRCode.toDataURL(endereco, { width: 640, margin: 4, errorCorrectionLevel: 'M' });
+      setEtiqueta({ endereco, imagem: qr });
       setImprimir(true);
     } catch {
       setFalha(true);
@@ -72,7 +74,7 @@ export function QrCodeEquipamento({ equipamentoId, tombamento, descricao, unidad
       {imagem && (
         <div className="qr-etiqueta-impressao" aria-hidden>
           <img src={imagem} alt="" />
-          <strong>{tombamento}</strong>
+          <strong>Patrimônio {tombamento}</strong>
           <span>{descricao}</span>
           <span>{unidade}</span>
           <span>Sala / setor: {setor ?? 'Não informado'}</span>

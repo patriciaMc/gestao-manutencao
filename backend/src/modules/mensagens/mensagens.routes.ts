@@ -32,14 +32,14 @@ const limiteLeitura = limitarFrequencia({
 });
 
 // Montado em /solicitacoes/:id/mensagens e /manutencoes/:id/mensagens
-export function criarMensagensRouter(contexto: service.ContextoChat) {
+export function criarMensagensRouter(contexto: service.ContextoChat, canalPrestador = false) {
   const router = Router({ mergeParams: true });
   const idDe = (req: { params: unknown }) => (req.params as { id: string }).id;
   router.use(autenticar);
 
   router.get('/eventos', async (req, res) => {
     const atualizar = () => { if (!res.destroyed && !res.writableEnded) res.write('data: atualizar\n\n'); };
-    const desassinar = await service.assinarConversa(req.usuario!, contexto, idDe(req), atualizar);
+    const desassinar = await service.assinarConversa(req.usuario!, contexto, idDe(req), atualizar, canalPrestador);
     if (res.destroyed) { desassinar(); return; }
     res.set({
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -63,7 +63,7 @@ export function criarMensagensRouter(contexto: service.ContextoChat) {
     if (depois && Number.isNaN(depois.getTime())) {
       throw new AppError('Parâmetro "depois" inválido.', 422);
     }
-    res.json(await service.listar(req.usuario!, contexto, idDe(req), depois));
+    res.json(await service.listar(req.usuario!, contexto, idDe(req), depois, canalPrestador));
   });
 
   router.post(
@@ -71,7 +71,7 @@ export function criarMensagensRouter(contexto: service.ContextoChat) {
     env.rateLimitAtivo ? limiteEnvio : (_req, _res, next) => next(),
     validarBody(enviarSchema),
     async (req, res) => {
-      res.status(201).json(await service.enviar(req.usuario!, contexto, idDe(req), req.body.texto));
+      res.status(201).json(await service.enviar(req.usuario!, contexto, idDe(req), req.body.texto, canalPrestador));
     },
   );
 
@@ -81,7 +81,7 @@ export function criarMensagensRouter(contexto: service.ContextoChat) {
     env.rateLimitAtivo ? limiteLeitura : (_req, _res, next) => next(),
     validarBody(lidaSchema),
     async (req, res) => {
-      await service.marcarLida(req.usuario!, contexto, idDe(req), new Date(req.body.ate));
+      await service.marcarLida(req.usuario!, contexto, idDe(req), new Date(req.body.ate), canalPrestador);
       res.status(204).end();
     },
   );

@@ -19,6 +19,8 @@ export const includePadrao = {
     },
   },
   tipoEquipamento: { select: { id: true, nome: true, codigo: true } },
+  layoutProjeto: { select: { titulo: true } },
+  programacaoLayout: { select: { titulo: true } },
   ata: { select: { id: true, numero: true, saldo: true, vencimento: true } },
   criadoPor: { select: { nome: true } },
   decididoPor: { select: { nome: true } },

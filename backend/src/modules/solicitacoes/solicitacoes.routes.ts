@@ -1,11 +1,14 @@
 import { Router } from 'express';
+import { unlink } from 'node:fs/promises';
 import { z } from 'zod';
-import { OrigemRecurso, Perfil, TipoSolicitacao } from '@prisma/client';
+import { AmbienteUsoPatrimonial, FinalidadePatrimonial, ImpactoPatrimonial, OrigemRecurso, Perfil, TipoSolicitacao } from '@prisma/client';
 import { autenticar } from '../../middlewares/auth';
 import { permitir, permitirCom, restringirOperador } from '../../middlewares/rbac';
 import { validarBody } from '../../middlewares/validate';
 import { AppError } from '../../errors/AppError';
 import { assinaturaAnexo, uploadAnexoSolicitacao } from '../../lib/uploads';
+import { conferirLayout, listarLayouts } from './solicitacoes.layout';
+import { prisma } from '../../lib/prisma';
 import * as service from './solicitacoes.service';
 
 export const solicitacoesRouter = Router();
@@ -21,6 +24,19 @@ solicitacoesRouter.get('/', restringirOperador('SOLICITACOES_GERENCIAR'), async 
   res.json(solicitacoes);
 });
 
+solicitacoesRouter.get('/triagem', permitirCom('SOLICITACOES_GERENCIAR'), async (_req, res) => {
+  res.json(await service.listarTriagem());
+});
+
+solicitacoesRouter.get('/layouts-elegiveis', permitirCom('SOLICITACOES_GERENCIAR', Perfil.UNIDADE), async (req, res) => {
+  res.json(req.usuario!.unidadeId ? await listarLayouts(req.usuario!.unidadeId) : []);
+});
+
+solicitacoesRouter.get('/:id/conferencia-layout', permitirCom('SOLICITACOES_GERENCIAR'), async (req, res) => {
+  const solicitacao = await service.buscarPorId(req.usuario!, req.params.id);
+  res.json(await conferirLayout(prisma, solicitacao));
+});
+
 solicitacoesRouter.get('/:id', restringirOperador('SOLICITACOES_GERENCIAR'), async (req, res) => {
   res.json(await service.buscarPorId(req.usuario!, req.params.id));
 });
@@ -31,6 +47,12 @@ solicitacoesRouter.get('/:id/historico', restringirOperador('SOLICITACOES_GERENC
 
 const criarSchema = z.object({
   tipo: z.nativeEnum(TipoSolicitacao),
+  processoSei: z.string().trim().min(1).max(60).optional(),
+  layout: z.object({ id: z.string().uuid(), origem: z.enum(['PROJETOS', 'CRONOGRAMAS']) }).optional(),
+  ambienteUso: z.nativeEnum(AmbienteUsoPatrimonial).optional(),
+  impactoAtendimento: z.nativeEnum(ImpactoPatrimonial).optional(),
+  finalidadePatrimonial: z.nativeEnum(FinalidadePatrimonial).optional(),
+  exigenciaLegal: z.boolean().optional(),
   // Nome obrigatório para reconhecer o pedido nas listas; vale para todas as solicitações criadas juntas.
   titulo: z
     .string({ error: 'Informe o título.' })
@@ -72,9 +94,36 @@ const criarSchema = z.object({
 solicitacoesRouter.post(
   '/',
   permitirCom('SOLICITACOES_GERENCIAR', Perfil.UNIDADE),
-  validarBody(criarSchema),
+  uploadAnexoSolicitacao.single('documento'),
+  assinaturaAnexo,
   async (req, res) => {
-    const ids = await service.criar(req.usuario!, req.body);
+    let ids: string[];
+    const documento = req.file;
+    try {
+      let dados: unknown = req.body;
+      if (req.is('multipart/form-data')) {
+        try {
+          dados = JSON.parse(req.body.dados);
+        } catch {
+          throw new AppError('Dados da solicitação inválidos.', 422);
+        }
+      }
+      const validacao = criarSchema.safeParse(dados);
+      if (!validacao.success) {
+        throw new AppError(validacao.error.issues[0].message, 422);
+      }
+      if (documento && (!validacao.data.exigenciaLegal || validacao.data.tipo === 'CESSAO_USO')) {
+        throw new AppError('O documento é destinado à comprovação da exigência legal.', 422);
+      }
+      ids = await service.criar(
+        req.usuario!, validacao.data, documento && `/uploads/solicitacoes/${documento.filename}`,
+      );
+    } catch (erro) {
+      // O caminho vem do armazenamento do multer, que gera o nome do arquivo localmente.
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
+      if (documento) await unlink(documento.path).catch(() => undefined);
+      throw erro;
+    }
     res.status(201).json({ ids });
   },
 );
@@ -91,6 +140,7 @@ solicitacoesRouter.post(
     z.object({
       prioridade: z.number().int().min(1).max(3).optional(),
       etapaRecolha: z.enum(['PATRIMONIO', 'BRANET']).optional(),
+      motivoExcecaoLayout: z.string().trim().min(5).max(1000).optional(),
     }),
   ),
   async (req, res) => {
@@ -100,6 +150,7 @@ solicitacoesRouter.post(
         req.params.id,
         req.body.prioridade,
         req.body.etapaRecolha,
+        req.body.motivoExcecaoLayout,
       ),
     );
   },

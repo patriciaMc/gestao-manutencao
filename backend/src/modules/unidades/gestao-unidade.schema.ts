@@ -44,3 +44,22 @@ export function dadosVisiveisUnidade(valor: unknown) {
   const origem = objetoGestao(valor);
   return Object.fromEntries(Object.keys(dadosSimplesSchema.shape).filter(k => Object.prototype.hasOwnProperty.call(origem, k)).map(k => [k, origem[k]]));
 }
+export const regrasCronogramaSchema = z.object({
+  dias: z.array(z.number().int().min(0).max(6)).max(7),
+  periodo: z.enum(['LIVRE', 'MANHA', 'TARDE', 'INTEGRAL']),
+  abastecimento: z.boolean(),
+}).strict();
+
+export const tipoCronogramaSchema = z.enum([
+  'RESERVATORIOS', 'ROÇADA', 'DEDETIZAÇÃO', 'PREVENTIVA_CIVIL', 'CALHAS', 'HIDRANTES',
+  'TESTE_HIDROSTATICO', 'LUZES_EMERGENCIA', 'SPLASH_FONTANARIO', 'PREVENTIVA_EQUIPAMENTOS', 'ALTERACAO_LAYOUT',
+]);
+
+export function regrasDoCronograma(dados: unknown, tipo: z.infer<typeof tipoCronogramaSchema>) {
+  const gestao = objetoGestao(dados);
+  const regras = objetoGestao(gestao.regrasPorCronograma);
+  const chave = tipo === 'TESTE_HIDROSTATICO' ? 'HIDRANTES' : tipo;
+  return regrasCronogramaSchema.safeParse(regras[chave] ??
+    (chave === 'HIDRANTES' ? regras.TESTE_HIDROSTATICO : undefined) ??
+    (tipo === 'RESERVATORIOS' ? gestao.regrasCronograma : undefined));
+}

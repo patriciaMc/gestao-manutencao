@@ -65,21 +65,21 @@ export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId
         <div className="error-banner" role="alert">
           {falha}{' '}
           <button type="button" className="btn btn-outline" onClick={carregar}>
-            Tentar novamente
+            Tentar Novamente
           </button>
         </div>
       )}
       {setores && sugestoes.length > 0 && (
         <div className="field">
-          <label htmlFor="setor-sugerido">Setores sugeridos para {tipoUnidade}</label>
+          <label htmlFor="setor-sugerido">Setores Sugeridos para {tipoUnidade}</label>
           <div className="setores-novo">
             <select id="setor-sugerido" value={sugestao} disabled={ocupado || Boolean(falha)}
               onChange={(evento) => setSugestao(evento.target.value)}>
-              <option value="">Selecione um setor</option>
+              <option value="">Selecione um Setor</option>
               {sugestoes.map((nome) => <option key={nome}>{nome}</option>)}
             </select>
             <button type="button" className="btn btn-outline" disabled={ocupado || !sugestoes.some((nome) => nome === sugestao)}
-              onClick={() => void adicionar(sugestao)}>Adicionar setor sugerido</button>
+              onClick={() => void adicionar(sugestao)}>Adicionar Setor Sugerido</button>
           </div>
         </div>
       )}
@@ -103,7 +103,7 @@ export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId
       </div>
       {setores && setores.length > 0 && <>
         <div className="field">
-          <label htmlFor="setores-edicao-busca">Buscar setor</label>
+          <label htmlFor="setores-edicao-busca">Buscar Setor</label>
           <input id="setores-edicao-busca" value={busca} onChange={(e) => setBusca(e.target.value)} />
         </div>
         {visiveis.length > 0 ? <ul className="setores-lista">
@@ -119,7 +119,7 @@ export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId
                     }
                   }} />
                 <button type="button" className="btn btn-primary" disabled={ocupado || edicao.nome.trim().length < 2 || edicao.nome.trim() === s.nome}
-                  onClick={salvarNome}>Salvar nome</button>
+                  onClick={salvarNome}>Salvar Nome</button>
                 <button type="button" className="btn btn-outline" disabled={ocupado} onClick={() => setEdicao(null)}>Cancelar</button>
               </div> : <>
                 <span className="setores-nome">

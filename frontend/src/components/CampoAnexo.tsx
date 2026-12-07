@@ -81,7 +81,7 @@ export function CampoAnexo({
       ) : (
         <div className="campo-anexo-vazio">
           <button type="button" className="btn btn-outline" onClick={() => input.current?.click()}>
-            Selecionar arquivo
+            Selecionar Arquivo
           </button>
           <span>{dica}</span>
         </div>

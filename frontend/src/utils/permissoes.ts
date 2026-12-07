@@ -1,4 +1,4 @@
-import type { Usuario } from '../types';
+import type { TipoConta, Usuario } from '../types';
 
 // Os ids são os de backend/src/lib/permissoes.ts (um teste do backend confere que são os mesmos); aqui ficam também grupos e rótulos.
 export const GRUPOS_PERMISSOES = [
@@ -26,9 +26,14 @@ export const GRUPOS_PERMISSOES = [
   { grupo: 'Relatórios', permissoes: [{ id: 'RELATORIOS_VISUALIZAR', rotulo: 'Visualizar relatórios' }] },
   { grupo: 'Solicitações', permissoes: [{ id: 'SOLICITACOES_GERENCIAR', rotulo: 'Gerenciar solicitações' }] },
   { grupo: 'Inventário', permissoes: [{ id: 'INVENTARIO_GERENCIAR', rotulo: 'Gerenciar inventário' }] },
+  { grupo: 'Projetos', permissoes: [{ id: 'PROJETOS_GERENCIAR', rotulo: 'Gerenciar projetos, PBAs e modelos de placas' }] },
   { grupo: 'Configurações', permissoes: [{ id: 'CONFIGURACOES_GERENCIAR', rotulo: 'Gerenciar configurações' }] },
   { grupo: 'Usuários', permissoes: [{ id: 'USUARIOS_ADMINISTRAR', rotulo: 'Administrar usuários e permissões' }] },
 ] as const;
+
+export const ROTULO_TIPO_CONTA: Record<TipoConta, string> = {
+  SAP: 'SAP', GESTOR: 'Gestor', ADMINISTRADOR: 'Administrador', TECNICO: 'Técnico', APOIO: 'Apoio', COORDENACAO: 'Coordenação',
+};
 
 export type Permissao = (typeof GRUPOS_PERMISSOES)[number]['permissoes'][number]['id'];
 

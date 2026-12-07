@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import type { Attachment } from 'nodemailer/lib/mailer';
 import { prisma } from '../lib/prisma';
 import { env } from '../config/env';
 
@@ -18,13 +19,13 @@ function getTransporter() {
   return transporter;
 }
 
-export async function notificar(destinatario: string | null | undefined, assunto: string, corpo: string) {
+export async function notificar(destinatario: string | null | undefined, assunto: string, corpo: string, anexos?: Attachment[]) {
   if (!destinatario) return;
   if (!env.smtp.enabled) {
     await prisma.notificacao.create({
       data: { destinatario, assunto, corpo, status: 'REGISTRADA' },
     });
-    return;
+    return 'REGISTRADA' as const;
   }
   try {
     await getTransporter().sendMail({
@@ -32,10 +33,12 @@ export async function notificar(destinatario: string | null | undefined, assunto
       to: destinatario,
       subject: assunto,
       text: corpo,
+      attachments: anexos,
     });
     await prisma.notificacao.create({
       data: { destinatario, assunto, corpo, status: 'ENVIADA' },
     });
+    return 'ENVIADA' as const;
   } catch (err) {
     await prisma.notificacao.create({
       data: {
@@ -46,5 +49,6 @@ export async function notificar(destinatario: string | null | undefined, assunto
         erro: err instanceof Error ? err.message : 'Erro desconhecido',
       },
     });
+    return 'FALHA' as const;
   }
 }

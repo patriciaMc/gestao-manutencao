@@ -94,3 +94,52 @@ describe('Importação CSV (UC01, RF05, FA06)', () => {
     expect(res.status).toBe(422);
   });
 });
+
+describe('Importação com catálogo patrimonial', () => {
+  const csv = [
+    'tombamento;descricao;unidade;tipo_unidade;setor;familia;tipo_codigo;tipo_nome;estado_conservacao;grupo',
+    '0001;Contra-ângulo;UBSF Modelo;UBSF;Odontologia;Periféricos Odontológicos;ANG;Contra-ângulo;BOM;PERIFERICO',
+    '0002;Compressor;UBSF Modelo;UBSF;Odontologia;Compressores Odontológicos;CMP;Compressor;BOM;EQUIPAMENTO',
+  ].join('\n');
+
+  function enviar(conteudo: string, confirmar = false, perfil: 'OPERADOR' | 'UNIDADE' = 'OPERADOR') {
+    return request(app).post(`/importacao/cadastro?confirmar=${confirmar}`)
+      .set(auth(perfil)).attach('arquivo', Buffer.from(conteudo), 'inventario.csv');
+  }
+
+  beforeEach(() => {
+    prismaMock.unidade.findMany.mockResolvedValue([]);
+    prismaMock.setor.findMany.mockResolvedValue([]);
+    prismaMock.categoria.findMany.mockResolvedValue([]);
+    prismaMock.tipoEquipamento.findMany.mockResolvedValue([]);
+    prismaMock.equipamento.findMany.mockResolvedValue([]);
+  });
+
+  it('confere as famílias e reutiliza unidade e setor da própria planilha antes de gravar', async () => {
+    const previa = await enviar(csv);
+    expect(previa.status).toBe(200);
+    expect(previa.body).toMatchObject({ bens: 2, unidades: 1, setores: 1, familias: 2, tipos: 2, totalErros: 0 });
+    expect(prismaMock.equipamento.createMany).not.toHaveBeenCalled();
+
+    const confirmado = await enviar(csv, true);
+    expect(confirmado.status).toBe(200);
+    const bens = prismaMock.equipamento.createMany.mock.calls[0][0]?.data;
+    expect(bens).toEqual([
+      expect.objectContaining({ tombamento: '0001', setorId: expect.any(String) }),
+      expect.objectContaining({ tombamento: '0002', setorId: expect.any(String) }),
+    ]);
+    expect(prismaMock.logAuditoria.create).toHaveBeenCalled();
+  });
+
+  it('ignora tombamento cadastrado, mas impede confirmação com duplicata no arquivo', async () => {
+    prismaMock.equipamento.findMany.mockResolvedValue([{ tombamento: '0001' }] as never);
+    expect((await enviar(csv)).body.conflitos).toEqual(['0001']);
+    const duplicado = await enviar(csv.replace('0002;', '0001;'), true);
+    expect(duplicado.status).toBe(422);
+    expect(prismaMock.equipamento.createMany).not.toHaveBeenCalled();
+  });
+
+  it('restringe o cadastro em bloco ao operador autorizado', async () => {
+    expect((await enviar(csv, true, 'UNIDADE')).status).toBe(403);
+  });
+});

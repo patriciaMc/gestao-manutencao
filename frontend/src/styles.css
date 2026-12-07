@@ -96,26 +96,68 @@ a:focus-visible {
   transform: none;
 }
 
+:root {
+  --botao-azul: #194a7e;
+  --botao-azul-hover: #12365d;
+  --botao-texto: #183e68;
+  --botao-borda: #9bb6d5;
+  --botao-fundo-suave: #edf4fd;
+}
+
 .btn-primary {
-  background: var(--primary);
+  background: var(--botao-azul);
+  border-color: var(--botao-azul);
   color: #fff;
 }
 
-.btn-primary:hover {
-  background: var(--primary-dark);
+.btn-primary:enabled:hover,
+a.btn-primary:hover {
+  background: var(--botao-azul-hover);
+  border-color: var(--botao-azul-hover);
 }
 
 .btn-outline {
   background: var(--surface);
-  border-color: var(--border);
-  color: var(--text-secondary);
-  box-shadow: none;
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
-.btn-outline:hover {
+.btn-outline:where(:not(:disabled)):hover {
   background: var(--gray-bg);
-  border-color: var(--text-muted);
-  color: var(--text);
+}
+
+.navegacao-secao .btn-outline {
+  border-color: var(--botao-borda);
+  color: var(--botao-texto);
+}
+
+.navegacao-secao .btn-outline:hover {
+  background: var(--botao-fundo-suave);
+}
+
+.navegacao-secao .btn[aria-current="page"] {
+  background: var(--botao-azul);
+  border-color: var(--botao-azul);
+  color: #fff;
+}
+
+.navegacao-secao .btn[aria-current="page"]:hover {
+  background: var(--botao-azul-hover);
+  border-color: var(--botao-azul-hover);
+}
+
+.navegacao-secao {
+  padding: 12px;
+  margin-block: 12px 20px;
+  border: 1px solid #cfdef1;
+  border-radius: 12px;
+  background: var(--botao-fundo-suave);
+}
+
+.navegacao-secao-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* Botão-texto sublinhado — usado só onde um botão "cheio" pesa demais
@@ -439,7 +481,6 @@ th {
   text-align: left;
   font-size: var(--fonte-secundaria);
   letter-spacing: 0.6px;
-  text-transform: uppercase;
   color: var(--text-secondary);
   padding: 12px 16px;
   border-bottom: 1px solid var(--border);
@@ -891,3 +932,28 @@ tr:last-child td {
     padding-bottom: 16px;
   }
 }
+
+/* Controles proporcionais: ações não crescem com a linha do formulário. */
+.actions-row { align-items: flex-end; }
+.actions-row > .btn { flex: 0 0 auto; align-self: flex-end; }
+.page .btn { min-height: 36px; height: fit-content; box-sizing: border-box; }
+.page .pagina-transicao .field :is(input[type='date'], input[type='datetime-local']) { width: 180px; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.page .pagina-transicao .field input[type='time'] { width: 125px; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.page .pagina-transicao .field input[type='number'] { width: 160px; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.page .pagina-transicao .field :is(input:not([type]), input[type='text'], input[type='email'], input[type='tel'], input[type='url']) { max-width: min(100%, 32rem); box-sizing: border-box; }
+
+/* Padrão aprovado dos formulários: dimensões compactas e espaço livre à direita. */
+.page .pagina-transicao .field > label,
+.page .pagina-transicao label.field { font-size:14px; }
+.page .pagina-transicao .field :is(input:not([type]), input[type='text'], input[type='email'], input[type='tel'], input[type='url'], input[type='password'], input[type='search']) {
+  width:360px; max-width:100%; min-width:0; height:36px; box-sizing:border-box;
+}
+.page .pagina-transicao .field :is(input[type='date'], input[type='datetime-local'], input[type='time'], input[type='number'], select) {
+  height:36px; box-sizing:border-box;
+}
+.page .pagina-transicao .field select { width:360px; max-width:100%; min-width:0; }
+.page .pagina-transicao .field textarea { width:100%; max-width:100%; min-height:90px; box-sizing:border-box; resize:vertical; }
+.page .pagina-transicao .actions-row { gap:10px; }
+.page .pagina-transicao .actions-row > .btn { width:auto; max-width:100%; }
+/* Busca de catálogo precisa acomodar os nomes completos dos serviços. */
+.page .pagina-transicao .medicao-item-busca input { width:100%; max-width:640px; }

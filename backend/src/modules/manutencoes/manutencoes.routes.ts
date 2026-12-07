@@ -1,3 +1,5 @@
+import { limitarFrequencia } from '../../middlewares/rateLimit';
+import { prisma } from '../../lib/prisma';
 import { Router } from 'express';
 import { z } from 'zod';
 import { TipoDocumentoOS, EstadoConservacao, Perfil, StatusManutencao, TipoEncerramento, TipoManutencao } from '@prisma/client';
@@ -7,6 +9,8 @@ import { validarBody } from '../../middlewares/validate';
 import { AppError } from '../../errors/AppError';
 import {
   assinaturaImagem,
+  assinaturaAberturaCivil,
+  uploadAberturaCivil,
   assinaturaPdf,
   MAX_FOTOS_CIVIL,
   removerArquivosUpload,
@@ -19,9 +23,19 @@ import * as os from './manutencoes.os';
 import * as orcamento from './manutencoes.orcamento';
 import { MAX_ARQUIVOS_ORCAMENTO } from './manutencoes.orcamento';
 
+import { conferenciaMedicaoRouter } from './conferencia-medicao.routes';
+
 export const manutencoesRouter = Router();
 
 manutencoesRouter.use(autenticar);
+manutencoesRouter.use(conferenciaMedicaoRouter);
+
+// O QR apenas localiza a OS. A declaração exige envio explícito e conta autorizada.
+manutencoesRouter.post('/:id/conferir-os', permitirCom('MANUTENCAO_CONSULTAR', Perfil.UNIDADE),
+  limitarFrequencia({ janelaMs: 60000, max: 20, chave: req => req.usuario!.sub }),
+  validarBody(z.object({ ordemServicoId: z.string().min(1).max(100), concorda: z.boolean(), observacao: z.string().trim().max(2000).default('') })
+    .refine(d => d.concorda || d.observacao.length >= 3, { message: 'Explique a discordância na observação.', path: ['observacao'] })),
+  async (req, res) => { res.json(await os.conferirExecucaoOS(req.usuario!, req.params.id, req.body)); });
 
 // Leitura: só quem trabalha com manutenção. O Galpão não tem acesso (e a terceirizada só vê as do seu contrato)
 const leitura = permitirCom('MANUTENCAO_CONSULTAR', Perfil.UNIDADE, Perfil.TERCEIRIZADA);
@@ -97,8 +111,33 @@ manutencoesRouter.get('/historico-triagem', permitirCom('MANUTENCAO_ESCREVER', P
   res.json(await service.historicoNovaTriagem(req.usuario!, tipo, unidadeId, categoriaId));
 });
 
+manutencoesRouter.get('/contratos-abertura', permitirCom(['MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR']), async (_req, res) => {
+  res.json(await prisma.contrato.findMany({
+    where: { ativo: true, status: { not: 'EXPIRADO' } },
+    select: {
+      id: true, numero: true, ativo: true, status: true, vigenciaInicio: true, vigenciaFim: true,
+      prestador: { select: { id: true, nome: true } },
+      itens: { orderBy: [{ criadoEm: 'asc' }, { id: 'asc' }], select: {
+        id: true, modalidade: true, preventiva: true, corretiva: true, somenteCobertura: true, categoriaManual: true,
+        tipoEquipamentoId: true, categoriaCivilId: true, categoriaEquipamentoId: true,
+        categoriaCivil: { select: { nome: true } }, categoriaEquipamento: { select: { nome: true } },
+        tipoEquipamento: { select: { nome: true } }, servico: { select: { nome: true, exigeAvaliacaoTecnica: true, exigeOrcamentoPrevio: true } },
+      } },
+    },
+  }));
+});
+
 manutencoesRouter.get('/:id', leitura, async (req, res) => {
-  res.json(paraPerfil(req.usuario!.perfil, await service.buscarPorId(req.usuario!, req.params.id)));
+  const usuario = req.usuario!;
+  const chamado = await service.buscarPorId(usuario, req.params.id);
+  const detalhe = paraPerfil(usuario.perfil, chamado);
+  if (usuario.perfil === Perfil.TERCEIRIZADA && chamado.tipo === 'CIVIL') {
+    const vinculada = await prisma.medicaoPrestadorChamado.findUnique({
+      where: { manutencaoId: chamado.id }, select: { manutencaoId: true },
+    });
+    return res.json({ ...detalhe, medicaoPrestadorEmitida: Boolean(vinculada) });
+  }
+  return res.json(detalhe);
 });
 
 manutencoesRouter.get('/:id/historico', leitura, async (req, res) => {
@@ -110,8 +149,10 @@ manutencoesRouter.get('/:id/trajetoria', leitura, async (req, res) => {
   res.json(await reencaminhamento.trajetoria(req.usuario!, req.params.id));
 });
 
+const prioridadeCivilSchema = z.enum(['BAIXA', 'MEDIA', 'CRITICA']).optional();
 const solicitarSchema = z.object({
   equipamentoId: z.string().uuid(),
+  contratoItemId: z.string().uuid().optional(),
   respostasEquipamento: z.array(z.object({ pergunta: z.string().min(3).max(200), resposta: z.string().trim().min(1).max(500) })).max(20).optional(),
   titulo: z
     .string({ error: 'Informe o título.' })
@@ -132,6 +173,14 @@ function respostasDoMultipart(valor: unknown, ctx: z.RefinementCtx) {
   }
 }
 
+manutencoesRouter.get('/civil/modelo-placa', permitirCom('MANUTENCAO_ESCREVER', Perfil.UNIDADE), async (req, res) => {
+  const id = z.string().uuid().parse(req.usuario!.perfil === Perfil.UNIDADE ? req.usuario!.unidadeId : req.query.unidadeId);
+  const unidade = await prisma.unidade.findUnique({ where: { id }, select: { dadosGestao: true } });
+  if (!unidade) throw new AppError('Unidade não encontrada.', 404);
+  const ficha = unidade.dadosGestao as { vilaSaude?: unknown } | null;
+  res.json({ vilaSaude: ficha?.vilaSaude === 'SIM' || ficha?.vilaSaude === 'NAO' ? ficha.vilaSaude : 'DESCONHECIDO' });
+});
+
 const solicitarCivilSchema = z.object({
   titulo: solicitarSchema.shape.titulo,
   descricaoProblema: solicitarSchema.shape.descricaoProblema,
@@ -145,16 +194,19 @@ const solicitarCivilSchema = z.object({
   // Respostas às perguntas da categoria (JSON no multipart): { perguntaId: resposta }
   respostas: z.preprocess(respostasDoMultipart, z.record(z.string().uuid(), z.string().trim().max(500))),
   unidadeId: z.string().uuid().optional(),
+  vistoriaInterna: z.literal('true').optional().transform((valor) => valor === 'true'),
+  prioridadeCivil: prioridadeCivilSchema,
+  contratoItemId: z.string().uuid().optional(),
 });
 
 // Manutenção civil: problema em unidade, sala ou instalação, sem equipamento. Fotos opcionais (multipart, campo "fotos")
 manutencoesRouter.post(
   '/civil',
   permitirCom('MANUTENCAO_ESCREVER', Perfil.UNIDADE),
-  uploadFotosCivil.array('fotos', MAX_FOTOS_CIVIL),
-  assinaturaImagem,
+  uploadAberturaCivil.fields([{ name: 'fotos', maxCount: MAX_FOTOS_CIVIL }, { name: 'artePlaca', maxCount: 1 }]),
+  assinaturaAberturaCivil,
   async (req, res, next) => {
-    const arquivos = Array.isArray(req.files) ? req.files : [];
+    const arquivos = Object.values(req.files ?? {}).flat();
     try {
       req.body = solicitarCivilSchema.parse(req.body);
       const fotos = arquivos.map((f) => `/uploads/solicitacoes/${f.filename}`);
@@ -218,11 +270,16 @@ manutencoesRouter.post(
   },
 );
 
-manutencoesRouter.post('/:id/solicitar-avaliacao', permitirCom('MANUTENCAO_TRIAR'), async (req, res) => {
-  res.json(await service.solicitarAvaliacaoTecnica(req.usuario!, req.params.id));
-});
+manutencoesRouter.post(
+  '/:id/solicitar-avaliacao',
+  permitirCom('MANUTENCAO_TRIAR'),
+  (req, _res, next) => { req.body ??= {}; next(); },
+  validarBody(z.object({ contratoItemId: z.string().uuid().optional(), prioridadeCivil: prioridadeCivilSchema })),
+  async (req, res) => {
+    res.json(await service.solicitarAvaliacaoTecnica(req.usuario!, req.params.id, req.body));
+  },
+);
 
-const prioridadeCivilSchema = z.enum(['BAIXA', 'MEDIA', 'CRITICA']).optional();
 
 // RN03 — somente o Administrador decide
 manutencoesRouter.post(
@@ -384,8 +441,8 @@ manutencoesRouter.post(
   validarBody(
     z.object({
       // Manutenção civil ignora o valor: o orçamento é o total dos serviços e materiais lançados
-      valor: z.number().positive('o valor do orçamento deve ser positivo').optional(),
-      descricao: z.string().optional(),
+      valor: z.number().positive('o valor do orçamento deve ser positivo').max(9_999_999_999.99).refine(valor => Number(valor.toFixed(2)) === valor).optional(),
+      descricao: z.string().trim().max(4000).optional(),
     }),
   ),
   async (req, res) => {
@@ -533,12 +590,18 @@ manutencoesRouter.post(
       equipe: z.string().trim().min(2, 'informe a equipe').max(200),
       dataPrevista: z.coerce.date({ error: 'informe o dia da visita' }),
       escopo: z.string().trim().min(3, 'descreva o escopo do serviço').max(2000),
+      anotacaoEquipe: z.string().trim().max(1000).optional(),
     }),
   ),
   async (req, res) => {
     res.status(201).json(paraPerfil(req.usuario!.perfil, await os.gerarOS(req.usuario!, req.params.id, req.body)));
   },
 );
+
+manutencoesRouter.post('/:id/preparar-os', permitir(Perfil.TERCEIRIZADA),
+  limitarFrequencia({ janelaMs: 60000, max: 20, chave: req => req.usuario!.sub }),
+  validarBody(z.object({ equipe: z.string().trim().min(2).max(200), anotacaoEquipe: z.string().trim().max(1000).default('') })),
+  async (req, res) => res.json(paraPerfil(req.usuario!.perfil, await os.prepararOS(req.usuario!, req.params.id, req.body))));
 
 // Civil — OS assinada (em papel, digitalizada), em PDF. Depois de enviado não se edita.
 manutencoesRouter.post(
@@ -548,8 +611,7 @@ manutencoesRouter.post(
   assinaturaPdf,
   async (req, res, next) => {
     try {
-      // Só a OS assinada é documento da OS (o relatório de execução saiu: o que ele trazia está na própria OS)
-      const { tipo } = z.object({ tipo: z.literal(TipoDocumentoOS.OS_ASSINADA, { error: 'Informe o tipo do documento: OS assinada.' }) }).parse(req.body);
+      const { tipo } = z.object({ tipo: z.enum([TipoDocumentoOS.OS_ASSINADA, TipoDocumentoOS.RELATORIO, TipoDocumentoOS.LAUDO_LIMPEZA, TipoDocumentoOS.MEDICAO_LIMPEZA]) }).parse(req.body);
       if (!req.file) throw new AppError('Anexe o documento em PDF.', 422);
       res.status(201).json(paraPerfil(req.usuario!.perfil, await os.enviarDocumento(req.usuario!, req.params.id, { tipo, arquivo: `/uploads/laudos/${req.file.filename}` })));
     } catch (erro) {
@@ -563,6 +625,13 @@ manutencoesRouter.post(
     }
   },
 );
+
+manutencoesRouter.delete('/:id/documentos/:documentoId/medicao-assinada', permitir(Perfil.TERCEIRIZADA), async (req, res) => {
+  const documentoId = z.string().uuid().safeParse(req.params.documentoId);
+  if (!documentoId.success) throw new AppError('Documento inválido.', 422);
+  await os.removerMedicaoAssinada(req.usuario!, req.params.id, documentoId.data);
+  res.status(204).end();
+});
 
 // Civil — o fiscal recusa um documento enviado; o prestador envia outro
 manutencoesRouter.post(

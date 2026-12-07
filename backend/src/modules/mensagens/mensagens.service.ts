@@ -23,9 +23,10 @@ const PERFIS: Record<ContextoChat, Perfil[]> = {
 interface Acesso {
   emailUnidade: string | null;
   titulo: string;
+  prestadorId?: string;
 }
 
-async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id: string): Promise<Acesso> {
+async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id: string, canalPrestador = false): Promise<Acesso> {
   if (!PERFIS[contexto].includes(usuario.perfil)) {
     throw new AppError('Seu perfil não participa desta conversa.', 403);
   }
@@ -42,7 +43,7 @@ async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id:
   }
   const m = await prisma.manutencao.findUnique({
     where: { id },
-    select: { unidadeId: true, unidade: { select: { emailBase: true } }, contrato: { select: { prestadorId: true } } },
+    select: { tipo: true, unidadeId: true, unidade: { select: { emailBase: true } }, contrato: { select: { prestadorId: true } } },
   });
   if (!m) throw new AppError('Manutenção não encontrada.', 404);
   if (
@@ -54,7 +55,24 @@ async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id:
   if (usuario.perfil === Perfil.UNIDADE && m.unidadeId !== usuario.unidadeId) {
     throw new AppError('Esta manutenção não pertence à sua unidade.', 403);
   }
+  if (canalPrestador || usuario.perfil === Perfil.TERCEIRIZADA) {
+    if (usuario.perfil !== Perfil.TERCEIRIZADA && !podeConversarComPrestador(usuario, m.tipo)) {
+      throw new AppError('Esta conversa é restrita ao setor da manutenção e ao prestador.', 403);
+    }
+    if (!m.contrato?.prestadorId) throw new AppError('O chamado precisa ter um prestador vinculado.', 409);
+    return { emailUnidade: null, titulo: 'manutenção', prestadorId: m.contrato.prestadorId };
+  }
   return { emailUnidade: m.unidade?.emailBase ?? null, titulo: 'manutenção' };
+}
+
+function podeConversarComPrestador(usuario: AuthPayload, tipo: string) {
+  return usuario.perfil === Perfil.OPERADOR && usuario.permissoes.includes('MANUTENCAO_CONSULTAR') &&
+    (usuario.permissoes.includes(tipo === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER') ||
+      usuario.permissoes.includes('MANUTENCAO_TRIAR') || usuario.permissoes.includes('MANUTENCAO_FISCALIZAR'));
+}
+
+function chaveMensagens(contexto: ContextoChat, id: string, prestadorId?: string) {
+  return { ...chave(contexto, id), prestadorId: prestadorId ?? null };
 }
 
 export async function buscarChamados(usuario: AuthPayload, busca: string) {
@@ -92,7 +110,7 @@ export async function buscarChamados(usuario: AuthPayload, busca: string) {
   return out;
 }
 
-async function avisarSetor(contexto: ContextoChat, id: string) {
+async function avisarSetor(contexto: ContextoChat, id: string, respostaPrestador = false) {
   const manutencao = contexto === 'manutencao' ? await prisma.manutencao.findUnique({
     where: { id }, select: { numero: true, tipo: true },
   }) : null;
@@ -114,8 +132,8 @@ async function avisarSetor(contexto: ContextoChat, id: string) {
   }
   const codigo = manutencao ? codigoManutencao(manutencao.numero) : codigoSolicitacao(solicitacao!.numero);
   await criarAvisos(destinatarios.map((pessoa) => pessoa.id), {
-    tipo: 'MENSAGEM_CHAMADO', titulo: 'Nova mensagem da unidade', mensagem: `Há uma mensagem no chamado ${codigo}.`,
-    href: `/conversas/${contexto}/${id}`,
+    tipo: 'MENSAGEM_CHAMADO', titulo: respostaPrestador ? 'Nova resposta do prestador' : 'Nova mensagem da unidade', mensagem: `Há uma mensagem no chamado ${codigo}.`,
+    href: `/conversas/${contexto}/${id}${respostaPrestador ? '?canal=prestador' : ''}`,
     ...(contexto === 'solicitacao' ? { solicitacaoId: id } : { manutencaoId: id }),
   });
 }
@@ -124,9 +142,9 @@ const eventosChat = new EventEmitter();
 eventosChat.setMaxListeners(0);
 const canalDaConversa = (contexto: ContextoChat, id: string) => `${contexto}:${id}`;
 
-export async function assinarConversa(usuario: AuthPayload, contexto: ContextoChat, id: string, aoReceber: () => void) {
-  await verificarAcesso(usuario, contexto, id);
-  const canal = canalDaConversa(contexto, id);
+export async function assinarConversa(usuario: AuthPayload, contexto: ContextoChat, id: string, aoReceber: () => void, canalPrestador = false) {
+  const acesso = await verificarAcesso(usuario, contexto, id, canalPrestador);
+  const canal = canalDaConversa(contexto, id + (acesso.prestadorId ?? ''));
   eventosChat.on(canal, aoReceber);
   return () => { eventosChat.off(canal, aoReceber); };
 }
@@ -142,28 +160,34 @@ const chave = (contexto: ContextoChat, id: string) =>
   contexto === 'solicitacao' ? { solicitacaoId: id } : { manutencaoId: id };
 
 // `depois` permite à tela buscar só o que chegou desde a última mensagem recebida.
-export async function listar(usuario: AuthPayload, contexto: ContextoChat, id: string, depois?: Date) {
-  await verificarAcesso(usuario, contexto, id);
+export async function listar(usuario: AuthPayload, contexto: ContextoChat, id: string, depois?: Date, canalPrestador = false) {
+  const acesso = await verificarAcesso(usuario, contexto, id, canalPrestador);
   return prisma.mensagemChat.findMany({
-    where: { ...chave(contexto, id), ...(depois ? { criadoEm: { gt: depois } } : {}) },
+    where: { ...chaveMensagens(contexto, id, acesso.prestadorId), ...(depois ? { criadoEm: { gt: depois } } : {}) },
     select: selecaoMensagem,
     orderBy: { criadoEm: 'asc' },
     take: LIMITE_LISTAGEM,
   });
 }
 
-export async function enviar(usuario: AuthPayload, contexto: ContextoChat, id: string, texto: string) {
-  const acesso = await verificarAcesso(usuario, contexto, id);
+export async function enviar(usuario: AuthPayload, contexto: ContextoChat, id: string, texto: string, canalPrestador = false) {
+  const acesso = await verificarAcesso(usuario, contexto, id, canalPrestador);
+  if (usuario.perfil === Perfil.TERCEIRIZADA) {
+    const anterior = await prisma.mensagemChat.findFirst({
+      where: { ...chaveMensagens(contexto, id, acesso.prestadorId), autor: { perfil: Perfil.OPERADOR } }, select: { id: true },
+    });
+    if (!anterior) throw new AppError('Aguarde uma mensagem do setor da manutenção para responder.', 403);
+  }
   const mensagem = await prisma.mensagemChat.create({
-    data: { ...chave(contexto, id), autorId: usuario.sub, texto },
+    data: { ...chaveMensagens(contexto, id, acesso.prestadorId), autorId: usuario.sub, texto },
     select: selecaoMensagem,
   });
-  eventosChat.emit(canalDaConversa(contexto, id));
-  if (usuario.perfil === Perfil.UNIDADE) {
-    await avisarSetor(contexto, id).catch((err) => console.error('Falha ao avisar o setor da conversa:', err));
+  eventosChat.emit(canalDaConversa(contexto, id + (acesso.prestadorId ?? '')));
+  if (usuario.perfil === Perfil.UNIDADE || usuario.perfil === Perfil.TERCEIRIZADA) {
+    await avisarSetor(contexto, id, usuario.perfil === Perfil.TERCEIRIZADA).catch((err) => console.error('Falha ao avisar o setor da conversa:', err));
   }
   // Só o aviso (sem o conteúdo) vai por e-mail, e apenas quando quem escreveu não é a própria unidade
-  if (usuario.perfil !== Perfil.UNIDADE) {
+  if (!acesso.prestadorId && usuario.perfil !== Perfil.UNIDADE) {
     await notificar(
       acesso.emailUnidade,
       `Nova mensagem na ${acesso.titulo}`,
@@ -175,6 +199,7 @@ export async function enviar(usuario: AuthPayload, contexto: ContextoChat, id: s
 
 export interface ConversaResumo {
   contexto: ContextoChat;
+  canalPrestador?: boolean;
   id: string;
   numero: number;
   titulo: string | null;
@@ -223,19 +248,14 @@ function filtrosDeVisibilidade(usuario: AuthPayload) {
       }
     : null;
 
-  const manutencao: Prisma.ManutencaoWhereInput | null = PERFIS.manutencao.includes(usuario.perfil)
+  const manutencao: Prisma.ManutencaoWhereInput | null = usuario.perfil !== Perfil.TERCEIRIZADA && PERFIS.manutencao.includes(usuario.perfil)
     ? {
-        mensagens: { some: {} },
+        mensagens: { some: { prestadorId: null } },
         ...(ehUnidade ? { unidadeId } : {}),
-        ...(usuario.perfil === Perfil.TERCEIRIZADA
-          ? usuario.prestadorId
-            ? { contrato: { prestadorId: usuario.prestadorId } }
-            : { id: { in: [] } }
-          : {}),
         ...(ehGestor
           ? {
               OR: [
-                { mensagens: { some: { autorId: uid } } },
+                { mensagens: { some: { autorId: uid, prestadorId: null } } },
                 { solicitanteId: uid },
                 { decididoPorId: uid },
                 ...(usuario.perfil === Perfil.OPERADOR
@@ -260,7 +280,7 @@ async function naoLidasPorConversa(uid: string, solicitacaoIds: string[], manute
       SELECT m.${coluna} AS id, COUNT(*)::int AS n
       FROM "mensagem_chat" m
       LEFT JOIN "conversa_leitura" l ON l."usuario_id" = ${uid} AND l.${coluna} = m.${coluna}
-      WHERE m.${coluna} IN (${Prisma.join(ids)})
+      WHERE m."prestador_id" IS NULL AND m.${coluna} IN (${Prisma.join(ids)})
         AND m."autor_id" <> ${uid}
         AND (l."lida_ate" IS NULL OR m."criado_em" > l."lida_ate")
       GROUP BY m.${coluna}
@@ -271,14 +291,39 @@ async function naoLidasPorConversa(uid: string, solicitacaoIds: string[], manute
   return mapa;
 }
 
+async function conversasComPrestador(usuario: AuthPayload, limite: number) {
+  const prestador = usuario.perfil === Perfil.TERCEIRIZADA && usuario.prestadorId;
+  const tipos = ['CIVIL', 'EQUIPAMENTO'].filter((tipo) => podeConversarComPrestador(usuario, tipo));
+  if (!prestador && !tipos.length) return [];
+  const acesso = prestador ? Prisma.sql`c."prestador_id" = ${prestador}`
+    : Prisma.sql`m."tipo"::text IN (${Prisma.join(tipos)})`;
+  return (await prisma.$queryRaw<ConversaResumo[]>`
+    SELECT 'manutencao' AS contexto, true AS "canalPrestador", m.id, m.numero, m.titulo,
+      NULL AS "tipoSolicitacao", m."local_afetado" AS item, u.nome AS unidade,
+      CASE WHEN m.tipo = 'CIVIL' THEN 'Manutenção Civil' ELSE 'Manutenção de Equipamentos' END AS setor,
+      ultima."criado_em" AS "ultimaEm", ultima.texto AS "ultimoTexto", autor.nome AS "ultimoAutor",
+      (SELECT COUNT(*)::int FROM "mensagem_chat" msg WHERE msg."manutencao_id" = m.id
+        AND msg."prestador_id" = c."prestador_id" AND msg."autor_id" <> ${usuario.sub}
+        AND (l."lida_prestador_ate" IS NULL OR msg."criado_em" > l."lida_prestador_ate")) AS "naoLidas"
+    FROM "manutencao" m JOIN "contrato" c ON c.id = m."contrato_id"
+    JOIN "unidade" u ON u.id = m."unidade_id"
+    JOIN LATERAL (SELECT msg."criado_em", msg.texto, msg."autor_id" FROM "mensagem_chat" msg
+      WHERE msg."manutencao_id" = m.id AND msg."prestador_id" = c."prestador_id"
+      ORDER BY msg."criado_em" DESC, msg.id DESC LIMIT 1) ultima ON TRUE
+    JOIN "usuario" autor ON autor.id = ultima."autor_id"
+    LEFT JOIN "conversa_leitura" l ON l."usuario_id" = ${usuario.sub} AND l."manutencao_id" = m.id
+    WHERE ${acesso} ORDER BY ultima."criado_em" DESC LIMIT ${limite}
+  `) ?? [];
+}
+
 // Conversas com ao menos uma mensagem que o usuário pode ver, da mais recente para a mais antiga.
 export async function listarConversas(usuario: AuthPayload): Promise<ConversaResumo[]> {
   const ultimas = {
-    mensagens: { orderBy: { criadoEm: 'desc' as const }, take: 1, select: { texto: true, criadoEm: true, autor: { select: { nome: true } } } },
+    mensagens: { where: { prestadorId: null }, orderBy: { criadoEm: 'desc' as const }, take: 1, select: { texto: true, criadoEm: true, autor: { select: { nome: true } } } },
   };
   const filtros = filtrosDeVisibilidade(usuario);
 
-  const [solicitacoes, manutencoes] = await Promise.all([
+  const [solicitacoes, manutencoes, prestadores] = await Promise.all([
     filtros.solicitacao
       ? prisma.solicitacao.findMany({
           where: filtros.solicitacao,
@@ -311,6 +356,7 @@ export async function listarConversas(usuario: AuthPayload): Promise<ConversaRes
           take: 200,
         })
       : [],
+    conversasComPrestador(usuario, LIMITE_CONVERSAS),
   ]);
 
   const naoLidas = await naoLidasPorConversa(
@@ -326,6 +372,7 @@ export async function listarConversas(usuario: AuthPayload): Promise<ConversaRes
   });
 
   return [
+    ...prestadores,
     ...solicitacoes.map((s) => ({
       contexto: 'solicitacao' as const,
       id: s.id,
@@ -358,9 +405,10 @@ export async function listarConversas(usuario: AuthPayload): Promise<ConversaRes
 // Total de mensagens não lidas e de conversas com não lidas (alimenta os indicadores da interface).
 export async function contarNaoLidas(usuario: AuthPayload) {
   const filtros = filtrosDeVisibilidade(usuario);
-  const [solicitacoes, manutencoes] = await Promise.all([
+  const [solicitacoes, manutencoes, prestadores] = await Promise.all([
     filtros.solicitacao ? prisma.solicitacao.findMany({ where: filtros.solicitacao, select: { id: true }, take: 500 }) : [],
     filtros.manutencao ? prisma.manutencao.findMany({ where: filtros.manutencao, select: { id: true }, take: 500 }) : [],
+    conversasComPrestador(usuario, 500),
   ]);
   const mapa = await naoLidasPorConversa(
     usuario.sub,
@@ -369,20 +417,23 @@ export async function contarNaoLidas(usuario: AuthPayload) {
   );
   let total = 0;
   for (const n of mapa.values()) total += n;
-  return { total, conversas: mapa.size };
+  const naoLidasPrestadores = prestadores.filter((conversa) => conversa.naoLidas > 0);
+  for (const conversa of naoLidasPrestadores) total += conversa.naoLidas;
+  return { total, conversas: mapa.size + naoLidasPrestadores.length };
 }
 
 // Marca a conversa como lida até `ate` (a data da última mensagem que a pessoa viu). Só avança: uma
 // leitura mais antiga nunca desfaz uma mais nova, e o upsert é atômico mesmo com abas concorrentes.
-export async function marcarLida(usuario: AuthPayload, contexto: ContextoChat, id: string, ate: Date) {
-  await verificarAcesso(usuario, contexto, id);
+export async function marcarLida(usuario: AuthPayload, contexto: ContextoChat, id: string, ate: Date, canalPrestador = false) {
+  const acesso = await verificarAcesso(usuario, contexto, id, canalPrestador);
   const agora = new Date();
   const lidaAte = ate.getTime() > agora.getTime() ? agora : ate;
   const coluna = Prisma.raw(contexto === 'solicitacao' ? '"solicitacao_id"' : '"manutencao_id"');
+  const colunaData = Prisma.raw(acesso.prestadorId ? '"lida_prestador_ate"' : '"lida_ate"');
   await prisma.$executeRaw(Prisma.sql`
-    INSERT INTO "conversa_leitura" ("id", "usuario_id", ${coluna}, "lida_ate")
-    VALUES (${randomUUID()}, ${usuario.sub}, ${id}, ${lidaAte})
+    INSERT INTO "conversa_leitura" ("id", "usuario_id", ${coluna}, "lida_ate"${acesso.prestadorId ? Prisma.sql`, ${colunaData}` : Prisma.empty})
+    VALUES (${randomUUID()}, ${usuario.sub}, ${id}, ${acesso.prestadorId ? new Date(0) : lidaAte}${acesso.prestadorId ? Prisma.sql`, ${lidaAte}` : Prisma.empty})
     ON CONFLICT ("usuario_id", ${coluna})
-    DO UPDATE SET "lida_ate" = GREATEST("conversa_leitura"."lida_ate", EXCLUDED."lida_ate")
+    DO UPDATE SET ${colunaData} = GREATEST("conversa_leitura".${colunaData}, EXCLUDED.${colunaData})
   `);
 }

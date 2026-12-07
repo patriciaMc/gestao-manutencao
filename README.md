@@ -55,6 +55,20 @@ Pré-requisitos: [Docker](https://docs.docker.com/get-docker/) e Docker Compose.
    docker compose exec api sh -c "npm install tsx --no-save && npx tsx prisma/seed.ts"
    ```
 
+## Primeiro acesso da SAP
+
+Após a implantação e a aplicação das migrações, o responsável pelo servidor pode criar a primeira conta SAP com o e-mail institucional designado. O comando usa a entrada padrão para receber uma senha de pelo menos 15 caracteres. Execute em Bash e informe a senha no prompt.
+
+```bash
+read -r -p 'E-mail institucional da SAP: ' sap_email
+read -rs -p 'Senha inicial da SAP: ' sap_senha
+printf '\n'
+printf '%s\n' "$sap_senha" | docker compose exec -T api node dist/scripts/definir-senha.js "$sap_email" --criar-sap
+unset sap_senha sap_email
+```
+
+O cadastro inicial usa o e-mail como matrícula provisória. A SAP pode entrar com essa conta e cadastrar os demais usuários ou analisar as solicitações em **Configurações → Usuários**. O comando conserva as contas que já existem e impede a criação de uma segunda conta inicial enquanto houver uma SAP administrativa ativa.
+
 ## Rodando localmente sem Docker (desenvolvimento)
 
 Pré-requisitos: Node.js 22+ e um PostgreSQL acessível. O `db` do `docker-compose.yml` não expõe porta pro host (só é alcançável pelos outros containers), então pra rodar backend/frontend direto na máquina o mais simples é subir um Postgres avulso:

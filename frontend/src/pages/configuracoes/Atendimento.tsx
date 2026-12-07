@@ -69,10 +69,10 @@ export function Atendimento() {
       falha={falha}
     >
       <section className="equipamento-secao">
-        <h3>Item não encontrado</h3>
+        <h3>Item Não Encontrado</h3>
         <div className="novo-equipamento-grade">
           <div className="field novo-equipamento-largura-total">
-            <label htmlFor="atendimento-whatsapp">WhatsApp do atendimento</label>
+            <label htmlFor="atendimento-whatsapp">WhatsApp do Atendimento</label>
             <input
               id="atendimento-whatsapp"
               type="tel"

@@ -1,0 +1,30 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { it, expect, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { ConferirExecucaoOS } from '../components/ConferirExecucaoOS';
+import type { Manutencao } from '../types';
+import { mockFetch } from './mock-fetch';
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ usuario: { perfil: 'UNIDADE', nome: 'Maria' } }) }));
+const m = { id: 'm1', ordemServico: { id: 'os1', numero: 12 } } as Manutencao;
+it('abrir o QR não grava; exige resposta, confirma explicitamente e exibe o registro', async () => {
+  const chamadas = mockFetch({ '/manutencoes/m1/conferir-os': { body: { mensagem: 'Eu, Maria, revisei e concordo.' } } });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<MemoryRouter initialEntries={['/?conferirOS=os1']}><ConferirExecucaoOS m={m} /></MemoryRouter>);
+  expect(chamadas).toHaveLength(0);
+  const botao = screen.getByRole('button', { name: 'Registrar resposta' });
+  expect(botao).toBeDisabled();
+  await userEvent.selectOptions(screen.getByRole('combobox'), 'NAO');
+  expect(botao).toBeDisabled();
+  await userEvent.type(screen.getByRole('textbox'), 'Ficou vazando.');
+  expect(botao).toBeEnabled();
+  await userEvent.selectOptions(screen.getByRole('combobox'), 'SIM');
+  await userEvent.click(botao);
+  expect(await screen.findByRole('status')).toHaveTextContent('Resposta registrada');
+  expect(chamadas).toHaveLength(1);
+});
+it('QR com referência de outra OS não permite enviar', () => {
+  render(<MemoryRouter initialEntries={['/?conferirOS=outra']}><ConferirExecucaoOS m={m} /></MemoryRouter>);
+  expect(screen.getByRole('alert')).toHaveTextContent('não corresponde');
+  expect(screen.queryByRole('button', { name: 'Registrar resposta' })).not.toBeInTheDocument();
+});

@@ -1,0 +1,82 @@
+.placa-especificacoes {
+  display: grid;
+  gap: 18px;
+  margin-block-start: 16px;
+  min-width: 0;
+}
+
+.placa-especificacoes h3,
+.placa-especificacoes h4,
+.placa-especificacoes .field { margin: 0; }
+
+.placa-modelo {
+  background: #edf4fc;
+  border: 1px solid #c9dbef;
+  border-radius: 10px;
+  color: #173c61;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px 24px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.placa-modelo dt { font-size: .8125rem; }
+.placa-modelo dd { font-weight: 700; margin: 5px 0 0; overflow-wrap: anywhere; }
+
+.placa-vinculo {
+  background: #fff;
+  border: 1px solid #c9dbef;
+  border-radius: 6px;
+  display: inline-block;
+  font-size: .8125rem;
+  padding: 2px 8px;
+}
+
+.placa-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 20px;
+}
+
+.placa-grupo {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin: 0;
+  min-inline-size: 0;
+  padding: 10px 12px 12px;
+}
+
+.placa-grupo legend { font-weight: 700; padding-inline: 4px; }
+.placa-dimensoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.placa-dimensoes input { min-width: 0; }
+.placa-producao .field + .field { margin-block-start: 10px; }
+
+.placa-anexo {
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 8px;
+  padding-block-start: 14px;
+}
+
+.placa-anexo h4 span {
+  color: var(--text-secondary);
+  font-size: .8125rem;
+  font-weight: 400;
+  margin-inline-start: 6px;
+}
+
+@media (max-width: 1100px) {
+  .placa-grade { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 560px) {
+  .placa-modelo { grid-template-columns: minmax(0, 1fr); }
+}
+
+.placa-manuais {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  align-items: baseline;
+}

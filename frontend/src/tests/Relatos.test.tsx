@@ -46,11 +46,11 @@ describe('Reportar bug — envio', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Menu do usuário' }));
     await userEvent.click(screen.getByRole('link', { name: /Reportar bug/ }));
 
-    expect(await screen.findByLabelText('Tela onde aconteceu')).toHaveValue('/inventario');
+    expect(await screen.findByLabelText('Tela Onde Aconteceu')).toHaveValue('/inventario');
     const enviar = screen.getByRole('button', { name: 'Enviar' });
     expect(enviar).toBeDisabled();
 
-    await userEvent.type(screen.getByLabelText('O que aconteceu de fato'), 'O botão salvar não responde');
+    await userEvent.type(screen.getByLabelText('O Que Aconteceu de Fato'), 'O botão salvar não responde');
 
     const print = new File([new Uint8Array(10)], 'print.png', { type: 'image/png' });
     await userEvent.upload(screen.getByLabelText('Escolher arquivos'), print);
@@ -84,7 +84,7 @@ describe('Reportar bug — envio', () => {
     mockFetch({ ...usuarioLogado('SEM_ACESSO') });
     window.history.pushState(null, '', '/reportar-bug?de=%2F');
     render(<App />);
-    expect(await screen.findByLabelText('O que aconteceu de fato')).toBeInTheDocument();
+    expect(await screen.findByLabelText('O Que Aconteceu de Fato')).toBeInTheDocument();
   });
 });
 

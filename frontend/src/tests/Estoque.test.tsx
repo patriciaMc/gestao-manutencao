@@ -73,7 +73,7 @@ describe('Estoque', () => {
     expect(await screen.findByText('Não foi possível carregar o estoque.')).toBeInTheDocument();
     expect(screen.queryByText('Nenhum item cadastrado no estoque')).not.toBeInTheDocument();
     falhar = false;
-    await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar Novamente' }));
     expect(await screen.findByText('Autoclave 21l')).toBeInTheDocument();
   });
 
@@ -90,16 +90,16 @@ describe('Estoque', () => {
     render(<App />);
 
     await userEvent.click(await screen.findByRole('link', { name: 'Movimentar Autoclave 21l' }));
-    expect(await screen.findByRole('heading', { name: 'Movimentar estoque' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Movimentar Estoque' })).toBeInTheDocument();
     // O formulário só aparece depois de escolher o tipo da movimentação
     expect(screen.queryByLabelText('Quantidade')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tipo' }), 'entrada');
-    expect(screen.queryByLabelText('Unidade de destino')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Unidade de Destino')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Tipo de item')).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText('Tipo de Item')).toBeEnabled());
     // O item e o galpão vêm preenchidos pela linha clicada
-    expect(screen.getByLabelText('Tipo de item')).toHaveValue('t-1');
+    expect(screen.getByLabelText('Tipo de Item')).toHaveValue('t-1');
     expect(screen.getByLabelText('Galpão')).toHaveValue('g1');
 
     await userEvent.clear(screen.getByLabelText('Quantidade'));
@@ -129,14 +129,14 @@ describe('Estoque', () => {
     render(<App />);
 
     await userEvent.click(await screen.findByRole('link', { name: 'Movimentar Autoclave 21l' }));
-    expect(await screen.findByRole('heading', { name: 'Movimentar estoque' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Movimentar Estoque' })).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tipo' }), 'saida');
-    await waitFor(() => expect(screen.getByLabelText('Unidade de destino')).toBeEnabled());
-    await userEvent.selectOptions(screen.getByLabelText('Unidade de destino'), 'u1');
+    await waitFor(() => expect(screen.getByLabelText('Unidade de Destino')).toBeEnabled());
+    await userEvent.selectOptions(screen.getByLabelText('Unidade de Destino'), 'u1');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Saldo insuficiente em estoque.'));
-    expect(screen.getByRole('heading', { name: 'Movimentar estoque' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Movimentar Estoque' })).toBeInTheDocument();
   });
 
   it('perfis sem acesso ao estoque não abrem a página de movimentação', async () => {
@@ -147,7 +147,7 @@ describe('Estoque', () => {
     });
     window.history.replaceState(null, '', '/estoque/movimentar');
     render(<App />);
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Movimentar estoque' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Movimentar Estoque' })).not.toBeInTheDocument());
     expect(within(document.body).queryByRole('button', { name: 'Salvar' })).not.toBeInTheDocument();
   });
 });

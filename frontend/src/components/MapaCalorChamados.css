@@ -1,0 +1,44 @@
+.chamados-mapa {
+  background: #fff;
+  border-bottom: 1px solid var(--border, #ddd);
+  padding: 16px;
+}
+
+.chamados-mapa-cabecalho,
+.chamados-mapa-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+}
+
+.chamados-mapa-cabecalho { justify-content: space-between; margin-bottom: 12px; }
+.chamados-mapa-cabecalho h3, .chamados-mapa-controles .field { margin: 0; }
+.chamados-mapa-cabecalho p, .chamados-mapa-legenda { margin: 4px 0 0; color: #525b66; font-size: .875rem; }
+.chamados-mapa-tabela { overflow-x: auto; }
+.chamados-mapa-tabela table { width: 100%; border-collapse: collapse; }
+.chamados-mapa-tabela :is(th, td) { padding: 6px 10px; border-bottom: 1px solid #e3e8ee; }
+.chamados-mapa-tabela th { text-align: left; background: #f5f7fa; }
+.chamados-mapa-tabela th[scope="row"] { min-width: 10rem; }
+.chamados-mapa-tabela th small { display: block; font-weight: 400; color: #525b66; }
+.chamados-mapa-tabela th[scope="col"]:not(:first-child), .chamados-mapa-total, .chamados-mapa-zero { text-align: center; }
+.chamados-mapa-total { font-weight: 700; }
+.chamados-mapa-zero { display: block; color: #58616c; }
+.chamados-mapa-valor {
+  width: 100%;
+  min-width: 3rem;
+  min-height: 2.5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 700;
+  color: #17324e;
+  background: #e3effb;
+}
+.chamados-mapa-valor[data-intensidade="2"] { background: #b5d5f1; }
+.chamados-mapa-valor[data-intensidade="3"] { background: #316f9f; color: #fff; }
+.chamados-mapa-valor[data-intensidade="4"] { background: #174d7f; color: #fff; }
+.chamados-mapa-valor:is(:hover, [aria-pressed="true"]) { border-color: currentColor; text-decoration: underline; }
+.chamados-mapa-valor:focus-visible { outline: 2px solid #005fbb; outline-offset: 2px; }
+.chamados-mapa-legenda { margin-top: 10px; }
+.chamados-mapa-selecao { align-items: center; margin-top: 10px; }

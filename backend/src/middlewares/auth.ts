@@ -45,6 +45,9 @@ declare module 'express-serve-static-core' {
 // `autenticar`, inclusive as que não restringem perfil, para um endpoint novo nunca ficar aberto por esquecimento.
 const ID = '[0-9a-fA-F-]{36}';
 const ROTAS_TERCEIRIZADA: Array<[string, RegExp]> = [
+  ['GET', /^\/orcamentos$/],
+  ['POST', /^\/orcamentos$/],
+  ['GET', new RegExp(`^/orcamentos/${ID}/arquivo/[0-2]$`)],
   ['GET', /^\/auth\/me$/],
   // "Entrar como" vale para qualquer perfil, inclusive para voltar à conta original
   ['GET', /^\/auth\/impersonaveis$/],
@@ -52,16 +55,27 @@ const ROTAS_TERCEIRIZADA: Array<[string, RegExp]> = [
   ['GET', /^\/manutencoes$/],
   ['GET', new RegExp(`^/manutencoes/${ID}$`)],
   ['GET', new RegExp(`^/manutencoes/${ID}/(historico|trajetoria)$`)],
-  ['POST', new RegExp(`^/manutencoes/${ID}/(orcamento|registrar-retorno|relatorio|gerar-os|documentos|cotacoes|solicitar-reencaminhamento)$`)],
+  ['POST', new RegExp(`^/manutencoes/${ID}/(orcamento|registrar-retorno|relatorio|gerar-os|preparar-os|documentos|cotacoes|solicitar-reencaminhamento)$`)],
   ['DELETE', new RegExp(`^/manutencoes/${ID}/relatorio/${ID}$`)],
+  ['DELETE', new RegExp(`^/manutencoes/${ID}/documentos/${ID}/medicao-assinada$`)],
   // Fotos do chamado civil e documentos da OS (a rota confere se o chamado é de um contrato do prestador)
   ['GET', /^\/uploads\/laudos\/[0-9a-f-]{36}\.pdf$/],
   ['GET', /^\/uploads\/solicitacoes\/[0-9a-f-]{36}\.(jpg|png|webp)$/],
-  ['GET', new RegExp(`^/manutencoes/${ID}/mensagens$`)],
-  ['POST', new RegExp(`^/manutencoes/${ID}/mensagens(/lida)?$`)],
+  ['GET', new RegExp(`^/manutencoes/${ID}/mensagens(?:-prestador)?(?:/eventos)?$`)],
+  ['POST', new RegExp(`^/manutencoes/${ID}/mensagens(?:-prestador)?(?:/lida)?$`)],
   ['GET', /^\/conversas(\/nao-lidas)?$/],
   ['GET', /^\/contratos$/],
+  ['GET', new RegExp(`^/contratos/${ID}/(financeiro|periodos-medicao)$`)],
   // Tabela SINAPI: o prestador escolhe nela os serviços e materiais do orçamento
+  ['GET', new RegExp(`^/medicao-prestador(?:/${ID})?$`)],
+  ['POST', /^\/medicao-prestador$/],
+  ['GET', new RegExp(`^/medicao-prestador/${ID}/pdf-assinado$`)],
+  ['POST', new RegExp(`^/medicao-prestador/${ID}/pdf-assinado$`)],
+  ['GET', /^\/medicao-prestador\/perfil$/],
+  ['PATCH', /^\/medicao-prestador\/perfil$/],
+  ['DELETE', new RegExp(`^/medicao-prestador/chamado/${ID}$`)],
+  ['PATCH', new RegExp(`^/medicao-prestador/chamado/${ID}/relatorio$`)],
+  ['POST', new RegExp(`^/medicao-prestador/chamado/${ID}/precificar$`)],
   ['GET', /^\/sinapi$/],
   // Home: pendências/riscos e atualizações in-app
   ['GET', /^\/dashboard\/alertas$/],
@@ -70,6 +84,8 @@ const ROTAS_TERCEIRIZADA: Array<[string, RegExp]> = [
   ['POST', new RegExp(`^/avisos/${ID}/ler$`)],
   // Relatar problema (só o envio; a leitura é do Administrador)
   ['POST', /^\/relatos$/],
+  ['GET', /^\/pedidos-acesso$/],
+  ['POST', /^\/pedidos-acesso$/],
 ];
 
 // Ainda não recebeu perfil: só a tela inicial (alertas e atualizações), que o próprio backend
@@ -82,6 +98,8 @@ const ROTAS_SEM_ACESSO: Array<[string, RegExp]> = [
   ['POST', new RegExp(`^/avisos/${ID}/ler$`)],
   ['GET', /^\/conversas(\/nao-lidas)?$/],
   ['POST', /^\/relatos$/],
+  ['GET', /^\/pedidos-acesso$/],
+  ['POST', /^\/pedidos-acesso$/],
 ];
 
 function rotaPermitida(rotas: Array<[string, RegExp]>, metodo: string, caminho: string) {

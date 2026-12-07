@@ -21,9 +21,9 @@ export function ServicosContrato() {
       }}
       acoes={
         <>
-          <Link to="/contratos/prestadores" className="btn btn-outline">Prestadores de serviço</Link>
+          <Link to="/contratos/prestadores" className="btn btn-outline">Prestadores de Serviço</Link>
           <Link to="/contratos/prestadores/tipos/novo" className="btn btn-primary">
-            Novo tipo de serviço
+            Novo Tipo de Serviço
           </Link>
         </>
       }

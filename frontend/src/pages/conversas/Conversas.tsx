@@ -1,5 +1,7 @@
+import { NumeroChamado } from '../../components/NumeroChamado';
+import { useAuth } from '../../auth/AuthContext';
 import { type FormEvent, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChatConversa } from '../../components/ChatConversa';
 import { ContagemNaoLidas } from '../../components/ContagemNaoLidas';
 import { api } from '../../api/client';
@@ -17,7 +19,7 @@ export function ListaConversas({ conversas, erro, aoTentar }: { conversas: Conve
     return (
       <div className="conversa-vazio" role="alert">
         <span>{erro}</span>
-        <button type="button" className="btn btn-outline" onClick={aoTentar}>Tentar novamente</button>
+        <button type="button" className="btn btn-outline" onClick={aoTentar}>Tentar Novamente</button>
       </div>
     );
   }
@@ -32,10 +34,10 @@ export function ListaConversas({ conversas, erro, aoTentar }: { conversas: Conve
   return (
     <ul className="conversa-lista">
       {conversas.map((c) => (
-        <li key={`${c.contexto}-${c.id}`} className={c.naoLidas > 0 ? 'conversa-nao-lida' : undefined}>
-          <Link to={caminhoConversa(c.contexto, c.id)}>
+        <li key={`${c.contexto}-${c.id}-${Boolean(c.canalPrestador)}`} className={c.naoLidas > 0 ? 'conversa-nao-lida' : undefined}>
+          <NumeroChamado codigo={codigoConversa(c)} para={caminhoOrigem(c.contexto, c.id)} />
+          <Link to={caminhoConversa(c.contexto, c.id, c.canalPrestador)}>
             <strong className="conversa-titulo">
-              <span className="req-numero">{codigoConversa(c)}</span>
               <span className="conversa-titulo-texto">{tituloConversa(c)}</span>
             </strong>
             <span className="conversa-previa">
@@ -83,10 +85,10 @@ function BuscarChamado() {
   }
 
   return <section className="conversa-superficie conversa-buscar-chamado" aria-labelledby="conversa-buscar-titulo">
-    <h3 id="conversa-buscar-titulo">Iniciar conversa</h3>
+    <h3 id="conversa-buscar-titulo">Iniciar Conversa</h3>
     <form onSubmit={buscar}>
       <div className="field">
-        <label htmlFor="conversa-numero-chamado">Número do chamado</label>
+        <label htmlFor="conversa-numero-chamado">Número do Chamado</label>
         <input id="conversa-numero-chamado" placeholder="Ex.: MAN-0001 ou SOL-0001" value={numero}
           required maxLength={24} disabled={buscando} onChange={(evento) => {
             setNumero(evento.target.value);
@@ -95,15 +97,16 @@ function BuscarChamado() {
           }} />
       </div>
       <button className="btn btn-primary" disabled={buscando || !numero.trim()} type="submit">
-        {buscando ? 'Buscando…' : 'Buscar chamado'}
+        {buscando ? 'Buscando…' : 'Buscar Chamado'}
       </button>
     </form>
     {erro && <p role="alert">{erro}</p>}
     {resultados?.length === 0 && <p role="status">Nenhum chamado disponível com esse número.</p>}
     {resultados && resultados.length > 0 && <ul className="conversa-lista">
       {resultados.map((item) => <li key={`${item.contexto}-${item.id}`}>
+        <NumeroChamado codigo={codigoConversa(item)} para={caminhoOrigem(item.contexto, item.id)} />
         <Link to={caminhoConversa(item.contexto, item.id)}>
-          <strong>{codigoConversa(item)}{item.titulo && ` · ${item.titulo}`}</strong>
+          <strong>Abrir conversa{item.titulo && ` · ${item.titulo}`}</strong>
           <span>Setor responsável · {item.setor}</span>
         </Link>
       </li>)}
@@ -112,6 +115,7 @@ function BuscarChamado() {
 }
 
 export function Conversas() {
+  const { usuario } = useAuth();
   const { conversas, erro, recarregar } = useConversas();
   return (
     <section className="gestao-page conversas-page" aria-labelledby="conversas-titulo">
@@ -120,7 +124,7 @@ export function Conversas() {
           <h2 id="conversas-titulo">Conversas</h2>
         </div>
       </div>
-      <BuscarChamado />
+      {usuario?.perfil !== 'TERCEIRIZADA' && <BuscarChamado />}
       {/* Celular: o menu lateral fica fechado, então a lista é o ponto de partida no corpo da página */}
       <div className="conversa-superficie conversa-indice-celular">
         <ListaConversas conversas={conversas} erro={erro} aoTentar={recarregar} />
@@ -144,13 +148,16 @@ export function Conversas() {
 // Tela dedicada de uma conversa: título (número do pedido), link para o registro de origem e a conversa em coluna única.
 export function ConversaPagina() {
   const { contexto, id } = useParams<{ contexto: string; id: string }>();
+  const [params] = useSearchParams();
+  const { usuario } = useAuth();
+  const canalPrestador = contexto === 'manutencao' && (usuario?.perfil === 'TERCEIRIZADA' || params.get('canal') === 'prestador');
   if ((contexto !== 'solicitacao' && contexto !== 'manutencao') || !id) return <Navigate to="/conversas" replace />;
-  return <ConversaAberta key={`${contexto}-${id}`} contexto={contexto} id={id} />;
+  return <ConversaAberta key={`${contexto}-${id}-${canalPrestador}`} contexto={contexto} id={id} canalPrestador={canalPrestador} />;
 }
 
-function ConversaAberta({ contexto, id }: { contexto: ContextoConversa; id: string }) {
+function ConversaAberta({ contexto, id, canalPrestador }: { contexto: ContextoConversa; id: string; canalPrestador: boolean }) {
   const { conversas } = useConversas();
-  const resumo = conversas?.find((c) => c.contexto === contexto && c.id === id);
+  const resumo = conversas?.find((c) => c.contexto === contexto && c.id === id && Boolean(c.canalPrestador) === canalPrestador);
   const { dados: registro } = useCarga<{
     numero: number; titulo?: string | null; tipo?: string; unidade?: { nome: string }; unidadeOrigem?: { nome: string };
   }>(
@@ -172,11 +179,11 @@ function ConversaAberta({ contexto, id }: { contexto: ContextoConversa; id: stri
     <section className="gestao-page conversa-pagina" aria-labelledby="conversa-titulo">
       <header className="conversa-cabecalho">
         <div className="conversa-assunto">
-          <h2 id="conversa-titulo">{codigo}</h2>
+          <h2 id="conversa-titulo">{numero !== undefined ? <NumeroChamado codigo={codigo} para={id ? caminhoOrigem(contexto, id) : undefined} /> : codigo}</h2>
           {assunto && <p>{assunto}</p>}
           <dl className="conversa-partes">
-            {unidade && <div><dt>Unidade solicitante</dt><dd>{unidade}</dd></div>}
-            <div><dt>Setor responsável</dt><dd>{setor}</dd></div>
+            {unidade && <div><dt>Unidade Solicitante</dt><dd>{unidade}</dd></div>}
+            <div><dt>{canalPrestador ? 'Conversa com a Manutenção' : 'Setor Responsável'}</dt><dd>{setor}</dd></div>
           </dl>
         </div>
         <div className="inventario-lista-acoes">
@@ -186,7 +193,7 @@ function ConversaAberta({ contexto, id }: { contexto: ContextoConversa; id: stri
         </div>
       </header>
       <div className="conversa-superficie conversa-superficie--chat">
-        <ChatConversa id="conversa-dedicada" caminho={caminhoMensagens(contexto, id)} />
+        <ChatConversa id="conversa-dedicada" caminho={caminhoMensagens(contexto, id, canalPrestador)} />
       </div>
     </section>
   );

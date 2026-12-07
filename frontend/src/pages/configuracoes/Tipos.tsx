@@ -34,7 +34,7 @@ export function Tipos() {
       }}
       acoes={
         <Link to="/configuracoes/itens/tipos/novo" className="btn btn-primary">
-          Novo tipo
+          Novo Tipo
         </Link>
       }
       itens={tipos}

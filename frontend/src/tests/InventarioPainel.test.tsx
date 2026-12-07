@@ -21,7 +21,7 @@ describe('Painel gerencial do inventário', () => {
     mockFetch({ '/equipamentos/painel': () => falhar ? { status: 500, body: { mensagem: 'Falha temporária' } } : { body: { ...resumo, total: 0, porUnidade: [], porCategoria: [], porFamilia: [] } } });
     render(<InventarioPainel filtros={filtros} selecionar={() => undefined} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Falha temporária');
-    falhar = false; await userEvent.click(screen.getByRole('button', { name: 'Atualizar painel' }));
+    falhar = false; await userEvent.click(screen.getByRole('button', { name: 'Atualizar Painel' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     expect(await screen.findAllByText('Nenhum item nesta seleção.')).toHaveLength(3);
   });
@@ -40,7 +40,7 @@ it('combina os filtros visíveis da página e limpa o tipo de item ao trocar de 
   });
   render(<App />);
   await screen.findByRole('option', { name: 'Climatização' });
-  expect(screen.getByRole('link', { name: 'Novo equipamento' })).toHaveAttribute('href', '/inventario/novo');
+  expect(screen.getByRole('link', { name: 'Novo Equipamento' })).toHaveAttribute('href', '/inventario/novo');
   expect(screen.getByRole('link', { name: 'Cadastrar unidade' })).toHaveAttribute('href', '/configuracoes/unidades/nova');
   expect(screen.getByRole('link', { name: 'Cadastrar categoria' })).toHaveAttribute('href', '/configuracoes/itens/categorias/nova');
   expect(screen.getByRole('link', { name: 'Cadastrar tipo de item' })).toHaveAttribute('href', '/configuracoes/itens/tipos/novo');
@@ -72,11 +72,11 @@ it('mostra o painel no relatório para quem tem permissão de consulta', async (
     '/categorias': { body: [] },
   });
   render(<App />);
-  expect(await screen.findByRole('heading', { name: 'Relatórios de patrimônio' })).toBeInTheDocument();
-  expect(await screen.findByRole('region', { name: 'Itens por unidade' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Relatórios de Patrimônio' })).toBeInTheDocument();
+  expect(await screen.findByRole('region', { name: 'Itens por Unidade' })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Itens por categoria' })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Itens por tipo de item' })).toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'Novo equipamento' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Novo Equipamento' })).not.toBeInTheDocument();
 });
 
 it('mostra a lista e os filtros sem consultar o painel para o perfil Unidade', async () => {
@@ -92,6 +92,6 @@ it('mostra a lista e os filtros sem consultar o painel para o perfil Unidade', a
   render(<App />);
   expect(await screen.findByRole('table', { name: 'Bens patrimoniais da seleção atual' })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Filtrar por categoria' })).toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: 'Inventário em números' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Inventário em Números' })).not.toBeInTheDocument();
   expect(chamadas.some(({ url }) => url.includes('/equipamentos/painel'))).toBe(false);
 });

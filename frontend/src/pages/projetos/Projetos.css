@@ -1,0 +1,145 @@
+.projetos-pagina,
+.projeto-secao,
+.projeto-formulario,
+.projeto-formulario fieldset {
+  min-width: 0;
+}
+
+.projetos-pagina {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
+.projeto-navegacao,
+.projeto-secao-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.projeto-secao-topo {
+  justify-content: space-between;
+}
+
+.projeto-secao-topo h3,
+.projeto-unidade p {
+  margin: 0;
+}
+
+.projeto-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.projeto-campos > * {
+  min-width: 0;
+  margin: 0;
+}
+
+.projeto-campos > button {
+  justify-self: start;
+}
+
+.projeto-unidade .field,
+.projeto-filtro-manual {
+  max-width: 28rem;
+}
+
+.projeto-formulario {
+  border: 1px solid #dedede;
+  border-radius: 0.625rem;
+  padding: 0.875rem;
+  margin: 0.875rem 0;
+}
+
+.projeto-formulario fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.projeto-formulario legend {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.projeto-tabela {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0.625rem 0;
+  border: 1px solid #dedede;
+  border-radius: 0.5rem;
+}
+
+.projeto-tabela table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.projeto-tabela thead {
+  background: #f3f5f7;
+}
+
+.projeto-tabela th,
+.projeto-tabela td {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid #e6e6e6;
+}
+
+.projeto-tabela tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.projeto-tabela th small {
+  display: block;
+  font-weight: normal;
+}
+
+.projeto-tabela input {
+  width: 7rem;
+  max-width: 100%;
+}
+
+.projeto-situacao {
+  display: inline-block;
+  border-radius: 1rem;
+  padding: 0.25rem 0.625rem;
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+
+.projeto-situacao--excesso { background: #fff1d4; color: #734900; }
+.projeto-situacao--falta { background: #fbe8e8; color: #8c2125; }
+.projeto-situacao--regular { background: #e1f1e9; color: #215442; }
+
+.projeto-lista {
+  display: grid;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.projeto-lista li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid #e6e6e6;
+}
+
+.projeto-lista p {
+  margin: 0.25rem 0;
+}
+
+.projeto-descricao {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

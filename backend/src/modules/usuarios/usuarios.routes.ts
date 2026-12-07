@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { Request, Response, Router } from 'express';
 import { z } from 'zod';
 import { Perfil, Prisma } from '@prisma/client';
@@ -27,6 +28,8 @@ const usuarioSelect = {
   funcao: true,
   usuarioSei: true,
   perfil: true,
+  tipoConta: true,
+  ipFixo: true,
   ativo: true,
   usuarioTeste: true,
   permissoes: true,
@@ -68,13 +71,25 @@ async function conferirSetorDoUsuario(setorId: string, unidadeId: string | null 
   }
 }
 
+const tiposConta = {
+  SAP: Perfil.OPERADOR, GESTOR: Perfil.OPERADOR, ADMINISTRADOR: Perfil.OPERADOR, TECNICO: Perfil.OPERADOR,
+  APOIO: Perfil.UNIDADE, COORDENACAO: Perfil.UNIDADE,
+} as const;
+const tipoContaSchema = z.enum(['SAP', 'GESTOR', 'ADMINISTRADOR', 'TECNICO', 'APOIO', 'COORDENACAO']).nullable().optional();
+
+function conferirTipoConta(perfil: Perfil, tipo: z.infer<typeof tipoContaSchema>) {
+  if (tipo && tiposConta[tipo] !== perfil) throw new AppError('O tipo de conta não corresponde ao perfil selecionado.', 422);
+}
+
 const criarSchema = z.object({
   ...cadastroFuncional,
+  tipoConta: tipoContaSchema,
+  ipFixo: z.string().trim().max(45).refine(ip => isIP(ip) !== 0, 'Informe um endereço IPv4 ou IPv6 válido.').nullable().optional(),
   // Nome e matrícula têm valores provisórios se forem omitidos no cadastro.
   nome: z.string().min(3).optional(),
   senha: schemaNovaSenha.optional(),
   email: z.string().email().transform((e) => e.trim().toLowerCase()),
-  matricula: z.string().min(1).optional(),
+  matricula: z.string().trim().min(1).max(100).optional(),
   perfil: z.nativeEnum(Perfil),
   // Só vale para o perfil OPERADOR; nos demais é descartado
   permissoes: permissoesSchema.optional(),
@@ -96,6 +111,8 @@ async function validarPrestador(perfil: Perfil, prestadorId: string | null | und
 
 async function criarUsuario(req: Request, res: Response) {
   const { email, perfil, unidadeId, prestadorId } = req.body;
+  const tipoConta = req.body.tipoConta;
+  conferirTipoConta(perfil, tipoConta);
   const permissoes: Permissao[] = perfil === Perfil.OPERADOR ? (req.body.permissoes ?? []) : [];
   const nome: string = req.body.nome ?? email.split('@')[0];
   const matricula: string = req.body.matricula ?? email;
@@ -117,6 +134,8 @@ async function criarUsuario(req: Request, res: Response) {
       email,
       matricula,
       perfil,
+      tipoConta,
+      ipFixo: req.body.ipFixo,
       permissoes,
       unidadeId: perfil === Perfil.TERCEIRIZADA ? null : unidadeId ?? null,
       prestadorId: prestadorId ?? null,
@@ -155,6 +174,8 @@ usuariosRouter.post('/prestador/:prestadorId', validarBody(criarSchema.pick({ no
 
 const atualizarSchema = z.object({
   ...cadastroFuncional,
+  tipoConta: tipoContaSchema,
+  ipFixo: z.string().trim().max(45).refine(ip => isIP(ip) !== 0, 'Informe um endereço IPv4 ou IPv6 válido.').nullable().optional(),
   nome: z.string().min(3).optional(),
   senha: schemaNovaSenha.optional(),
   perfil: z.nativeEnum(Perfil).optional(),
@@ -175,6 +196,12 @@ usuariosRouter.patch('/:id', validarBody(atualizarSchema), async (req, res) => {
 
   // Perfil e prestador precisam continuar coerentes depois da edição
   const perfilFinal = (dados.perfil ?? antes.perfil) as Perfil;
+  if (dados.tipoConta === undefined && perfilFinal !== antes.perfil) dados.tipoConta = null;
+  conferirTipoConta(perfilFinal, dados.tipoConta);
+  if ([Perfil.UNIDADE, Perfil.GALPAO].some(perfil => perfil === perfilFinal) &&
+      !(dados.unidadeId === undefined ? antes.unidadeId : dados.unidadeId)) {
+    throw new AppError('Vincule o usuário à unidade correspondente.', 422);
+  }
   if ((perfilFinal === Perfil.TERCEIRIZADA) !== (antes.perfil === Perfil.TERCEIRIZADA)) {
     throw new AppError('Uma conta de terceiros deve ser cadastrada no prestador e mantém seu tipo de acesso.', 422);
   }

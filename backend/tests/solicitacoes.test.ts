@@ -219,6 +219,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'EMPRESTIMO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         unidadeDestinoId: UUID2,
         dataRetornoPrevista: '2026-12-01',
         itens: [{ equipamentoId: UUID }],
@@ -237,6 +239,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'EMPRESTIMO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         unidadeDestinoId: UUID2,
         itens: [{ equipamentoId: UUID }],
         justificativa: 'Empréstimo sem informar a data final',
@@ -259,6 +263,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'EMPRESTIMO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         unidadeDestinoId: UUID2,
         dataRetornoPrevista: '2026-12-01',
         itens: [{ equipamentoId: UUID }, { equipamentoId: EQUIP_UUID }],
@@ -274,6 +280,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'EMPRESTIMO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         unidadeDestinoId: UUID2,
         itens: [{ equipamentoId: UUID }, { equipamentoId: UUID }],
         justificativa: 'Equipamento duplicado',
@@ -297,6 +305,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'AMPLIACAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         itens: [{ tipoEquipamentoId: UUID, quantidade: 2 }],
         origemRecurso: 'EMENDA_PARLAMENTAR',
         justificativa: 'Ampliação da capacidade de atendimento',
@@ -314,6 +324,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'AMPLIACAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         itens: [
           { tipoEquipamentoId: UUID, quantidade: 1 },
           { tipoEquipamentoId: UUID2, quantidade: 3 },
@@ -331,6 +343,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .mockResolvedValueOnce({ ...solicitacaoBase, id: 'sol-b', tipo: 'AMPLIACAO' } as never);
     const corpo = {
       tipo: 'AMPLIACAO',
+      processoSei: '26.0.000123-4',
+      ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
       itens: [
         { tipoEquipamentoId: UUID, quantidade: 1 },
         { tipoEquipamentoId: UUID2, quantidade: 3 },
@@ -364,6 +378,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'AMPLIACAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         titulo: 'a'.repeat(81),
         itens: [{ tipoEquipamentoId: UUID, quantidade: 1 }],
         justificativa: 'Ampliação da capacidade de atendimento',
@@ -383,7 +399,9 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
     const res = await request(app)
       .post('/solicitacoes')
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
-      .send({ titulo: 'Título do pedido', tipo: 'AMPLIACAO', itens: [], justificativa: 'Ampliação sem itens' });
+      .send({ titulo: 'Título do pedido', tipo: 'AMPLIACAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO', itens: [], justificativa: 'Ampliação sem itens' });
     expect(res.status).toBe(422);
     expect(prismaMock.solicitacao.create).not.toHaveBeenCalled();
   });
@@ -404,6 +422,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'AMPLIACAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         itens: [{ tipoEquipamentoId: UUID, quantidade: 2 }],
         justificativa: 'Ampliação da capacidade de atendimento',
       });
@@ -429,6 +449,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'SUBSTITUICAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         itens: [
           {
             equipamentoId: EQUIP_UUID,
@@ -459,6 +481,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'SUBSTITUICAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         itens: [
           {
             equipamentoId: EQUIP_UUID,
@@ -484,6 +508,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'SUBSTITUICAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         itens: [
           {
             equipamentoId: UUID,
@@ -508,7 +534,9 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
     const res = await request(app)
       .post('/solicitacoes')
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
-      .send({ titulo: 'Título do pedido', tipo: 'SUBSTITUICAO', itens: [], justificativa: 'Substituição sem itens' });
+      .send({ titulo: 'Título do pedido', tipo: 'SUBSTITUICAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO', itens: [], justificativa: 'Substituição sem itens' });
     expect(res.status).toBe(422);
     expect(prismaMock.solicitacao.create).not.toHaveBeenCalled();
   });
@@ -519,6 +547,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'SUBSTITUICAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         itens: [{ tipoEquipamentoId: UUID2, quantidade: 1 }],
         justificativa: 'Substituição sem equipamento informado',
       });
@@ -532,6 +562,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'SUBSTITUICAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         itens: [{ equipamentoId: UUID, tipoEquipamentoId: UUID2, quantidade: 1 }],
       });
     expect(res.status).toBe(422);
@@ -544,6 +576,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'SUBSTITUICAO',
+        processoSei: '26.0.000123-4',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         itens: [
           { equipamentoId: UUID, tipoEquipamentoId: UUID2, quantidade: 1 },
           { equipamentoId: UUID, tipoEquipamentoId: UUID2, quantidade: 1 },
@@ -558,7 +592,8 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
     const res = await request(app)
       .post('/solicitacoes')
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
-      .send({ titulo: 'Título do pedido', tipo: 'RECOLHA', itens: [], justificativa: 'Recolha sem itens' });
+      .send({ titulo: 'Título do pedido', tipo: 'RECOLHA',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO', itens: [], justificativa: 'Recolha sem itens' });
     expect(res.status).toBe(422);
     expect(prismaMock.solicitacao.create).not.toHaveBeenCalled();
   });
@@ -575,6 +610,7 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'RECOLHA',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         itens: [{ equipamentoId: UUID }, { equipamentoId: EQUIP_UUID }],
         justificativa: 'Equipamentos sem uso',
       });
@@ -594,6 +630,7 @@ describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
       .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
       .send({
         titulo: 'Título do pedido', tipo: 'RECOLHA',
+        ambienteUso: 'FARMACIA', impactoAtendimento: 'SEM_IMPACTO',
         itens: [{ equipamentoId: UUID }, { equipamentoId: UUID }],
         justificativa: 'Equipamento sem uso',
       });
@@ -646,6 +683,7 @@ describe('Solicitações — aprovação e atas (UC17, RN08, RN09, FA03, FA04)',
   });
 
   it('aprova ampliação sem estoque: AGUARDANDO_DISPONIBILIDADE (sem expor ata ao solicitante)', async () => {
+    prismaMock.$queryRaw.mockResolvedValue([{ id: 'sol-1' }]);
     prismaMock.solicitacao.findUnique.mockResolvedValue(ampliacaoPendente as never);
     prismaMock.estoqueGalpao.findMany.mockResolvedValue([] as never);
     prismaMock.solicitacao.update.mockResolvedValue({
@@ -673,6 +711,7 @@ describe('Solicitações — aprovação e atas (UC17, RN08, RN09, FA03, FA04)',
   });
 
   it('aprova ampliação com estoque suficiente: RESERVADO direto, decrementando o galpão com mais saldo', async () => {
+    prismaMock.$queryRaw.mockResolvedValue([{ id: 'sol-1' }]);
     prismaMock.solicitacao.findUnique.mockResolvedValue(ampliacaoPendente as never);
     // Já na ordem que o orderBy: { quantidade: 'desc' } devolveria de verdade
     prismaMock.estoqueGalpao.findMany.mockResolvedValue([
@@ -698,6 +737,7 @@ describe('Solicitações — aprovação e atas (UC17, RN08, RN09, FA03, FA04)',
   });
 
   it('aprova com prioridade definida pelo Gestor (feedback 17/08)', async () => {
+    prismaMock.$queryRaw.mockResolvedValue([{ id: 'sol-1' }]);
     prismaMock.solicitacao.findUnique.mockResolvedValue(ampliacaoPendente as never);
     prismaMock.estoqueGalpao.findMany.mockResolvedValue([] as never);
     prismaMock.solicitacao.update.mockResolvedValue({

@@ -94,12 +94,12 @@ export function RelatorioAmpliacao() {
               setOrdenacao({ campo, direcao });
             }}
           >
-            <option value="quantidade:desc">Quantidade: maior primeiro</option>
-            <option value="quantidade:asc">Quantidade: menor primeiro</option>
-            <option value="antiguidade:desc">Aguardando há: mais antigo primeiro</option>
-            <option value="antiguidade:asc">Aguardando há: mais recente primeiro</option>
-            <option value="nome:asc">Equipamento: A a Z</option>
-            <option value="nome:desc">Equipamento: Z a A</option>
+            <option value="quantidade:desc">Quantidade: Maior Primeiro</option>
+            <option value="quantidade:asc">Quantidade: Menor Primeiro</option>
+            <option value="antiguidade:desc">Aguardando Há: Mais Antigo Primeiro</option>
+            <option value="antiguidade:asc">Aguardando Há: Mais Recente Primeiro</option>
+            <option value="nome:asc">Equipamento: a a Z</option>
+            <option value="nome:desc">Equipamento: Z a a</option>
           </select>
         </label>
         <label className="rel-busca rel-busca--sozinha">
@@ -137,7 +137,7 @@ export function RelatorioAmpliacao() {
 
       <div className="card rel-tabela">
         <div className="rel-cabecalho rel-cabecalho--tabela">
-          <h3>Itens aguardando estoque</h3>
+          <h3>Itens Aguardando Estoque</h3>
         </div>
         {!dados || dados.length === 0 ? (
           <div className="empty-state">Nada aguardando estoque no momento</div>
@@ -153,8 +153,8 @@ export function RelatorioAmpliacao() {
                   <th scope="col">Categoria</th>
                   <CabecalhoOrdenavel campo="quantidade">Quantidade</CabecalhoOrdenavel>
                   <CabecalhoOrdenavel campo="antiguidade">Aguardando há</CabecalhoOrdenavel>
-                  <th scope="col">Preço ref.</th>
-                  <th scope="col">Previsão de verba</th>
+                  <th scope="col">Preço Ref.</th>
+                  <th scope="col">Previsão de Verba</th>
                 </tr>
               </thead>
               <tbody>

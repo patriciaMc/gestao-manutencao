@@ -1,8 +1,8 @@
 import QRCode from 'qrcode';
 import type { Equipamento } from '../types';
 
-export function enderecoEquipamento(id: string) {
-  return `${window.location.origin}/inventario/${encodeURIComponent(id)}`;
+export function enderecoEquipamento(id: string, tombamento: string) {
+  return `${window.location.origin}/inventario/${encodeURIComponent(id)}?patrimonio=${encodeURIComponent(tombamento)}`;
 }
 
 export function localDaEtiqueta(item: Equipamento) {
@@ -52,7 +52,7 @@ export async function gerarPdfEtiquetas(itens: readonly Equipamento[]) {
     const etiquetas = itens.slice(indice, indice + 2).map((item) => {
       const local = localDaEtiqueta(item);
       const linhas = [
-        ...quebrar(item.tombamento, negrito, 11, 2).map((texto) => ({ texto, fonte: negrito, tamanho: 11 })),
+        ...quebrar(`Patrimônio ${item.tombamento}`, negrito, 11, 2).map((texto) => ({ texto, fonte: negrito, tamanho: 11 })),
         ...[item.descricao?.trim() || item.tipoEquipamento.nome, local.unidade, `Sala / setor: ${local.setor ?? 'Não informado'}`]
           .flatMap((texto) => quebrar(texto, normal, 9, 4).map((linha) => ({ texto: linha, fonte: normal, tamanho: 9 }))),
       ];
@@ -67,7 +67,7 @@ export async function gerarPdfEtiquetas(itens: readonly Equipamento[]) {
       const x = margem + coluna * (larguraEtiqueta + intervalo);
       const y = topo - alturaEtiqueta;
       pagina.drawRectangle({ x, y, width: larguraEtiqueta, height: alturaEtiqueta, borderWidth: 0.7, borderColor: rgb(0.6, 0.6, 0.6) });
-      const { modules } = QRCode.create(enderecoEquipamento(item.id), { errorCorrectionLevel: 'M' });
+      const { modules } = QRCode.create(enderecoEquipamento(item.id, item.tombamento), { errorCorrectionLevel: 'M' });
       const quietZone = 4;
       const passo = tamanhoQr / (modules.size + 2 * quietZone);
       for (let linha = 0; linha < modules.size; linha += 1) {

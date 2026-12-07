@@ -1,3 +1,4 @@
+import { EmitirVistoria, NormasDaUnidade } from './gestao-unidade/VistoriaUnidade';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, baixarArquivoProtegido } from '../api/client';
@@ -6,6 +7,7 @@ import { ROTULO_TIPO_UNIDADE } from '../utils/format';
 import './GestaoUnidade.css';
 import { useAuth } from '../auth/AuthContext';
 import { pode } from '../utils/permissoes';
+import { AcoesEdicao } from './gestao-unidade/AcoesEdicao';
 import { ImportacaoSCI } from './gestao-unidade/ImportacaoSCI';
 import { DadosSimplesUnidade, type DadosSimples } from './gestao-unidade/DadosSimplesUnidade';
 import { SegurancaIncendio, type Edificacao } from './gestao-unidade/SegurancaIncendio';
@@ -26,6 +28,7 @@ const TIPOS_RESERVATORIO = { CAIXA_DAGUA: 'Caixa-d’água', CISTERNA: 'Cisterna
 
 interface Infraestrutura extends DadosSimples {
   edificacoes?: Edificacao[];
+  localizacao?: { latitude: number; longitude: number } | null;
   hidrantes: Presenca;
   bombasIncendio: Presenca;
   modeloBombas: string;
@@ -34,7 +37,7 @@ interface Infraestrutura extends DadosSimples {
   residuos: Array<(typeof TIPOS_RESIDUO)[number][0]>;
 }
 type Documento = { id: string; tipo: 'PBA' | 'LAUDO'; titulo: string; data: string; formato: string; referencia?: string };
-type Unidade = { id: string; nome: string; tipo: string; endereco?: string | null; emailBase?: string | null; responsavel?: { nome: string } | null; setores: { id: string; nome: string }[]; dadosGestao: Infraestrutura | null; documentosGestao: Documento[] };
+export type Unidade = { id: string; nome: string; tipo: string; endereco?: string | null; emailBase?: string | null; responsavel?: { nome: string } | null; setores: { id: string; nome: string }[]; dadosGestao: Infraestrutura | null; documentosGestao: Documento[] };
 const INICIAL: Infraestrutura = {
   hidrantes: 'DESCONHECIDO', bombasIncendio: 'DESCONHECIDO', modeloBombas: '',
   sprinklers: 'DESCONHECIDO', reservatorios: [], residuos: [],
@@ -48,12 +51,12 @@ export function GestaoUnidadesManutencao() {
 
   return <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidades-titulo">
     <header className="page-header unidade-cabecalho">
-      <h2 id="gestao-unidades-titulo">Gestão das unidades</h2>
+      <h2 id="gestao-unidades-titulo">Gestão das Unidades</h2>
       <div className="unidade-seletor">
         <label className="field unidade-capacidades">Unidade
           <select value={id ?? ''} disabled={unidades.carregando} onChange={(e) =>
             void navigate(e.target.value ? `/manutencao/unidades/${encodeURIComponent(e.target.value)}` : '/manutencao/unidades')}>
-            <option value="">{unidades.carregando ? 'Carregando unidades…' : 'Selecione uma unidade'}</option>
+            <option value="">{unidades.carregando ? 'Carregando Unidades…' : 'Selecione uma Unidade'}</option>
             {unidades.dados?.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
           </select>
         </label>
@@ -66,9 +69,9 @@ export function GestaoUnidadesManutencao() {
         <p className="unidade-texto-secundario">Importe os registros SCI de várias unidades cadastradas de uma só vez, sem selecionar uma unidade.</p>
         <ImportacaoSCI aoImportar={unidades.recarregar} />
       </section>}
-      <section className="equipamento-secao"><h3>Consultar dados da unidade</h3><p>Selecione uma unidade acima para consultar ou editar exclusivamente seu cadastro e suas edificações.</p></section>
+      <section className="equipamento-secao"><h3>Consultar Dados da Unidade</h3><p>Selecione uma unidade acima para consultar ou editar exclusivamente seu cadastro e suas edificações.</p></section>
     </>}
-    {id && <><div className="sci-acoes"><button type="button" className="btn btn-outline" onClick={() => void navigate('/manutencao/unidades')}>Trocar de unidade</button></div><GestaoUnidade key={id} embutida /></>}
+    {id && <GestaoUnidade key={id} embutida />}
   </section>;
 }
 
@@ -83,11 +86,20 @@ export function GestaoUnidade({ minha, embutida }: { minha?: boolean; embutida?:
 }
 
 function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; rota: string; minha: boolean; embutida: boolean }) {
+  const { usuario } = useAuth();
+  const podeEditar = usuario?.perfil === 'OPERADOR' && pode(usuario, 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR');
+  const [editandoInfra, setEditandoInfra] = useState(false);
+  const [editandoDocumento, setEditandoDocumento] = useState<Partial<Record<Documento['tipo'], boolean>>>({});
   const [infra, setInfra] = useState({ ...INICIAL, ...unidade.dadosGestao });
   const [reservatorios, setReservatorios] = useState<Reservatorio[]>(() =>
     (unidade.dadosGestao?.reservatorios ?? []).map((item) => typeof item === 'number'
       ? { tipo: 'CAIXA_DAGUA', quantidade: 1, capacidadeLitros: item } : item),
   );
+
+  const [latitude, setLatitude] = useState(String(infra.localizacao?.latitude ?? ''));
+  const [longitude, setLongitude] = useState(String(infra.localizacao?.longitude ?? ''));
+  const [infraSalva, setInfraSalva] = useState(infra);
+  const [reservatoriosSalvos, setReservatoriosSalvos] = useState(reservatorios);
 
   function editarReservatorio(indice: number, campos: Partial<Reservatorio>) {
     setReservatorios((atuais) => atuais.map((item, i) => i === indice ? { ...item, ...campos } : item));
@@ -102,15 +114,27 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
 
   async function salvarInfra(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (!podeEditar || !editandoInfra || salvando) return;
     setErro('');
     setMensagem('');
+    if (Boolean(latitude) !== Boolean(longitude)) {
+      setErro('Preencha latitude e longitude juntas.');
+      return;
+    }
     setSalvando(true);
     try {
       const salvo = await api.patch<Infraestrutura>(rota, { hidrantes: infra.hidrantes, bombasIncendio: infra.bombasIncendio, sprinklers: infra.sprinklers,
         modeloBombas: infra.bombasIncendio === 'SIM' ? infra.modeloBombas : '',
         reservatorios,
+        ...((latitude !== String(infraSalva.localizacao?.latitude ?? '') || longitude !== String(infraSalva.localizacao?.longitude ?? '')) && {
+          localizacao: latitude && longitude ? { latitude: Number(latitude), longitude: Number(longitude) } : null,
+        }),
       });
-      setInfra(salvo);
+      const atualizada = { ...infra, ...salvo };
+      setInfra(atualizada);
+      setInfraSalva(atualizada);
+      setReservatoriosSalvos(reservatorios);
+      setEditandoInfra(false);
       setMensagem('Dados da unidade salvos.');
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : 'Não foi possível salvar os dados.');
@@ -121,6 +145,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
 
   async function salvarResiduos(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (!podeEditar || !editandoResiduos || salvando) return;
     setErro('');
     setMensagem('');
     setSalvando(true);
@@ -138,6 +163,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
 
   async function anexar(evento: FormEvent<HTMLFormElement>, tipo: Documento['tipo']) {
     evento.preventDefault();
+    if (!podeEditar || !editandoDocumento[tipo] || salvando) return;
     const formulario = evento.currentTarget;
     const dados = new FormData(formulario);
     dados.set('tipo', tipo);
@@ -150,6 +176,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
       const salvo = await api.post<Documento>(rota + '/documentos', dados);
       setDocumentos((lista) => [salvo, ...lista].sort((a, b) => b.data.localeCompare(a.data)));
       formulario.reset();
+      setEditandoDocumento((atual) => ({ ...atual, [tipo]: false }));
       setMensagem(tipo === 'PBA' ? 'PBA aprovado anexado.' : 'Laudo anexado.');
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : 'Não foi possível anexar o documento.');
@@ -177,22 +204,28 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
   const setoresVisiveis = unidade.setores.filter(({ nome }) => normalizar(nome).includes(termo));
 
   return <>
-    {embutida ? <header className="unidade-cabecalho unidade-cabecalho--embutido">
-      <div><h2 id="gestao-unidade-titulo">{unidade.nome}</h2><p className="unidade-identificacao"><strong>{ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</strong></p></div>
-    </header> : <header className="page-header">
+    <header className={embutida ? "unidade-cabecalho--embutido" : "page-header"}>
+      {embutida ? <>
+        <h3 id="gestao-unidade-titulo">{unidade.nome}</h3>
+        <span className="unidade-tipo">{ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</span>
+      </> :
       <div>
-        <h2 id="gestao-unidade-titulo">{minha ? 'Minha unidade' : 'Gestão da unidade'}</h2>
+        <h2 id="gestao-unidade-titulo">{minha ? 'Minha Unidade' : 'Gestão da Unidade'}</h2>
         <p className="unidade-identificacao"><strong>{unidade.nome}</strong> · {ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</p>
       </div>
-    </header>}
+      }
+      <div className="unidade-acao-vistoria">
+        <EmitirVistoria rota={rota} contexto={minha ? "Minha Unidade" : "Gestão das Unidades"} />
+      </div>
+    </header>
     {mensagem && <p role="status">{mensagem}</p>}
     {erro && <p role="alert" className="error-banner">{erro}</p>}
     <details className="equipamento-secao unidade-detalhe" open>
       <summary className="unidade-secao-topo" id="unidade-setores">
-        <h3>Salas e setores</h3>
+        <h3>Salas e Setores</h3>
         <span>{termo ? `${setoresVisiveis.length} de ${unidade.setores.length}` : unidade.setores.length} {unidade.setores.length === 1 ? 'local' : 'locais'}</span>
       </summary>
-      {unidade.setores.length > 0 && <label className="field unidade-busca">Buscar sala ou setor
+      {unidade.setores.length > 0 && <label className="field unidade-busca">Buscar Sala ou Setor
         <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </label>}
       {setoresVisiveis.length > 0 ? <ul className="unidade-setores-lista">
@@ -201,16 +234,18 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
         ? 'Nenhuma sala ou setor encontrado para essa busca.'
         : 'Nenhuma sala ou setor cadastrado no Inventário.'}</p>}
     </details>
-    <DadosSimplesUnidade unidade={unidade} rota={rota} inicial={unidade.dadosGestao ?? {}} />
+    <DadosSimplesUnidade unidade={unidade} rota={rota} inicial={unidade.dadosGestao ?? {}} podeEditar={podeEditar} />
+    <NormasDaUnidade unidade={unidade} />
     {!minha && <details className="equipamento-secao unidade-detalhe" open><summary><h3>Infraestrutura</h3></summary><form onSubmit={salvarInfra}>
+      <fieldset className="unidade-grupo" disabled={!podeEditar || !editandoInfra || salvando}>
       <fieldset className="unidade-grupo">
-        <legend>Proteção contra incêndio</legend>
+        <legend>Proteção Contra Incêndio</legend>
         <div className="unidade-campos">
         {CAMPOS_INCENDIO.map(([campo, rotulo]) => <label key={campo} className="field">{rotulo}
           <select value={infra[campo]} onChange={(e) => setInfra({ ...infra, [campo]: e.target.value })}>
             {Object.entries(PRESENCA).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
           </select></label>)}
-        {infra.bombasIncendio === 'SIM' && <label className="field">Modelos das bombas de incêndio
+        {infra.bombasIncendio === 'SIM' && <label className="field">Modelos das Bombas de Incêndio
           <input value={infra.modeloBombas} maxLength={240} onChange={(e) => setInfra({ ...infra, modeloBombas: e.target.value })} /></label>}
         </div>
       </fieldset>
@@ -221,7 +256,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
         <p className="unidade-texto-secundario">Agrupe os reservatórios de mesmo tipo e capacidade em uma linha.</p>
         {!reservatorios.length && <p>Nenhum reservatório registrado.</p>}
         {reservatorios.map((item, indice) => <div key={indice} className="unidade-reservatorio" role="group" aria-label={`Reservatório ${indice + 1}`}>
-          <label className="field">Tipo de reservatório
+          <label className="field">Tipo de Reservatório
             <select value={item.tipo} onChange={(e) => editarReservatorio(indice, { tipo: e.target.value === 'CISTERNA' ? 'CISTERNA' : 'CAIXA_DAGUA' })}>
               {Object.entries(TIPOS_RESERVATORIO).map(([valor, nome]) => <option key={valor} value={valor}>{nome}</option>)}
             </select>
@@ -230,7 +265,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
             <input type="number" required min={1} max={1000} value={item.quantidade || ''}
               onChange={(e) => editarReservatorio(indice, { quantidade: Number(e.target.value) })} />
           </label>
-          <label className="field">Capacidade de cada reservatório (L)
+          <label className="field">Capacidade de Cada Reservatório (L)
             <input type="number" step="any" required min={0.01} max={10_000_000} value={item.capacidadeLitros || ''}
               onChange={(e) => editarReservatorio(indice, { capacidadeLitros: Number(e.target.value) })} />
           </label>
@@ -239,21 +274,29 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
         </div>)}
         <button className="btn btn-outline" type="button" disabled={reservatorios.length >= 30} onClick={() =>
           setReservatorios((atuais) => [...atuais, { tipo: 'CAIXA_DAGUA', quantidade: 1, capacidadeLitros: 0 }])}>
-          Adicionar reservatório
+          Adicionar Reservatório
         </button>
         </fieldset>
       </fieldset>
-      <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar infraestrutura</button>
+      <fieldset className="unidade-grupo">
+        <legend>Localização no Mapa</legend>
+        <div className="unidade-campos">
+          <label className="field">Latitude<input type="number" min="-90" max="90" step="any" value={latitude} onChange={(e) => setLatitude(e.target.value)} /></label>
+          <label className="field">Longitude<input type="number" min="-180" max="180" step="any" value={longitude} onChange={(e) => setLongitude(e.target.value)} /></label>
+        </div>
+      </fieldset>
+      </fieldset>
+      {podeEditar && <AcoesEdicao editando={editandoInfra} salvando={salvando} editar={() => setEditandoInfra(true)}
+        cancelar={() => { setInfra((atual) => ({ ...infraSalva, residuos: atual.residuos })); setReservatorios(reservatoriosSalvos);
+          setLatitude(String(infraSalva.localizacao?.latitude ?? ''));
+          setLongitude(String(infraSalva.localizacao?.longitude ?? ''));
+          setEditandoInfra(false); }} />}
     </form></details>}
-    <details className="equipamento-secao unidade-detalhe" open><summary className="unidade-secao-topo">
+    <details className="equipamento-secao unidade-detalhe"><summary className="unidade-secao-topo">
         <h3>Resíduos Gerados na Unidade</h3>
-        {!editandoResiduos && <button type="button" className="btn btn-outline" disabled={salvando} onClick={() => {
-          setResiduos(infra.residuos);
-          setEditandoResiduos(true);
-        }}>Editar resíduos</button>}
       </summary><form onSubmit={salvarResiduos}>
-      <fieldset className="unidade-grupo" disabled={!editandoResiduos || salvando}>
-        <legend className="gestao-sr-only">Tipos de resíduos</legend>
+      <fieldset className="unidade-grupo" disabled={!podeEditar || !editandoResiduos || salvando}>
+        <legend className="gestao-sr-only">Tipos de Resíduos</legend>
         <div className="unidade-campos">
           {TIPOS_RESIDUO.map(([tipo, rotulo]) => <label className="checkbox-linha" key={tipo}>
             <input type="checkbox" checked={residuos.includes(tipo)} onChange={(e) => setResiduos((anteriores) =>
@@ -262,36 +305,33 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
           </label>)}
         </div>
       </fieldset>
-      {editandoResiduos && <div className="actions-row">
-        <button type="button" className="btn btn-outline" disabled={salvando} onClick={() => {
-          setResiduos(infra.residuos);
-          setEditandoResiduos(false);
-        }}>Cancelar</button>
-        <button type="submit" className="btn btn-primary" disabled={salvando}>Salvar resíduos</button>
-      </div>}
+      {podeEditar && <AcoesEdicao editando={editandoResiduos} salvando={salvando} editar={() => setEditandoResiduos(true)}
+        cancelar={() => { setResiduos(infra.residuos); setEditandoResiduos(false); }} />}
     </form></details>
-    {!minha && <SegurancaIncendio rota={rota} inicial={unidade.dadosGestao?.edificacoes ?? []} />}
+    {!minha && <SegurancaIncendio rota={rota} inicial={unidade.dadosGestao?.edificacoes ?? []} podeEditar={podeEditar} />}
     {(['PBA', 'LAUDO'] as const).map((tipo) => {
       const pba = tipo === 'PBA';
       const registrados = documentos.filter((item) => item.tipo === tipo);
       return <details key={tipo} className="equipamento-secao unidade-documentos unidade-detalhe" open>
-        <summary><h3 id={`unidade-documento-${tipo}`}>{pba ? 'PBA aprovado pela Vigilância Sanitária' : 'Laudos da unidade'}</h3></summary>
+        <summary><h3 id={`unidade-documento-${tipo}`}>{pba ? 'PBA Aprovado pela Vigilância Sanitária' : 'Laudos da Unidade'}</h3></summary>
         {registrados.length > 0 ? <ul>{registrados.map((item) =>
           <li key={item.id}><button type="button" className="btn btn-outline" onClick={() => void baixar(item)}>{item.titulo}</button>
             {' · '}{item.data.slice(0, 10).split('-').reverse().join('/')}{item.referencia && ` · ${item.referencia}`}</li>)}</ul>
           : <p>{pba ? 'Nenhuma planta aprovada anexada.' : 'Nenhum laudo anexado.'}</p>}
-        <form className="unidade-anexo" onSubmit={(evento) => void anexar(evento, tipo)}>
-          <div className="unidade-campos">
-            <label className="field">{pba ? 'Título da planta' : 'Título do laudo'}<input name="titulo" required minLength={2} maxLength={160} /></label>
-            <label className="field">{pba ? 'Data da aprovação' : 'Data do laudo'}<input name="data" type="date" required /></label>
-            <label className="field">{pba ? 'Referência da aprovação' : 'Referência (opcional)'}<input name="referencia" required={pba} maxLength={100} /></label>
-            <label className="field">{pba ? 'Arquivo da planta aprovada' : 'Arquivo do laudo'}
+        {podeEditar && <form className="unidade-anexo" onSubmit={(evento) => void anexar(evento, tipo)}>
+          {editandoDocumento[tipo] && <fieldset className="unidade-grupo unidade-campos" disabled={salvando}>
+            <label className="field">{pba ? 'Título da Planta' : 'Título do Laudo'}<input name="titulo" required minLength={2} maxLength={160} /></label>
+            <label className="field">{pba ? 'Data da Aprovação' : 'Data do Laudo'}<input name="data" type="date" required /></label>
+            <label className="field">{pba ? 'Referência da Aprovação' : 'Referência (Opcional)'}<input name="referencia" required={pba} maxLength={100} /></label>
+            <label className="field">{pba ? 'Arquivo da Planta Aprovada' : 'Arquivo do Laudo'}
               <input name="arquivo" required type="file" accept=".pdf,.jpeg,.jpg,.png,.webp" />
               <small>PDF, JPEG, PNG ou WebP de até 2 MB.</small>
             </label>
-          </div>
-          <button type="submit" className="btn btn-primary" disabled={salvando}>{pba ? 'Anexar PBA aprovado' : 'Anexar laudo'}</button>
-        </form>
+          </fieldset>}
+          <AcoesEdicao editando={Boolean(editandoDocumento[tipo])} salvando={salvando} rotuloSalvar="Salvar anexo"
+            editar={() => setEditandoDocumento((atual) => ({ ...atual, [tipo]: true }))}
+            cancelar={() => setEditandoDocumento((atual) => ({ ...atual, [tipo]: false }))} />
+        </form>}
       </details>;
     })}
   </>;

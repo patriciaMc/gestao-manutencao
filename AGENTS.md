@@ -109,6 +109,8 @@ O gate atual exige no mínimo 75% de linhas no backend e 25% no frontend. Não r
 
 ## Frontend e UX
 
+- **Em toda revisão visual,** use os tokens de cor, a tipografia e os componentes do sistema visual. Mantenha cabeçalho grafite, superfícies claras, uma ação primária à direita e cores semânticas reservadas a estados. Alinhe rótulos, controles e grupos de campos, mantenha a largura proporcional ao conteúdo e use capitalização natural em português, como **Dados da Unidade**. Antes de publicar, verifique a tela real no navegador em desktop e celular, incluindo preenchimento, foco de teclado, mensagens e ausência de rolagem horizontal da página.
+
 - Consulte `documentation/DESIGN-SYSTEM.md` antes de alterar layout, navegação, filtros, tabelas, formulários ou hierarquia visual. Ele registra as decisões de UX tomadas (ação primária à direita, cadastros em página própria e não em modal, listas no padrão do Inventário, sem símbolos em botões, histórico recolhido etc.). Se a decisão de UX mudar, atualize esse documento junto com o código e os testes.
 - Reutilize os componentes existentes antes de criar outros: `ListaCadastro`, `PaginaCadastro`, `RotaRestrita`, `SelectItem`, `StatusPill` (cor de qualquer status), `CampoAnexo`, `HistoricoRecolhivel`, `ArquivoProtegido`, hooks `useCarga` e `useMensagemTemporaria`. Estilos novos entram em `components/Polaris.css` ou no CSS da própria página; não reintroduza CSS sem uso.
 - Cadastros e edições são páginas (`/recurso/novo`, `/recurso/:id`); modais ficam para confirmações e tarefas curtas. Não há toasts de sucesso: a confirmação é a mudança visível na tela. Erros de ação usam `window.alert` (`useAlertaNativo`); falhas de carregamento usam faixa inline com nova tentativa.

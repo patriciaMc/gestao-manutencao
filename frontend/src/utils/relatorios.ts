@@ -1,4 +1,4 @@
-export type OpcaoRelatorio = 'visao-geral' | 'inventario' | 'manutencoes' | 'manutencao-civil' | 'manutencao-equipamentos' | 'emprestimos' | 'cessoes' | 'ampliacao';
+export type OpcaoRelatorio = 'visao-geral' | 'inventario' | 'manutencoes' | 'manutencao-civil' | 'manutencao-equipamentos' | 'quantitativos' | 'qualitativos' | 'emprestimos' | 'cessoes' | 'ampliacao';
 
 // Cada relatório é um submenu de "Relatórios" na navegação lateral (rota própria).
 export const SUBMENUS_RELATORIOS: Array<{ valor: OpcaoRelatorio; rotulo: string }> = [
@@ -6,6 +6,8 @@ export const SUBMENUS_RELATORIOS: Array<{ valor: OpcaoRelatorio; rotulo: string 
     valor: 'visao-geral',
     rotulo: 'Visão geral',
   },
+  { valor: 'quantitativos', rotulo: 'Relatórios quantitativos' },
+  { valor: 'qualitativos', rotulo: 'Relatórios qualitativos' },
   { valor: 'manutencoes', rotulo: 'Todas as manutenções' },
   { valor: 'inventario', rotulo: 'Dashboard de patrimônio' },
   { valor: 'emprestimos', rotulo: 'Empréstimos' },
@@ -14,6 +16,11 @@ export const SUBMENUS_RELATORIOS: Array<{ valor: OpcaoRelatorio; rotulo: string 
   { valor: 'ampliacao', rotulo: 'Ampliação' },
   { valor: 'manutencao-equipamentos', rotulo: 'Dashboard de equipamentos' },
 ];
+
+export const RELATORIOS_PATRIMONIAIS = ['visao-geral', 'ampliacao', 'emprestimos', 'cessoes', 'manutencoes'] as const;
+
+export const ehRelatorioPatrimonial = (valor?: string) =>
+  valor === 'inventario' || RELATORIOS_PATRIMONIAIS.some((relatorio) => relatorio === valor);
 
 export const RELATORIO_PADRAO: OpcaoRelatorio = 'visao-geral';
 

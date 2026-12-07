@@ -8,7 +8,7 @@ import type { Ata, Unidade } from '../types';
 import { semAlteracoes } from '../utils/form';
 import { useAlertaNativo } from '../hooks/useAlertaNativo';
 
-const VAZIO = { numero: '', fornecedor: '', prestadorId: '', processoSei: '', descricao: '', valorTotal: '', vencimento: '', unidadeEspecificaId: '' };
+const VAZIO = { modalidade: '' as NonNullable<Ata['modalidade']> | '', numero: '', fornecedor: '', prestadorId: '', processoSei: '', descricao: '', valorTotal: '', vencimento: '', unidadeEspecificaId: '' };
 
 // Cadastro e edição de ata em página própria (mesmo padrão dos demais cadastros).
 export function AtaFormulario() {
@@ -17,6 +17,9 @@ export function AtaFormulario() {
   const { usuario } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const modalidadeParam = new URLSearchParams(location.search).get('modalidade');
+  const modalidade = modalidadeParam === 'CIVIL' || modalidadeParam === 'EQUIPAMENTO' ? modalidadeParam : '';
+  const lista = modalidade ? `/atas?modalidade=${modalidade}` : '/atas';
   const permitido = pode(usuario, 'ATAS_GERENCIAR');
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [prestadores, setPrestadores] = useState<Array<{ id: string; nome: string }>>([]);
@@ -47,7 +50,8 @@ export function AtaFormulario() {
             setFalha('Ata não encontrada.');
             return;
           }
-          const valores = {
+          const valores: typeof VAZIO = {
+            modalidade: encontrada.modalidade ?? '',
             numero: encontrada.numero,
             fornecedor: encontrada.fornecedor ?? '',
             prestadorId: encontrada.prestadorId ?? '',
@@ -60,6 +64,9 @@ export function AtaFormulario() {
           setAta(encontrada);
           setInicial(valores);
           setForm(valores);
+        } else {
+          setInicial({ ...VAZIO, modalidade });
+          setForm({ ...VAZIO, modalidade });
         }
       })
       .catch(() => {
@@ -71,13 +78,13 @@ export function AtaFormulario() {
     return () => {
       ativo = false;
     };
-  }, [permitido, editando, id]);
+  }, [permitido, editando, id, modalidade]);
 
   if (!permitido) return <Navigate to="/" replace />;
 
   function voltar() {
     if (location.key !== 'default') void navigate(-1);
-    else void navigate('/atas');
+    else void navigate(lista);
   }
 
   async function aoEnviar(e: FormEvent) {
@@ -88,6 +95,7 @@ export function AtaFormulario() {
     try {
       const fornecedor = prestadores.find((item) => item.id === form.prestadorId);
       const dados = {
+        modalidade: form.modalidade || null,
         ...(fornecedor ? { prestadorId: fornecedor.id } : { fornecedor: form.fornecedor.trim() }),
         descricao: form.descricao.trim() || `Ata de registro de preços — ${fornecedor?.nome ?? form.fornecedor}`,
         ...(form.processoSei.trim() !== inicial.processoSei && { processoSei: form.processoSei.trim() || null }),
@@ -97,7 +105,7 @@ export function AtaFormulario() {
       };
       if (ata) await api.patch(`/atas/${ata.id}`, dados);
       else await api.post('/atas', { ...dados, numero: form.numero });
-      void navigate('/atas', { replace: true });
+      void navigate(form.modalidade ? `/atas?modalidade=${form.modalidade}` : '/atas', { replace: true });
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Erro ao salvar a ata.');
       setEnviando(false);
@@ -110,7 +118,7 @@ export function AtaFormulario() {
     <section className="gestao-page equipamento-pagina novo-equipamento" aria-labelledby="ata-titulo">
       <div className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
-          <h2 id="ata-titulo">{editando ? `Ata ${ata?.numero ?? ''}`.trim() : 'Nova ata'}</h2>
+          <h2 id="ata-titulo">{editando ? `Ata ${ata?.numero ?? ''}`.trim() : 'Nova Ata'}</h2>
         </div>
         <div className="novo-equipamento-acoes">
           <button type="button" className="btn btn-outline" onClick={voltar}>
@@ -132,10 +140,10 @@ export function AtaFormulario() {
 
       <form id="form-ata" onSubmit={aoEnviar}>
         <section className="equipamento-secao">
-          <h3>Dados da ata</h3>
+          <h3>Dados da Ata</h3>
           <div className="novo-equipamento-grade">
             <div className="field">
-              <label htmlFor="ata-numero">Número da ata</label>
+              <label htmlFor="ata-numero">Número da Ata</label>
               <input
                 id="ata-numero"
                 placeholder="Ex.: 045/2026"
@@ -146,15 +154,24 @@ export function AtaFormulario() {
               />
             </div>
             <div className="field">
-              <label htmlFor="ata-fornecedor">Fornecedor do cadastro</label>
+              <label htmlFor="ata-modalidade">Área da Ata</label>
+              <select id="ata-modalidade" value={form.modalidade} disabled={bloqueado}
+                onChange={(e) => setForm({ ...form, modalidade: e.target.value as typeof form.modalidade })}>
+                <option value="">Patrimônio</option>
+                <option value="CIVIL">Manutenção Civil</option>
+                <option value="EQUIPAMENTO">Manutenção de Equipamentos</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="ata-fornecedor">Fornecedor do Cadastro</label>
               <select id="ata-fornecedor" value={form.prestadorId} required={!ata} disabled={bloqueado}
                 onChange={(e) => setForm({ ...form, prestadorId: e.target.value })}>
                 <option value="" disabled={Boolean(ata?.prestadorId)}>
-                  {ata && !ata.prestadorId ? form.fornecedor || 'Fornecedor sem vínculo' : 'Selecione um fornecedor'}
+                  {ata && !ata.prestadorId ? form.fornecedor || 'Fornecedor sem Vínculo' : 'Selecione um Fornecedor'}
                 </option>
                 {prestadores.map((item) => <option key={item.id} value={item.id}>{item.nome}</option>)}
               </select>
-              {pode(usuario, 'CONTRATOS_GERENCIAR') && <Link to="/contratos/prestadores">Gerenciar fornecedores</Link>}
+              {pode(usuario, 'CONTRATOS_GERENCIAR') && <Link to="/contratos/prestadores">Gerenciar Fornecedores</Link>}
             </div>
             <div className="field">
               <label htmlFor="ata-processo-sei">Processo SEI</label>
@@ -167,7 +184,7 @@ export function AtaFormulario() {
                 onChange={(e) => setForm({ ...form, descricao: e.target.value })} />
             </div>
             <div className="field">
-              <label htmlFor="ata-valor">Valor total (R$)</label>
+              <label htmlFor="ata-valor">Valor Total (R$)</label>
               <input
                 id="ata-valor"
                 type="number"
@@ -191,7 +208,7 @@ export function AtaFormulario() {
               />
             </div>
             <div className="field novo-equipamento-largura-total">
-              <label htmlFor="ata-unidade">Unidade específica</label>
+              <label htmlFor="ata-unidade">Unidade Específica</label>
               <select
                 id="ata-unidade"
                 value={form.unidadeEspecificaId}

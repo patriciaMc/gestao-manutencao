@@ -18,6 +18,15 @@ import { AuthPayload } from '../../middlewares/auth';
 
 import { iniciarSlaCivil } from './sla-civil';
 
+/** Identidade da sessão autenticada na abertura; o cliente não escolhe o solicitante. */
+export async function registrarSolicitante(usuario: AuthPayload, tx: import('@prisma/client').Prisma.TransactionClient) {
+  const unidade = usuario.perfil === 'UNIDADE' && usuario.unidadeId
+    ? await tx.unidade.findUnique({ where: { id: usuario.unidadeId }, select: { nome: true } }) : null;
+  return { id: usuario.sub, nome: usuario.nome, perfil: usuario.perfil,
+    origem: usuario.perfil === 'OPERADOR' ? 'SETOR_MANUTENCAO' : usuario.perfil === 'UNIDADE' ? 'UNIDADE' : 'OUTRA',
+    unidadeId: usuario.unidadeId, unidadeNome: unidade?.nome ?? null };
+}
+
 export const includePadrao = {
   equipamento: {
     include: {
@@ -26,12 +35,12 @@ export const includePadrao = {
       },
     },
   },
-  unidade: { select: { id: true, nome: true, emailBase: true } },
-  solicitante: { select: { nome: true } },
+  unidade: { select: { id: true, nome: true, tipo: true, emailBase: true } },
+  solicitante: { select: { id: true, nome: true, perfil: true, unidade: { select: { nome: true } } } },
   decididoPor: { select: { nome: true } },
   setores: { select: { setor: { select: { id: true, nome: true } } } },
   categoriaCivil: { select: { id: true, nome: true } },
-  programacoesPreventivas: { select: { id: true, servicosLayout: true }, take: 1 },
+  programacoesPreventivas: { select: { id: true, tipo: true, setoresLayout: true, servicosLayout: true, processoSei: true }, take: 1 },
   ordemServico: { include: { documentos: { orderBy: { enviadoEm: 'asc' as const } } } },
   cotacoes: { orderBy: [{ rodada: 'asc' as const }, { enviadoEm: 'asc' as const }] },
   respostas: { select: { id: true, perguntaTexto: true, resposta: true, ordem: true }, orderBy: { ordem: 'asc' as const } },
@@ -148,6 +157,7 @@ const permissoesHistoricoTecnico = [
   'MANUTENCAO_FISCALIZAR', 'CONFIGURACOES_GERENCIAR',
 ] as const;
 const acoesAnotacaoInterna = new Set([
+  'ATUALIZAR_ANOTACAO_TECNICA',
   'REGISTRAR_ANOTACAO_TECNICA', 'ARQUIVAR_ANOTACAO_TECNICA', 'DESARQUIVAR_ANOTACAO_TECNICA',
   'COMPARTILHAR_ANOTACAO_TECNICA', 'PRIVAR_ANOTACAO_TECNICA',
 ]);
@@ -179,10 +189,11 @@ export async function historico(usuario: AuthPayload, id: string) {
   const eventosAuditoria = logs
     .filter((log) => log.acao !== acaoAbertura && !acoesAnotacaoInterna.has(log.acao))
     .map((log) => {
-      const dados = (log.dadosDepois ?? {}) as { perfil?: unknown };
+      const dados = (log.dadosDepois ?? {}) as { perfil?: unknown; mensagem?: unknown };
       return {
         id: log.id,
         acao: log.acao,
+        ...(log.acao === 'CONFERIR_EXECUCAO_OS' && typeof dados.mensagem === 'string' ? { textoConfirmacao: dados.mensagem } : {}),
         criadoEm: log.criadoEm,
         usuario: log.usuario?.nome ?? null,
         // Registros antigos guardam os perfis que foram unificados em Administrador
@@ -227,8 +238,9 @@ export async function historico(usuario: AuthPayload, id: string) {
 // UC05/RF11 — a Unidade abre solicitação de manutenção
 export async function solicitar(
   usuario: AuthPayload,
-  dados: { equipamentoId: string; descricaoProblema: string; titulo: string; respostasEquipamento?: Array<{ pergunta: string; resposta: string }> },
+  dados: { equipamentoId: string; descricaoProblema: string; titulo: string; contratoItemId?: string; respostasEquipamento?: Array<{ pergunta: string; resposta: string }> },
 ) {
+  if (dados.contratoItemId && usuario.perfil !== 'OPERADOR') throw new AppError('Somente a equipe interna pode escolher o item de contrato.', 403);
   return prisma.$transaction(async (tx) => {
     // Serializa a abertura com a alteração de localização do mesmo bem.
     await tx.$queryRaw`SELECT id FROM equipamento WHERE id = ${dados.equipamentoId} FOR UPDATE`;
@@ -260,16 +272,20 @@ export async function solicitar(
     const descricao = respostas.length
       ? [dados.descricaoProblema, ...respostas.map(({ pergunta, resposta }) => `${pergunta} — ${resposta}`)].join('\n\n')
       : dados.descricaoProblema;
-    return tx.manutencao.create({
+    const criada = await tx.manutencao.create({
       data: {
         equipamentoId: equipamento.id,
         unidadeId: equipamento.unidadeId,
         solicitanteId: usuario.sub,
+        solicitanteRegistro: await registrarSolicitante(usuario, tx),
         titulo: dados.titulo.trim(),
         descricaoProblema: descricao,
       },
       include: includePadrao,
     });
+    if (!dados.contratoItemId) return criada;
+    const { contratoItemId } = await vincularItem(tx, dados.contratoItemId, criada.id);
+    return tx.manutencao.update({ where: { id: criada.id }, data: { contratoItemId }, include: includePadrao });
   });
 }
 
@@ -367,14 +383,19 @@ export async function vincularItem(
   return { contratoItemId: item.id, contratoId: item.contratoId };
 }
 
-export async function solicitarAvaliacaoTecnica(usuario: AuthPayload, id: string) {
+export async function solicitarAvaliacaoTecnica(usuario: AuthPayload, id: string, dados: { contratoItemId?: string; prioridadeCivil?: PrioridadeCivil } = {}) {
   const chamado = await buscarPorId(usuario, id);
   if (chamado.status !== 'PENDENTE_APROVACAO') throw new AppError('O chamado já saiu da triagem.', 422);
 
   const atualizado = await prisma.$transaction(async (tx) => {
+    const item = dados.contratoItemId ? await vincularItem(tx, dados.contratoItemId, id) : undefined;
+    const prioridade = chamado.tipo === 'CIVIL' ? dados.prioridadeCivil : undefined;
     const transicao = await tx.manutencao.updateMany({
       where: { id, status: 'PENDENTE_APROVACAO' },
-      data: { status: 'AGUARDANDO_AVALIACAO_TECNICA', decididoPorId: usuario.sub, informacoesSolicitadas: null },
+      data: {
+        status: 'AGUARDANDO_AVALIACAO_TECNICA', decididoPorId: usuario.sub, informacoesSolicitadas: null,
+        ...(item && { contratoItemId: item.contratoItemId }), ...(prioridade && { prioridadeCivil: prioridade }),
+      },
     });
     if (!transicao.count) throw new AppError('O chamado já saiu da triagem. Atualize a página.', 409);
     if (chamado.tipo === 'EQUIPAMENTO') {
@@ -1499,9 +1520,16 @@ export async function solicitarCivil(
     respostas?: Record<string, string>;
     unidadeId?: string;
     fotos: string[];
+    contratoItemId?: string;
+    prioridadeCivil?: PrioridadeCivil;
+    vistoriaInterna?: boolean;
   },
 ) {
   // A Unidade abre sempre para a própria unidade (vem do token); só o Administrador escolhe outra
+  if ((dados.contratoItemId || dados.prioridadeCivil || dados.vistoriaInterna) && usuario.perfil !== 'OPERADOR') throw new AppError('Somente a equipe interna pode escolher o contrato ou a prioridade.', 403);
+  if (dados.vistoriaInterna && (dados.contratoItemId || dados.prioridadeCivil)) {
+    throw new AppError('A vistoria do setor de manutenção segue pela agenda interna.', 422);
+  }
   const unidadeId = usuario.perfil === 'UNIDADE' ? usuario.unidadeId : (dados.unidadeId ?? null);
   if (!unidadeId) throw new AppError('Informe a unidade do chamado.', 422);
   const unidade = await prisma.unidade.findUnique({ where: { id: unidadeId }, select: { id: true } });
@@ -1524,29 +1552,37 @@ export async function solicitarCivil(
     const criada = await tx.manutencao.create({
       data: {
         tipo: 'CIVIL',
+        ...(dados.vistoriaInterna && { status: 'AGUARDANDO_VISTORIA', vistoriaResponsavel: 'Setor de Manutenção' }),
         unidadeId,
         solicitanteId: usuario.sub,
+        solicitanteRegistro: await registrarSolicitante(usuario, tx),
         titulo: dados.titulo.trim(),
         descricaoProblema: dados.descricaoProblema,
         localAfetado,
         categoriaCivilId: dados.categoriaCivilId,
         fotos: dados.fotos,
+        prioridadeCivil: dados.prioridadeCivil,
         setores: { create: setores.map((x) => ({ setorId: x.id })) },
         respostas: { create: respostas },
       },
       include: includePadrao,
     });
+    const escolhida = dados.contratoItemId ? await tx.manutencao.update({
+      where: { id: criada.id },
+      data: { contratoItemId: (await vincularItem(tx, dados.contratoItemId, criada.id)).contratoItemId },
+      include: includePadrao,
+    }) : criada;
     await registrarAuditoria(
       {
         usuarioId: usuario.sub,
         acao: 'ABRIR_MANUTENCAO_CIVIL',
         entidade: 'manutencao',
         entidadeId: criada.id,
-        dadosDepois: { unidadeId, categoriaCivilId: dados.categoriaCivilId, fotos: dados.fotos.length, respostas: respostas.length },
+        dadosDepois: { unidadeId, categoriaCivilId: dados.categoriaCivilId, fotos: dados.fotos.length, respostas: respostas.length, contratoItemId: escolhida.contratoItemId, prioridadeCivil: escolhida.prioridadeCivil, status: escolhida.status },
       },
       tx,
     );
-    return criada;
+    return escolhida;
   });
   return manutencao;
 }
@@ -1680,9 +1716,6 @@ async function finalizarCivil(usuario: AuthPayload, manutencao: ManutencaoCarreg
     if (atual.status !== 'EM_EXECUCAO') {
       throw new AppError('Somente manutenções em execução podem registrar retorno.', 422);
     }
-    if (atual.linhasRelatorio.length === 0) {
-      throw new AppError('Informe ao menos um serviço ou material executado antes de confirmar a finalização.', 422);
-    }
     const total = totalRelatorio(atual.linhasRelatorio);
     // Pedido de ajustes do Administrador: a Unidade já tinha confirmado a resolução; não passa por ela de novo.
     const aposAjustesAdmin = Boolean(atual.motivoAjuste);
@@ -1694,7 +1727,7 @@ async function finalizarCivil(usuario: AuthPayload, manutencao: ManutencaoCarreg
       throw new AppError('Informe a entrada, a saída e o resultado da execução.', 422);
     }
     // Chamado antigo, sem item de contrato, não tem saldo a conferir
-    const vinculo = atual.contratoItemId
+    const vinculo = atual.contratoItemId && atual.linhasRelatorio.length > 0
       ? await vincularItem(tx, atual.contratoItemId, id, {
           valorNovo: total,
           novaSelecao: false,
@@ -1707,7 +1740,7 @@ async function finalizarCivil(usuario: AuthPayload, manutencao: ManutencaoCarreg
       data: {
         status: statusDestino,
         aguardandoRetornoEm: null,
-        custoFinal: total,
+        custoFinal: atual.linhasRelatorio.length ? total : atual.custoFinal,
         confirmadoUnidade: aposAjustesAdmin,
         contestacaoUnidade: null,
         motivoAjuste: null,

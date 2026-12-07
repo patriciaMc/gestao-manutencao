@@ -1,0 +1,47 @@
+.gestao-page[aria-labelledby="solicitar-perfil-titulo"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.gestao-page[aria-labelledby="solicitar-perfil-titulo"] > :not(#pedido-acesso-form, .pedido-acesso-historico) {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
+.pedido-acesso-form,
+.pedido-acesso-historico {
+  min-width: 0;
+  margin: 0;
+}
+
+.pedido-acesso-form h3,
+.pedido-acesso-historico > h3 { margin: 0 0 16px; }
+.pedido-acesso-historico > p:last-child { margin-bottom: 0; }
+
+.pedido-acesso-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.novo-equipamento .pedido-acesso-campos .field { border-top: 0; padding: 0; }
+.pedido-acesso-justificativa { grid-column: 1 / -1; }
+.pedido-acesso-justificativa textarea { resize: vertical; }
+
+.pedido-acesso-historico details { border-top: 1px solid var(--border); padding-block: 12px; }
+.pedido-acesso-historico-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 0 16px; }
+.pedido-acesso-historico-meta time { font-size: .8125rem; color: var(--text-secondary, #525252); }
+.pedido-acesso-historico summary,
+.gestao-page[aria-labelledby="pedidos-acesso-titulo"] summary { cursor: pointer; }
+.gestao-page[aria-labelledby="pedidos-acesso-titulo"] details { padding-block: 8px; }
+
+@media (max-width: 950px) {
+  .gestao-page[aria-labelledby="solicitar-perfil-titulo"] { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 540px) {
+  .pedido-acesso-campos { grid-template-columns: minmax(0, 1fr); }
+  .gestao-page[aria-labelledby="solicitar-perfil-titulo"] .equipamento-pagina-cabecalho { flex-wrap: wrap; }
+}

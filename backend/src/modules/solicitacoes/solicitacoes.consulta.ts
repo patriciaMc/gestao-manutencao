@@ -1,11 +1,42 @@
 // Consulta de solicitações: lista, detalhe e histórico.
 
-import { Prisma } from '@prisma/client';
+import { Perfil, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { numeroDaBusca } from '../../lib/numero';
 import { AppError } from '../../errors/AppError';
 import { AuthPayload } from '../../middlewares/auth';
 import { anotarDisponibilidade, includePadrao } from './solicitacoes.comum';
+
+function ocultarDadosInternos<T extends {
+  prioridadeTriagem: number | null;
+  prioridade: number | null;
+  documentoExigenciaUrl: string | null;
+  unidadeOrigemId: string;
+}>(usuario: AuthPayload, solicitacao: T) {
+  if (usuario.perfil === Perfil.OPERADOR) return solicitacao;
+  return {
+    ...solicitacao,
+    prioridadeTriagem: undefined,
+    prioridade: solicitacao.prioridadeTriagem ? undefined : solicitacao.prioridade,
+    documentoExigenciaUrl: usuario.perfil === Perfil.UNIDADE && usuario.unidadeId === solicitacao.unidadeOrigemId
+      ? solicitacao.documentoExigenciaUrl : undefined,
+  };
+}
+
+export async function listarTriagem() {
+  return prisma.solicitacao.findMany({
+    where: { status: 'PENDENTE_APROVACAO' },
+    select: {
+      id: true, numero: true, titulo: true, tipo: true, criadoEm: true, prioridadeTriagem: true,
+      ambienteUso: true, impactoAtendimento: true, finalidadePatrimonial: true,
+      documentoExigenciaUrl: true,
+      unidadeOrigem: { select: { id: true, nome: true, endereco: true } },
+      equipamento: { select: { tombamento: true, descricao: true } },
+      tipoEquipamento: { select: { nome: true } },
+    },
+    orderBy: [{ prioridadeTriagem: { sort: 'asc', nulls: 'last' } }, { criadoEm: 'asc' }, { numero: 'asc' }],
+  });
+}
 
 export async function listar(usuario: AuthPayload, filtros: { tipo?: string; status?: string; busca?: string }) {
   const where: Prisma.SolicitacaoWhereInput = {
@@ -45,7 +76,7 @@ export async function listar(usuario: AuthPayload, filtros: { tipo?: string; sta
     include: includePadrao,
     orderBy,
   });
-  return anotarDisponibilidade(solicitacoes);
+  return (await anotarDisponibilidade(solicitacoes)).map((s) => ocultarDadosInternos(usuario, s));
 }
 
 export async function buscarPorId(usuario: AuthPayload, id: string) {
@@ -62,7 +93,7 @@ export async function buscarPorId(usuario: AuthPayload, id: string) {
     throw new AppError('Esta solicitação não envolve a sua unidade.', 403);
   }
   const [anotada] = await anotarDisponibilidade([solicitacao]);
-  return anotada;
+  return ocultarDadosInternos(usuario, anotada);
 }
 
 // Linha do tempo da solicitação: abertura + ações auditadas. Expõe só o que a

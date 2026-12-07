@@ -1,3 +1,4 @@
+import { importarCadastroInventario } from './cadastro-inventario.service';
 import { Router } from 'express';
 import multer from 'multer';
 import { Perfil } from '@prisma/client';
@@ -34,5 +35,17 @@ importacaoRouter.post(
     }
     const resultado = await service.importarCsv(req.usuario!.sub, req.file.buffer);
     res.json(resultado);
+  },
+);
+
+importacaoRouter.post(
+  '/cadastro',
+  autenticar,
+  permitirCom('INVENTARIO_GERENCIAR'),
+  (req, res, next) => (env.rateLimitAtivo ? limiteImportacao(req, res, next) : next()),
+  upload.single('arquivo'),
+  async (req, res) => {
+    if (!req.file) throw new AppError('Selecione uma planilha.', 422);
+    res.json(await importarCadastroInventario(req.usuario!.sub, req.file.buffer, req.query.confirmar === 'true'));
   },
 );

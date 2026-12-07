@@ -23,47 +23,12 @@ function Distribuicao({ titulo, grupos, selecionar }: { titulo: string; grupos: 
         <span className="inventario-barra-trilho" aria-hidden="true"><span style={{ width: `${100 * g.quantidade / maximo}%` }} /></span>
       </button></li>)}
     </ul>}
-    {grupos.length > 5 && <button className="btn btn-outline" type="button" onClick={() => setExpandido(!expandido)}>{expandido ? 'Mostrar menos' : `Ver todos os ${grupos.length} grupos`}</button>}
+    {grupos.length > 5 && <button className="btn btn-outline" type="button" onClick={() => setExpandido(!expandido)}>{expandido ? 'Mostrar Menos' : `Ver todos os ${grupos.length} grupos`}</button>}
   </section>;
 }
 
-const CORES_CATEGORIAS = ['#166572', '#ad673e', '#527d68', '#506d8a', '#8a7051', '#745f7c', '#487079'];
 const numero = (valor: number) => valor.toLocaleString('pt-BR');
 const percentual = (quantidade: number, total: number) => total ? 100 * quantidade / total : 0;
-
-function CategoriasInventario({ grupos, total, selecionar }: { grupos: GrupoInventario[]; total: number; selecionar: (id: string) => void }) {
-  let inicio = 0;
-  const fatias = grupos.map((grupo, indice) => {
-    const cor = CORES_CATEGORIAS[indice % CORES_CATEGORIAS.length];
-    const fim = inicio + percentual(grupo.quantidade, total);
-    const fatia = `${cor} ${inicio}% ${fim}%`;
-    inicio = fim;
-    return fatia;
-  });
-  return (
-    <section className="inventario-distribuicao" aria-label="Itens por categoria">
-      <h3>Distribuição por categoria</h3>
-      {grupos.length === 0 ? <p className="inventario-painel-nota">Nenhum item nesta seleção.</p> : (
-        <div className="inventario-categorias-grafico">
-          <div className="inventario-anel" style={{ background: `conic-gradient(${fatias.length === 1 ? fatias.concat(fatias).join(', ') : fatias.join(', ')})` }} aria-hidden="true">
-            <div><strong>{numero(total)}</strong><span>itens</span></div>
-          </div>
-          <ul className="inventario-legenda">
-            {grupos.map((grupo, indice) => (
-              <li key={grupo.id}>
-                <button type="button" onClick={() => selecionar(grupo.id)} aria-label={`Filtrar ${grupo.nome}, ${numero(grupo.quantidade)} itens`}>
-                  <i style={{ background: CORES_CATEGORIAS[indice % CORES_CATEGORIAS.length] }} aria-hidden="true" />
-                  <span>{grupo.nome}</span><strong>{numero(grupo.quantidade)}</strong>
-                  <span>{percentual(grupo.quantidade, total).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
-  );
-}
 
 function RankingUnidades({ grupos, selecionar }: { grupos: GrupoInventario[]; selecionar: (id: string) => void }) {
   const [busca, setBusca] = useState('');
@@ -73,10 +38,10 @@ function RankingUnidades({ grupos, selecionar }: { grupos: GrupoInventario[]; se
   const visiveis = todas ? filtradas : filtradas.slice(0, 20);
   const maximo = Math.max(1, grupos[0]?.quantidade ?? 0);
   return <section className="inventario-distribuicao inventario-ranking" aria-label="Itens por unidade">
-    <div className="inventario-distribuicao-titulo"><h3>Itens por unidade</h3>
-      {filtradas.length > 20 && <button className="btn btn-outline" type="button" onClick={() => setTodas(!todas)}>{todas ? 'Mostrar primeiras 20' : 'Mostrar todas as unidades'}</button>}
+    <div className="inventario-distribuicao-titulo"><h3>Itens por Unidade</h3>
+      {filtradas.length > 20 && <button className="btn btn-outline" type="button" onClick={() => setTodas(!todas)}>{todas ? 'Mostrar Primeiras 20' : 'Mostrar Todas as Unidades'}</button>}
     </div>
-    <div className="field"><label htmlFor="buscar-unidade-painel">Buscar unidade</label>
+    <div className="field"><label htmlFor="buscar-unidade-painel">Buscar Unidade</label>
       <input id="buscar-unidade-painel" value={busca} onChange={(evento) => setBusca(evento.target.value)} /></div>
     {visiveis.length === 0 ? <p className="inventario-painel-nota">{busca ? 'Nenhuma unidade encontrada.' : 'Nenhum item nesta seleção.'}</p> : (
       <ul>{visiveis.map((grupo) => <li key={grupo.id}>
@@ -109,7 +74,7 @@ export function InventarioPainel({ filtros, selecionar, versao = 0, unidadesPain
     }, 250);
     return () => { ativa = false; window.clearTimeout(timer); };
   }, [busca, unidadeId, categoriaId, tipoEquipamentoId, status, tentativa, versao]);
-  if (erro) return <section className="inventario-painel-erro" role="alert"><span>Não foi possível carregar os indicadores. {erro}</span><button type="button" className="btn btn-outline" onClick={() => setTentativa(t => t + 1)}>Atualizar painel</button></section>;
+  if (erro) return <section className="inventario-painel-erro" role="alert"><span>Não foi possível carregar os indicadores. {erro}</span><button type="button" className="btn btn-outline" onClick={() => setTentativa(t => t + 1)}>Atualizar Painel</button></section>;
   const comDados = new Set(resumo?.porUnidade.map((grupo) => grupo.id));
   const semDados = unidadesPainel.filter((unidade) => (!unidadeId || unidade.id === unidadeId) && !comDados.has(unidade.id));
   const unidadesComDados = comDados.size;
@@ -119,41 +84,40 @@ export function InventarioPainel({ filtros, selecionar, versao = 0, unidadesPain
     ['Itens cadastrados', resumo?.total], ['Unidades', unidadesComDados],
     ['Categorias', resumo?.categorias], ['Tipos de item', resumo?.familias],
   ] as const : [
-    ['Itens cadastrados', resumo?.total], ['Unidades no painel', totalUnidades],
-    ['Unidades com itens', unidadesComDados], ['Unidades sem itens', semDados.length],
-    ['Tipos de itens', resumo?.familias], ['Categorias', resumo?.categorias],
+    ['Itens cadastrados', resumo?.total], ['Em manutenção', resumo?.emManutencao],
+    ['Unidades com itens', unidadesComDados], ['Categorias', resumo?.categorias],
   ] as const;
   const filtrosAtivos = Number(Boolean(unidadeId)) + Number(Boolean(categoriaId)) + Number(Boolean(tipoEquipamentoId));
 
   return <div className={`inventario-painel${compacto ? ' inventario-painel--compacto' : ''}`} aria-label={compacto ? 'Painel gerencial do inventário' : 'Painel do inventário'} aria-busy={carregando}>
     <div className="inventario-painel-linha">
-      <div><h3 className="inventario-painel-titulo">{compacto ? 'Visão gerencial' : 'Inventário em números'}</h3>
+      <div><h3 className="inventario-painel-titulo">{compacto ? 'Visão Gerencial' : 'Inventário em Números'}</h3>
         <span role="status" className="inventario-painel-nota">{carregando ? 'Atualizando indicadores…' : `Atualizado às ${new Date(resumo!.atualizadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}</span></div>
       <div className="inventario-painel-acoes">
         {filtrosAtivos > 0 && <span className="inventario-filtro-resumo">{filtrosAtivos} filtro{filtrosAtivos > 1 ? 's' : ''} aplicado{filtrosAtivos > 1 ? 's' : ''}</span>}
-        <button type="button" className="btn btn-outline" onClick={() => setTentativa((valor) => valor + 1)} disabled={carregando}>Atualizar painel</button>
+        <button type="button" className="btn btn-outline" onClick={() => setTentativa((valor) => valor + 1)} disabled={carregando}>Atualizar Painel</button>
       </div>
     </div>
     <div className="inventario-indicadores">
       {indicadores.map(([nome, valor]) => <div className="inventario-indicador" key={nome}><strong>{carregando ? '—' : numero(valor ?? 0)}</strong><span>{nome}</span></div>)}
     </div>
     {!carregando && resumo && <>
-      <div className="inventario-painel-contexto" role="status"><span><b>{numero(resumo.total)}</b> itens correspondem à seleção atual.</span><span>{numero(resumo.ativos)} ativos · {numero(resumo.emManutencao)} em manutenção</span></div>
+      {compacto && <div className="inventario-painel-contexto" role="status"><span><b>{numero(resumo.total)}</b> itens correspondem à seleção atual.</span><span>{numero(resumo.ativos)} ativos · {numero(resumo.emManutencao)} em manutenção</span></div>}
       {compacto ? <div className="inventario-graficos">
         <Distribuicao titulo="Itens por unidade" grupos={resumo.porUnidade} selecionar={(id) => selecionar('unidadeId', id)} />
         <Distribuicao titulo="Itens por categoria" grupos={resumo.porCategoria} selecionar={(id) => selecionar('categoriaId', id)} />
         <Distribuicao titulo="Itens por tipo de item" grupos={resumo.porFamilia} selecionar={(id) => selecionar('tipoEquipamentoId', id)} />
       </div> : <div className="inventario-graficos">
-        <CategoriasInventario grupos={resumo.porCategoria} total={resumo.total} selecionar={(id) => selecionar('categoriaId', id)} />
+        <Distribuicao titulo="Itens por categoria" grupos={resumo.porCategoria} selecionar={(id) => selecionar('categoriaId', id)} />
+        <RankingUnidades grupos={resumo.porUnidade} selecionar={(id) => selecionar('unidadeId', id)} />
         <section className="inventario-distribuicao inventario-cobertura" aria-label="Presença no inventário">
-          <h3>Presença no inventário</h3>
+          <h3>Presença no Inventário</h3>
           <p className="inventario-cobertura-valor">{cobertura}%</p>
           <p className="inventario-painel-nota">das unidades com itens na seleção</p>
           <meter min={0} max={100} value={cobertura} aria-label="Percentual de unidades com itens" />
-          <dl><div><dt>Com itens</dt><dd>{numero(unidadesComDados)}</dd></div><div><dt>Sem itens</dt><dd>{numero(semDados.length)}</dd></div></dl>
-          {semDados.length > 0 && <details><summary>Ver unidades sem itens</summary><ul>{semDados.map((unidade) => <li key={unidade.id}>{unidade.nome}</li>)}</ul></details>}
+          <dl><div><dt>Com Itens</dt><dd>{numero(unidadesComDados)}</dd></div><div><dt>Sem Itens</dt><dd>{numero(semDados.length)}</dd></div></dl>
+          {semDados.length > 0 && <details><summary>Ver Unidades sem Itens</summary><ul>{semDados.map((unidade) => <li key={unidade.id}>{unidade.nome}</li>)}</ul></details>}
         </section>
-        <RankingUnidades grupos={resumo.porUnidade} selecionar={(id) => selecionar('unidadeId', id)} />
         <Distribuicao titulo="Itens por tipo de item" grupos={resumo.porFamilia} selecionar={(id) => selecionar('tipoEquipamentoId', id)} />
       </div>}
     </>}

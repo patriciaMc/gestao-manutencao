@@ -19,7 +19,7 @@
 .relatorios-graficos { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; margin-top: 20px; }
 .relatorios-page .card h3 { font-size: var(--fonte-base); margin-top: 0; margin-bottom: 18px; }
 .relatorios-page table { font-size: var(--fonte-secundaria); }
-.relatorios-page th { background: var(--bg); font-size: var(--fonte-legenda); text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap; padding: 15px 16px; }
+.relatorios-page th { background: var(--bg); font-size: var(--fonte-legenda); letter-spacing: 0.5px; white-space: nowrap; padding: 15px 16px; }
 .relatorios-page td { padding: 18px 16px; }
 .relatorios-page .empty-state { padding: 48px 20px; }
 .relatorios-page button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -577,3 +577,43 @@
 .relatorios-page--manutencoes .rel-graficos-manutencao--civil { grid-template-columns: minmax(0, 1fr); }
 .relatorios-acoes { display:flex; flex-wrap:wrap; gap:8px; margin: -6px 0 18px; }
 .relatorios-acoes .btn { font-weight:600; }
+.rel-gastos-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 18px 0;
+}
+.rel-gastos-grid .rel-grafico-cartao { min-height: 280px; }
+@media (max-width: 900px) {
+  .rel-gastos-grid { grid-template-columns: 1fr; }
+}
+
+.relatorios-patrimonio-dashboard .inventario-indicador,
+.relatorios-manutencao-dashboard .rel-kpis .stat-card {
+  border-top: 3px solid #6195b9;
+  box-shadow: 0 2px 8px rgb(19 57 90 / 7%);
+}
+.relatorios-patrimonio-dashboard .inventario-indicador:first-child,
+.relatorios-manutencao-dashboard .rel-kpis--cinco .stat-card:first-child {
+  background: #173e60;
+  border-color: #4385af;
+  color: #fff;
+}
+.relatorios-manutencao-dashboard .rel-kpis--cinco .stat-card:first-child :is(.stat-label, .stat-value) {
+  color: inherit;
+}
+.relatorios-patrimonio-dashboard .inventario-distribuicao,
+.relatorios-manutencao-dashboard .relatorios-graficos .card {
+  border-color: #d3dfe9;
+}
+
+.relatorios-patrimonio-dashboard .inventario-indicadores {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  margin-bottom: 18px;
+}
+.relatorios-patrimonio-dashboard .inventario-ranking { grid-column: auto; }
+.relatorios-patrimonio-dashboard .inventario-barra-trilho > span { background: #3279a6; }
+.relatorios-patrimonio-dashboard .inventario-distribuicao button:hover { background-color: #edf4fd; }
+@media (min-width: 821px) {
+  .relatorios-patrimonio-dashboard .inventario-graficos > section:last-child { grid-column: auto; }
+}

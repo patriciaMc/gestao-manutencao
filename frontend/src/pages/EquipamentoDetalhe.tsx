@@ -1,3 +1,4 @@
+import { NumeroChamado } from '../components/NumeroChamado';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -102,7 +103,7 @@ export function EquipamentoDetalhe() {
         </div>
         {pode(usuario, 'INVENTARIO_GERENCIAR') && equipamento.status === 'ATIVO' && !equipamento.unidadeTemporaria &&
           <button type="button" className="btn btn-outline" disabled={editandoLocal} onClick={() => setEditandoLocal(true)}>
-            Alterar localização
+            Alterar Localização
           </button>}
         {/* Só a unidade dona abre chamados do próprio equipamento em operação */}
         {usuario?.perfil === 'UNIDADE' &&
@@ -110,10 +111,10 @@ export function EquipamentoDetalhe() {
           equipamento.unidade.id === usuario.unidadeId && (
             <div className="inventario-lista-acoes">
               <Link className="btn btn-outline" to={`/solicitacoes/nova?equipamento=${equipamento.id}`}>
-                Abrir solicitação
+                Abrir Solicitação
               </Link>
               <Link className="btn btn-outline" to={`/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&equipamento=${equipamento.id}`}>
-                Abrir manutenção
+                Abrir Manutenção
               </Link>
             </div>
           )}
@@ -125,13 +126,13 @@ export function EquipamentoDetalhe() {
             salvar={(atualizado) => { setEquipamento(atualizado); setEditandoLocal(false); }}
             cancelar={() => setEditandoLocal(false)} />}
           <section className="equipamento-secao">
-            <h3>Informações do equipamento</h3>
+            <h3>Informações do Equipamento</h3>
             <dl className="equipamento-dados">
               <div>
-                <dt>Tipo de equipamento</dt>
+                <dt>Tipo de Equipamento</dt>
                 <dd>{equipamento.tipoEquipamento.nome}</dd>
               </div>
-              {equipamento.nomenclaturaEpublica && <div><dt>Nomenclatura do ePública</dt><dd>{equipamento.nomenclaturaEpublica}</dd></div>}
+              {equipamento.nomenclaturaEpublica && <div><dt>Nomenclatura do EPública</dt><dd>{equipamento.nomenclaturaEpublica}</dd></div>}
               {equipamento.descricao && equipamento.descricao !== equipamento.tipoEquipamento.nome && (
                 <div>
                   <dt>Descrição</dt>
@@ -143,15 +144,15 @@ export function EquipamentoDetalhe() {
                 <dd>{equipamento.tombamento}</dd>
               </div>
               <div>
-                <dt>Estado de conservação</dt>
+                <dt>Estado de Conservação</dt>
                 <dd>{ROTULO_ESTADO[equipamento.estadoConservacao]}</dd>
               </div>
               <div>
-                <dt>Data de aquisição</dt>
+                <dt>Data de Aquisição</dt>
                 <dd>{formatarData(equipamento.dataAquisicao)}</dd>
               </div>
               <div>
-                <dt>Valor de aquisição</dt>
+                <dt>Valor de Aquisição</dt>
                 <dd>
                   {valorEmEdicao === null ? <>
                     {formatarMoeda(equipamento.valorAquisicao)}
@@ -159,18 +160,18 @@ export function EquipamentoDetalhe() {
                       <div className="actions-row">
                         <button type="button" className="btn btn-outline"
                           onClick={() => setValorEmEdicao(String(equipamento.valorAquisicao ?? ''))}>
-                          Editar valor de aquisição
+                          Editar Valor de Aquisição
                         </button>
                       </div>
                     )}
                   </> : <form className="field" onSubmit={salvarValor}>
-                    <label htmlFor="equipamento-valor">Valor de aquisição (R$)</label>
+                    <label htmlFor="equipamento-valor">Valor de Aquisição (R$)</label>
                     <input id="equipamento-valor" type="number" min="0" max="9999999999.99" step="0.01"
                       inputMode="decimal" value={valorEmEdicao} disabled={salvandoValor}
                       onChange={(e) => setValorEmEdicao(e.target.value)} />
                     {erroValor && <p role="alert">{erroValor}</p>}
                     <div className="actions-row">
-                      <button type="submit" className="btn btn-primary" disabled={salvandoValor}>Salvar valor</button>
+                      <button type="submit" className="btn btn-primary" disabled={salvandoValor}>Salvar Valor</button>
                       <button type="button" className="btn btn-outline" disabled={salvandoValor}
                         onClick={() => { setErroValor(''); setValorEmEdicao(null); }}>Cancelar</button>
                     </div>
@@ -178,7 +179,7 @@ export function EquipamentoDetalhe() {
                 </dd>
               </div>
               <div>
-                <dt>Origem do recurso</dt>
+                <dt>Origem do Recurso</dt>
                 <dd>{equipamento.emendaParlamentar ? 'Emenda parlamentar' : 'Regular'}</dd>
               </div>
             </dl>
@@ -196,19 +197,19 @@ export function EquipamentoDetalhe() {
           )}
 
           <section className="equipamento-secao" aria-labelledby="fluxo-patrimonio-titulo">
-            <h3 id="fluxo-patrimonio-titulo">Chamados e substituição deste patrimônio</h3>
+            <h3 id="fluxo-patrimonio-titulo">Chamados e Substituição Deste Patrimônio</h3>
             {requisitos.length > 0 && <p><strong>Infraestrutura de instalação</strong> · {requisitos.join(', ')}</p>}
             {requisitos.length > 0 && equipamento.status === 'ATIVO' && !equipamento.unidadeTemporaria &&
               pode(usuario, 'MANUTENCAO_TRIAR') && <p>
                 <Link className="btn btn-outline"
                   to={`/programacoes/layout/nova?modalidade=CIVIL&unidadeId=${equipamento.unidade.id}&equipamentoId=${equipamento.id}`}>
-                  Programar preparação para instalação
+                  Programar Preparação para Instalação
                 </Link>
               </p>}
             {!!manutencoes.length && <ul className="historico-lista">
               {manutencoes.map((chamado) => <li key={chamado.id}>
                 <Link to={`/manutencoes/${chamado.id}`}>
-                  {chamado.numero != null && `${codigoManutencao(chamado.numero)} · `}{chamado.titulo || chamado.descricaoProblema}
+                  {chamado.numero != null && <NumeroChamado codigo={codigoManutencao(chamado.numero)} />}{chamado.titulo || chamado.descricaoProblema}
                 </Link>
                 {chamado.laudoBaixa && <> · <LinkArquivoProtegido caminho={chamado.laudoBaixa}>Laudo de baixa em PDF</LinkArquivoProtegido></>}
               </li>)}
@@ -274,13 +275,13 @@ export function EquipamentoDetalhe() {
             <h3>Localização</h3>
             <dl className="equipamento-dados equipamento-dados--lateral">
               <div>
-                <dt>Unidade responsável</dt>
+                <dt>Unidade Responsável</dt>
                 <dd>{equipamento.unidade.nome}</dd>
               </div>
-              {equipamento.setor && <div><dt>Setor na unidade proprietária</dt><dd>{equipamento.setor.nome}</dd></div>}
+              {equipamento.setor && <div><dt>Setor na Unidade Proprietária</dt><dd>{equipamento.setor.nome}</dd></div>}
               {equipamento.unidadeTemporaria && (
                 <div>
-                  <dt>Localização temporária</dt>
+                  <dt>Localização Temporária</dt>
                   <dd>{equipamento.unidadeTemporaria.nome}</dd>
                 </div>
               )}

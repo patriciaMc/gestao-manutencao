@@ -84,7 +84,7 @@ describe('Manutenções', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Ver manutenção de Autoclave Vertical' }));
     expect(await screen.findByRole('heading', { name: 'Autoclave Vertical' })).toBeInTheDocument();
     // Informações: o nome do equipamento em cima e o tombamento embaixo
-    const informacoes = screen.getByRole('heading', { name: 'Informações da manutenção' }).closest('section') as HTMLElement;
+    const informacoes = screen.getByRole('heading', { name: 'Informações da Manutenção' }).closest('section') as HTMLElement;
     expect(within(informacoes).getByText('Item').nextElementSibling).toHaveTextContent('Autoclave Vertical12345/2024');
     expect(screen.getByLabelText('Número MAN-0007')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -142,7 +142,7 @@ describe('Manutenções', () => {
     });
     render(<App />);
 
-    const informacoes = (await screen.findByRole('heading', { name: 'Informações da manutenção' })).closest('section')!;
+    const informacoes = (await screen.findByRole('heading', { name: 'Informações da Manutenção' })).closest('section')!;
     expect(within(informacoes).getByText('Serviço de manutenção')).toBeInTheDocument();
     expect(within(informacoes).queryByText(/Manutenção preventiva/)).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Localização' })).not.toBeInTheDocument();
@@ -170,8 +170,8 @@ describe('Manutenções', () => {
     render(<App />);
 
     await acao('Aprovar chamado');
-    await userEvent.selectOptions(await screen.findByLabelText('Item do contrato'), 'i1');
-    await userEvent.click(screen.getByRole('button', { name: 'Confirmar aprovação' }));
+    await userEvent.selectOptions(await screen.findByLabelText('Item do Contrato'), 'i1');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar Aprovação' }));
     await waitFor(() => expect(window.alert).toHaveBeenCalledWith('O item de contrato não tem saldo disponível.'));
     expect(window.alert).toHaveBeenCalledTimes(1);
   });
@@ -193,14 +193,14 @@ describe('Manutenções', () => {
     render(<App />);
 
     await acao('Aprovar chamado');
-    const seletor = await screen.findByLabelText('Item do contrato');
+    const seletor = await screen.findByLabelText('Item do Contrato');
     expect(screen.queryByRole('option', { name: /Selecionar depois/ })).not.toBeInTheDocument();
     expect(screen.getByRole('option', { name: /Sem saldo/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /CONT-Y/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole('option', { name: /Serviço de manutenção/ })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Confirmar aprovação' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Confirmar Aprovação' })).toBeDisabled();
     await userEvent.selectOptions(seletor, 'i1');
-    expect(screen.getByRole('button', { name: 'Confirmar aprovação' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Confirmar Aprovação' })).toBeEnabled();
     expect(chamadas.some((c) => c.url.endsWith('/aprovar'))).toBe(false);
   });
 
@@ -215,7 +215,7 @@ describe('Manutenções', () => {
 
     await acao('Aprovar chamado');
     expect(await screen.findByText(/Nenhum item de contrato disponível/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Confirmar aprovação' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Confirmar Aprovação' })).toBeDisabled();
   });
 
   it('gestor aprova escolhendo um item de contrato (serviço), não o contrato', async () => {
@@ -230,8 +230,8 @@ describe('Manutenções', () => {
 
     await acao('Aprovar chamado');
     expect(screen.queryByLabelText('Contrato da terceirizada')).not.toBeInTheDocument();
-    await userEvent.selectOptions(await screen.findByLabelText('Item do contrato'), 'i1');
-    await userEvent.click(screen.getByRole('button', { name: 'Confirmar aprovação' }));
+    await userEvent.selectOptions(await screen.findByLabelText('Item do Contrato'), 'i1');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar Aprovação' }));
 
     await waitFor(() => expect(chamadas.some((c) => c.url.endsWith('/manutencoes/m1/aprovar'))).toBe(true));
     const post = chamadas.find((c) => c.url.endsWith('/manutencoes/m1/aprovar'));
@@ -249,9 +249,9 @@ describe('Manutenções', () => {
     render(<App />);
 
     await acao('Negar chamado');
-    const confirmar = await screen.findByRole('button', { name: 'Confirmar negação' });
+    const confirmar = await screen.findByRole('button', { name: 'Confirmar Negação' });
     expect(confirmar).toBeDisabled();
-    await userEvent.type(screen.getByLabelText('Motivo da negação *'), 'Fora de garantia');
+    await userEvent.type(screen.getByLabelText('Motivo da Negação *'), 'Fora de garantia');
     await userEvent.click(confirmar);
 
     await waitFor(() => expect(chamadas.some((c) => c.url.endsWith('/manutencoes/m1/negar'))).toBe(true));
@@ -275,7 +275,7 @@ describe('Manutenções', () => {
     });
     render(<App />);
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Nova solicitação patrimonial' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Nova Solicitação Patrimonial' }));
     const tipo = await screen.findByLabelText('Tipo');
     expect(within(tipo).getByRole('option', { name: 'Manutenção' })).toBeInTheDocument();
     await userEvent.selectOptions(tipo, 'MANUTENCAO');
@@ -283,14 +283,14 @@ describe('Manutenções', () => {
     expect(enviar).toBeDisabled();
 
     // só os itens da própria unidade (o emprestado de outra unidade não aparece)
-    await userEvent.click(await screen.findByRole('button', { name: 'Buscar por setor e categoria' }));
-    await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'esterilizacao');
+    await userEvent.click(await screen.findByRole('button', { name: 'Buscar por Setor e Categoria' }));
+    await userEvent.selectOptions(await screen.findByLabelText('Categoria do Equipamento'), 'esterilizacao');
     await screen.findByRole('option', { name: /12345\/2024/ });
     expect(screen.queryByRole('option', { name: /99999/ })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Equipamento *'), 'e1');
     expect(screen.getByRole('heading', { name: 'Esterilização · Equipamento · Autoclave Vertical' })).toBeVisible();
     await userEvent.type(screen.getByLabelText('O visor indica erro?'), 'E02');
-    await userEvent.type(screen.getByLabelText('Descrição do problema *'), 'Não aquece');
+    await userEvent.type(screen.getByLabelText('Descrição do Problema *'), 'Não aquece');
     expect(screen.queryByLabelText('Justificativa *')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
     // vem marcado que o item está na unidade; desmarcar bloqueia o envio
@@ -330,17 +330,17 @@ describe('Manutenções', () => {
     render(<App />);
 
     await acao('Confirmar retorno');
-    await userEvent.selectOptions(await screen.findByLabelText('Estado do equipamento pós-manutenção'), 'OTIMO');
-    await userEvent.click(screen.getByRole('button', { name: 'Confirmar retorno' }));
+    await userEvent.selectOptions(await screen.findByLabelText('Estado do Equipamento Pós-manutenção'), 'OTIMO');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar Retorno' }));
 
     await waitFor(() => expect(chamadas.some((c) => c.url.endsWith('/manutencoes/m1/confirmar-retorno'))).toBe(true));
     const post = chamadas.find((c) => c.url.endsWith('/manutencoes/m1/confirmar-retorno'));
     expect(JSON.parse(String(post?.init?.body))).toEqual({ estadoPosManutencao: 'OTIMO' });
     // Nada mais a fazer para este perfil: o bloco inteiro sai da tela
-    await waitFor(() => expect(screen.queryByLabelText('Estado do equipamento pós-manutenção')).not.toBeInTheDocument());
-    expect(screen.queryByRole('button', { name: 'Confirmar retorno' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByLabelText('Estado do Equipamento Pós-manutenção')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Confirmar Retorno' })).not.toBeInTheDocument();
     // A confirmação fica registrada no card de informações
-    expect(screen.getByText('Confirmação do administrador').nextElementSibling).toHaveTextContent('Confirmado');
+    expect(screen.getByText('Confirmação do Administrador').nextElementSibling).toHaveTextContent('Confirmado');
   });
 
   it('o Administrador não abre manutenção: o tipo não é oferecido nem pela rota antiga', async () => {
@@ -368,7 +368,7 @@ describe('Manutenções', () => {
     expect(await screen.findByText('Não foi possível carregar as solicitações.')).toBeInTheDocument();
     expect(screen.queryByText('Nenhuma solicitação encontrada')).not.toBeInTheDocument();
     falhar = false;
-    await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar Novamente' }));
     expect(await screen.findByText('Pendente Aprovação')).toBeInTheDocument();
   });
 
@@ -402,7 +402,7 @@ describe('Manutenções', () => {
       expect(screen.getByText('2 solicitações')).toBeInTheDocument();
       const menu = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
       expect(menu.queryByRole('link', { name: 'Manutenções' })).not.toBeInTheDocument();
-      expect(within(menu.getByRole('group', { name: 'Patrimônio' })).getByRole('link', { name: 'Solicitações patrimoniais' })).toHaveAttribute('href', '/solicitacoes?modulo=patrimonio');
+      expect(within(menu.getByRole('group', { name: 'Patrimônio' })).getByRole('link', { name: 'Solicitações Patrimoniais' })).toHaveAttribute('href', '/solicitacoes?modulo=patrimonio');
     });
 
     it('o tipo Manutenção consulta só as manutenções, e um status de solicitação não consulta o lado das manutenções', async () => {
@@ -432,14 +432,14 @@ describe('Manutenções', () => {
       });
       render(<App />);
       await screen.findByText('Geladeira parou');
-      expect(screen.queryByRole('link', { name: 'Nova solicitação patrimonial' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Nova Solicitação Patrimonial' })).not.toBeInTheDocument();
       expect(chamadas.some((c) => c.url.includes('/solicitacoes'))).toBe(false);
       await userEvent.click(screen.getByRole('button', { name: 'Todas' }));
       const itens = screen.getAllByRole('menuitemradio').map((i) => i.textContent?.trim());
       expect(itens).toEqual(['Todas', 'Manutenção']);
       const menu = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
       expect(within(menu.getByRole('group', { name: 'Manutenção' })).getByRole('link', { name: 'Civil' })).toBeInTheDocument();
-      expect(menu.queryByRole('link', { name: 'Solicitações patrimoniais' })).not.toBeInTheDocument();
+      expect(menu.queryByRole('link', { name: 'Solicitações Patrimoniais' })).not.toBeInTheDocument();
       expect(menu.queryByRole('link', { name: 'Manutenções' })).not.toBeInTheDocument();
     });
 
@@ -478,8 +478,8 @@ describe('Manutenções', () => {
       expect(alerta).toHaveTextContent(/50%/);
       expect(alerta).toHaveTextContent(/10\.000,00/);
       await userEvent.click(screen.getByRole('button', { name: 'Ações' }));
-      expect(screen.getByRole('menuitem', { name: 'Aprovar orçamento' })).toBeEnabled();
-      expect(screen.getByRole('menuitem', { name: 'Rejeitar orçamento' })).toBeEnabled();
+      expect(screen.getByRole('menuitem', { name: 'Aprovar Orçamento' })).toBeEnabled();
+      expect(screen.getByRole('menuitem', { name: 'Rejeitar Orçamento' })).toBeEnabled();
     });
 
     it('abaixo de 50%, sem preço de referência ou fora da etapa de decisão não há alerta', async () => {
@@ -527,8 +527,8 @@ describe('Manutenções', () => {
       render(<App />);
 
       await screen.findByRole('heading', { name: /Autoclave|Não atinge|MAN/ });
-      expect(screen.queryByLabelText('Valor do orçamento (R$) *')).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Registrar orçamento' })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Valor do Orçamento (R$) *')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Registrar Orçamento' })).not.toBeInTheDocument();
       // com o chamado na terceirizada, o Administrador não troca o item nem nega
       expect(screen.queryByRole('button', { name: 'Trocar item' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Negar chamado' })).not.toBeInTheDocument();
@@ -544,8 +544,8 @@ describe('Manutenções', () => {
       render(<App />);
 
       await acao('Registrar orçamento');
-      await userEvent.type(await screen.findByLabelText('Valor do orçamento (R$) *'), '850');
-      await userEvent.click(screen.getByRole('button', { name: 'Registrar orçamento' }));
+      await userEvent.type(await screen.findByLabelText('Valor do Orçamento (R$) *'), '850');
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar Orçamento' }));
       await waitFor(() => expect(chamadas.some((c) => c.url.endsWith('/manutencoes/m1/orcamento'))).toBe(true));
       const post = chamadas.find((c) => c.url.endsWith('/manutencoes/m1/orcamento'));
       expect(JSON.parse(String(post?.init?.body))).toEqual({ valor: 850 });
@@ -564,7 +564,7 @@ describe('Manutenções', () => {
       render(<App />);
 
       await acao('Finalizar');
-      await userEvent.type(await screen.findByLabelText('Custo final (R$)'), '900');
+      await userEvent.type(await screen.findByLabelText('Custo Final (R$)'), '900');
       expect(screen.queryByRole('button', { name: 'Emitir laudo de baixa' })).not.toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Finalizar' }));
       await waitFor(() => expect(chamadas.some((c) => c.url.endsWith('/registrar-retorno'))).toBe(true));
@@ -603,13 +603,13 @@ describe('Manutenções', () => {
       });
       render(<App />);
 
-      expect(screen.queryByRole('link', { name: 'Novo contrato' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Novo Contrato' })).not.toBeInTheDocument();
       await userEvent.click(await screen.findByRole('link', { name: 'Ver contrato CONT-2026-001' }));
       expect(await screen.findByRole('heading', { name: 'Contrato CONT-2026-001' })).toBeInTheDocument();
-      expect(await screen.findByLabelText('Número do contrato')).toBeDisabled();
-      expect(screen.getByLabelText('Prestador de serviço')).toHaveDisplayValue('Tecnomed');
-      expect(screen.getByLabelText('Tipo de serviço')).toBeDisabled();
-      expect(screen.getByLabelText('Tipo de serviço')).toHaveDisplayValue('Serviço de manutenção');
+      expect(await screen.findByLabelText('Número do Contrato')).toBeDisabled();
+      expect(screen.getByLabelText('Prestador de Serviço')).toHaveDisplayValue('Tecnomed');
+      expect(screen.getByLabelText('Tipo de Serviço')).toBeDisabled();
+      expect(screen.getByLabelText('Tipo de Serviço')).toHaveDisplayValue('Serviço de manutenção');
       expect(screen.queryByLabelText('Escopo')).not.toBeInTheDocument();
       expect(screen.getByLabelText('Valor do item (R$)')).toBeDisabled();
       expect(screen.getByLabelText('Saldo do item (R$)').getAttribute('value')).toMatch(/6\.500,00/);
@@ -633,9 +633,9 @@ describe('Manutenções', () => {
       render(<App />);
 
       await acao('Bloquear chamado');
-      const confirmar = await screen.findByRole('button', { name: 'Confirmar bloqueio' });
+      const confirmar = await screen.findByRole('button', { name: 'Confirmar Bloqueio' });
       expect(confirmar).toBeDisabled();
-      await userEvent.type(screen.getByLabelText('Motivo do bloqueio *'), 'Aguardando a diretoria');
+      await userEvent.type(screen.getByLabelText('Motivo do Bloqueio *'), 'Aguardando a diretoria');
       await userEvent.click(confirmar);
 
       await waitFor(() => expect(chamadas.some((c) => c.url.endsWith('/manutencoes/m1/bloquear'))).toBe(true));
@@ -720,7 +720,7 @@ it('arquiva uma anotação técnica sem sair do histórico do chamado', async ()
   render(<App />);
   await userEvent.click(await screen.findByRole('button', { name: 'Expandir histórico' }));
   const historico = screen.getByRole('region', { name: 'Histórico do chamado' });
-  await userEvent.click(await within(historico).findByRole('button', { name: 'Arquivar no histórico do chamado' }));
+  await userEvent.click(await within(historico).findByRole('button', { name: 'Arquivar no Histórico do Chamado' }));
   expect(await within(historico).findByText('Anotação técnica arquivada · acesso restrito')).toBeVisible();
   expect(within(historico).getByText(nota.texto)).toBeVisible();
   expect(screen.queryByRole('link', { name: 'Anotações e pareceres' })).not.toBeInTheDocument();
@@ -732,7 +732,7 @@ it('abre o submódulo Civil com somente chamados de manutenção civil', async (
     '/manutencoes?tipo=CIVIL': { body: [{ ...manutencao, tipo: 'CIVIL', titulo: 'Reparo civil' }] },
   });
   render(<App />);
-  expect(await screen.findByRole('heading', { name: 'Manutenção civil' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Manutenção Civil' })).toBeInTheDocument();
   expect(await screen.findByText('Reparo civil')).toBeInTheDocument();
   expect(chamadas.some(({ url }) => url.includes('/solicitacoes?'))).toBe(false);
 });
@@ -753,27 +753,27 @@ it('habilita equipamentos da unidade somente após escolher a categoria', async 
     '/categorias': { body: [] },
   });
   render(<App />);
-  const painel = await screen.findByRole('region', { name: 'Abrir chamado' });
+  const painel = await screen.findByRole('region', { name: 'Abrir Chamado' });
   expect(within(painel).getByRole('link', { name: /Patrimônio/ })).toHaveAttribute('href', '/solicitacoes/nova?modulo=patrimonio');
   expect(within(painel).getByRole('link', { name: /Manutenção Civil/ })).toHaveAttribute('href', '/solicitacoes/nova?modulo=civil&tipo=MANUTENCAO&natureza=CIVIL');
   expect(within(painel).getByRole('link', { name: /Inventário da unidade/ })).toHaveAttribute('href', '/inventario');
   await userEvent.click(within(painel).getByRole('link', { name: /Manutenção de Equipamentos/ }));
   expect(screen.queryByLabelText('O que você precisa?')).not.toBeInTheDocument();
-  await userEvent.click(await screen.findByRole('button', { name: 'Buscar por setor e categoria' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Buscar por Setor e Categoria' }));
   expect(screen.getByLabelText('Equipamento *')).toBeDisabled();
-  const categoria = await screen.findByLabelText('Categoria do equipamento');
+  const categoria = await screen.findByLabelText('Categoria do Equipamento');
   await userEvent.selectOptions(categoria, 'vertical');
   expect(await screen.findByRole('option', { name: /55555\/2025/ })).toBeInTheDocument();
   expect(screen.queryByRole('option', { name: /12345\/2024/ })).not.toBeInTheDocument();
   await userEvent.selectOptions(categoria, 'odonto');
-  expect(screen.queryByLabelText('Tipo de equipamento')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Tipo de Equipamento')).not.toBeInTheDocument();
   expect(screen.queryByRole('option', { name: /55555\/2025/ })).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Natureza')).not.toBeInTheDocument();
   await screen.findByRole('option', { name: /12345\/2024/ });
   await userEvent.selectOptions(screen.getByLabelText('Equipamento *'), 'e1');
-  await userEvent.type(screen.getByLabelText('Descrição do problema *'), 'Revisão necessária.');
+  await userEvent.type(screen.getByLabelText('Descrição do Problema *'), 'Revisão necessária.');
   await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
-  await screen.findByRole('heading', { name: 'Manutenção de equipamentos' });
+  await screen.findByRole('heading', { name: 'Manutenção de Equipamentos' });
   const chamada = chamadas.find((item) => item.url.endsWith('/manutencoes') && item.init?.method === 'POST');
   expect(JSON.parse(String(chamada?.init?.body))).toEqual({
     equipamentoId: 'e1', titulo: 'Autoclave — Revisão necessária.', descricaoProblema: 'Revisão necessária.',

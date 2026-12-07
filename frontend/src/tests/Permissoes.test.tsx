@@ -48,7 +48,7 @@ describe('Menu e rotas conforme as permissões do operador', () => {
   it('apresenta o cadastro de prestadores em Contratos para quem só gerencia contratos', async () => {
     mockFetch({ ...operador(['CONTRATOS_GERENCIAR']), '/contratos': { body: [] } });
     abrir('/contratos');
-    expect(await screen.findByRole('link', { name: 'Prestadores de serviço' })).toHaveAttribute('href', '/contratos/prestadores');
+    expect(await screen.findByRole('link', { name: 'Prestadores de Serviço' })).toHaveAttribute('href', '/contratos/prestadores');
     expect(screen.queryByRole('link', { name: 'Configurações' })).not.toBeInTheDocument();
   });
 
@@ -77,13 +77,13 @@ describe('Cadastro de usuário: permissões do operador', () => {
   it('a seção de permissões só aparece para o perfil Operador', async () => {
     mockFetch(base);
     abrir('/configuracoes/usuarios/novo');
-    const perfil = await screen.findByLabelText('Perfil de acesso');
+    const perfil = await screen.findByLabelText('Perfil de Acesso');
     await waitFor(() => expect(perfil).toBeEnabled());
-    expect(screen.queryByText('Permissões do operador')).not.toBeInTheDocument();
+    expect(screen.queryByText('Permissões do Operador')).not.toBeInTheDocument();
     await userEvent.selectOptions(perfil, 'GALPAO');
-    expect(screen.queryByText('Permissões do operador')).not.toBeInTheDocument();
+    expect(screen.queryByText('Permissões do Operador')).not.toBeInTheDocument();
     await userEvent.selectOptions(perfil, 'OPERADOR');
-    expect(screen.getByText('Permissões do operador')).toBeInTheDocument();
+    expect(screen.getByText('Permissões do Operador')).toBeInTheDocument();
     const manutencoes = screen.getByRole('group', { name: 'Solicitações - Manutenções' });
     for (const rotulo of [
       'Consultar chamados',
@@ -103,13 +103,52 @@ describe('Cadastro de usuário: permissões do operador', () => {
     expect(screen.getByRole('checkbox', { name: 'Visualizar relatórios' })).toBeInTheDocument();
   });
 
+  it('aplica um modelo interno editável e oferece apoio e coordenação para a unidade', async () => {
+    mockFetch(base);
+    abrir('/configuracoes/usuarios/novo');
+    const perfil = await screen.findByLabelText('Perfil de Acesso');
+    await waitFor(() => expect(perfil).toBeEnabled());
+    await userEvent.selectOptions(perfil, 'TECNICO');
+    const avaliar = screen.getByRole('checkbox', { name: 'Realizar avaliação técnica' });
+    expect(avaliar).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Administrar usuários e permissões' })).not.toBeChecked();
+    await userEvent.click(avaliar);
+    expect(avaliar).not.toBeChecked();
+    await userEvent.selectOptions(perfil, 'UNIDADE');
+    const atribuicao = screen.getByLabelText('Atribuição na unidade');
+    await userEvent.selectOptions(atribuicao, 'COORDENACAO');
+    expect(atribuicao).toHaveValue('COORDENACAO');
+    expect(within(atribuicao).getByRole('option', { name: 'Apoio' })).toBeInTheDocument();
+    expect(screen.queryByText('Permissões do Operador')).not.toBeInTheDocument();
+  });
+
+  it('cadastra o perfil SAP com os dados de identificação e acesso à fila de aprovação', async () => {
+    const chamadas = mockFetch({ ...base, '/usuarios': init => init?.method === 'POST' ? { status: 201, body: { id: 'sap' } } : { body: [] } });
+    abrir('/configuracoes/usuarios/novo');
+    const perfil = await screen.findByLabelText('Perfil de Acesso');
+    await waitFor(() => expect(perfil).toBeEnabled());
+    await userEvent.selectOptions(perfil, 'SAP');
+    await userEvent.type(screen.getByLabelText('E-mail'), 'sap@exemplo.org');
+    await userEvent.type(screen.getByLabelText('Matrícula'), '00027');
+    await userEvent.type(screen.getByLabelText('IP fixo'), '192.0.2.20');
+    await userEvent.type(screen.getByLabelText('Número de Usuário da Prefeitura'), 'sap.pessoa');
+    expect(screen.getByRole('link', { name: 'Solicitações de perfil' })).toHaveAttribute('href', '/configuracoes/usuarios/pedidos-acesso');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadas.some(c => c.init?.method === 'POST' && c.url.endsWith('/usuarios'))).toBe(true));
+    const envio = chamadas.find(c => c.init?.method === 'POST' && c.url.endsWith('/usuarios'));
+    expect(JSON.parse(String(envio?.init?.body))).toMatchObject({
+      perfil: 'OPERADOR', tipoConta: 'SAP', matricula: '00027', ipFixo: '192.0.2.20', numeroUsuarioPrefeitura: 'sap.pessoa',
+      permissoes: expect.arrayContaining(['USUARIOS_ADMINISTRAR', 'RELATORIOS_VISUALIZAR', 'CONTRATOS_GERENCIAR']),
+    });
+  });
+
   it('envia as permissões marcadas ao cadastrar', async () => {
     const chamadas = mockFetch({ ...base, '/usuarios': (init) => (init?.method === 'POST' ? { status: 201, body: { id: 'novo' } } : { body: [] }) });
     abrir('/configuracoes/usuarios/novo');
     const email = await screen.findByLabelText('E-mail');
     await waitFor(() => expect(email).toBeEnabled());
     await userEvent.type(email, 'nova@joinville.sc.gov.br');
-    await userEvent.selectOptions(screen.getByLabelText('Perfil de acesso'), 'OPERADOR');
+    await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), 'OPERADOR');
     await userEvent.click(screen.getByRole('checkbox', { name: 'Triar chamados' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Gerenciar atas' }));
     expect(screen.getByText('2 permissões selecionadas')).toBeInTheDocument();

@@ -34,7 +34,7 @@ avaliacaoTecnicaRouter.get('/', async (req, res) => {
   const resultado = consulta.safeParse(req.query);
   if (!resultado.success) throw new AppError('Filtros da avaliação inválidos.', 422);
   const { visao, unidadeId, tipo, busca, pagina, situacao, diaInicio, diaFim } = resultado.data;
-  const visibilidadeAnotacao = { OR: [{ autorId: req.usuario!.sub }, { compartilhada: true, arquivadaEm: null }] };
+  const visibilidadeAnotacao = { desativada: false, arquivadaEm: null, OR: [{ autorId: req.usuario!.sub }, { compartilhada: true }, { destinatarios: { has: req.usuario!.sub } }] };
   const agenda: Prisma.ManutencaoWhereInput = situacao === 'realizadas'
     ? { status: { not: 'AGUARDANDO_VISTORIA' }, parecerVistoria: { not: null } }
     : { status: 'AGUARDANDO_VISTORIA' };
@@ -100,14 +100,29 @@ avaliacaoTecnicaRouter.patch('/:id/visita', validarBody(z.object({
   res.json(visita);
 });
 
-const selecaoAnotacao = { id: true, texto: true, compartilhada: true, arquivadaEm: true, criadoEm: true, autor: { select: { id: true, nome: true } } } as const;
+const selecaoAnotacao = { id: true, texto: true, compartilhada: true, desativada: true, destinatarios: true, arquivadaEm: true, criadoEm: true, autor: { select: { id: true, nome: true } } } as const;
+
+const elegiveis = {
+  ativo: true, perfil: 'OPERADOR',
+  permissoes: { has: 'MANUTENCAO_CONSULTAR' },
+  AND: { permissoes: { hasSome: ['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'] } },
+} satisfies Prisma.UsuarioWhereInput;
+
+avaliacaoTecnicaRouter.get('/destinatarios-anotacoes', async (req, res) => {
+  res.json(await prisma.usuario.findMany({
+    where: { ...elegiveis, id: { not: req.usuario!.sub } },
+    select: { id: true, nome: true }, orderBy: { nome: 'asc' },
+  }));
+});
 
 avaliacaoTecnicaRouter.get('/:id/anotacoes', async (req, res) => {
-  const arquivo = z.enum(['ativas', 'arquivadas']).default('ativas').safeParse(req.query.arquivo);
+  const arquivo = z.enum(['ativas', 'inativas', 'arquivadas']).default('ativas').safeParse(req.query.arquivo);
   if (!arquivo.success) throw new AppError('Filtro de anotações inválido.', 422);
   const visibilidade = arquivo.data === 'arquivadas'
     ? { autorId: req.usuario!.sub, arquivadaEm: { not: null } }
-    : { arquivadaEm: null, OR: [{ autorId: req.usuario!.sub }, { compartilhada: true }] };
+    : arquivo.data === 'inativas'
+      ? { autorId: req.usuario!.sub, arquivadaEm: null, desativada: true }
+      : { arquivadaEm: null, desativada: false, OR: [{ autorId: req.usuario!.sub }, { compartilhada: true }, { destinatarios: { has: req.usuario!.sub } }] };
   res.json(await prisma.anotacaoTecnica.findMany({
     where: { manutencaoId: req.params.id, ...visibilidade }, select: selecaoAnotacao,
     orderBy: [{ criadoEm: 'desc' }, { id: 'desc' }], take: 50,
@@ -138,31 +153,39 @@ avaliacaoTecnicaRouter.post('/:id/anotacoes', validarBody(z.object({
 const atualizarAnotacao = z.object({
   compartilhada: z.boolean().optional(),
   arquivada: z.boolean().optional(),
-}).strict().refine(({ arquivada, compartilhada }) =>
-  (arquivada === true && compartilhada === true) ||
-  (compartilhada === undefined) !== (arquivada === undefined), {
+  desativada: z.boolean().optional(),
+  destinatarios: z.array(z.string().uuid()).max(30).optional(),
+}).strict().refine((acao) =>
+  Object.keys(acao).length === 1 || (Object.keys(acao).length === 2 && acao.arquivada === true && acao.compartilhada === true), {
   message: 'Escolha uma ação para a anotação.',
 });
 
 avaliacaoTecnicaRouter.patch('/:id/anotacoes/:notaId', validarBody(atualizarAnotacao), async (req, res) => {
-  const { compartilhada, arquivada } = req.body as z.infer<typeof atualizarAnotacao>;
+  const { compartilhada, arquivada, desativada, destinatarios } = req.body as z.infer<typeof atualizarAnotacao>;
   const anotacao = await prisma.$transaction(async (tx) => {
     const where = { id: req.params.notaId, manutencaoId: req.params.id, autorId: req.usuario!.sub };
     const registro = await tx.anotacaoTecnica.findFirst({ where, select: selecaoAnotacao });
     if (!registro) throw new AppError('Anotação não encontrada.', 404);
     if (arquivada === undefined && registro.arquivadaEm) throw new AppError('Desarquive a anotação para alterar o compartilhamento.', 409);
+    if (destinatarios) {
+      const quantidade = await tx.usuario.count({ where: { ...elegiveis, id: { in: destinatarios, not: req.usuario!.sub } } });
+      if (quantidade !== destinatarios.length) throw new AppError('Selecione pessoas autorizadas da equipe técnica.', 422);
+    }
     const mudarArquivo = arquivada !== undefined && arquivada !== Boolean(registro.arquivadaEm);
     const mudarCompartilhamento = compartilhada !== undefined && compartilhada !== registro.compartilhada;
-    if (!mudarArquivo && !mudarCompartilhamento) return registro;
+    if (!mudarArquivo && !mudarCompartilhamento && desativada === undefined && !destinatarios) return registro;
     const dados = {
+      ...(desativada !== undefined ? { desativada } : {}),
+      ...(destinatarios ? { destinatarios } : {}),
+      ...(arquivada === true && compartilhada === true ? { desativada: false } : {}),
       ...(mudarArquivo ? { arquivadaEm: arquivada ? new Date() : null } : {}),
       ...(mudarCompartilhamento ? { compartilhada } : {}),
     };
     const alteracao = await tx.anotacaoTecnica.updateMany({
-      where: { ...where, arquivadaEm: registro.arquivadaEm, compartilhada: registro.compartilhada }, data: dados,
+      where: { ...where, arquivadaEm: registro.arquivadaEm, compartilhada: registro.compartilhada, desativada: registro.desativada, destinatarios: { equals: registro.destinatarios } }, data: dados,
     });
     if (!alteracao.count) throw new AppError('A anotação foi alterada. Atualize a página.', 409);
-    const acao = arquivada !== undefined
+    const acao = destinatarios || desativada !== undefined ? 'ATUALIZAR_ANOTACAO_TECNICA' : arquivada !== undefined
       ? (arquivada ? 'ARQUIVAR_ANOTACAO_TECNICA' : 'DESARQUIVAR_ANOTACAO_TECNICA')
       : (compartilhada ? 'COMPARTILHAR_ANOTACAO_TECNICA' : 'PRIVAR_ANOTACAO_TECNICA');
     await registrarAuditoria({

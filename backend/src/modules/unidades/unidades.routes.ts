@@ -2,7 +2,7 @@ import multer from 'multer';
 import { importarSCI, MODELOS } from './sci-importacao.service';
 import { limitarFrequencia } from '../../middlewares/rateLimit';
 import { env } from '../../config/env';
-import { dadosSimplesSchema, dadosVisiveisUnidade, edificacoesSchema, objetoGestao } from './gestao-unidade.schema';
+import { dadosSimplesSchema, dadosVisiveisUnidade, edificacoesSchema, objetoGestao, regrasCronogramaSchema, tipoCronogramaSchema } from './gestao-unidade.schema';
 import { detectarFormato } from '../../lib/uploads';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -16,6 +16,13 @@ import { registrarAuditoria } from '../../services/auditoria.service';
 
 export const unidadesRouter = Router();
 
+const unidadePrincipalResumo = { select: { id: true, nome: true, distrito: true, predio: true } } as const;
+
+const localizacaoSchema = z.object({
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+}).strict();
+
 unidadesRouter.use(autenticar);
 
 // Todas as unidades — usado nos selects de destino de cessão/empréstimo.
@@ -24,10 +31,22 @@ unidadesRouter.get('/', async (req, res) => {
   const incluirInativos = req.query.incluirInativos === 'true';
   const unidades = await prisma.unidade.findMany({
     where: incluirInativos ? undefined : { ativo: true },
-    include: { responsavel: { select: { id: true, nome: true } } },
+    include: { responsavel: { select: { id: true, nome: true } }, unidadePrincipal: unidadePrincipalResumo },
     orderBy: { nome: 'asc' },
   });
-  res.json(unidades.map(({ dadosGestao: _dadosGestao, ...unidade }) => unidade));
+  const usuario = req.usuario!;
+  const veRegras = usuario.perfil === 'OPERADOR' && (usuario.permissoes.includes('CONFIGURACOES_GERENCIAR') || usuario.permissoes.includes('MANUTENCAO_TRIAR'));
+  res.json(unidades.map(({ dadosGestao, ...unidade }) => {
+    const dados = objetoGestao(dadosGestao);
+    const localizacao = localizacaoSchema.safeParse(dados.localizacao);
+    return { ...unidade,
+      distrito: unidade.unidadePrincipal ? unidade.unidadePrincipal.distrito : unidade.distrito,
+      predio: unidade.unidadePrincipal ? unidade.unidadePrincipal.predio : unidade.predio,
+      ...(veRegras && { regrasCronograma: dados.regrasCronograma, regrasPorCronograma: dados.regrasPorCronograma }),
+      ...(usuario.perfil === 'OPERADOR' && usuario.permissoes.includes('RELATORIOS_VISUALIZAR') && localizacao.success
+        && { localizacao: localizacao.data }),
+    };
+  }));
 });
 
 
@@ -43,7 +62,9 @@ unidadesRouter.post('/gestao/sci/importar', permitirCom('CONFIGURACOES_GERENCIAR
     res.json(await importarSCI(req.usuario!.sub,buffers,entrada.data.confirmar==='true',entrada.data.versao));
   });
 
-const acessoGestao = permitirCom(['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'], 'UNIDADE');
+const permissoesGestao = ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'] as const;
+const acessoGestao = permitirCom([...permissoesGestao], 'UNIDADE');
+const editarGestao = permitirCom([...permissoesGestao]);
 const capacidadeReservatorio = z.number().positive().max(10_000_000);
 const reservatorio = z.object({
   tipo: z.enum(['CAIXA_DAGUA', 'CISTERNA']),
@@ -53,10 +74,14 @@ const reservatorio = z.object({
 const cadastroGestao = z.object({
   hidrantes: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
   bombasIncendio: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
+  localizacao: localizacaoSchema.nullable(),
   modeloBombas: z.string().trim().max(240),
   sprinklers: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
   reservatorios: z.array(z.union([reservatorio, capacidadeReservatorio])).max(30),
-}).extend(dadosSimplesSchema.shape).extend({ edificacoes: edificacoesSchema.optional() }).partial().strict();
+}).extend(dadosSimplesSchema.shape).extend({
+  edificacoes: edificacoesSchema.optional(), regrasCronograma: regrasCronogramaSchema,
+  regraCronograma: z.object({ tipo: tipoCronogramaSchema, regras: regrasCronogramaSchema }).strict(),
+}).partial().strict();
 const metadadosDocumento = {
   id: true, tipo: true, titulo: true, referencia: true, data: true, formato: true,
 } as const;
@@ -89,28 +114,37 @@ unidadesRouter.get('/:id/gestao', acessoGestao, async (req, res) => {
   res.json(req.usuario!.perfil === 'UNIDADE' ? { ...unidade, dadosGestao: dadosVisiveisUnidade(unidade.dadosGestao) } : unidade);
 });
 
-unidadesRouter.patch('/:id/gestao', acessoGestao, async (req, res) => {
+unidadesRouter.patch('/:id/gestao', editarGestao, async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
-  const simples = req.usuario!.perfil === 'UNIDADE';
-  const resultado = (simples ? dadosSimplesSchema : cadastroGestao).safeParse(req.body);
+  const resultado = cadastroGestao.safeParse(req.body);
   if (!resultado.success) throw new AppError('Campos inválidos ou não autorizados para este perfil.', 422);
   const dados = resultado.data;
+  const regra = 'regraCronograma' in dados ? cadastroGestao.shape.regraCronograma.parse(dados.regraCronograma) : undefined;
+  if (regra || ('regrasCronograma' in dados && dados.regrasCronograma)) {
+    permitirCom('CONFIGURACOES_GERENCIAR')(req, res, () => {});
+  }
   const atual = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM unidade WHERE id = ${id} FOR UPDATE`;
     const unidade = await tx.unidade.findUnique({ where: { id }, select: { dadosGestao: true } });
     if (!unidade) throw new AppError('Unidade não encontrada.', 404);
-    const mesclado = { ...objetoGestao(unidade.dadosGestao), ...dados } as Prisma.InputJsonObject;
+    const anteriores = objetoGestao(unidade.dadosGestao);
+    const campos = { ...dados };
+    if ('regraCronograma' in campos) delete campos.regraCronograma;
+    const mesclado = { ...anteriores, ...campos, ...(regra && {
+      regrasPorCronograma: { ...objetoGestao(anteriores.regrasPorCronograma), [regra.tipo]: regra.regras },
+    }) } as Prisma.InputJsonObject;
     await tx.unidade.update({ where: { id }, data: { dadosGestao: mesclado } });
     await registrarAuditoria({ usuarioId: req.usuario!.sub, acao: 'ATUALIZAR_GESTAO_UNIDADE', entidade: 'unidade', entidadeId: id,
       dadosAntes: unidade.dadosGestao as Prisma.InputJsonValue, dadosDepois: mesclado }, tx);
-    return simples ? dadosVisiveisUnidade(mesclado) : mesclado;
+    return mesclado;
   });
   res.json(atual);
 });
 
-unidadesRouter.post('/:id/gestao/documentos', acessoGestao, anexoGestao.single('arquivo'), validarBody(entradaDocumento), async (req, res) => {
+unidadesRouter.post('/:id/gestao/documentos', permitirCom([...permissoesGestao, 'PROJETOS_GERENCIAR']), anexoGestao.single('arquivo'), validarBody(entradaDocumento), async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
   const dados = req.body as z.infer<typeof entradaDocumento>;
+  if (dados.tipo !== 'PBA') editarGestao(req, res, () => {});
   if (dados.tipo === 'PBA' && !dados.referencia) {
     throw new AppError('Informe a referência da aprovação do PBA.', 422);
   }
@@ -129,10 +163,13 @@ unidadesRouter.post('/:id/gestao/documentos', acessoGestao, anexoGestao.single('
   res.status(201).json(salvo);
 });
 
-unidadesRouter.get('/:id/gestao/documentos/:documentoId', acessoGestao, async (req, res) => {
+unidadesRouter.get('/:id/gestao/documentos/:documentoId', permitirCom([...permissoesGestao, 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR'], 'UNIDADE'), async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
   const documento = await prisma.documentoGestaoUnidade.findFirst({
-    where: { id: req.params.documentoId, unidadeId: id }, select: { arquivo: true, formato: true },
+    where: {
+      id: req.params.documentoId, unidadeId: id,
+      ...(req.usuario!.perfil === 'OPERADOR' && !permissoesGestao.some(p => req.usuario!.permissoes.includes(p)) && { tipo: 'PBA' }),
+    }, select: { arquivo: true, formato: true },
   });
   if (!documento) throw new AppError('Documento não encontrado.', 404);
   res.set('Cache-Control', 'private, no-store');
@@ -143,11 +180,24 @@ unidadesRouter.get('/:id/gestao/documentos/:documentoId', acessoGestao, async (r
 const unidadeSchema = z.object({
   nome: z.string().min(2),
   tipo: z.nativeEnum(TipoUnidade),
+  distrito: z.string().trim().min(1).max(120).nullish(),
+  predio: z.string().trim().min(1).max(160).nullish(),
+  unidadePrincipalId: z.string().uuid().nullish(),
   complexidade: z.nativeEnum(ComplexidadeUnidade).nullish(),
   endereco: z.string().nullable().optional(),
   emailBase: z.string().email().nullable().optional(),
   responsavelId: z.string().uuid().optional(),
 });
+
+async function validarUnidadePrincipal(tx: Prisma.TransactionClient, principalId: string, id?: string) {
+  const principal = await tx.unidade.findUnique({ where: { id: principalId } });
+  if (!principal || principal.id === id || principal.unidadePrincipalId || !principal.ativo || !principal.predio) {
+    throw new AppError('Selecione uma unidade principal ativa com nome do prédio cadastrado.', 422);
+  }
+  if (id && await tx.unidade.count({ where: { unidadePrincipalId: id } })) {
+    throw new AppError('Desvincule as subunidades antes de mudar a unidade principal deste prédio.', 422);
+  }
+}
 
 async function buscarUsuarioAtivo(responsavelId: string) {
   const responsavel = await prisma.usuario.findUnique({ where: { id: responsavelId } });
@@ -188,8 +238,12 @@ unidadesRouter.post(
       }
     }
     const unidade = await prisma.$transaction(async (tx) => {
+      if (req.body.unidadePrincipalId) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(70261001)`;
+        await validarUnidadePrincipal(tx, req.body.unidadePrincipalId);
+      }
       const criada = await tx.unidade.create({
-        data: req.body,
+        data: { ...req.body, ...(req.body.unidadePrincipalId && { distrito: null, predio: null }) },
         include: { responsavel: { select: { id: true, nome: true } } },
       });
       if (req.body.responsavelId) {
@@ -207,6 +261,9 @@ unidadesRouter.post(
           dadosDepois: {
             nome: criada.nome,
             tipo: criada.tipo,
+            distrito: criada.distrito,
+            predio: criada.predio,
+            unidadePrincipalId: criada.unidadePrincipalId,
             complexidade: criada.complexidade,
             responsavelId: criada.responsavelId,
             responsavelVinculadoAutomaticamente: Boolean(req.body.responsavelId),
@@ -230,23 +287,28 @@ unidadesRouter.patch(
     }),
   ),
   async (req, res) => {
-    const antes = await prisma.unidade.findUnique({ where: { id: req.params.id } });
-    if (!antes) throw new AppError('Unidade não encontrada.', 404);
-    if (req.body.responsavelId) {
-      await validarResponsavel(req.body.responsavelId, req.params.id);
-    }
-    const unidade = await prisma.unidade.update({
-      where: { id: req.params.id },
-      data: req.body,
-      include: { responsavel: { select: { id: true, nome: true } } },
-    });
-    await registrarAuditoria({
-      usuarioId: req.usuario!.sub,
-      acao: 'ATUALIZAR_UNIDADE',
-      entidade: 'unidade',
-      entidadeId: unidade.id,
-      dadosAntes: antes,
-      dadosDepois: unidade,
+    const unidade = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(70261001)`;
+      const antes = await tx.unidade.findUnique({ where: { id: req.params.id } });
+      if (!antes) throw new AppError('Unidade não encontrada.', 404);
+      if (req.body.responsavelId) await validarResponsavel(req.body.responsavelId, req.params.id);
+      const principalId = req.body.unidadePrincipalId === undefined ? antes.unidadePrincipalId : req.body.unidadePrincipalId;
+      if (principalId && principalId !== antes.unidadePrincipalId) {
+        await validarUnidadePrincipal(tx, principalId, antes.id);
+      }
+      if (!principalId && req.body.predio === null && await tx.unidade.count({ where: { unidadePrincipalId: antes.id } })) {
+        throw new AppError('Informe o nome do prédio enquanto houver subunidades vinculadas.', 422);
+      }
+      const atualizada = await tx.unidade.update({
+        where: { id: antes.id },
+        data: { ...req.body, ...(principalId && { distrito: null, predio: null }) },
+        include: { responsavel: { select: { id: true, nome: true } }, unidadePrincipal: unidadePrincipalResumo },
+      });
+      await registrarAuditoria({
+        usuarioId: req.usuario!.sub, acao: 'ATUALIZAR_UNIDADE', entidade: 'unidade',
+        entidadeId: atualizada.id, dadosAntes: antes, dadosDepois: atualizada,
+      }, tx);
+      return atualizada;
     });
     res.json(unidade);
   },
@@ -257,12 +319,13 @@ unidadesRouter.delete('/:id', permitirCom('CONFIGURACOES_GERENCIAR'), async (req
     where: { id: req.params.id },
     include: {
       _count: {
-        select: { equipamentos: true, solicitacoesOrigem: true, manutencoes: true, documentosGestao: true },
+        select: { equipamentos: true, solicitacoesOrigem: true, manutencoes: true, documentosGestao: true, subunidades: true },
       },
     },
   });
   if (!unidade) throw new AppError('Unidade não encontrada.', 404);
   const vinculos = unidade._count;
+  if (vinculos.subunidades > 0) throw new AppError('Desvincule as subunidades antes de excluir esta unidade.', 422);
   if (vinculos.equipamentos > 0 || vinculos.solicitacoesOrigem > 0 || vinculos.manutencoes > 0 || vinculos.documentosGestao > 0) {
     throw new AppError(
       'A unidade possui equipamentos, movimentações ou documentos vinculados e não pode ser excluída. Desative-a em vez disso.',

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { ListaCadastro } from '../../components/ListaCadastro';
 import type { Usuario } from '../../types';
+import { ROTULO_TIPO_CONTA } from '../../utils/permissoes';
 import { ROTULO_PERFIL } from '../../utils/format';
 import { StatusPill } from '../../components/StatusPill';
 
@@ -44,17 +45,18 @@ export function Usuarios() {
           nenhum: 'Nenhum usuário cadastrado',
           nenhumEncontrado: 'Nenhum usuário encontrado',
         }}
-        acoes={
+        acoes={<>
+          <Link to="/configuracoes/usuarios/pedidos-acesso" className="btn btn-outline">Solicitações de Perfil</Link>
           <Link to="/configuracoes/usuarios/novo" className="btn btn-primary">
-            Novo usuário
+            Novo Usuário
           </Link>
-        }
+        </>}
         itens={usuarios}
         carregando={carregando}
         erro={erro}
         onRecarregar={carregar}
         chave={(u) => u.id}
-        textoBusca={(u) => [u.nome, u.email, u.matricula, u.numeroUsuarioPrefeitura]}
+        textoBusca={(u) => [u.nome, u.email, u.matricula, u.numeroUsuarioPrefeitura, u.ipFixo, u.tipoConta ? ROTULO_TIPO_CONTA[u.tipoConta] : undefined]}
         visualizacoes={VISUALIZACOES}
         correspondeVisualizacao={(u, valor) => (valor === 'ativo' ? u.ativo : !u.ativo)}
         colunas={[
@@ -85,7 +87,7 @@ export function Usuarios() {
             titulo: 'Perfil',
             celula: (u) => (
               <>
-                <div>{ROTULO_PERFIL[u.perfil]}</div>
+                <div>{u.tipoConta ? `${ROTULO_PERFIL[u.perfil]} · ${ROTULO_TIPO_CONTA[u.tipoConta]}` : ROTULO_PERFIL[u.perfil]}</div>
                 <div className="cadastro-sub">{u.unidade?.nome ?? '--'}</div>
               </>
             ),

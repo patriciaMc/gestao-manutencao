@@ -25,6 +25,7 @@ describe('Limite de frequência', () => {
 });
 
 describe('Arquivos protegidos (/uploads)', () => {
+  beforeEach(() => prismaMock.solicitacao.findMany.mockResolvedValue([]));
   // eslint-disable-next-line security/detect-non-literal-fs-filename
   beforeAll(() => fs.writeFileSync(path.join(FOTOS_DIR, NOME), '%PDF-1.4 teste'));
   afterAll(() => fs.rmSync(path.join(FOTOS_DIR, NOME), { force: true }));

@@ -47,27 +47,14 @@
   outline-offset: 0;
 }
 
-/* Botões: altura mínima de 32px e texto de 14px. O link de texto usa seu próprio estilo. */
+/* Botões: altura mínima de 36px e texto de 14px. O link de texto usa seu próprio estilo. */
 .app-shell .btn:not(.btn-link) {
-  min-height: 32px;
+  min-height: 36px;
   padding: 6px 12px;
   border-radius: 8px;
   font-size: var(--fonte-secundaria);
   font-weight: 600;
 }
-.app-shell .btn-outline {
-  border-color: var(--border-strong);
-  background: #fff;
-  color: var(--text);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, .05);
-}
-.app-shell .btn-primary,
-.app-shell .btn-primary:hover {
-  border-color: var(--primary);
-  background: var(--primary);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, .08);
-}
-
 /* Texto de apoio (complemento pequeno e cinza ao lado ou abaixo de um dado) */
 .dado-apoio { color: var(--text-secondary); font-size: var(--fonte-legenda); font-weight: 400; }
 

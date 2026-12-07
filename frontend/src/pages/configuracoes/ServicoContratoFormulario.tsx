@@ -37,7 +37,7 @@ export function ServicoContratoFormulario() {
       }
     >
       <section className="equipamento-secao">
-        <h3>Dados do tipo de serviço</h3>
+        <h3>Dados do Tipo de Serviço</h3>
         <CamposTipoServico form={form} setForm={setForm} bloqueado={bloqueado} />
       </section>
     </PaginaCadastro>

@@ -175,10 +175,13 @@ export function ChatConversa({ caminho, id }: ChatConversaProps) {
     if (noFim.current) marcarLida();
   }
 
+  const somenteResposta = usuario?.perfil === 'TERCEIRIZADA';
+  const podeEnviar = !somenteResposta || Boolean(mensagens?.some((mensagem) => mensagem.autor.perfil === 'OPERADOR'));
+
   async function enviar(e?: FormEvent) {
     e?.preventDefault();
     const conteudo = texto.trim();
-    if (!conteudo || enviando) return;
+    if (!podeEnviar || !conteudo || enviando) return;
     setEnviando(true);
     setErroEnvio(null);
     try {
@@ -208,7 +211,7 @@ export function ChatConversa({ caminho, id }: ChatConversaProps) {
         <div className="chat-estado" role="alert">
           <span>{falha}</span>
           <button type="button" className="btn btn-outline" onClick={() => carregar(false)}>
-            Tentar novamente
+            Tentar Novamente
           </button>
         </div>
       ) : !mensagens ? (
@@ -240,7 +243,8 @@ export function ChatConversa({ caminho, id }: ChatConversaProps) {
         </ol>
       )}
 
-      <form className="chat-formulario" onSubmit={enviar}>
+      {!podeEnviar && mensagens && <p className="chat-estado" role="status">Aguarde uma mensagem do setor da manutenção para responder.</p>}
+      {podeEnviar && <form className="chat-formulario" onSubmit={enviar}>
         <label className="gestao-sr-only" htmlFor={`${id}-texto`}>Mensagem</label>
         <div className="chat-entrada">
           <textarea
@@ -248,7 +252,7 @@ export function ChatConversa({ caminho, id }: ChatConversaProps) {
             ref={campo}
             rows={1}
             maxLength={LIMITE_TEXTO}
-            placeholder="Escreva uma mensagem"
+            placeholder={somenteResposta ? 'Responda ao setor da manutenção' : 'Escreva uma mensagem'}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
             onKeyDown={aoTeclar}
@@ -266,7 +270,7 @@ export function ChatConversa({ caminho, id }: ChatConversaProps) {
         {texto.length >= LIMITE_TEXTO - 200 && (
           <span className="chat-contador">{texto.length}/{LIMITE_TEXTO}</span>
         )}
-      </form>
+      </form>}
     </section>
   );
 }

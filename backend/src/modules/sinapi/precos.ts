@@ -6,7 +6,7 @@ export const hojeCivil = () => new Date(`${new Intl.DateTimeFormat('sv-SE', { ti
 export async function tabelasParaChamado(contratoId: string | null | undefined) {
   if (!contratoId) return null;
   const tabelas = await prisma.tabelaPrecoContrato.findMany({
-    where: { contratoId }, orderBy: [{ dataBase: 'desc' }, { criadoEm: 'desc' }],
+    where: { contratoId, NOT: { nome: 'Catálogo de peças de equipamentos', dataBase: new Date('2000-01-01T00:00:00Z') } }, orderBy: [{ dataBase: 'desc' }, { criadoEm: 'desc' }],
     select: { id: true, origem: true, dataBase: true, validaAte: true, ativo: true },
   });
   if (!tabelas.length) return null;
@@ -26,6 +26,11 @@ export async function valoresDoItemCivil(itemId: string, contratoId: string | nu
   }
   if (item.categoriaCivilId && item.categoriaCivilId !== categoriaCivilId) {
     throw new AppError('O item de preço não pertence à categoria civil deste chamado.', 422);
+  }
+  const contrato = contratoId ? await prisma.contrato.findUnique({ where: { id: contratoId }, select: { regraSinapi: true } }) : null;
+  if (item.tabelaPreco?.origem !== 'ORCAMENTO') {
+    if (contrato?.regraSinapi === 'COMPOSICOES' && item.tipo !== 'COMPOSICAO') throw new AppError('Este contrato permite somente composições SINAPI.', 422);
+    if (contrato?.regraSinapi === 'ITENS_SEPARADOS' && item.tipo === 'COMPOSICAO') throw new AppError('Este contrato permite somente itens separados, sem composições SINAPI.', 422);
   }
   const tabela = item.tabelaPreco;
   const precoBase = Number(item.preco);

@@ -1,3 +1,4 @@
+import { RequisitosCotacao } from './RequisitosCotacao';
 import { useState } from 'react';
 import { api } from '../api/client';
 import type { Manutencao } from '../types';
@@ -56,12 +57,12 @@ export function OrcamentoCivil({
 
   return (
     <section className="equipamento-secao" aria-labelledby="orcamento-titulo">
-      <h3 id="orcamento-titulo">Orçamento prévio</h3>
+      <h3 id="orcamento-titulo">Orçamento Prévio</h3>
 
       {dispensado ? (
         <dl className="equipamento-dados equipamento-dados--lateral">
           <div>
-            <dt>Orçamento dispensado por risco à vida</dt>
+            <dt>Orçamento Dispensado por Risco à Vida</dt>
             <dd className="avaliacao-texto">{m.dispensaOrcamentoMotivo}</dd>
           </div>
         </dl>
@@ -70,31 +71,31 @@ export function OrcamentoCivil({
           <dl className="equipamento-dados equipamento-dados--lateral">
             {m.instrucoesOrcamento && (
               <div>
-                <dt>O que orçar</dt>
+                <dt>O Que Orçar</dt>
                 <dd className="avaliacao-texto">{m.instrucoesOrcamento}</dd>
               </div>
             )}
             {rodada > 1 && m.motivoRejeicaoOrcamento && aguardando && (
               <div role="alert">
-                <dt>Orçamento rejeitado (envio {rodada - 1})</dt>
+                <dt>Orçamento Rejeitado (Envio {rodada - 1})</dt>
                 <dd className="avaliacao-texto">{m.motivoRejeicaoOrcamento}</dd>
               </div>
             )}
             {daRodada.length > 0 && (
               <div>
-                <dt>Orçamento enviado</dt>
+                <dt>Orçamento Enviado</dt>
                 <dd className="orcamento-arquivos">{links(daRodada)}</dd>
               </div>
             )}
             {aprovado && m.orcamentoValor && (
               <div>
-                <dt>Valor aprovado</dt>
+                <dt>Valor Aprovado</dt>
                 <dd>{formatarMoeda(m.orcamentoValor)}</dd>
               </div>
             )}
             {anteriores.length > 0 && (
               <div>
-                <dt>Envios anteriores</dt>
+                <dt>Envios Anteriores</dt>
                 <dd className="orcamento-arquivos">{links(anteriores)}</dd>
               </div>
             )}
@@ -103,10 +104,11 @@ export function OrcamentoCivil({
           {aguardando && ehTerceirizada && (
             <div className="solicitacao-acoes orcamento-acao">
               <div className="actions-box actions-box--simples">
+                <RequisitosCotacao />
                 <CampoAnexos id="orcamento-arquivos" rotulo="Orçamento (PDF) *" arquivos={arquivos} onArquivos={setArquivos} max={MAX_ARQUIVOS} />
                 <div className="actions-row">
                   <button type="button" className="btn btn-primary" disabled={ocupado || arquivos.length === 0} onClick={() => void enviar()}>
-                    Enviar orçamento
+                    Enviar Orçamento
                   </button>
                 </div>
               </div>
@@ -118,12 +120,12 @@ export function OrcamentoCivil({
               <div className="actions-box actions-box--simples">
                 {rejeitando ? (
                   <div className="field">
-                    <label htmlFor="orcamento-motivo">Motivo da rejeição *</label>
+                    <label htmlFor="orcamento-motivo">Motivo da Rejeição *</label>
                     <input id="orcamento-motivo" autoFocus maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
                   </div>
                 ) : (
                   <div className="field">
-                    <label htmlFor="orcamento-valor">Valor aprovado (R$) *</label>
+                    <label htmlFor="orcamento-valor">Valor Aprovado (R$) *</label>
                     <input id="orcamento-valor" type="number" step="0.01" min="0" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
                   </div>
                 )}
@@ -139,7 +141,7 @@ export function OrcamentoCivil({
                         disabled={ocupado || motivo.trim().length < 3}
                         onClick={() => executar(() => api.post(`/manutencoes/${m.id}/rejeitar-cotacoes`, { motivo: motivo.trim() }))}
                       >
-                        Rejeitar orçamento
+                        Rejeitar Orçamento
                       </button>
                     </>
                   ) : (
@@ -153,7 +155,7 @@ export function OrcamentoCivil({
                         disabled={ocupado || !(Number(valor) > 0)}
                         onClick={() => executar(() => api.post(`/manutencoes/${m.id}/aprovar-cotacao`, { valor: Number(valor) }))}
                       >
-                        Aprovar orçamento
+                        Aprovar Orçamento
                       </button>
                     </>
                   )}

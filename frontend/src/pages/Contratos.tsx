@@ -26,7 +26,8 @@ export function Contratos() {
   const [parametros] = useSearchParams();
   const filtroModalidade = parametros.get('modalidade');
   const modalidade = filtroModalidade === 'CIVIL' || filtroModalidade === 'EQUIPAMENTO' ? filtroModalidade : null;
-  const prestadorId = parametros.get('prestadorId');
+  const ehPrestador = usuario?.perfil === 'TERCEIRIZADA';
+  const prestadorId = ehPrestador ? usuario.prestadorId : parametros.get('prestadorId');
   const permitido =
     pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') || usuario?.perfil === 'TERCEIRIZADA';
   // A terceirizada consulta os contratos do próprio prestador, sem cadastrar nem editar
@@ -66,7 +67,7 @@ export function Contratos() {
   const visiveis = useMemo(() => {
     const alvo = busca.trim().toLowerCase();
     return contratos.filter((c) => {
-      if (prestadorId && (c.prestadorId ?? c.prestador?.id) !== prestadorId) return false;
+      if ((ehPrestador || prestadorId) && (!prestadorId || (c.prestadorId ?? c.prestador?.id) !== prestadorId)) return false;
       if ((modalidade === 'CIVIL' || modalidade === 'EQUIPAMENTO') && !c.itens.some((item) => item.modalidade === modalidade)) return false;
       const buscaOk =
         !alvo ||
@@ -75,7 +76,7 @@ export function Contratos() {
         c.itens.some((i) => i.servico.nome.toLowerCase().includes(alvo));
       return buscaOk && (!filtro || c.status === filtro);
     }).sort((a, b) => a.prestador.nome.localeCompare(b.prestador.nome, 'pt-BR'));
-  }, [contratos, busca, filtro, prestadorId, modalidade]);
+  }, [contratos, busca, filtro, prestadorId, modalidade, ehPrestador]);
 
   useEffect(() => {
     setPagina(1);
@@ -96,27 +97,27 @@ export function Contratos() {
   }
 
   return (
-    <section className="gestao-page inventario-page cadastro-page" aria-labelledby="contratos-titulo">
+    <section className="gestao-page inventario-page cadastro-page contratos-page" aria-labelledby="contratos-titulo">
       <div className="page-header inventario-cabecalho">
         <div>
-          <h2 id="contratos-titulo">{modalidade === 'CIVIL' ? 'Contratos civis' : modalidade === 'EQUIPAMENTO' ? 'Contratos de equipamentos' : 'Contratos'}</h2>
-          {(prestadorId || modalidade) && <Link to="/contratos" className="btn btn-outline">Ver todos os contratos</Link>}
+          <h2 id="contratos-titulo">{ehPrestador ? 'Meus Contratos' : modalidade === 'CIVIL' ? 'Contratos Civis' : modalidade === 'EQUIPAMENTO' ? 'Contratos de Equipamentos' : 'Contratos'}</h2>
         </div>
         {!somenteLeitura && (
           <div className="inventario-lista-acoes">
             <Link to={`/contratos/novo${modalidade ? `?modalidade=${modalidade}` : ''}`} className="btn btn-primary">
-              {modalidade === 'CIVIL' ? 'Novo contrato civil' : modalidade === 'EQUIPAMENTO' ? 'Novo contrato de equipamentos' : 'Novo contrato'}
+              {modalidade === 'CIVIL' ? 'Novo Contrato Civil' : modalidade === 'EQUIPAMENTO' ? 'Novo Contrato de Equipamentos' : 'Novo Contrato'}
             </Link>
           </div>
         )}
       </div>
 
 
-      {usuario?.perfil === 'OPERADOR' && <nav className="actions-row cadastros-atalhos" aria-label="Cadastros relacionados">
-        {pode(usuario, 'ATAS_GERENCIAR') && <Link className="btn btn-outline" to="/atas">Atas</Link>}
-        {!somenteLeitura && <>
-          <Link className="btn btn-outline" to="/contratos/prestadores">Cadastro de prestadores</Link>
-          <Link className="btn btn-outline" to="/configuracoes/servicos/tipos">Serviços de contrato</Link>
+      {!ehPrestador && (usuario?.perfil === 'OPERADOR' || prestadorId || modalidade) && <nav className="actions-row cadastros-atalhos" aria-label="Atalhos de contratos">
+        {(prestadorId || modalidade) && <Link to="/contratos" className="btn btn-outline">Todos os Contratos</Link>}
+        {usuario?.perfil === 'OPERADOR' && pode(usuario, 'ATAS_GERENCIAR') && <Link className="btn btn-outline" to="/atas">Atas</Link>}
+        {usuario?.perfil === 'OPERADOR' && !somenteLeitura && <>
+          <Link className="btn btn-outline" to="/contratos/prestadores">Cadastro de Prestadores</Link>
+          <Link className="btn btn-outline" to="/configuracoes/servicos/tipos">Serviços de Contrato</Link>
         </>}
       </nav>}
       <div className="gestao-lista inventario-lista">
@@ -136,8 +137,8 @@ export function Contratos() {
             <caption className="gestao-sr-only">Contratos de manutenção e serviços</caption>
             <thead>
               <tr>
-                <th scope="col">Prestadores e contratos</th>
-                <th scope="col">Valor total</th>
+                <th scope="col">Prestadores e Contratos</th>
+                <th scope="col">Valor Total</th>
                 <th scope="col">Saldo</th>
                 <th scope="col">Utilizado</th>
                 <th scope="col">Vencimento</th>
@@ -148,14 +149,13 @@ export function Contratos() {
             {!carregando && !falha && Array.from(gruposDaPagina, ([chave, grupo]) => {
               const aberto = Boolean(busca.trim() || filtro || prestadorId) !== prestadoresAlternados.includes(chave);
               return <tbody key={chave}>
-                <tr className="contratos-prestador">
+                {!ehPrestador && <tr className="contratos-prestador">
                   <th scope="rowgroup" colSpan={6}>
                     <div className="contratos-prestador-acoes">
                       <button type="button" className="btn btn-outline contratos-prestador-toggle" aria-expanded={aberto}
                         onClick={() => setPrestadoresAlternados((lista) => lista.includes(chave)
                           ? lista.filter((id) => id !== chave) : [...lista, chave])}>
                         <span className="contratos-prestador-nome">
-                          <span className="contratos-rotulo">Prestador de serviço</span>
                           <strong>{grupo.nome}</strong>
                         </span>
                         <span className="contratos-prestador-total">
@@ -164,16 +164,15 @@ export function Contratos() {
                         </span>
                       </button>
                       {aberto && !somenteLeitura && <Link className="btn btn-outline"
-                        to={`/contratos/prestadores/${encodeURIComponent(chave)}`}>Ficha do prestador</Link>}
+                        to={`/contratos/prestadores/${encodeURIComponent(chave)}`}>Ficha do Prestador</Link>}
                     </div>
                   </th>
-                </tr>
-                {aberto && grupo.contratos.map((c) => {
+                </tr>}
+                {(ehPrestador || aberto) && grupo.contratos.map((c) => {
                   const a = analisarContrato(c);
                   return (
                     <tr className="contratos-linha" key={c.id}>
                       <td className="gestao-equipamento cartao-nome">
-                        <span className="contratos-rotulo">Contrato</span>
                         <Link
                           className="inventario-equipamento-link"
                           to={`/contratos/${c.id}`}
@@ -182,17 +181,16 @@ export function Contratos() {
                           {c.numero}
                         </Link>
                         {c.processoSei && <div className="cadastro-sub">SEI {c.processoSei}</div>}
-                        {podeConsultarFinanceiro && <div className="contratos-atalhos-financeiros" role="group"
-                          aria-label={`Financeiro do contrato ${c.numero}`}>
-                          {SECOES_FINANCEIRAS.map(([aba, rotulo]) => <Link key={aba} className="btn btn-outline"
+                        <div className="contratos-atalhos-financeiros">
+                          {podeConsultarFinanceiro && SECOES_FINANCEIRAS.map(([aba, rotulo]) => <Link key={aba} className="btn btn-outline"
                             to={`/contratos/${c.id}/financeiro?aba=${aba}${modalidade ? `&modalidade=${modalidade}` : ''}`}>{rotulo}</Link>)}
-                        </div>}
-                        {podeConsultarMedicao(usuario) && <div className="contratos-atalhos-financeiros">
+                        {podeConsultarMedicao(usuario) && <>
                           {(!modalidade || modalidade === 'CIVIL') && c.itens.some((item) => item.modalidade === 'CIVIL') &&
-                            <Link className="btn btn-outline" to={`/medicao/civil?contratoId=${c.id}`}>Medição civil</Link>}
+                            <Link className="btn btn-outline" to={`/medicao/civil?contratoId=${c.id}`}>Medição Civil</Link>}
                           {(!modalidade || modalidade === 'EQUIPAMENTO') && c.itens.some((item) => item.modalidade === 'EQUIPAMENTO') &&
-                            <Link className="btn btn-outline" to={`/medicao/equipamentos?contratoId=${c.id}`}>Medição de equipamentos</Link>}
-                        </div>}
+                            <Link className="btn btn-outline" to={`/medicao/equipamentos?contratoId=${c.id}`}>Medição de Equipamentos</Link>}
+                        </>}
+                        </div>
                       </td>
                       <td className="inventario-data cartao-valor" data-label="Valor total">
                         {a.valorTotal === null ? '—' : formatarMoeda(a.valorTotal)}
@@ -238,7 +236,7 @@ export function Contratos() {
             {!carregando &&
               (falha ? (
                 <button className="btn btn-outline inventario-vazio-acao" onClick={carregar}>
-                  Tentar novamente
+                  Tentar Novamente
                 </button>
               ) : (
                 contratos.length > 0 &&
@@ -250,7 +248,7 @@ export function Contratos() {
                       setFiltro('');
                     }}
                   >
-                    Limpar filtros
+                    Limpar Filtros
                   </button>
                 )
               ))}

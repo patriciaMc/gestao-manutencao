@@ -11,8 +11,9 @@ import { semAlteracoes } from '../../utils/form';
 import { ROTULO_COMPLEXIDADE_UNIDADE, ROTULO_TIPO_UNIDADE } from '../../utils/format';
 import type { UsuarioLista } from './Usuarios';
 import { SetoresDaUnidade } from './SetoresDaUnidade';
+import { RegrasCronogramaUnidade } from './RegrasCronogramaUnidade';
 
-const VAZIO = { nome: '', tipo: 'UBSF', complexidade: '' as ComplexidadeUnidade | '', endereco: '', emailBase: '', responsavelId: '', ativo: true };
+const VAZIO = { nome: '', tipo: 'UBSF', complexidade: '' as ComplexidadeUnidade | '', endereco: '', distrito: '', predio: '', unidadePrincipalId: '', emailBase: '', responsavelId: '', ativo: true };
 
 export function UnidadeFormulario() {
   const { id } = useParams();
@@ -32,7 +33,7 @@ export function UnidadeFormulario() {
     async () => {
       const [usuarios, unidades] = await Promise.all([
         podeListarResponsaveis ? api.get<UsuarioLista[]>('/usuarios') : Promise.resolve([] as UsuarioLista[]),
-        editando ? api.get<Unidade[]>('/unidades?incluirInativos=true') : Promise.resolve([] as Unidade[]),
+        api.get<Unidade[]>('/unidades?incluirInativos=true'),
       ]);
       return { usuarios, unidades };
     },
@@ -52,6 +53,9 @@ export function UnidadeFormulario() {
       tipo: encontrada.tipo,
       complexidade: encontrada.complexidade ?? '',
       endereco: encontrada.endereco ?? '',
+      distrito: encontrada.distrito ?? '',
+      predio: encontrada.predio ?? '',
+      unidadePrincipalId: encontrada.unidadePrincipalId ?? '',
       emailBase: encontrada.emailBase ?? '',
       responsavelId: encontrada.responsavel?.id ?? encontrada.responsavelId ?? '',
       ativo: encontrada.ativo,
@@ -80,6 +84,12 @@ export function UnidadeFormulario() {
       tipo: form.tipo,
       ...(form.complexidade !== inicial.complexidade && { complexidade: form.complexidade || null }),
       endereco: form.endereco || null,
+      ...(form.distrito !== inicial.distrito && { distrito: form.distrito.trim() || null }),
+      ...(form.predio !== inicial.predio && { predio: form.predio.trim() || null }),
+      ...(form.unidadePrincipalId !== inicial.unidadePrincipalId && {
+        unidadePrincipalId: form.unidadePrincipalId || null,
+        ...(!form.unidadePrincipalId && { distrito: form.distrito.trim() || null, predio: form.predio.trim() || null }),
+      }),
       emailBase: form.emailBase || null,
       ...(!unidade && form.responsavelId ? { responsavelId: form.responsavelId }
         : unidade && inicial.responsavelId !== form.responsavelId ? { responsavelId: form.responsavelId || null } : {}),
@@ -113,6 +123,11 @@ export function UnidadeFormulario() {
 
   const bloqueado = carregando || Boolean(falha) || naoEncontrada;
 
+  const unidades = dados?.unidades ?? [];
+  const principal = unidades.find((item) => item.id === form.unidadePrincipalId);
+  const distritos = [...new Set(unidades.flatMap((item) => item.distrito ? [item.distrito] : []))]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
   return (
     <PaginaCadastro
       id="unidade"
@@ -135,10 +150,10 @@ export function UnidadeFormulario() {
       }
     >
       <section className="equipamento-secao">
-        <h3>Dados da unidade</h3>
+        <h3>Dados da Unidade</h3>
         <div className="novo-equipamento-grade">
           <div className="field">
-            <label htmlFor="unidade-nome">Nome da unidade</label>
+            <label htmlFor="unidade-nome">Nome da Unidade</label>
             <input
               id="unidade-nome"
               placeholder="Ex.: UBS Aventureiro"
@@ -147,6 +162,33 @@ export function UnidadeFormulario() {
               disabled={bloqueado}
               required
             />
+          </div>
+          <div className="field">
+            <label htmlFor="unidade-principal">Unidade principal</label>
+            <select id="unidade-principal" value={form.unidadePrincipalId} disabled={bloqueado}
+              onChange={(e) => setForm({ ...form, unidadePrincipalId: e.target.value })}>
+              <option value="">Sem vínculo com outra unidade</option>
+              {unidades.filter((item) => item.id !== id && (
+                item.id === form.unidadePrincipalId || (item.ativo && item.predio && !item.unidadePrincipalId)
+              )).map((item) => <option key={item.id} value={item.id}>{item.nome} · {item.predio}</option>)}
+            </select>
+            <small>Selecione para cadastrar uma subunidade no mesmo prédio.</small>
+          </div>
+          <div className="field">
+            <label htmlFor="unidade-distrito">Distrito</label>
+            <input id="unidade-distrito" list="unidade-distritos" maxLength={120}
+              value={principal ? principal.distrito ?? '' : form.distrito}
+              disabled={bloqueado} readOnly={Boolean(principal)}
+              onChange={(e) => setForm({ ...form, distrito: e.target.value })} />
+            <datalist id="unidade-distritos">
+              {distritos.map((distrito) => <option key={distrito} value={distrito} />)}
+            </datalist>
+          </div>
+          <div className="field">
+            <label htmlFor="unidade-predio">Nome do prédio</label>
+            <input id="unidade-predio" maxLength={160} value={principal ? principal.predio ?? '' : form.predio}
+              disabled={bloqueado} readOnly={Boolean(principal)}
+              onChange={(e) => setForm({ ...form, predio: e.target.value })} />
           </div>
           <div className="field">
             <label htmlFor="unidade-tipo">Tipo</label>
@@ -164,10 +206,10 @@ export function UnidadeFormulario() {
             </select>
           </div>
           <div className="field">
-            <label htmlFor="unidade-complexidade">Classificação da unidade</label>
+            <label htmlFor="unidade-complexidade">Classificação da Unidade</label>
             <select id="unidade-complexidade" value={form.complexidade} disabled={bloqueado}
               onChange={(e) => setForm({ ...form, complexidade: e.target.value as typeof form.complexidade })}>
-              <option value="">Sem classificação</option>
+              <option value="">Sem Classificação</option>
               {Object.entries(ROTULO_COMPLEXIDADE_UNIDADE).map(([valor, rotulo]) => (
                 <option key={valor} value={valor}>{rotulo}</option>
               ))}
@@ -232,6 +274,7 @@ export function UnidadeFormulario() {
           )}
         </div>
       </section>
+      {unidade && <RegrasCronogramaUnidade key={unidade.id} unidade={unidade} />}
       {unidade && <SetoresDaUnidade key={unidade.id} unidadeId={unidade.id} tipoUnidade={unidade.tipo} onErro={setErro} />}
     </PaginaCadastro>
   );

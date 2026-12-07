@@ -6,12 +6,14 @@ export const rotuloSinapi = (i: ItemSinapi) => [i.codigo, i.descricao, i.tabelaP
 // Busca e seleção do item da tabela SINAPI: campo de texto com lista de resultados logo abaixo
 export function SelecaoItem({
   id,
+  ariaLabel,
   texto,
   itens,
   onTexto,
   onEscolher,
 }: {
   id?: string;
+  ariaLabel?: string;
   texto: string;
   itens: ItemSinapi[];
   onTexto: (texto: string) => void;
@@ -38,13 +40,13 @@ export function SelecaoItem({
       <input
         role="combobox"
         id={id}
-        aria-label={id ? undefined : 'Item'}
+        aria-label={id ? undefined : (ariaLabel ?? 'Item')}
         aria-expanded={mostrar}
         aria-controls="avaliacao-combo-lista"
         aria-autocomplete="list"
         autoComplete="off"
         maxLength={120}
-        placeholder="Buscar item por código ou descrição"
+        placeholder={ariaLabel ?? "Buscar item por código ou descrição"}
         value={texto}
         onFocus={() => setAberto(true)}
         onChange={(e) => {

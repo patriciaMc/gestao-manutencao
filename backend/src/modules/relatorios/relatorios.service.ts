@@ -472,7 +472,7 @@ export async function manutencoes(
       dataConclusao: true,
       orcamentoValor: true,
       custoFinal: true,
-      unidade: { select: { nome: true } },
+      unidade: { select: { id: true, nome: true } },
       equipamento: {
         select: {
           tombamento: true,
@@ -547,6 +547,7 @@ export async function manutencoes(
       tipo: m.tipo,
       equipamento: m.equipamento?.descricao ?? m.localAfetado ?? '',
       tombamento: m.equipamento?.tombamento ?? null,
+      unidadeId: m.unidade.id,
       unidade: m.unidade.nome,
       prestador: m.contrato?.prestador.nome ?? null,
       contrato: m.contrato?.numero ?? null,

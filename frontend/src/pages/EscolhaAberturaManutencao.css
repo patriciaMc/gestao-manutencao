@@ -1,0 +1,16 @@
+.abertura-manutencao-opcoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.abertura-manutencao-opcoes .cronograma-tipo-card {
+  min-height: 70px;
+  border-color: #bdcfe1;
+  border-inline-start: 4px solid #4b83ae;
+  color: #173e60;
+  justify-content: center;
+}
+.abertura-manutencao-opcoes .cronograma-tipo-card:is(:hover, :focus-visible) {
+  background: #eaf3fd;
+  border-color: #3976a5;
+}

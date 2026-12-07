@@ -1,6 +1,6 @@
 import { pode } from '../utils/permissoes';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import type { Ata } from '../types';
@@ -22,6 +22,10 @@ const VISUALIZACOES: Array<{ valor: '' | SituacaoAta; rotulo: string }> = [
 ];
 
 export function Atas() {
+  const [parametros] = useSearchParams();
+  const valorModalidade = parametros.get('modalidade');
+  const modalidade = valorModalidade === 'CIVIL' || valorModalidade === 'EQUIPAMENTO' ? valorModalidade : null;
+  const sufixo = modalidade ? `?modalidade=${modalidade}` : '';
   const { usuario } = useAuth();
   const permitido = pode(usuario, 'ATAS_GERENCIAR');
   const [atas, setAtas] = useState<Ata[]>([]);
@@ -58,13 +62,13 @@ export function Atas() {
     const alvo = busca.trim().toLowerCase();
     return atas.filter((a) => {
       const buscaOk = !alvo || [a.numero, a.fornecedor, a.descricao, a.processoSei].some((v) => v?.toLowerCase().includes(alvo));
-      return buscaOk && (!filtro || analisarAta(a).situacao === filtro);
+      return (a.modalidade ?? null) === modalidade && buscaOk && (!filtro || analisarAta(a).situacao === filtro);
     });
-  }, [atas, busca, filtro]);
+  }, [atas, busca, filtro, modalidade]);
 
   useEffect(() => {
     setPagina(1);
-  }, [busca, filtro]);
+  }, [busca, filtro, modalidade]);
 
   if (!permitido) return <Navigate to="/" replace />;
 
@@ -76,18 +80,18 @@ export function Atas() {
     <section className="gestao-page inventario-page cadastro-page" aria-labelledby="atas-titulo">
       <div className="page-header inventario-cabecalho">
         <div>
-          <h2 id="atas-titulo">Atas</h2>
+          <h2 id="atas-titulo">{modalidade === 'CIVIL' ? 'Atas de Manutenção Civil' : modalidade === 'EQUIPAMENTO' ? 'Atas de Equipamentos' : 'Atas'}</h2>
         </div>
         <div className="inventario-lista-acoes">
-          <Link to="/atas/nova" className="btn btn-primary">
-            Nova ata
+          <Link to={`/atas/nova${sufixo}`} className="btn btn-primary">
+            Nova Ata
           </Link>
         </div>
       </div>
 
 
       {pode(usuario, 'CONTRATOS_GERENCIAR') && <nav className="actions-row cadastros-atalhos" aria-label="Cadastros relacionados">
-        <Link className="btn btn-outline" to="/contratos">Contratos</Link>
+        <Link className="btn btn-outline" to={`/contratos${sufixo}`}>Contratos</Link>
         <Link className="btn btn-outline" to="/contratos/prestadores">Fornecedores</Link>
       </nav>}
       <div className="gestao-lista inventario-lista">
@@ -108,7 +112,7 @@ export function Atas() {
             <thead>
               <tr>
                 <th scope="col">Ata</th>
-                <th scope="col">Valor total</th>
+                <th scope="col">Valor Total</th>
                 <th scope="col">Saldo</th>
                 <th scope="col">Utilizado</th>
                 <th scope="col">Vencimento</th>
@@ -126,7 +130,7 @@ export function Atas() {
                       <td className="gestao-equipamento cartao-nome">
                         <Link
                           className="inventario-equipamento-link"
-                          to={`/atas/${ata.id}`}
+                          to={`/atas/${ata.id}${sufixo}`}
                           aria-label={`Editar ata ${ata.numero}`}
                         >
                           {ata.numero}
@@ -170,7 +174,7 @@ export function Atas() {
             {!carregando &&
               (falha ? (
                 <button className="btn btn-outline inventario-vazio-acao" onClick={carregar}>
-                  Tentar novamente
+                  Tentar Novamente
                 </button>
               ) : (
                 atas.length > 0 &&
@@ -182,7 +186,7 @@ export function Atas() {
                       setFiltro('');
                     }}
                   >
-                    Limpar filtros
+                    Limpar Filtros
                   </button>
                 )
               ))}

@@ -25,6 +25,15 @@
 .cadastro-page .gestao-lista td:not(:first-child) { color: #303030; font-size: var(--fonte-secundaria); font-weight: 500; }
 .cadastro-page .gestao-lista td .cadastro-sub { color: var(--text-secondary); font-weight: 400; }
 
+.unidades-filtros {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.unidades-filtros .field {
+  width: min(100%, 260px);
+}
+
 /* Navegação da página de Configurações */
 
 /* Usuários: ícone ao lado do nome para entrar como aquele usuário */
@@ -71,12 +80,6 @@
 }
 
 .contratos-prestador-nome { display: grid; gap: 2px; min-width: 0; text-align: start; }
-.contratos-rotulo {
-  display: block;
-  color: var(--text-secondary, #595959);
-  font-size: var(--fonte-secundaria, .875rem);
-  font-weight: 500;
-}
 .contratos-prestador-total {
   display: inline-flex;
   align-items: center;
@@ -91,6 +94,25 @@
 
 .contratos-atalhos-financeiros {
   margin-block-start: 8px;
+}
+
+.contratos-atalhos-financeiros:empty {
+  display: none;
+}
+
+.contratos-page .contratos-prestador th {
+  background: var(--surface-subtle, #f4f5f6);
+}
+
+.contratos-page .contratos-linha .inventario-equipamento-link,
+.contratos-page .contratos-linha .cartao-saldo {
+  font-weight: 700;
+}
+
+.contratos-page .contratos-linha .cartao-valor,
+.contratos-page .contratos-linha .cartao-saldo,
+.contratos-page .contratos-linha .cartao-vencimento {
+  font-variant-numeric: tabular-nums;
 }
 
 .inventario-page .gestao-lista .lista-cartoes tbody tr.contratos-prestador {

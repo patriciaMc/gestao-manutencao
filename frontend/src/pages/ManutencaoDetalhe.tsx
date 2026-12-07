@@ -1,12 +1,19 @@
-import { contratosParaChamado, rotuloItemContrato } from '../utils/coberturaContratual';
+import { useEmitirVistoria } from './gestao-unidade/VistoriaUnidade';
+import { ResumoAberturaChamado } from '../components/ResumoAberturaChamado';
+import { ConferirExecucaoOS } from '../components/ConferirExecucaoOS';
+import { NumeroChamado } from '../components/NumeroChamado';
+import { ConferenciaMedicao, emConferenciaMedicao } from '../components/ConferenciaMedicao';
+import { IconeConversas } from '../components/icons';
+import { contratoDaTriagem, PrestadorTriagem } from '../components/PrestadorTriagem';
+import { limiteComToleranciaCivil } from '../utils/slaCivil';
+import { contratosParaChamado } from '../utils/coberturaContratual';
 import { pode } from '../utils/permissoes';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useLocation, Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { LinkArquivoProtegido } from '../components/ArquivoProtegido';
 import { ProblemasCivil } from '../components/ProblemasCivil';
 import { OrdemServicoCivil, PaineisOS, STATUS_COM_DOCUMENTOS } from '../components/OrdemServicoCivil';
-import { imprimirOs } from '../components/OsImpressao';
 import { OrcamentoCivil } from '../components/OrcamentoCivil';
 import { useAuth } from '../auth/AuthContext';
 import { StatusPill } from '../components/StatusPill';
@@ -30,12 +37,14 @@ import { useAlertaNativo } from '../hooks/useAlertaNativo';
 import { EsqueletoDetalhe } from '../components/Esqueletos';
 import { AvaliacaoTecnica, LinhasEditaveis, ResumoAvaliacaoTecnica } from '../components/AvaliacaoTecnica';
 import { useEdicaoAvaliacao } from '../hooks/useEdicaoAvaliacao';
-import { AcoesCivil, RelatorioCivil } from '../components/ManutencaoCivil';
+import { AcoesCivil, GradeFotosCivil } from '../components/ManutencaoCivil';
 import { type ItemAcao, MenuAcoes } from '../components/MenuAcoes';
 import { AcoesReencaminhamento, MotivoReencaminhamento, situacaoReencaminhamento, TrajetoriaCaso } from '../components/Reencaminhamento';
 
 export function ManutencaoDetalhe() {
   const { id } = useParams();
+  const { usuario } = useAuth();
+  const { search } = useLocation();
   const [manutencao, setManutencao] = useState<Manutencao | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const [historico, setHistorico] = useState<EventoManutencao[] | null>(null);
@@ -48,25 +57,31 @@ export function ManutencaoDetalhe() {
     api
       .get<Manutencao>(`/manutencoes/${id}`)
       .then((dados) => {
-        if (idRequisicao === requisicao.current) setManutencao(dados);
+        if (idRequisicao !== requisicao.current) return;
+        setManutencao(dados);
+        if (emConferenciaMedicao(usuario, dados, search)) {
+          setHistorico([]);
+          setFalhaHistorico(false);
+          return;
+        }
+        // O histórico é complementar: se falhar, a página segue funcionando
+        api
+          .get<EventoManutencao[]>(`/manutencoes/${id}/historico`)
+          .then((eventos) => {
+            if (idRequisicao !== requisicao.current) return;
+            setHistorico(Array.isArray(eventos) ? eventos : []);
+            setFalhaHistorico(false);
+          })
+          .catch(() => {
+            if (idRequisicao === requisicao.current) setFalhaHistorico(true);
+          });
       })
       .catch((e) => {
         if (idRequisicao === requisicao.current) {
           setFalha(e instanceof Error ? e.message : 'Não foi possível carregar a manutenção.');
         }
       });
-    // O histórico é complementar: se falhar, a página segue funcionando
-    api
-      .get<EventoManutencao[]>(`/manutencoes/${id}/historico`)
-      .then((eventos) => {
-        if (idRequisicao !== requisicao.current) return;
-        setHistorico(Array.isArray(eventos) ? eventos : []);
-        setFalhaHistorico(false);
-      })
-      .catch(() => {
-        if (idRequisicao === requisicao.current) setFalhaHistorico(true);
-      });
-  }, [id]);
+  }, [id, usuario, search]);
 
   useEffect(() => {
     setManutencao(null);
@@ -82,7 +97,7 @@ export function ManutencaoDetalhe() {
       <section className="gestao-page equipamento-pagina">
         <div className="error-banner" role="alert">{falha}</div>
         <button type="button" className="btn btn-outline" onClick={carregar}>
-          Tentar novamente
+          Tentar Novamente
         </button>
       </section>
     );
@@ -106,7 +121,7 @@ export function ManutencaoDetalhe() {
 // Status em que a triagem pode bloquear o chamado (igual ao backend)
 const STATUS_BLOQUEAVEIS: StatusManutencao[] = ['PENDENTE_APROVACAO', 'AGUARDANDO_AVALIACAO_TECNICA', 'AGUARDANDO_VISTORIA', 'AVALIADO', 'AGUARDANDO_ORCAMENTO', 'ORCAMENTO_REGISTRADO', 'AGUARDANDO_EXECUCAO'];
 
-type Acao = 'encaminhar-avaliado' | 'aprovar' | 'negar' | 'rejeitar' | 'orcamento' | 'finalizar' | 'retorno' | 'contestar' | 'ajustes' | 'reencaminhar' | 'decidir' | 'bloquear' | 'vistoria' | 'gerar-os' | 'executado' | 'recusar-os';
+type Acao = 'encaminhar-avaliado' | 'aprovar' | 'negar' | 'rejeitar' | 'orcamento' | 'finalizar' | 'retorno' | 'contestar' | 'ajustes' | 'reencaminhar' | 'decidir' | 'bloquear' | 'vistoria' | 'gerar-os' | 'preparar-os' | 'executado' | 'recusar-os';
 
 function ConteudoManutencao({
   manutencao: m,
@@ -122,15 +137,21 @@ function ConteudoManutencao({
   const { usuario } = useAuth();
   const [erro, setErro] = useState<string | null>(null);
   useAlertaNativo(erro, () => setErro(null));
+  const [visibilidadeDados, setVisibilidadeDados] = useState<{ id: string; ocultos: boolean }>();
+  const [fotosAbertas, setFotosAbertas] = useState(false);
+  const [painelConferenciaOS, setPainelConferenciaOS] = useState(false);
+  const fecharConferenciaOS = useCallback(() => setPainelConferenciaOS(false), []);
+  const caixaFotos = useRef<HTMLDialogElement>(null);
   const [ocupado, setOcupado] = useState(false);
   const [acao, setAcao] = useState<Acao | null>(null);
   const [motivo, setMotivo] = useState('');
   const [laudo, setLaudo] = useState<File | null>(null);
   const [orcamento, setOrcamento] = useState('');
+  const [descricaoOrcamento, setDescricaoOrcamento] = useState('');
   const [custoFinal, setCustoFinal] = useState('');
   const [estadoPos, setEstadoPos] = useState('BOM');
   const [contratos, setContratos] = useState<Contrato[]>([]);
-  const [contratoItemId, setContratoItemId] = useState('');
+  const [contratoIdTriagem, setContratoIdTriagem] = useState('');
 
   // Cada decisão do Operador depende da sua permissão (o backend confere de novo)
   const podeTriar = pode(usuario, 'MANUTENCAO_TRIAR');
@@ -141,21 +162,37 @@ function ConteudoManutencao({
   const podeFiscalizar = pode(usuario, 'MANUTENCAO_FISCALIZAR');
   const podeVistoriar = pode(usuario, 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_AVALIAR');
   const ehTerceirizada = usuario?.perfil === 'TERCEIRIZADA';
+  const { search } = useLocation();
+  const conferenciaMedicao = emConferenciaMedicao(usuario, m, search);
   // Itens elegíveis: contrato vigente. O saldo não bloqueia a triagem (é conferido no orçamento ou na finalização)
   const contratosComItens = contratosParaChamado(contratos, m);
+  const selecaoTriagem = contratoDaTriagem(contratosComItens, m, contratoIdTriagem);
+  const contratoItemId = selecaoTriagem.item?.id;
+  const emTriagem = podeTriar && (m.status === 'PENDENTE_APROVACAO' || m.status === 'AVALIADO');
   const ehUnidadeDona = usuario?.perfil === 'UNIDADE' && usuario.unidadeId === m.unidade.id;
+  const programacaoVistoria = m.programacoesPreventivas?.[0];
+  const tipoVistoria = programacaoVistoria?.tipo ?? 'PREVENTIVA';
+  const podeEmitirCaderno = (Boolean(programacaoVistoria) || m.tipo === 'CIVIL') &&
+    (pode(usuario, 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR') || Boolean(programacaoVistoria && ehUnidadeDona));
+  const caderno = useEmitirVistoria(
+    podeEmitirCaderno ? `/unidades/${encodeURIComponent(m.unidade.id)}/gestao` : '',
+    [codigoManutencao(m.numero), m.titulo].filter(Boolean).join(' · '),
+    tipoVistoria,
+    m.setores?.length ? m.setores.map(({ setor }) => setor.id) : programacaoVistoria?.setoresLayout,
+    programacaoVistoria?.processoSei ?? undefined,
+  );
   const titulo = tituloManutencao(m);
   // Só mostra a confirmação enquanto o lado de quem está vendo ainda não confirmou
   const podeConfirmarRetorno = (podeFiscalizar && !m.confirmadoGestor) || (ehUnidadeDona && !m.confirmadoUnidade);
 
   useEffect(() => {
-    if (podeTriar) {
+    if (emTriagem && m.tipo !== 'CIVIL') {
       api
-        .get<Contrato[]>('/contratos')
+        .get<Contrato[]>('/manutencoes/contratos-abertura')
         .then(setContratos)
         .catch((e) => setErro(e instanceof Error ? e.message : 'Não foi possível carregar os contratos.'));
     }
-  }, [podeTriar, setErro]);
+  }, [emTriagem, m.tipo, setErro]);
 
   // A página fica aberta entre uma ação e outra: ao mudar o status, os formulários
   // de ação voltam ao estado inicial.
@@ -164,16 +201,10 @@ function ConteudoManutencao({
     setMotivo('');
     setLaudo(null);
     setOrcamento('');
+    setDescricaoOrcamento('');
     setCustoFinal('');
-    setContratoItemId('');
-  }, [m.status]);
-
-  useEffect(() => {
-    if (!acao) return;
-    if (acao === 'aprovar' || acao === 'encaminhar-avaliado') {
-      document.getElementById(m.tipo === 'CIVIL' ? 'civil-item-contrato' : 'man-contrato-item')?.focus({ preventScroll: true });
-    }
-  }, [acao, m.tipo]);
+    setContratoIdTriagem('');
+  }, [m.status, m.contratoItem?.id]);
 
   async function executar(operacao: () => Promise<unknown>) {
     setErro(null);
@@ -188,13 +219,13 @@ function ConteudoManutencao({
     }
   }
 
-  const abrir = (proxima: Acao) => setAcao(proxima);
+  const abrir = (proxima: Acao) => {
+    setAcao(proxima);
+    if (proxima === 'negar' && m.tipo === 'CIVIL') {
+      requestAnimationFrame(() => document.getElementById('triagem-decisao')?.scrollIntoView({ block: 'start' }));
+    }
+  };
   const fechar = () => setAcao(null);
-
-  const aprovar = () =>
-    executar(
-      () => api.post(`/manutencoes/${m.id}/aprovar`, { contratoItemId }),
-    );
 
   const enviarLaudo = async (caminho: string, extra?: Record<string, string>) => {
     const dados = new FormData();
@@ -203,33 +234,7 @@ function ConteudoManutencao({
     await api.post(`/manutencoes/${m.id}/${caminho}`, dados);
   };
 
-  const campoItemContrato = (
-    <div className="field">
-      <label htmlFor="man-contrato-item">Item do contrato</label>
-      <select
-        id="man-contrato-item"
-        value={contratoItemId}
-        onChange={(e) => setContratoItemId(e.target.value)}
-        required
-      >
-        <option value="">Selecione…</option>
-        {contratosComItens.map((c) => (
-          <optgroup key={c.id} label={`${c.numero} · ${c.prestador.nome}`}>
-            {c.itens.map((i) => (
-              <option key={i.id} value={i.id}>
-                {rotuloItemContrato(i)}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-      {contratosComItens.length === 0 && (
-        <p className="itens-aviso itens-aviso--acao" role="status">
-          Nenhum item de contrato disponível.
-        </p>
-      )}
-    </div>
-  );
+
 
   // Rejeitar o orçamento exige o laudo; vira um cartão próprio, no padrão dos demais blocos de ação
   const campoLaudo = (
@@ -269,23 +274,26 @@ function ConteudoManutencao({
   const item = (id: string, rotulo: string, aoEscolher: () => void, extra: Partial<ItemAcao> = {}) =>
     itensMenu.push({ id, rotulo, aoEscolher, ...extra });
   const direta = (operacao: () => Promise<unknown>) => () => void executar(operacao);
+  const podeConferirOS = civil && m.ordemServico && (ehUnidadeDona || pode(usuario, 'MANUTENCAO_CONSULTAR'));
+  const ultimaConferencia = civil && (ehUnidadeDona || pode(usuario, 'MANUTENCAO_CONSULTAR'))
+    ? historico?.slice().reverse().find(evento => evento.textoConfirmacao) : undefined;
+  if (podeConferirOS) item('conferir-os', 'Conferir execução da OS', () => setPainelConferenciaOS(true));
+  if (podeEmitirCaderno) item('caderno-vistoria', 'Emitir caderno de vistoria', () => void caderno.configurar(), { desabilitada: caderno.carregando });
+  const baixarArquivoOS = direta(async () => {
+    const { abrirImpressaoOrdemServico } = await import('../components/OrdemServicoPdf');
+    await abrirImpressaoOrdemServico(m);
+  });
+  const gerarArquivoOS = baixarArquivoOS;
 
   if (podeTriar && m.status === 'PENDENTE_APROVACAO') {
-    if (!civil) {
-      item('solicitar-avaliacao', 'Solicitar avaliação técnica', direta(() => api.post(`/manutencoes/${m.id}/solicitar-avaliacao`, {})));
-      item('aprovar', 'Aprovar chamado', () => abrir('aprovar'));
-    }
     item('negar', 'Negar chamado', () => abrir('negar'));
-  }
-  if (podeTriar && !civil && m.status === 'AVALIADO') {
-    item('encaminhar-avaliado', 'Encaminhar ao prestador', m.contratoItem ? direta(() => api.post(`/manutencoes/${m.id}/encaminhar-avaliado`, {})) : () => abrir('encaminhar-avaliado'));
   }
   if (podeVistoriar && m.status === 'AGUARDANDO_VISTORIA') item('vistoria', 'Registrar vistoria', () => abrir('vistoria'));
   if (podeTriar && STATUS_BLOQUEAVEIS.includes(m.status)) item('bloquear', 'Bloquear chamado', () => abrir('bloquear'));
   if (podeTriar && m.status === 'BLOQUEADO') {
     item('desbloquear', 'Desbloquear chamado', direta(() => api.post(`/manutencoes/${m.id}/desbloquear`, {})));
   }
-  if (ehTerceirizada && m.status === 'AGUARDANDO_EXECUCAO' && civil) item('gerar-os', 'Gerar OS', () => abrir('gerar-os'));
+  if (ehTerceirizada && m.status === 'AGUARDANDO_EXECUCAO' && civil) item('gerar-os', 'Gerar Ordem de Serviço', () => abrir('gerar-os'));
   // Chamado civil: as cotações são enviadas e decididas no bloco “Orçamento prévio”, não por este menu
   if (ehTerceirizada && m.status === 'AGUARDANDO_ORCAMENTO' && !civil) item('orcamento', 'Registrar orçamento', () => abrir('orcamento'));
   if (podeAvaliar && m.status === 'ORCAMENTO_REGISTRADO' && !civil) {
@@ -294,17 +302,13 @@ function ConteudoManutencao({
   }
   if (ehTerceirizada && m.status === 'EM_EXECUCAO') {
     if (civil) {
-      const semItens = (m.linhasRelatorio ?? []).length === 0;
       if (!m.ordemServico) {
         // Chamado que já estava em execução antes da OS existir
-        item('gerar-os', 'Gerar OS', () => abrir('gerar-os'));
+        item('gerar-os', 'Gerar Ordem de Serviço', () => abrir('gerar-os'));
       } else {
         // Depois de ajustes do fiscal os dados da execução já estão na OS: reenvia direto
         const aoMarcar = m.motivoAjuste ? direta(() => api.post(`/manutencoes/${m.id}/registrar-retorno`, {})) : () => abrir('executado');
-        item('executado', 'Marcar como executado', aoMarcar, {
-          desabilitada: semItens,
-          dica: semItens ? 'Lance ao menos um item executado' : undefined,
-        });
+        item('executado', 'Marcar como executado', aoMarcar);
       }
     } else {
       item('finalizar', 'Finalizar', () => abrir('finalizar'));
@@ -323,7 +327,9 @@ function ConteudoManutencao({
     item('ajustes', 'Solicitar ajustes', () => abrir('ajustes'));
   }
   // A OS só existe no chamado civil depois de gerada; a versão de papel está no próprio detalhe (aparece só ao imprimir)
-  if (civil && m.ordemServico) item('imprimir-os', 'Imprimir OS', imprimirOs);
+  const osConcluidaPrestador = ehTerceirizada && civil && Boolean(m.ordemServico?.executadaEm);
+  const imprimirDireto = ehTerceirizada && civil && Boolean(m.ordemServico) && !osConcluidaPrestador;
+  if (civil && m.ordemServico && !imprimirDireto && !osConcluidaPrestador) item('imprimir-os', 'Ver OS', gerarArquivoOS);
   if (civil && podeFiscalizar && osAssinada && STATUS_COM_DOCUMENTOS.includes(m.status)) item('recusar-os', 'Recusar OS assinada', () => abrir('recusar-os'));
   if (reenc.podePedir) item('reencaminhar', 'Reencaminhar', () => abrir('reencaminhar'));
   if (reenc.confirmando) {
@@ -331,36 +337,222 @@ function ConteudoManutencao({
   }
   if (reenc.decidindo) item('decidir', 'Decidir destino do chamado', () => abrir('decidir'));
 
+  const fotosChamado = [...new Set([...(m.fotos ?? []), ...(m.problemasExtras ?? []).flatMap((problema) => problema.fotos ?? [])])]
+    .filter((caminho) => !/(?:^|\/)arte-[^/]+$/.test(caminho));
+  const mostrarMedicaoNoTopo = ehTerceirizada && civil && Boolean(m.ordemServico?.executadaEm)
+    && (STATUS_COM_DOCUMENTOS.includes(m.status) || m.status === 'CONCLUIDA');
+  const ocultarInformacoes = visibilidadeDados?.id === m.id ? visibilidadeDados.ocultos : false;
+  const problemasChamado = civil && (
+    <ProblemasCivil
+      m={m}
+      integrado
+      fotosEmGaleria
+      podeAcrescentar={ehUnidadeDona || pode(usuario, 'MANUTENCAO_ESCREVER')}
+      executar={executar}
+      ocupado={ocupado}
+    />
+  );
+
+  const dadosChamado = (
+    <section className={`equipamento-secao solicitacao-informacoes${conferenciaMedicao ? ' conferencia-informacoes' : ''}`}>
+      <div className="manutencao-informacoes-topo">
+        <h3>{conferenciaMedicao ? 'Informações do Chamado' : 'Informações da Manutenção'}</h3>
+        {!editando && <button type="button" className="btn btn-outline" aria-controls="manutencao-dados" aria-expanded={!ocultarInformacoes}
+          onClick={() => setVisibilidadeDados({ id: m.id, ocultos: !ocultarInformacoes })}>{ocultarInformacoes ? 'Mostrar Dados do Chamado' : 'Ocultar Dados do Chamado'}</button>}
+      </div>
+      <dl id="manutencao-dados" hidden={!editando && ocultarInformacoes} className={`equipamento-dados${editando ? ' equipamento-dados--edicao' : ''}`}>
+        {editando ? (
+          <LinhasEditaveis m={m} edicao={edicao} />
+        ) : (
+          <>
+            <ResumoAberturaChamado m={m} />
+            <div>
+              <dt>Unidade</dt>
+              <dd>{m.unidade.nome}</dd>
+            </div>
+            {(m.tipo === 'CIVIL' ? m.localAfetado : (m.setores ?? []).length > 0) && (
+              <div>
+                <dt>Setor Afetado</dt>
+                <dd>{m.tipo === 'CIVIL' ? m.localAfetado : (m.setores ?? []).map((x) => x.setor.nome).join(', ')}</dd>
+              </div>
+            )}
+            {m.equipamento ? (
+              <div>
+                <dt>Item</dt>
+                <dd>
+                  {nomeEquipamento(m)}
+                  <span className="dado-apoio">{m.equipamento.tombamento}</span>
+                </dd>
+              </div>
+            ) : null}
+          </>
+        )}
+        <div>
+          <dt>Solicitado em</dt>
+          <dd>{formatarDataHora(m.criadoEm)}</dd>
+        </div>
+        {m.contrato && (
+          <div>
+            <dt>Contrato</dt>
+            <dd>
+              {m.contrato.numero} · {m.contrato.prestador.nome}
+            </dd>
+          </div>
+        )}
+        {m.orcamentoValor && (
+          <div>
+            <dt>Orçamento</dt>
+            <dd>{formatarMoeda(m.orcamentoValor)}{!civil && m.orcamentoDescricao && <p>{m.orcamentoDescricao}</p>}</dd>
+          </div>
+        )}
+        {m.custoFinal && (
+          <div>
+            <dt>Custo Final</dt>
+            <dd>{formatarMoeda(m.custoFinal)}</dd>
+          </div>
+        )}
+        {m.tipo === 'CIVIL' && ['AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO', 'CONCLUIDA'].includes(m.status) && (
+          <>
+            <div>
+              <dt>Problema Resolvido (Unidade)</dt>
+              <dd>{rotuloSimNao(m.confirmadoUnidade)}</dd>
+            </div>
+            <div>
+              <dt>Medição Autorizada</dt>
+              <dd>{m.conferidoMedicaoEm ? formatarDataHora(m.conferidoMedicaoEm) : 'Pendente'}</dd>
+            </div>
+          </>
+        )}
+        {m.tipo !== 'CIVIL' && m.status === 'AGUARDANDO_RETORNO' && (
+          <>
+            <div>
+              <dt>Confirmação da Unidade</dt>
+              <dd>{rotuloSimNao(m.confirmadoUnidade)}</dd>
+            </div>
+            <div>
+              <dt>Confirmação do Administrador</dt>
+              <dd>{rotuloSimNao(m.confirmadoGestor)}</dd>
+            </div>
+          </>
+        )}
+        {civil && m.prioridadeCivil && (
+          <>
+            <div><dt>Prioridade</dt><dd>{ROTULO_PRIORIDADE_CIVIL[m.prioridadeCivil]}</dd></div>
+            <div><dt>Prazo do Prestador</dt><dd>{
+              !m.slaCivilIniciadoEm ? 'Aguardando liberação ao prestador'
+                : m.slaCivilVenceEm ? `${formatarDataHora(m.slaCivilVenceEm)} · tolerância até ${formatarDataHora(new Date(limiteComToleranciaCivil(m.slaCivilVenceEm)))}` : 'Programada · sem prazo automático'
+            }</dd></div>
+          </>
+        )}
+        {m.status === 'AGUARDANDO_VISTORIA' && m.vistoriaAgendadaEm && (
+          <div><dt>Visita Agendada</dt><dd>{formatarDataHora(m.vistoriaAgendadaEm)}</dd></div>
+        )}
+        {m.dataConclusao && (
+          <div>
+            <dt>Concluída em</dt>
+            <dd>{formatarDataHora(m.dataConclusao)}</dd>
+          </div>
+        )}
+      </dl>
+      {civil && <div hidden={ocultarInformacoes} className="manutencao-complementos-integrados">{problemasChamado}</div>}
+    </section>
+  );
+  const linkFotos = fotosChamado.length > 0 && (
+    <a className="btn btn-outline" href="#fotos-chamado" aria-haspopup="dialog"
+      onClick={(evento) => {
+        evento.preventDefault();
+        setFotosAbertas(true);
+        caixaFotos.current?.showModal();
+      }}>Ver fotos</a>
+  );
+  const painelOS = (
+    <OrdemServicoCivil key={m.id} m={m} ehTerceirizada={ehTerceirizada} executar={executar} ocupado={ocupado}
+      dadosChamado={mostrarMedicaoNoTopo && (
+        <details className="medicao-mais-informacoes">
+          <summary>Ver Mais Informações</summary>
+          <div className="medicao-contexto-chamado">
+            {linkFotos}
+            {m.parecerTecnico || m.parecerVistoria || m.orientacoesTerceirizada
+              ? <ResumoAvaliacaoTecnica m={m} /> : <p>Nenhuma anotação da avaliação técnica registrada.</p>}
+          </div>
+        </details>
+      )}
+    />
+  );
+  const acaoPrincipalPrestador = ehTerceirizada
+    ? itensMenu.find(({ id }) => ['gerar-os', 'executado', 'orcamento', 'finalizar'].includes(id))
+    : undefined;
+
   return (
     <section className="gestao-page equipamento-pagina" aria-labelledby="manutencao-titulo">
       <div className="equipamento-pagina-cabecalho">
         <div>
           <div className="equipamento-titulo-linha">
             <h2 id="manutencao-titulo">{titulo}</h2>
-            <span className="req-numero req-numero--titulo" aria-label={`Número ${codigoManutencao(m.numero)}`}>{codigoManutencao(m.numero)}</span>
+            <NumeroChamado codigo={codigoManutencao(m.numero)} para={`/manutencoes/${m.id}`} />
             <StatusPill valor={statusManutencaoExibido(m).valor}>{statusManutencaoExibido(m).texto}</StatusPill>
+            {podeTriar && m.status === 'PENDENTE_APROVACAO' && <span className="triagem-fase triagem-fase--pendente">Solicitação Aguardando Aprovação</span>}
+            {podeTriar && m.status === 'AVALIADO' && <span className="triagem-fase triagem-fase--aprovada">Chamado Avaliado</span>}
+            {podeTriar && m.contrato && !['PENDENTE_APROVACAO', 'AVALIADO', 'NEGADA', 'ENCERRADA'].includes(m.status) &&
+              <span className="triagem-fase triagem-fase--aprovada">Chamado Aprovado</span>}
+
           </div>
         </div>
         <div className="inventario-lista-acoes">
           {podeTriar && m.programacoesPreventivas?.[0] && <Link className="btn btn-outline"
-            to={`/programacoes/preventivas?modalidade=CIVIL&programacaoId=${m.programacoesPreventivas[0].id}`}>
-            Ver no cronograma
+            to={`/programacoes/${tipoVistoria === 'ALTERACAO_LAYOUT' ? 'layout' : 'preventivas'}?modalidade=${m.tipo}&programacaoId=${m.programacoesPreventivas[0].id}`}>
+            Ver no Cronograma
           </Link>}
-          <Link className="btn btn-outline" to={caminhoConversa('manutencao', m.id)}>
-            Conversar
+          {!mostrarMedicaoNoTopo && linkFotos}
+          <Link className={ehTerceirizada ? 'btn btn-primary' : 'btn btn-outline'} to={caminhoConversa('manutencao', m.id, ehTerceirizada)}>
+            {ehTerceirizada ? <><IconeConversas /> Falar com o setor da manutenção</> : 'Conversar'}
           </Link>
-          {podeTriar && civil && m.status === 'PENDENTE_APROVACAO' && (
-            <button type="button" className="btn btn-outline" disabled={ocupado}
-              onClick={direta(() => api.post(`/manutencoes/${m.id}/solicitar-avaliacao`, {}))}>Pedir avaliação técnica</button>
-          )}
-          {podeTriar && civil && (m.status === 'PENDENTE_APROVACAO' || m.status === 'AVALIADO') && (
-            <button type="button" className="btn btn-primary" disabled={ocupado}
-              onClick={() => abrir(m.status === 'AVALIADO' ? 'encaminhar-avaliado' : 'aprovar')}>Encaminhar ao prestador</button>
-          )}
-          <MenuAcoes itens={itensMenu} ocupado={ocupado} />
+          {m.contrato && usuario?.perfil === 'OPERADOR' && pode(usuario, 'MANUTENCAO_CONSULTAR') &&
+            (podeTriar || podeFiscalizar || pode(usuario, civil ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER')) &&
+            <Link className="btn btn-outline" to={caminhoConversa('manutencao', m.id, true)}><IconeConversas /> Falar com o Prestador</Link>}
+          {emTriagem && <a className="btn btn-primary" href="#triagem-decisao"
+            onClick={() => { if (acao === 'negar') fechar(); }}>Ir para Decisão da Triagem</a>}
+          {imprimirDireto && <button type="button"
+            className={`btn ${acaoPrincipalPrestador && !acaoPrincipalPrestador.desabilitada ? 'btn-outline' : 'btn-primary'}`}
+            disabled={ocupado} onClick={gerarArquivoOS}>Ver OS</button>}
+          {acaoPrincipalPrestador && <button type="button" className="btn btn-primary"
+            disabled={ocupado || acaoPrincipalPrestador.desabilitada} title={acaoPrincipalPrestador.dica}
+            onClick={acaoPrincipalPrestador.aoEscolher}>{acaoPrincipalPrestador.rotulo}</button>}
+          <MenuAcoes itens={itensMenu.filter((acao) => acao !== acaoPrincipalPrestador)} ocupado={ocupado} secundaria={imprimirDireto || Boolean(acaoPrincipalPrestador)} />
         </div>
       </div>
 
+
+      {podeEmitirCaderno && <>
+        {caderno.erro && <p role="alert">{caderno.erro}</p>}
+        {caderno.modal}
+      </>}
+
+      {fotosChamado.length > 0 && <section className="equipamento-secao chamado-imagens-visiveis" aria-label="Imagens anexadas ao chamado">
+        <h3>Imagens do Chamado <span>({fotosChamado.length})</span></h3>
+        <GradeFotosCivil fotos={fotosChamado} />
+      </section>}
+
+      {civil && (painelConferenciaOS || new URLSearchParams(search).has('conferirOS')) && (
+        <ConferirExecucaoOS key={m.id} m={m} aoRegistrar={onAtualizado}
+          aoCancelar={painelConferenciaOS ? fecharConferenciaOS : undefined} />
+      )}
+      {ultimaConferencia && !painelConferenciaOS && !new URLSearchParams(search).has('conferirOS') && (
+        <section className="equipamento-secao">
+          <h3>Última resposta sobre a execução</h3>
+          <p className="historico-anotacao-texto">{ultimaConferencia.textoConfirmacao}</p>
+          <time dateTime={ultimaConferencia.criadoEm}>{formatarDataHora(ultimaConferencia.criadoEm)}</time>
+        </section>
+      )}
+      {conferenciaMedicao && <>{dadosChamado}<ConferenciaMedicao key={m.id} m={m} aoConferir={pode(usuario, 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR') ? onAtualizado : undefined} /></>}
+      {mostrarMedicaoNoTopo && <div className="equipamento-secao manutencao-medicao-topo">{painelOS}</div>}
+
+      {fotosChamado.length > 0 && <dialog ref={caixaFotos} id="fotos-chamado" className="equipamento-secao manutencao-fotos-dialogo"
+        aria-labelledby="fotos-chamado-titulo" onClose={() => setFotosAbertas(false)}>
+        <h3 id="fotos-chamado-titulo">Fotos do Chamado</h3>
+        {fotosAbertas && <GradeFotosCivil fotos={fotosChamado} />}
+        <button className="btn btn-outline" type="button" onClick={() => caixaFotos.current?.close()}>Fechar</button>
+      </dialog>}
 
       <div className="solicitacao-lateral">
           <div className="solicitacao-acoes">
@@ -368,7 +560,7 @@ function ConteudoManutencao({
               <div className="actions-box">
                 <div className="actions-title">Bloquear chamado</div>
                 <div className="field">
-                  <label htmlFor="man-motivo-bloqueio">Motivo do bloqueio *</label>
+                  <label htmlFor="man-motivo-bloqueio">Motivo do Bloqueio *</label>
                   <input id="man-motivo-bloqueio" autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} />
                 </div>
                 <div className="actions-row">
@@ -381,7 +573,7 @@ function ConteudoManutencao({
                     disabled={ocupado || motivo.trim().length < 3}
                     onClick={() => executar(() => api.post(`/manutencoes/${m.id}/bloquear`, { motivo }))}
                   >
-                    Confirmar bloqueio
+                    Confirmar Bloqueio
                   </button>
                 </div>
               </div>
@@ -390,7 +582,7 @@ function ConteudoManutencao({
               <div className="actions-box">
                 <div className="actions-title">Recusar OS assinada</div>
                 <div className="field">
-                  <label htmlFor="man-recusa-os">Motivo da recusa *</label>
+                  <label htmlFor="man-recusa-os">Motivo da Recusa *</label>
                   <input id="man-recusa-os" autoFocus maxLength={500} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
                 </div>
                 <div className="actions-row">
@@ -403,18 +595,19 @@ function ConteudoManutencao({
                     disabled={ocupado || motivo.trim().length < 3}
                     onClick={() => executar(() => api.post(`/manutencoes/${m.id}/documentos/${osAssinada.id}/recusar`, { motivo: motivo.trim() }))}
                   >
-                    Confirmar recusa
+                    Confirmar Recusa
                   </button>
                 </div>
               </div>
             )}
-            {ehTerceirizada && civil && <PaineisOS m={m} painel={acao} fechar={fechar} executar={executar} ocupado={ocupado} />}
+            {ehTerceirizada && civil && <PaineisOS m={m} painel={acao} fechar={fechar} executar={executar} ocupado={ocupado}
+              solicitarReencaminhamento={reenc.podePedir ? () => abrir('reencaminhar') : undefined} />}
 
             {podeVistoriar && m.status === 'AGUARDANDO_VISTORIA' && acao === 'vistoria' && (
               <div className="actions-box">
                 <div className="actions-title">Registrar vistoria</div>
                 <div className="field">
-                  <label htmlFor="man-parecer-vistoria">Parecer da vistoria *</label>
+                  <label htmlFor="man-parecer-vistoria">Parecer da Vistoria *</label>
                   <textarea id="man-parecer-vistoria" rows={3} maxLength={1000} autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} />
                 </div>
                 <div className="actions-row">
@@ -427,76 +620,39 @@ function ConteudoManutencao({
                     disabled={ocupado || motivo.trim().length < 3}
                     onClick={() => executar(() => api.post(`/manutencoes/${m.id}/registrar-vistoria`, { parecer: motivo.trim() }))}
                   >
-                    Registrar e voltar à avaliação
+                    Registrar e Voltar à Avaliação
                   </button>
                 </div>
               </div>
             )}
 
-            {m.tipo === 'CIVIL' ? (
-              <AcoesCivil
-                m={m}
-                executar={executar}
-                ocupado={ocupado}
-                podeTriar={podeTriar}
-                podeFiscalizar={podeFiscalizar}
-                ehUnidadeDona={ehUnidadeDona}
-                painel={acao}
-                fechar={fechar}
-              />
-            ) : (
-              <>
-                {/* Triagem: aprovar (item de contrato obrigatório) ou negar (motivo obrigatório) */}
-                {podeTriar && m.status === 'PENDENTE_APROVACAO' && (acao === 'aprovar' || acao === 'negar') && (
-                  <div className="actions-box">
-                    <div className="actions-title">{acao === 'aprovar' ? 'Aprovar chamado' : 'Negar chamado'}</div>
-                    {acao === 'aprovar' ? (
-                      campoItemContrato
-                    ) : (
-                      <div className="field">
-                        <label htmlFor="man-motivo">Motivo da negação *</label>
-                        <input id="man-motivo" autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} />
-                      </div>
-                    )}
-                    <div className="actions-row">
-                      <button type="button" className="btn btn-outline" onClick={fechar}>
-                        Cancelar
-                      </button>
-                      {acao === 'aprovar' ? (
-                        <button type="button" className="btn btn-primary" disabled={ocupado || !contratoItemId} onClick={aprovar}>
-                          Confirmar aprovação
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          disabled={ocupado || !motivo.trim()}
-                          onClick={() => executar(() => api.post(`/manutencoes/${m.id}/negar`, { motivo }))}
-                        >
-                          Confirmar negação
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
+          {civil && !emTriagem && <AcoesCivil m={m} executar={executar} ocupado={ocupado} podeTriar={podeTriar}
+            podeFiscalizar={podeFiscalizar} ehUnidadeDona={ehUnidadeDona} painel={acao} fechar={fechar} />}
 
-                {podeTriar && acao === 'encaminhar-avaliado' && m.status === 'AVALIADO' && (
+            {m.tipo !== 'CIVIL' && (
+              <>
+                {podeTriar && m.status === 'PENDENTE_APROVACAO' && acao === 'negar' && (
                   <div className="actions-box">
-                    <div className="actions-title">Encaminhar ao prestador</div>
-                    {campoItemContrato}
+                    <div className="actions-title">Negar Solicitação</div>
+                    <label className="field">Motivo da Negação *
+                      <input autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+                    </label>
                     <div className="actions-row">
                       <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
-                      <button type="button" className="btn btn-primary" disabled={ocupado || !contratoItemId}
-                        onClick={() => executar(() => api.post(`/manutencoes/${m.id}/encaminhar-avaliado`, { contratoItemId }))}>Confirmar encaminhamento</button>
+                      <button type="button" className="btn btn-primary" disabled={ocupado || !motivo.trim()}
+                        onClick={() => void executar(() => api.post(`/manutencoes/${m.id}/negar`, { motivo }))}>Confirmar Negação</button>
                     </div>
                   </div>
                 )}
 
                 {ehTerceirizada && m.status === 'AGUARDANDO_ORCAMENTO' && acao === 'orcamento' && (
                   <div className="actions-box">
-                    <div className="actions-title">Registrar orçamento</div>
+                    <div className="actions-title">Registrar orçamento próprio</div>
+                    <label className="field">Serviços e peças
+                      <textarea maxLength={4000} value={descricaoOrcamento} onChange={e => setDescricaoOrcamento(e.target.value)} />
+                    </label>
                     <div className="field">
-                      <label htmlFor="man-orcamento">Valor do orçamento (R$) *</label>
+                      <label htmlFor="man-orcamento">Valor do Orçamento (R$) *</label>
                       <input
                         id="man-orcamento"
                         type="number"
@@ -515,9 +671,9 @@ function ConteudoManutencao({
                         type="button"
                         className="btn btn-primary"
                         disabled={ocupado || orcamento === ''}
-                        onClick={() => executar(() => api.post(`/manutencoes/${m.id}/orcamento`, { valor: Number(orcamento) }))}
+                        onClick={() => executar(() => api.post(`/manutencoes/${m.id}/orcamento`, { valor: Number(orcamento), descricao: descricaoOrcamento.trim() }))}
                       >
-                        Registrar orçamento
+                        Registrar Orçamento
                       </button>
                     </div>
                   </div>
@@ -550,7 +706,7 @@ function ConteudoManutencao({
                         disabled={ocupado || !laudo}
                         onClick={() => executar(() => enviarLaudo('validar-orcamento', { aprovado: 'false' }))}
                       >
-                        Confirmar rejeição
+                        Confirmar Rejeição
                       </button>
                     </div>
                   </div>
@@ -561,7 +717,7 @@ function ConteudoManutencao({
                   <div className="actions-box">
                     <div className="actions-title">Finalizar</div>
                     <div className="field">
-                      <label htmlFor="man-custo">Custo final (R$)</label>
+                      <label htmlFor="man-custo">Custo Final (R$)</label>
                       <input
                         id="man-custo"
                         type="number"
@@ -600,7 +756,7 @@ function ConteudoManutencao({
                   <div className="actions-box">
                     <div className="actions-title">Confirmar retorno</div>
                     <div className="field">
-                      <label htmlFor="man-estado">Estado do equipamento pós-manutenção</label>
+                      <label htmlFor="man-estado">Estado do Equipamento Pós-manutenção</label>
                       <select id="man-estado" value={estadoPos} onChange={(e) => setEstadoPos(e.target.value)}>
                         {Object.entries(ROTULO_ESTADO).map(([valor, rotulo]) => (
                           <option key={valor} value={valor}>
@@ -619,7 +775,7 @@ function ConteudoManutencao({
                         disabled={ocupado}
                         onClick={() => executar(() => api.post(`/manutencoes/${m.id}/confirmar-retorno`, { estadoPosManutencao: estadoPos }))}
                       >
-                        Confirmar retorno
+                        Confirmar Retorno
                       </button>
                     </div>
                   </div>
@@ -637,172 +793,54 @@ function ConteudoManutencao({
           </div>
         </div>
 
-      <div className={podeTriar ? "manutencao-com-historico" : undefined}>
-        {podeTriar && <HistoricoTriagem key={m.id} caminho={`/manutencoes/${m.id}/historico-triagem`} unidade={m.unidade.nome} categoria={m.categoriaCivil?.nome ?? m.equipamento?.tipoEquipamento?.categoria?.nome} />}
+      <div className={podeTriar && !conferenciaMedicao ? "manutencao-com-historico" : undefined}>
+        {podeTriar && !conferenciaMedicao && <HistoricoTriagem key={m.id} caminho={`/manutencoes/${m.id}/historico-triagem`} unidade={m.unidade.nome} categoria={m.categoriaCivil?.nome ?? m.equipamento?.tipoEquipamento?.categoria?.nome} />}
       <div className="solicitacao-layout">
-        <section className="equipamento-secao solicitacao-informacoes">
-          <h3>Informações da manutenção</h3>
-          <dl className={`equipamento-dados${editando ? ' equipamento-dados--edicao' : ''}`}>
-            {editando ? (
-              <LinhasEditaveis m={m} edicao={edicao} />
-            ) : (
-              <>
-                {/* Unidade, setor e solicitante sempre abrem a tabela */}
-                <div>
-                  <dt>Unidade</dt>
-                  <dd>{m.unidade.nome}</dd>
-                </div>
-                {(m.tipo === 'CIVIL' ? m.localAfetado : (m.setores ?? []).length > 0) && (
-                  <div>
-                    <dt>Setor afetado</dt>
-                    <dd>{m.tipo === 'CIVIL' ? m.localAfetado : (m.setores ?? []).map((x) => x.setor.nome).join(', ')}</dd>
-                  </div>
-                )}
-                <div>
-                  <dt>Solicitado por</dt>
-                  <dd>{m.solicitante.nome}</dd>
-                </div>
-                {m.equipamento ? (
-                  <div>
-                    <dt>Item</dt>
-                    <dd>
-                      {nomeEquipamento(m)}
-                      <span className="dado-apoio">{m.equipamento.tombamento}</span>
-                    </dd>
-                  </div>
-                ) : (
-                  <div>
-                    <dt>Tipo de problema</dt>
-                    <dd>{m.categoriaCivil?.nome ?? '—'}</dd>
-                  </div>
-                )}
-              </>
-            )}
-            <div>
-              <dt>Solicitado em</dt>
-              <dd>{formatarDataHora(m.criadoEm)}</dd>
-            </div>
-            {m.contrato && (
-              <div>
-                <dt>Contrato</dt>
-                <dd>
-                  {m.contrato.numero} · {m.contrato.prestador.nome}
-                </dd>
-              </div>
-            )}
-            {!editando && m.contratoItem && (
-              <div>
-                <dt>Item do contrato</dt>
-                <dd>{m.contratoItem.servico.nome}</dd>
-              </div>
-            )}
-            {m.orcamentoValor && (
-              <div>
-                <dt>Orçamento</dt>
-                <dd>{formatarMoeda(m.orcamentoValor)}</dd>
-              </div>
-            )}
-            {m.custoFinal && (
-              <div>
-                <dt>Custo final</dt>
-                <dd>{formatarMoeda(m.custoFinal)}</dd>
-              </div>
-            )}
-            {m.tipo === 'CIVIL' && ['AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO', 'CONCLUIDA'].includes(m.status) && (
-              <>
-                <div>
-                  <dt>Problema resolvido (unidade)</dt>
-                  <dd>{rotuloSimNao(m.confirmadoUnidade)}</dd>
-                </div>
-                <div>
-                  <dt>Medição autorizada</dt>
-                  <dd>{m.conferidoMedicaoEm ? formatarDataHora(m.conferidoMedicaoEm) : 'Pendente'}</dd>
-                </div>
-              </>
-            )}
-            {m.tipo !== 'CIVIL' && m.status === 'AGUARDANDO_RETORNO' && (
-              <>
-                <div>
-                  <dt>Confirmação da unidade</dt>
-                  <dd>{rotuloSimNao(m.confirmadoUnidade)}</dd>
-                </div>
-                <div>
-                  <dt>Confirmação do administrador</dt>
-                  <dd>{rotuloSimNao(m.confirmadoGestor)}</dd>
-                </div>
-              </>
-            )}
-            {civil && m.prioridadeCivil && (
-              <>
-                <div><dt>Prioridade</dt><dd>{ROTULO_PRIORIDADE_CIVIL[m.prioridadeCivil]}</dd></div>
-                <div><dt>Prazo do prestador</dt><dd>{
-                  !m.slaCivilIniciadoEm ? 'Aguardando liberação ao prestador'
-                    : m.slaCivilVenceEm ? formatarDataHora(m.slaCivilVenceEm) : 'Programada · sem prazo automático'
-                }</dd></div>
-              </>
-            )}
-            {m.status === 'AGUARDANDO_VISTORIA' && m.vistoriaAgendadaEm && (
-              <div><dt>Visita agendada</dt><dd>{formatarDataHora(m.vistoriaAgendadaEm)}</dd></div>
-            )}
-            {m.dataConclusao && (
-              <div>
-                <dt>Concluída em</dt>
-                <dd>{formatarDataHora(m.dataConclusao)}</dd>
-              </div>
-            )}
-          </dl>
-        </section>
+        {!conferenciaMedicao && dadosChamado}
 
         <div className="solicitacao-textos">
-          {!editando && m.tipo !== 'CIVIL' && (
-            <section className="equipamento-secao">
-              <h3>Sobre o problema</h3>
-              <dl className="equipamento-dados equipamento-dados--lateral">
-                <div>
-                  <dt>Descrição</dt>
-                  <dd className="avaliacao-texto">{m.descricaoProblema}</dd>
-                </div>
-              </dl>
-            </section>
-          )}
 
-          {m.tipo === 'CIVIL' && (
-            <ProblemasCivil
-              m={m}
-              descricao={editando ? undefined : m.descricaoProblema}
-              podeAcrescentar={ehUnidadeDona || pode(usuario, 'MANUTENCAO_ESCREVER')}
-              executar={executar}
-              ocupado={ocupado}
-            />
-          )}
+
+
+
+          {civil && emTriagem && <AcoesCivil m={m} executar={executar} ocupado={ocupado} podeTriar={podeTriar}
+            podeFiscalizar={podeFiscalizar} ehUnidadeDona={ehUnidadeDona} painel={acao} fechar={fechar} />}
+
+          {!civil && emTriagem && <section className="equipamento-secao triagem-decisao" id="triagem-decisao">
+            <h3>Decisão da Triagem</h3>
+            <PrestadorTriagem contratos={contratosComItens} contratoId={selecaoTriagem.contrato?.id} alterar={setContratoIdTriagem} />
+            <div className="actions-row">
+              {m.status === 'PENDENTE_APROVACAO' && <button type="button" className="btn btn-avaliacao-tecnica" disabled={ocupado}
+                onClick={direta(() => api.post(`/manutencoes/${m.id}/solicitar-avaliacao`, { contratoItemId }))}>Pedir Avaliação Técnica</button>}
+              <button type="button" className="btn btn-primary" disabled={ocupado || !contratoItemId}
+                onClick={direta(() => api.post(`/manutencoes/${m.id}/${m.status === 'AVALIADO' ? 'encaminhar-avaliado' : 'aprovar'}`, { contratoItemId }))}>Confirmar Encaminhamento</button>
+            </div>
+          </section>}
 
           <OrcamentoCivil m={m} ehTerceirizada={ehTerceirizada} podeFiscalizar={podeFiscalizar} executar={executar} ocupado={ocupado} />
 
-          <OrdemServicoCivil m={m} ehTerceirizada={ehTerceirizada} executar={executar} ocupado={ocupado} />
+          {!mostrarMedicaoNoTopo && !conferenciaMedicao && painelOS}
 
           <AvaliacaoTecnica m={m} edicao={edicao} executar={executar} ocupado={ocupado} />
 
-          {!editando && <ResumoAvaliacaoTecnica m={m} />}
+          {!mostrarMedicaoNoTopo && !editando && <ResumoAvaliacaoTecnica m={m} />}
 
           <MotivoReencaminhamento m={m} />
 
           {m.contestacaoUnidade && (m.status === 'EM_EXECUCAO' || m.status === 'CONCLUIDA') && (
             <section className="equipamento-secao solicitacao-secao-texto">
-              <h3>Contestação da unidade</h3>
+              <h3>Contestação da Unidade</h3>
               <p>{m.contestacaoUnidade}</p>
             </section>
           )}
 
           {m.motivoAjuste && m.status === 'EM_EXECUCAO' && (
             <section className="equipamento-secao solicitacao-secao-texto">
-              <h3>Ajustes solicitados</h3>
+              <h3>Ajustes Solicitados</h3>
               <p>{m.motivoAjuste}</p>
             </section>
           )}
 
-          {m.tipo === 'CIVIL' && (
-            <RelatorioCivil m={m} executar={executar} ocupado={ocupado} ehTerceirizada={ehTerceirizada} />
-          )}
 
           {m.justificativa && (
             <section className="equipamento-secao solicitacao-secao-texto">
@@ -813,36 +851,36 @@ function ConteudoManutencao({
 
           {m.status === 'PENDENTE_APROVACAO' && m.informacoesSolicitadas && (
             <section className="equipamento-secao solicitacao-secao-texto" role="status">
-              <h3>A avaliação técnica pediu informações</h3>
+              <h3>A Avaliação Técnica Pediu Informações</h3>
               <p>{m.informacoesSolicitadas}</p>
             </section>
           )}
 
           {m.status === 'BLOQUEADO' && m.motivoBloqueio && (
             <section className="equipamento-secao solicitacao-secao-texto">
-              <h3>Motivo do bloqueio</h3>
+              <h3>Motivo do Bloqueio</h3>
               <p>{m.motivoBloqueio}</p>
             </section>
           )}
 
           {m.motivoNegacao && (
             <section className="equipamento-secao solicitacao-secao-texto">
-              <h3>Motivo da negação</h3>
+              <h3>Motivo da Negação</h3>
               <p>{m.motivoNegacao}</p>
             </section>
           )}
 
           {m.laudoBaixa && (
             <section className="equipamento-secao solicitacao-secao-texto">
-              <h3>Laudo de baixa</h3>
+              <h3>Laudo de Baixa</h3>
               <LinkArquivoProtegido caminho={m.laudoBaixa}>Ver laudo em PDF</LinkArquivoProtegido>
             </section>
           )}
 
-          <TrajetoriaCaso manutencaoId={m.id} status={m.status} />
+          {!conferenciaMedicao && <TrajetoriaCaso manutencaoId={m.id} status={m.status} />}
         </div>
 
-        <HistoricoRecolhivel id="historico-manutencao" titulo="Histórico do chamado"
+        {!conferenciaMedicao && <HistoricoRecolhivel id="historico-manutencao" titulo="Histórico do chamado"
           complemento={podeVistoriar && <AnotacoesChamado chamadoId={m.id} aoAtualizar={onAtualizado} />}>
           {falhaHistorico && !historico ? (
             <div className="equipamento-historico-vazio" role="status">
@@ -857,21 +895,22 @@ function ConteudoManutencao({
               {historico.map((evento) => (
                 <li className="equipamento-evento" key={evento.id}>
                   <div>
-                    <strong>{evento.textoAnotacao ? 'Anotação técnica arquivada · acesso restrito' : rotuloEventoManutencao(evento, m.tipo)}</strong>
+                    <strong>{evento.textoAnotacao ? 'Anotação técnica arquivada · acesso restrito' : evento.textoConfirmacao ? 'Conferência da execução da OS' : rotuloEventoManutencao(evento, m.tipo)}</strong>
                     <p>
                       {evento.usuario ? `${evento.usuario} · ` : ''}
                       <time dateTime={evento.criadoEm}>{formatarDataHora(evento.criadoEm)}</time>
                     </p>
                     {evento.acao === 'MENSAGEM_UNIDADE_PREVENTIVA' && (
-                      <Link to={caminhoConversa('manutencao', m.id)}>Abrir conversa da preventiva</Link>
+                      <Link to={caminhoConversa('manutencao', m.id)}>Abrir Conversa da Preventiva</Link>
                     )}
+                    {evento.textoConfirmacao && <p className="historico-anotacao-texto">{evento.textoConfirmacao}</p>}
                     {evento.textoAnotacao && <p className="historico-anotacao-texto">{evento.textoAnotacao}</p>}
                   </div>
                 </li>
               ))}
             </ol>
           )}
-        </HistoricoRecolhivel>
+        </HistoricoRecolhivel>}
       </div>
       </div>
     </section>

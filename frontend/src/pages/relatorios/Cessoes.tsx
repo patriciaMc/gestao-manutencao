@@ -90,7 +90,7 @@ export function RelatorioCessoes() {
 
       <div className="card rel-tabela">
         <div className="rel-cabecalho rel-cabecalho--tabela">
-          <h3>Cessões de uso</h3>
+          <h3>Cessões de Uso</h3>
         </div>
         {dados && dados.itens.length > 0 ? (
           <div className="rel-tabela-scroll rel-cartoes rel-cartoes--cessoes">
@@ -98,9 +98,9 @@ export function RelatorioCessoes() {
               <thead>
                 <tr>
                   <th scope="col">Solicitação</th>
-                  <th scope="col">Entidade externa</th>
+                  <th scope="col">Entidade Externa</th>
                   <th scope="col">Equipamento</th>
-                  <th scope="col">Unidade de origem</th>
+                  <th scope="col">Unidade de Origem</th>
                   <th scope="col">Valor</th>
                   <th scope="col">Status</th>
                   <th scope="col">Pedido Branet</th>

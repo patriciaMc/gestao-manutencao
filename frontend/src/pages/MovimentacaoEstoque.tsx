@@ -90,7 +90,7 @@ export function MovimentacaoEstoque() {
     <section className="gestao-page equipamento-pagina novo-equipamento" aria-labelledby="movimentacao-titulo">
       <div className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
-          <h2 id="movimentacao-titulo">Movimentar estoque</h2>
+          <h2 id="movimentacao-titulo">Movimentar Estoque</h2>
         </div>
         <div className="novo-equipamento-acoes">
           <button type="button" className="btn btn-outline" onClick={voltar}>
@@ -111,7 +111,7 @@ export function MovimentacaoEstoque() {
 
       <form id="form-movimentacao-estoque" onSubmit={aoEnviar}>
         <section className="equipamento-secao">
-          <h3>Tipo de movimentação</h3>
+          <h3>Tipo de Movimentação</h3>
           <div className="field nova-solicitacao-campo-tipo">
             <label htmlFor="mov-operacao">Tipo</label>
             <select
@@ -136,7 +136,7 @@ export function MovimentacaoEstoque() {
 
         {operacao && (
         <section className="equipamento-secao" style={{ marginTop: 16 }}>
-          <h3>{ehSaida ? 'Dados da saída' : 'Dados da entrada'}</h3>
+          <h3>{ehSaida ? 'Dados da Saída' : 'Dados da Entrada'}</h3>
           <div className="novo-equipamento-grade">
             <div className="field">
               <label htmlFor="mov-galpao">Galpão</label>
@@ -156,7 +156,7 @@ export function MovimentacaoEstoque() {
               </select>
             </div>
             <div className="field">
-              <label htmlFor="mov-tipo">Tipo de item</label>
+              <label htmlFor="mov-tipo">Tipo de Item</label>
               <select
                 id="mov-tipo"
                 value={form.tipoEquipamentoId}
@@ -189,7 +189,7 @@ export function MovimentacaoEstoque() {
             </div>
             {ehSaida && (
               <div className="field">
-                <label htmlFor="mov-destino">Unidade de destino</label>
+                <label htmlFor="mov-destino">Unidade de Destino</label>
                 <select
                   id="mov-destino"
                   value={form.unidadeDestinoId}

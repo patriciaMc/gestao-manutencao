@@ -36,7 +36,7 @@ export function CategoriasCivis() {
       }}
       acoes={
         <Link to="/configuracoes/chamados/categorias-civis/nova" className="btn btn-primary">
-          Nova categoria
+          Nova Categoria
         </Link>
       }
       itens={categorias}

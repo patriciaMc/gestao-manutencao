@@ -1,3 +1,6 @@
+import { Projetos } from './pages/projetos/Projetos';
+import { Orcamentos } from './pages/orcamentos/Orcamentos';
+import { AdministrarPedidosAcesso, SolicitarPerfil } from './pages/PedidosAcesso';
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
@@ -6,10 +9,12 @@ import { Layout } from './components/Layout';
 import { TelaCarregando } from './components/TelaCarregando';
 import { Login } from './pages/Login';
 import { Inicio } from './pages/Inicio';
+import { ImportarInventario } from './pages/ImportarInventario';
 import { Inventario } from './pages/Inventario';
 import { NovoEquipamento } from './pages/NovoEquipamento';
 import { EquipamentoDetalhe } from './pages/EquipamentoDetalhe';
 import { ManutencaoDetalhe } from './pages/ManutencaoDetalhe';
+import { TriagemPatrimonial } from './pages/TriagemPatrimonial';
 import { Solicitacoes } from './pages/Solicitacoes';
 import { SolicitacaoDetalhe } from './pages/SolicitacaoDetalhe';
 import { NovaSolicitacao } from './pages/NovaSolicitacao';
@@ -24,9 +29,11 @@ import { MovimentacaoEstoque } from './pages/MovimentacaoEstoque';
 import { Conversas, ConversaPagina } from './pages/conversas/Conversas';
 import { Relatorios } from './pages/Relatorios';
 import { GestaoUnidade, GestaoUnidadesManutencao } from './pages/GestaoUnidade';
+import { MedicaoPrestador, PerfilEmpresaPrestador } from './pages/MedicaoPrestador';
+import { GestaoMedicoes } from './pages/GestaoMedicoes';
 import { MedicaoContratual } from './pages/MedicaoContratual';
 import { AvaliacaoTecnicaFila } from './pages/AvaliacaoTecnicaFila';
-import { CronogramaManutencao, NovaProgramacaoManutencao } from './pages/CronogramaManutencao';
+import { CronogramaManutencao, EntradaCronogramas, NovaProgramacaoManutencao } from './pages/CronogramaManutencao';
 import { RotaRestrita } from './components/RotaRestrita';
 import { pode, type Permissao } from './utils/permissoes';
 import { Usuarios } from './pages/configuracoes/Usuarios';
@@ -34,6 +41,7 @@ import { UsuarioFormulario } from './pages/configuracoes/UsuarioFormulario';
 import { GerenciarSetores } from './pages/configuracoes/GerenciarSetores';
 import { Unidades } from './pages/configuracoes/Unidades';
 import { UnidadeFormulario } from './pages/configuracoes/UnidadeFormulario';
+import { RegrasCronogramas } from './pages/configuracoes/RegrasCronogramas';
 import { Categorias } from './pages/configuracoes/Categorias';
 import { CategoriaFormulario } from './pages/configuracoes/CategoriaFormulario';
 import { Prestadores } from './pages/configuracoes/Prestadores';
@@ -97,6 +105,7 @@ function RotasProtegidas() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Inicio />} />
+          <Route path="/solicitar-perfil" element={<SolicitarPerfil />} />
           <Route path="/reportar-bug" element={<ReportarBug />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
@@ -110,16 +119,22 @@ function RotasProtegidas() {
         <Route element={<Layout />}>
           <Route index element={<Inicio />} />
           <Route path="/inventario" element={<Inventario />} />
+          <Route path="/inventario/importar" element={<ImportarInventario />} />
           <Route path="/inventario/novo" element={<NovoEquipamento />} />
           <Route path="/inventario/:id" element={<EquipamentoDetalhe />} />
           {/* A manutenção virou um tipo de solicitação: a lista e o formulário são os de Solicitações */}
           <Route path="/manutencoes" element={<Navigate to="/solicitacoes?tipo=MANUTENCAO" replace />} />
+          <Route path="/orcamentos" element={<Orcamentos />} />
+          <Route path="/medicao/prestador" element={<MedicaoPrestador />} />
+          <Route path="/perfil-empresa" element={<PerfilEmpresaPrestador />} />
           <Route path="/medicao/civil" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR']}><MedicaoContratual key="civil" modalidade="CIVIL" /></Restrita></Restrita>} />
+          <Route path="/gestao-medicoes/civil" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR']}><GestaoMedicoes key="civil" modalidade="CIVIL" /></Restrita></Restrita>} />
+          <Route path="/gestao-medicoes/equipamentos" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR']}><GestaoMedicoes key="equipamentos" modalidade="EQUIPAMENTO" /></Restrita></Restrita>} />
           <Route path="/medicao/equipamentos" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR']}><MedicaoContratual key="equipamentos" modalidade="EQUIPAMENTO" /></Restrita></Restrita>} />
           <Route path="/avaliacao-tecnica" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR']}><AvaliacaoTecnicaFila key="fila" visao="fila" /></Restrita></Restrita>} />
           <Route path="/avaliacao-tecnica/agenda" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR']}><AvaliacaoTecnicaFila key="agenda" visao="agenda" /></Restrita></Restrita>} />
           <Route path="/avaliacao-tecnica/pareceres" element={<Navigate to="/avaliacao-tecnica" replace />} />
-          <Route path="/programacoes" element={<Navigate to="/programacoes/preventivas" replace />} />
+          <Route path="/programacoes" element={<Restrita permissoes={['MANUTENCAO_TRIAR']}><EntradaCronogramas /></Restrita>} />
           <Route path="/programacoes/preventivas" element={<Restrita permissoes={['MANUTENCAO_TRIAR']}><CronogramaManutencao key="preventiva" tipo="PREVENTIVA" /></Restrita>} />
           <Route path="/programacoes/preventivas/nova" element={<Restrita permissoes={['MANUTENCAO_TRIAR']}><NovaProgramacaoManutencao key="preventiva" tipo="PREVENTIVA" /></Restrita>} />
           <Route path="/programacoes/layout" element={<Restrita permissoes={['MANUTENCAO_TRIAR']}><CronogramaManutencao key="layout" tipo="ALTERACAO_LAYOUT" /></Restrita>} />
@@ -127,16 +142,24 @@ function RotasProtegidas() {
           <Route path="/manutencoes/nova" element={<NovaManutencaoRedireciona />} />
           <Route path="/manutencoes/:id" element={<ManutencaoDetalhe />} />
           <Route path="/solicitacoes" element={<Solicitacoes />} />
+          <Route path="/solicitacoes/triagem" element={<TriagemPatrimonial />} />
           <Route path="/solicitacoes/nova" element={<NovaSolicitacao />} />
           <Route path="/solicitacoes/:id" element={<SolicitacaoDetalhe />} />
+          <Route path="/inventario/padronizacao" element={<Restrita permissoes={['INVENTARIO_GERENCIAR']}><Projetos patrimonio /></Restrita>} />
+          <Route path="/projetos" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Projetos /></Restrita>} />
+          <Route path="/projetos/pbas" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Projetos tela="pbas" /></Restrita>} />
+          <Route path="/projetos/layout" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Projetos tela="layout" /></Restrita>} />
+          <Route path="/projetos/placas" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Projetos tela="placas" /></Restrita>} />
           <Route path="/estoque" element={<RotaRestrita perfis={['OPERADOR', 'GALPAO']} permissoes={['ESTOQUE_GERENCIAR']}><Estoque /></RotaRestrita>} />
           <Route path="/estoque/movimentar" element={<RotaRestrita perfis={['OPERADOR', 'GALPAO']} permissoes={['ESTOQUE_GERENCIAR']}><MovimentacaoEstoque /></RotaRestrita>} />
           <Route path="/relatorios" element={<Navigate to="/relatorios/visao-geral" replace />} />
           <Route path="/relatorios/:relatorio" element={<RotaRestrita perfis={['OPERADOR']} permissoes={['RELATORIOS_VISUALIZAR']}><Relatorios /></RotaRestrita>} />
           <Route path="/configuracoes" element={<ConfiguracoesInicio />} />
+          <Route path="/configuracoes/usuarios/pedidos-acesso" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><AdministrarPedidosAcesso /></Restrita>} />
           <Route path="/configuracoes/usuarios" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><Usuarios /></Restrita>} />
           <Route path="/configuracoes/usuarios/novo" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><UsuarioFormulario /></Restrita>} />
           <Route path="/configuracoes/usuarios/:id" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><UsuarioFormulario /></Restrita>} />
+          <Route path="/configuracoes/regras-cronogramas" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><RegrasCronogramas /></Restrita>} />
           <Route path="/configuracoes/unidades" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><Unidades /></Restrita>} />
           <Route path="/manutencao/unidades/:id?" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR']}><GestaoUnidadesManutencao /></Restrita>} />
           <Route path="/minha-unidade" element={<RotaRestrita perfis={['UNIDADE']}><GestaoUnidade minha /></RotaRestrita>} />
@@ -169,6 +192,7 @@ function RotasProtegidas() {
           <Route path="/configuracoes/itens/tipos" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><Tipos /></Restrita>} />
           <Route path="/configuracoes/itens/tipos/novo" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><TipoFormulario /></Restrita>} />
           <Route path="/configuracoes/itens/tipos/:id" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><TipoFormulario /></Restrita>} />
+          <Route path="/solicitar-perfil" element={<SolicitarPerfil />} />
           <Route path="/reportar-bug" element={<ReportarBug />} />
           <Route path="/configuracoes/relatos" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><Relatos /></Restrita>} />
           <Route path="/configuracoes/relatos/:id" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><RelatoDetalhe /></Restrita>} />

@@ -148,7 +148,7 @@ export function ListaCadastro<T>({
             {!carregando &&
               (falha ? (
                 <button className="btn btn-outline inventario-vazio-acao" onClick={onRecarregar}>
-                  Tentar novamente
+                  Tentar Novamente
                 </button>
               ) : (
                 itens.length > 0 &&
@@ -160,7 +160,7 @@ export function ListaCadastro<T>({
                       setFiltro(filtroPadrao);
                     }}
                   >
-                    Limpar filtros
+                    Limpar Filtros
                   </button>
                 )
               ))}

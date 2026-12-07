@@ -1,10 +1,12 @@
-import { contratosParaChamado, rotuloItemContrato } from '../utils/coberturaContratual';
+import { NumeroChamado } from './NumeroChamado';
+import { contratoDaTriagem, PrestadorTriagem } from './PrestadorTriagem';
+import { contratosParaChamado } from '../utils/coberturaContratual';
 import { CampoPrioridadeCivil } from './PrioridadeCivil';
 import type { PrioridadeCivil } from '../types';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
-import { ImagemProtegida } from './ArquivoProtegido';
+import { ImagemProtegida, LinkArquivoProtegido } from './ArquivoProtegido';
 import { IconeFechar } from './icons';
 import { StatusPill } from './StatusPill';
 import { rotuloSinapi, SelecaoItem } from './SelecaoItem';
@@ -23,7 +25,9 @@ export function GradeFotosCivil({ fotos }: { fotos: string[] }) {
   return (
     <div className="civil-fotos">
       {fotos.map((caminho, i) => (
-        <ImagemProtegida key={caminho} caminho={caminho} alt={`Foto ${i + 1} do problema`} className="civil-foto" />
+        /(?:^|\/)arte-[^/]+$/.test(caminho) ?
+          <LinkArquivoProtegido key={caminho} caminho={caminho}>Abrir Arte da Placa</LinkArquivoProtegido> :
+          <ImagemProtegida key={caminho} caminho={caminho} alt={`Foto ${i + 1} do problema`} className="civil-foto" />
       ))}
     </div>
   );
@@ -33,7 +37,7 @@ export function FotosCivil({ fotos }: { fotos: string[] }) {
   if (fotos.length === 0) return null;
   return (
     <section className="equipamento-secao solicitacao-secao-texto">
-      <h3>Fotos</h3>
+      <h3>{fotos.some((caminho) => /\/arte-/.test(caminho)) ? 'Anexos do Chamado' : 'Fotos'}</h3>
       <GradeFotosCivil fotos={fotos} />
     </section>
   );
@@ -72,7 +76,7 @@ export function TabelaItens({
           <tr>
             <th scope="col">Descrição</th>
             <th scope="col" className="relatorio-civil-num">Qtd.</th>
-            {!semValores && <th scope="col" className="relatorio-civil-num">Valor unit.</th>}
+            {!semValores && <th scope="col" className="relatorio-civil-num">Valor Unit.</th>}
             {!semValores && <th scope="col" className="relatorio-civil-num">Total</th>}
             {podeApagar && <th scope="col"><span className="gestao-sr-only">Ações</span></th>}
           </tr>
@@ -183,7 +187,7 @@ export function RelatorioCivil({
 
   return (
     <section className="equipamento-secao lancar-itens">
-      <h3>Itens executados</h3>
+      <h3>Itens Executados</h3>
       {registrando && (
         <div className="lancar-itens-form">
           {m.contestacaoUnidade && (
@@ -272,28 +276,28 @@ export function AcoesCivil({
   const [motivo, setMotivo] = useState('');
   const prioridadeRegistrada = m.prioridadeCivil ?? '';
   const [prioridadeCivil, setPrioridadeCivil] = useState<PrioridadeCivil | ''>(prioridadeRegistrada);
-  const [contratoItemId, setContratoItemId] = useState('');
+  const [contratoId, setContratoId] = useState('');
   const [contratos, setContratos] = useState<Contrato[]>([]);
   const [parecidos, setParecidos] = useState<ChamadoParecido[]>([]);
   const [falhaApoio, setFalhaApoio] = useState<string | null>(null);
 
-  const encaminharAvaliado = podeTriar && m.status === 'AVALIADO' && painel === 'encaminhar-avaliado';
-  const emTriagem = encaminharAvaliado || (podeTriar && m.status === 'PENDENTE_APROVACAO' && (painel === 'aprovar' || painel === 'negar'));
+  const encaminharAvaliado = podeTriar && m.status === 'AVALIADO';
+  const emTriagem = encaminharAvaliado || (podeTriar && m.status === 'PENDENTE_APROVACAO');
+  const exibirTriagem = emTriagem && (painel === null || ['aprovar', 'encaminhar-avaliado', 'negar'].includes(painel));
   const modo = painel === 'negar' ? 'negar' : 'encaminhar';
-  const itemAnterior = encaminharAvaliado ? m.contratoItem?.id ?? '' : '';
 
   // Ao mudar de etapa ou de painel, os formulários voltam ao início
   useEffect(() => {
     setMotivo('');
-    setContratoItemId(itemAnterior);
+    setContratoId('');
     setPrioridadeCivil(prioridadeRegistrada);
-  }, [m.status, painel, itemAnterior, prioridadeRegistrada]);
+  }, [m.status, m.id, prioridadeRegistrada]);
 
   useEffect(() => {
     if (!emTriagem) return;
     setFalhaApoio(null);
     api
-      .get<Contrato[]>('/contratos')
+      .get<Contrato[]>('/manutencoes/contratos-abertura')
       .then(setContratos)
       .catch((e) => setFalhaApoio(e instanceof Error ? e.message : 'Não foi possível carregar os contratos.'));
   }, [emTriagem]);
@@ -309,35 +313,12 @@ export function AcoesCivil({
   // Itens elegíveis: contrato vigente. O saldo aparece como informação, mas não bloqueia a escolha
   const contratosElegiveis = contratosParaChamado(contratos, m);
 
-  const itemSelecionado = contratosElegiveis.flatMap((contrato) => contrato.itens).find((item) => item.id === contratoItemId);
+  const { contrato, item: itemSelecionado } = contratoDaTriagem(contratosElegiveis, m, contratoId);
+  const contratoItemId = itemSelecionado?.id;
   const exigeAvaliacao = !encaminharAvaliado && (itemSelecionado?.servico.exigeAvaliacaoTecnica || itemSelecionado?.servico.exigeOrcamentoPrevio);
-  const campoItem = (
-    <div className="field">
-      <label htmlFor="civil-item-contrato">Item do contrato *</label>
-      <select id="civil-item-contrato" value={contratoItemId} onChange={(e) => setContratoItemId(e.target.value)}>
-        <option value="">Selecione…</option>
-        {contratosElegiveis.map((c) => (
-          <optgroup key={c.id} label={`${c.numero} · ${c.prestador.nome}`}>
-            {c.itens.map((i) => (
-              <option key={i.id} value={i.id}>
-                {rotuloItemContrato(i)} — {c.saldoGlobal ? 'saldo global' : 'saldo'} {formatarMoeda(c.saldoGlobal ? c.saldoDisponivelGlobal : i.saldo)}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
-      {contratosElegiveis.length === 0 && !falhaApoio && (
-        <p className="itens-aviso itens-aviso--acao" role="status">
-          Nenhum item de contrato vigente. Sem cobertura, o chamado não pode ser aprovado.
-        </p>
-      )}
-      {falhaApoio && (
-        <p className="itens-aviso itens-aviso--acao" role="alert">
-          {falhaApoio}
-        </p>
-      )}
-    </div>
-  );
+  const pedirAvaliacao = () => executar(() => api.post(`/manutencoes/${m.id}/solicitar-avaliacao`, {
+    ...(contratoItemId && { contratoItemId }), ...(prioridadeCivil && { prioridadeCivil }),
+  }));
 
   const campoMotivo = (rotulo: string) => (
     <div className="field">
@@ -364,13 +345,13 @@ export function AcoesCivil({
   return (
     <>
       {/* Triagem do Administrador: conferir cobertura, duplicidade e disponibilidade antes de aprovar */}
-      {emTriagem && (
-        <div className="actions-box">
-          <div className="actions-title">{modo === 'encaminhar' ? 'Encaminhar ao prestador' : 'Negar chamado'}</div>
+      {exibirTriagem && (
+        <section className="equipamento-secao triagem-decisao" id="triagem-decisao" aria-labelledby="triagem-decisao-titulo">
+          <h3 id="triagem-decisao-titulo">{modo === 'encaminhar' ? 'Decisão da Triagem' : 'Negar Solicitação'}</h3>
           {parecidos.length > 0 && (
             <section className="civil-parecidos" role="status" aria-labelledby="civil-parecidos-titulo">
               <h4 id="civil-parecidos-titulo">
-                Chamados parecidos em aberto <span className="civil-parecidos-total">{parecidos.length}</span>
+                Chamados Parecidos em Aberto <span className="civil-parecidos-total">{parecidos.length}</span>
               </h4>
               <p>Mesmo tipo de problema nesta unidade. Confira antes de aprovar para não duplicar o atendimento.</p>
               <ul>
@@ -382,7 +363,7 @@ export function AcoesCivil({
                       aria-label={`Abrir ${codigoManutencao(p.numero)}${p.titulo ? ` · ${p.titulo}` : ''}`}
                     >
                       <span className="civil-parecido-texto">
-                        <span className="civil-parecido-numero">{codigoManutencao(p.numero)}</span>
+                        <span className="civil-parecido-numero"><NumeroChamado codigo={codigoManutencao(p.numero)} /></span>
                         <span className="civil-parecido-sub">
                           {[p.titulo, p.localAfetado, `aberto em ${formatarData(p.criadoEm)}`].filter(Boolean).join(' · ')}
                         </span>
@@ -399,14 +380,16 @@ export function AcoesCivil({
             tem contrato vigente.
           </p>
           {modo === 'encaminhar' ? <>
-            {campoItem}
+            <PrestadorTriagem contratos={contratosElegiveis} contratoId={contrato?.id} alterar={setContratoId} />
+            {falhaApoio && <p role="alert">{falhaApoio}</p>}
             <CampoPrioridadeCivil id="civil-prioridade" valor={prioridadeCivil} onChange={setPrioridadeCivil} />
             {exigeAvaliacao && <p className="itens-aviso" role="status">Este serviço exige avaliação técnica antes da liberação. O prazo começa quando o prestador for liberado para executar.</p>}
           </> : campoMotivo('Motivo da negação')}
+          {modo === 'encaminhar' && <p className="itens-aviso">O SLA começa quando o prestador é liberado para executar. Após o prazo, há 30 min de tolerância.</p>}
           <div className="actions-row">
-            <button type="button" className="btn btn-outline" onClick={fechar}>
-              Cancelar
-            </button>
+            {modo === 'negar' && <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>}
+            {modo === 'encaminhar' && !encaminharAvaliado && <button type="button" className="btn btn-avaliacao-tecnica" disabled={ocupado}
+              onClick={() => void pedirAvaliacao()}>Pedir Avaliação Técnica</button>}
             <button
               type="button"
               className="btn btn-primary"
@@ -419,10 +402,10 @@ export function AcoesCivil({
                 )
               }
             >
-              {modo === 'encaminhar' ? (exigeAvaliacao ? 'Enviar para avaliação' : 'Confirmar encaminhamento') : 'Confirmar negação'}
+              {modo === 'encaminhar' ? (exigeAvaliacao ? 'Enviar para Avaliação' : 'Confirmar Encaminhamento') : 'Confirmar Negação'}
             </button>
           </div>
-        </div>
+        </section>
       )}
 
       {/* Unidade: contesta a execução (o problema persiste); "problema resolvido" é uma ação direta do menu */}

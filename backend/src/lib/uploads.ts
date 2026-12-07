@@ -88,6 +88,19 @@ export const uploadFotosCivil = multer({
   },
 });
 
+export const uploadAberturaCivil = multer({
+  storage: multer.diskStorage({
+    destination: FOTOS_DIR,
+    filename: (_req, file, cb) => cb(null, `${file.fieldname === 'artePlaca' ? 'arte-' : ''}${crypto.randomUUID()}${EXTENSOES_ANEXO[file.mimetype]}`),
+  }),
+  limits: { fileSize: 5 * 1024 * 1024, files: MAX_FOTOS_CIVIL + 1 },
+  fileFilter: (_req, file, cb) => {
+    const formatos = file.fieldname === 'artePlaca' ? EXTENSOES_ANEXO : EXTENSOES_IMAGEM;
+    if (!formatos[file.mimetype]) return cb(new AppError('Use PDF, JPEG, PNG ou WebP para a arte e somente imagens para as fotos.', 422));
+    cb(null, true);
+  },
+});
+
 // Anexos do relato de problema (prints e PDFs). O total por envio fica abaixo do limite do Nginx (10 MB).
 export const MAX_ANEXOS_RELATO = 3;
 export const uploadAnexosRelato = multer({
@@ -146,10 +159,9 @@ export function detectarFormato(cabecalho: Buffer): Formato | null {
   return null;
 }
 
-function validarAssinatura(permitidos: Formato[]) {
+function validarAssinatura(permitidos: Formato[], pdfSomenteNaArte = false) {
   return async (req: Request, _res: Response, next: NextFunction) => {
-    // Aceita upload único (req.file) ou vários (req.files como lista)
-    const arquivos = req.file ? [req.file] : Array.isArray(req.files) ? req.files : [];
+    const arquivos = req.file ? [req.file] : Array.isArray(req.files) ? req.files : Object.values(req.files ?? {}).flat();
     try {
       for (const arquivo of arquivos) {
         const caminho = arquivo.path;
@@ -160,7 +172,7 @@ function validarAssinatura(permitidos: Formato[]) {
         await aberto.read(cabecalho, 0, 12, 0);
         await aberto.close();
         const formato = detectarFormato(cabecalho);
-        if (!formato || !permitidos.includes(formato)) {
+        if (!formato || !permitidos.includes(formato) || (pdfSomenteNaArte && formato === 'pdf' && arquivo.fieldname !== 'artePlaca')) {
           // descarta todos os arquivos do pedido: nada fica órfão no disco
           await Promise.all(arquivos.map((a) => fs.promises.rm(a.path, { force: true })));
           throw new AppError('O conteúdo do arquivo não corresponde a um formato permitido.', 422);
@@ -175,4 +187,5 @@ function validarAssinatura(permitidos: Formato[]) {
 
 export const assinaturaImagem = validarAssinatura(['jpg', 'png', 'webp']);
 export const assinaturaAnexo = validarAssinatura(['pdf', 'jpg', 'png', 'webp']);
+export const assinaturaAberturaCivil = validarAssinatura(['pdf', 'jpg', 'png', 'webp'], true);
 export const assinaturaPdf = validarAssinatura(['pdf']);

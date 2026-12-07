@@ -41,6 +41,7 @@ export function nomeItem(s: Solicitacao) {
 
 const ROTULO_EVENTO: Record<string, string> = {
   ABRIR_SOLICITACAO: 'Solicitação aberta',
+  AUTORIZAR_EXCECAO_LAYOUT: 'Inclusão fora do padrão autorizada',
   APROVAR_SOLICITACAO: 'Solicitação aprovada',
   APROVAR_EMPRESTIMO: 'Solicitação aprovada',
   APROVAR_RECOLHA: 'Solicitação aprovada',

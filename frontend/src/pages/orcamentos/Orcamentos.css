@@ -1,0 +1,59 @@
+.orcamentos-topo,.orcamento-registro header { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:16px; }
+.orcamentos-lojas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:20px 0; }
+.orcamentos-lojas fieldset { min-width:0; padding:16px; border:1px solid var(--border,#d9dfe7); border-radius:10px; }
+.orcamentos-lojas legend { color:#18466f; font-weight:700; padding:0 8px; }
+.orcamentos-campos { display:flex; gap:16px; flex-wrap:wrap; }
+.orcamentos-campos input { max-width:170px; }
+.orcamento-check { display:flex; align-items:flex-start; gap:10px; margin:16px 0; }
+.orcamento-check input { flex:0 0 18px; width:18px; height:18px; }
+.orcamento-total { background:#eaf2fb; color:#18466f; padding:12px; font-weight:700; }
+.orcamento-registro { border-top:1px solid var(--border,#d9dfe7); padding:20px 0; }
+.orcamento-decisao { margin-top:16px; padding:16px; border-left:4px solid #18466f; background:#f4f7fb; }
+.manual-orcamentos { line-height:1.6; }
+.orcamentos-pagina .field { display:flex; flex-direction:column; gap:6px; margin:12px 0; }
+@media(max-width:1050px){.orcamentos-lojas{grid-template-columns:1fr;}}
+.orcamentos-pagina .field input,.orcamentos-pagina .field textarea,.orcamentos-pagina .field select { width:100%; min-width:0; box-sizing:border-box; }
+.orcamentos-lojas a { overflow-wrap:anywhere; }
+.orcamentos-pagina .medicao-prestador-tabela { max-width:100%; min-width:0; overflow-x:auto; }
+@media(max-width:540px){
+ body:has(.orcamentos-pagina) .app-topbar .user-meta { display:none; }
+ body:has(.orcamentos-pagina) .app-topbar .user-button { width:44px; min-width:44px; max-width:44px; padding:4px; }
+ body:has(.orcamentos-pagina) .app-topbar .user-button .chevron { display:none; }
+}
+
+/* Busca compacta: campo e botão alinhados pela base, sem esticar a linha. */
+.orcamentos-pagina .orcamentos-busca-chamado { display:grid; grid-template-columns:minmax(0,240px) max-content; align-items:end; gap:10px; width:min(100%,390px); margin:16px 0 20px; }
+.orcamentos-pagina .orcamentos-busca-chamado .field { min-width:0; margin:0; }
+.orcamentos-pagina .orcamentos-busca-chamado input { height:36px; min-height:36px; }
+.orcamentos-pagina .orcamentos-busca-chamado > button { align-self:end; height:36px; min-height:36px; max-height:36px; padding:0 14px; white-space:nowrap; }
+
+.orcamentos-pagina > .equipamento-secao { margin-bottom:20px; padding:24px; }
+.orcamentos-pagina > .equipamento-secao > h3 { margin:0 0 20px; color:#18466f; font-size:17px; }
+.orcamentos-pagina .orcamentos-topo { margin-bottom:24px; }
+.orcamentos-pagina .orcamentos-topo p { margin:10px 0 0; color:#596579; }
+.orcamentos-pagina form > .field { margin:20px 0; }
+.orcamentos-pagina .orcamentos-lojas fieldset { background:#fbfcfe; padding:20px; }
+.orcamentos-manual-dialog { box-sizing:border-box; width:min(860px,calc(100vw - 32px)); max-height:85vh; padding:0; border:1px solid #d9dfe7; border-radius:14px; color:#273446; background:#fff; box-shadow:0 20px 70px #132a4533; }
+.orcamentos-manual-dialog::backdrop { background:#13223888; }
+.orcamentos-manual-dialog > header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 24px; border-bottom:1px solid #e2e7ee; }
+.orcamentos-manual-conteudo { max-height:calc(85vh - 78px); overflow:auto; padding:24px; }
+.orcamentos-manual-dialog .manual-orcamentos { box-shadow:none; border:0; padding:0; margin:0; max-width:72ch; font-size:14px; line-height:1.7; }
+.orcamentos-manual-dialog .manual-orcamentos h2 { font-size:21px; line-height:1.35; margin:0 0 16px; color:#18466f; }
+.orcamentos-manual-dialog .manual-orcamentos h3 { margin:28px 0 10px; font-size:16px; color:#18466f; }
+.orcamentos-manual-dialog .manual-orcamentos p { margin:0 0 16px; }
+@media(max-width:540px) { .orcamentos-pagina > .equipamento-secao { padding:16px; } .orcamentos-manual-conteudo { padding:18px; } }
+.orcamentos-opcionais { margin:16px 0; border:1px solid #e0e6ee; border-radius:8px; padding:12px 14px; }
+.orcamentos-opcionais > summary { color:#36526e; font-weight:600; cursor:pointer; font-size:13px; }
+
+.orcamentos-lista-cabecalho { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
+.orcamentos-lista-cabecalho h3 { margin:0; color:#18466f; font-size:17px; }
+.orcamentos-lista-cabecalho > span { font-size:13px; color:#637083; }
+.orcamentos-situacoes { display:flex; gap:8px; flex-wrap:wrap; padding-bottom:20px; border-bottom:1px solid #e1e7ef; }
+.orcamentos-filtro { display:inline-flex; align-items:center; gap:10px; border:1px solid #dce3ec; border-radius:8px; background:#fff; color:#4b5b70; min-height:36px; padding:7px 12px; font-size:13px; font-weight:600; }
+.orcamentos-filtro span { min-width:20px; padding:1px 5px; border-radius:5px; background:#eff2f6; font-size:12px; }
+.orcamentos-filtro.ativo { color:#18466f; border-color:#9db9d6; background:#edf4fc; }
+.orcamentos-filtro.ativo span { background:#d7e7f8; }
+.orcamentos-filtro:hover { border-color:#18466f; }
+.orcamentos-vazio { padding:36px 20px; background:#fafbfd; border:1px dashed #dce3ec; border-radius:10px; text-align:center; margin-top:20px; }
+.orcamentos-vazio strong { font-size:15px; color:#34465d; }
+.orcamentos-vazio p { font-size:14px; color:#637083; margin:8px 0 16px; }

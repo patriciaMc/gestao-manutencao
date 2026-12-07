@@ -99,10 +99,10 @@ export function PrestadorFormulario() {
       }
     >
       <section className="equipamento-secao">
-        <h3>Dados da empresa</h3>
+        <h3>Dados da Empresa</h3>
         <div className="novo-equipamento-grade">
           <div className="field">
-            <label htmlFor="prestador-nome">Nome da empresa</label>
+            <label htmlFor="prestador-nome">Nome da Empresa</label>
             <input
               id="prestador-nome"
               value={form.nome}
@@ -146,13 +146,13 @@ export function PrestadorFormulario() {
         </div>
       </section>
       <section className="equipamento-secao" aria-labelledby="prestador-modalidade-titulo">
-        <h3 id="prestador-modalidade-titulo">Categorias de atendimento</h3>
+        <h3 id="prestador-modalidade-titulo">Categorias de Atendimento</h3>
         <p className="dado-apoio">Marque as categorias que o prestador atende para aproveitar essa seleção nos contratos.</p>
         <div className="field">
           <label htmlFor="prestador-modalidade">Modalidade</label>
           <select id="prestador-modalidade" value={modalidade} disabled={bloqueado || c.enviando}
             onChange={(evento) => setModalidade(evento.target.value)}>
-            <option value="">Selecione a modalidade</option>
+            <option value="">Selecione a Modalidade</option>
             <option value="CIVIL">Civil</option>
             <option value="EQUIPAMENTO">Equipamentos</option>
           </select>
@@ -160,27 +160,27 @@ export function PrestadorFormulario() {
         {civil && <label className="checkbox-linha">
           <input type="checkbox" checked={form.manutencaoPredial ?? true} disabled={bloqueado || c.enviando}
             onChange={(e) => setForm({ ...form, manutencaoPredial: e.target.checked })} />
-          Empresa de manutenção predial (usa SINAPI)
+          Empresa de Manutenção Predial (Usa SINAPI)
         </label>}
         {modalidade && <fieldset className="prestador-categorias" disabled={bloqueado || c.enviando}>
-          <legend>Categorias atendidas</legend>
+          <legend>Categorias Atendidas</legend>
           {carregandoCategorias && <p role="status">Carregando categorias…</p>}
-          {falhaCategorias && <p role="alert">{falhaCategorias} <button type="button" className="btn btn-outline" onClick={recarregarCategorias}>Tentar novamente</button></p>}
+          {falhaCategorias && <p role="alert">{falhaCategorias} <button type="button" className="btn btn-outline" onClick={recarregarCategorias}>Tentar Novamente</button></p>}
           <div className="inventario-lista-acoes">
             {pode(usuario, 'CONFIGURACOES_GERENCIAR') && <Link className="btn btn-outline"
               to={civil ? '/configuracoes/chamados/categorias-civis' : '/configuracoes/itens/categorias'}>
-              {civil ? 'Configurar categorias civis' : 'Abrir catálogo patrimonial'}
+              {civil ? 'Configurar Categorias Civis' : 'Abrir Catálogo Patrimonial'}
             </Link>}
             {civil && !carregandoCategorias && !falhaCategorias && categoriasOrdenadas.length > 0 && (
               <button type="button" className="btn btn-outline"
                 disabled={categoriasOrdenadas.every(({ id }) => form.categoriasCivisIds.includes(id))}
                 onClick={() => setForm({ ...form, categoriasCivisIds: [...new Set([
                   ...form.categoriasCivisIds, ...categoriasOrdenadas.map(({ id }) => id),
-                ])] })}>Selecionar todas as categorias civis</button>
+                ])] })}>Selecionar Todas as Categorias Civis</button>
             )}
             <button type="button" className="btn btn-outline" aria-expanded={!listaRecolhida}
               aria-controls="prestador-listagem-categorias" onClick={() => setListaRecolhida(!listaRecolhida)}>
-              {listaRecolhida ? 'Mostrar listagem' : 'Ocultar listagem'}
+              {listaRecolhida ? 'Mostrar Listagem' : 'Ocultar Listagem'}
             </button>
           </div>
           <div id="prestador-listagem-categorias" className="prestador-categorias-grade" hidden={listaRecolhida}>

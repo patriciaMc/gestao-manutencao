@@ -39,8 +39,8 @@ describe('Botões de abrir chamado no detalhe do equipamento', () => {
     mockFetch({ '/equipamentos/e1': { body: equipamento }, ...eu('UNIDADE') });
     render(<App />);
 
-    expect(await screen.findByRole('link', { name: 'Abrir manutenção' })).toHaveAttribute('href', '/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&equipamento=e1');
-    expect(screen.getByRole('link', { name: 'Abrir solicitação' })).toHaveAttribute('href', '/solicitacoes/nova?equipamento=e1');
+    expect(await screen.findByRole('link', { name: 'Abrir Manutenção' })).toHaveAttribute('href', '/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&equipamento=e1');
+    expect(screen.getByRole('link', { name: 'Abrir Solicitação' })).toHaveAttribute('href', '/solicitacoes/nova?equipamento=e1');
   });
 
   it.each([
@@ -52,8 +52,8 @@ describe('Botões de abrir chamado no detalhe do equipamento', () => {
     mockFetch({ '/equipamentos/e1': { body: dados }, ...perfil() });
     render(<App />);
     await screen.findByText('Tombamento 12345/2024');
-    expect(screen.queryByRole('link', { name: 'Abrir manutenção' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Abrir solicitação' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Abrir Manutenção' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Abrir Solicitação' })).not.toBeInTheDocument();
   });
 });
 
@@ -86,8 +86,8 @@ describe('Formulários abertos a partir do item', () => {
       ...eu('UNIDADE'),
     });
     render(<App />);
-    expect(screen.queryByLabelText('Categoria do equipamento')).not.toBeInTheDocument();
-    await userEvent.type(await screen.findByLabelText('Número de patrimônio'), equipamento.tombamento);
+    expect(screen.queryByLabelText('Categoria do Equipamento')).not.toBeInTheDocument();
+    await userEvent.type(await screen.findByLabelText('Número de Patrimônio'), equipamento.tombamento);
     expect(await screen.findByText(equipamento.tombamento)).toBeVisible();
     expect(screen.getByText('Esterilização')).toBeVisible();
     expect(screen.getByText('Expurgo')).toBeVisible();
@@ -111,9 +111,9 @@ describe('Formulários abertos a partir do item', () => {
       ...eu('UNIDADE'),
     });
     render(<App />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Buscar por setor e categoria' }));
-    await userEvent.selectOptions(await screen.findByLabelText('Setor do equipamento'), 's1');
-    await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'c1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Buscar por Setor e Categoria' }));
+    await userEvent.selectOptions(await screen.findByLabelText('Setor do Equipamento'), 's1');
+    await userEvent.selectOptions(await screen.findByLabelText('Categoria do Equipamento'), 'c1');
     await screen.findByRole('option', { name: /12345\/2024/ });
     expect(screen.getByRole('option', { name: /12345\/2024/ })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /99999|56789/ })).not.toBeInTheDocument();
@@ -159,8 +159,8 @@ describe('"Não encontrou o item?"', () => {
 
   it('some quando não há contato configurado', async () => {
     abrirManutencao(null);
-    await userEvent.click(await screen.findByRole('button', { name: 'Buscar por setor e categoria' }));
-    await userEvent.selectOptions(await screen.findByLabelText('Categoria do equipamento'), 'c1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Buscar por Setor e Categoria' }));
+    await userEvent.selectOptions(await screen.findByLabelText('Categoria do Equipamento'), 'c1');
     await screen.findByRole('option', { name: /12345\/2024/ });
     expect(screen.queryByText(/Não encontrou o item/)).not.toBeInTheDocument();
   });
@@ -176,7 +176,7 @@ describe('Configurações › Atendimento', () => {
     });
     render(<App />);
 
-    const campo = await screen.findByLabelText('WhatsApp do atendimento');
+    const campo = await screen.findByLabelText('WhatsApp do Atendimento');
     const salvar = screen.getByRole('button', { name: 'Salvar' });
     expect(salvar).toBeDisabled();
     await userEvent.type(campo, '47999999999');
@@ -186,7 +186,7 @@ describe('Configurações › Atendimento', () => {
       const put = chamadas.find((c) => c.init?.method === 'PUT');
       expect(JSON.parse(String(put?.init?.body))).toEqual({ whatsapp: '47999999999' });
     });
-    await waitFor(() => expect(screen.getByLabelText('WhatsApp do atendimento')).toHaveValue('(47) 99999-9999'));
+    await waitFor(() => expect(screen.getByLabelText('WhatsApp do Atendimento')).toHaveValue('(47) 99999-9999'));
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();
   });
 

@@ -1,6 +1,6 @@
 // Criação de solicitações (UC10/UC13/UC16...) — todos os tipos.
 
-import { OrigemRecurso, TipoSolicitacao } from '@prisma/client';
+import { AmbienteUsoPatrimonial, FinalidadePatrimonial, ImpactoPatrimonial, OrigemRecurso, TipoSolicitacao } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/AppError';
 import { registrarAuditoria } from '../../services/auditoria.service';
@@ -8,7 +8,13 @@ import { AuthPayload } from '../../middlewares/auth';
 import { tentarReservarDoEstoque } from './solicitacoes.comum';
 
 export interface DadosCriacao {
+  processoSei?: string;
+  layout?: { id: string; origem: 'PROJETOS' | 'CRONOGRAMAS' };
   tipo: TipoSolicitacao;
+  ambienteUso?: AmbienteUsoPatrimonial;
+  impactoAtendimento?: ImpactoPatrimonial;
+  finalidadePatrimonial?: FinalidadePatrimonial;
+  exigenciaLegal?: boolean;
   // Nome do pedido, obrigatório (todas as solicitações criadas juntas recebem o mesmo)
   titulo: string;
   // Obrigatória pra todos os tipos, exceto Substituição — que carrega uma
@@ -56,9 +62,15 @@ async function buscarEquipamentoDaUnidade(equipamentoId: string, unidadeOrigemId
 // Substituição podem gerar mais de uma (feedback do cliente 17/08 e 25/08:
 // seleção de múltiplos itens numa única tela, uma Solicitacao por item
 // internamente).
-export async function criar(usuario: AuthPayload, dados: DadosCriacao): Promise<string[]> {
+export async function criar(usuario: AuthPayload, dados: DadosCriacao, documentoExigenciaUrl?: string): Promise<string[]> {
   const titulo = dados.titulo?.trim();
   if (!titulo) throw new AppError('Informe o título.', 422);
+  const requerSei = dados.tipo === 'AMPLIACAO' || dados.tipo === 'SUBSTITUICAO' || dados.tipo === 'EMPRESTIMO';
+  const processoSei = dados.processoSei?.trim();
+  if (requerSei && !processoSei) throw new AppError('Informe o número do processo SEI.', 422);
+  if (dados.layout && dados.tipo !== 'AMPLIACAO' && dados.tipo !== 'SUBSTITUICAO') {
+    throw new AppError('Vincule alterações de layout em pedidos de ampliação ou substituição.', 422);
+  }
   // CESSAO_USO — exclusiva do Administrador (envolve entidade externa
   // à secretaria). Não sai do inventário de uma unidade específica: reserva
   // do estoque de galpão por tipo, sempre 1 unidade por item (cada item já
@@ -127,6 +139,43 @@ export async function criar(usuario: AuthPayload, dados: DadosCriacao): Promise<
     throw new AppError('Usuário não está vinculado a uma unidade.', 403);
   }
   const unidadeOrigemId = usuario.unidadeId;
+  let vinculoLayout = {};
+  if (dados.layout) {
+    const { id, origem } = dados.layout;
+    const layout = origem === 'PROJETOS'
+      ? await prisma.registroLayoutProjeto.findFirst({ where: { id, unidadeId: unidadeOrigemId }, select: { processoSei: true } })
+      : await prisma.programacaoManutencao.findFirst({
+        where: { id, unidadeId: unidadeOrigemId, tipo: 'ALTERACAO_LAYOUT', canceladaEm: null }, select: { processoSei: true },
+      });
+    if (!layout) throw new AppError('Selecione uma alteração de layout da unidade solicitante.', 422);
+    const apenasDigitos = (valor: string) => valor.replace(/[.\-/\s]/g, '');
+    if (layout.processoSei?.trim() && apenasDigitos(layout.processoSei) !== apenasDigitos(processoSei!)) {
+      throw new AppError('Informe o mesmo processo SEI da alteração de layout vinculada.', 422);
+    }
+    vinculoLayout = origem === 'PROJETOS' ? { layoutProjetoId: id } : { programacaoLayoutId: id };
+  }
+  const { ambienteUso, impactoAtendimento, finalidadePatrimonial, exigenciaLegal } = dados;
+  if (!ambienteUso || !impactoAtendimento) {
+    throw new AppError('Informe o ambiente de uso e o impacto no atendimento.', 422);
+  }
+  if (exigenciaLegal && !documentoExigenciaUrl) {
+    throw new AppError('Anexe a notificação sanitária ou a determinação judicial.', 422);
+  }
+  let prioridadeTriagem = 3;
+  if (exigenciaLegal || (impactoAtendimento === 'PARALISA' && ambienteUso !== 'ADMINISTRATIVO')) {
+    prioridadeTriagem = 1;
+  } else if (impactoAtendimento === 'REDUZ' || finalidadePatrimonial) {
+    prioridadeTriagem = 2;
+  }
+  const classificacao = {
+    ambienteUso,
+    impactoAtendimento,
+    finalidadePatrimonial,
+    prioridadeTriagem,
+    documentoExigenciaUrl: exigenciaLegal ? documentoExigenciaUrl : undefined,
+    ...(requerSei && { processoSei }),
+    ...vinculoLayout,
+  };
 
   if (dados.tipo === 'AMPLIACAO') {
     if (!dados.itens || dados.itens.length === 0) {
@@ -144,6 +193,7 @@ export async function criar(usuario: AuthPayload, dados: DadosCriacao): Promise<
         prisma.solicitacao.create({
           data: {
             tipo: 'AMPLIACAO',
+            ...classificacao,
             titulo,
             unidadeOrigemId,
             tipoEquipamentoId: item.tipoEquipamentoId!,
@@ -192,6 +242,7 @@ export async function criar(usuario: AuthPayload, dados: DadosCriacao): Promise<
         prisma.solicitacao.create({
           data: {
             tipo: 'SUBSTITUICAO',
+            ...classificacao,
             titulo,
             unidadeOrigemId,
             equipamentoId: equipamentosValidados[i].id,
@@ -242,6 +293,7 @@ export async function criar(usuario: AuthPayload, dados: DadosCriacao): Promise<
         prisma.solicitacao.create({
           data: {
             tipo: 'RECOLHA',
+            ...classificacao,
             titulo,
             unidadeOrigemId,
             equipamentoId: equipamento.id,
@@ -299,6 +351,7 @@ export async function criar(usuario: AuthPayload, dados: DadosCriacao): Promise<
         prisma.solicitacao.create({
           data: {
             tipo: 'EMPRESTIMO',
+            ...classificacao,
             titulo,
             unidadeOrigemId,
             unidadeDestinoId: dados.unidadeDestinoId,

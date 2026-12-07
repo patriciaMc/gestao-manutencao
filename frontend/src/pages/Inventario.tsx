@@ -1,6 +1,5 @@
-import { pode } from '../utils/permissoes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import {
@@ -21,12 +20,14 @@ import { MiniaturaItem } from '../components/MiniaturaItem';
 import { StatusPill } from '../components/StatusPill';
 import { ExportarEtiquetasInventario } from '../components/ExportarEtiquetasInventario';
 import { ExportarRelatorio } from '../components/ExportarRelatorio';
+import { NavegacaoPatrimonio } from './relatorios/NavegacaoPatrimonio';
 import { InventarioPainel } from './InventarioPainel';
 
 export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean }) {
   const { usuario } = useAuth();
   const exibePainel = usuario?.perfil === 'OPERADOR';
-  const podeEditar = !modoRelatorio && (usuario?.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR'));
+  const [parametros] = useSearchParams();
+  const modoDashboard = modoRelatorio && exibePainel && parametros.get('visao') === 'dashboard';
   const [equipamentos, setEquipamentos] = useState<Equipamento[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [busca, setBusca] = useState('');
@@ -183,25 +184,24 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
         selecionar={(campo, id) => { if (campo === 'unidadeId') setFiltroUnidade(id); else if (campo === 'categoriaId') selecionarCategoria(id); else setFiltroFamilia(id); }} />;
 
   return (
-    <section className="gestao-page inventario-page" aria-labelledby="inventario-titulo">
+    <section className={`gestao-page inventario-page${modoRelatorio ? ' relatorios-patrimonio-inventario' : ''}${modoDashboard ? ' relatorios-patrimonio-dashboard' : ''}`} aria-labelledby="inventario-titulo">
       <div className="page-header inventario-cabecalho">
         <div>
-          <h2 id="inventario-titulo">{modoRelatorio ? 'Relatórios de patrimônio' : 'Inventário'}</h2>
+          <h2 id="inventario-titulo">{modoRelatorio ? 'Relatórios de Patrimônio' : 'Inventário'}</h2>
         </div>
         <div className="inventario-lista-acoes">
           {!modoRelatorio && <ExportarEtiquetasInventario itens={equipamentosOrdenados} desabilitado={carregando || falhaCarregamento} />}
-          {modoRelatorio && <Link to="/relatorios" className="btn btn-outline">Voltar aos relatórios</Link>}
-          {modoRelatorio && exibePainel && <a href="#tabela-equipamentos" className="btn btn-outline">Abrir lista de equipamentos</a>}
-          {modoRelatorio && <ExportarRelatorio titulo="Relatório de inventário" nome="patrimonio-inventario"
+          {modoRelatorio && <Link to="/inventario" className="btn btn-outline">Voltar ao Inventário</Link>}
+          {modoRelatorio && !modoDashboard && <ExportarRelatorio titulo="Relatório de inventário" nome="patrimonio-inventario"
             colunas={['Patrimônio', 'Descrição', 'Categoria', 'Tipo de item', 'Unidade proprietária', 'Unidade temporária', 'Setor', 'Status', 'Conservação', 'Aquisição']}
             desabilitado={carregando || falhaCarregamento || !equipamentosOrdenados.length}
             obterLinhas={() => equipamentosOrdenados.map((eq) => [eq.tombamento, eq.descricao, eq.tipoEquipamento.categoria?.nome ?? null,
               eq.tipoEquipamento.nome, eq.unidade.nome, eq.unidadeTemporaria?.nome ?? null, eq.setor?.nome ?? null, ROTULO_STATUS_EQUIPAMENTO[eq.status], ROTULO_ESTADO[eq.estadoConservacao], formatarData(eq.dataAquisicao)])} />}
         </div>
       </div>
+      {modoRelatorio && <NavegacaoPatrimonio atual="inventario" />}
 
-
-      {podeEditar && <input
+      {usuario?.perfil === 'GALPAO' && <input
         id="inventario-arquivo-csv"
         type="file"
         accept=".csv"
@@ -291,7 +291,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
                 value={filtroStatus}
                 onChange={(e) => setFiltroStatus(e.target.value)}
               >
-                <option value="">Todas as situações</option>
+                <option value="">Todas as Situações</option>
                 {Object.entries(ROTULO_STATUS_EQUIPAMENTO).map(([valor, rotulo]) => (
                   <option key={valor} value={valor}>{rotulo}</option>
                 ))}
@@ -304,10 +304,10 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
                 value={ordenacao}
                 onChange={(e) => setOrdenacao(e.target.value)}
               >
-                <option value="">Ordem padrão</option>
-                <option value="nome-asc">Equipamento, A–Z</option>
-                <option value="tombamento-asc">Tombamento crescente</option>
-                <option value="aquisicao-desc">Aquisição mais recente</option>
+                <option value="">Ordem Padrão</option>
+                <option value="nome-asc">Equipamento, a–Z</option>
+                <option value="tombamento-asc">Tombamento Crescente</option>
+                <option value="aquisicao-desc">Aquisição Mais Recente</option>
               </select>
             </label>
             <button type="button" className="btn btn-primary" onClick={() => setFiltrosAbertos(false)}>Concluir</button>
@@ -322,7 +322,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
                   value={filtroUnidade}
                   onChange={(e) => setFiltroUnidade(e.target.value)}
                 >
-                  <option value="">Todas as unidades</option>
+                  <option value="">Todas as Unidades</option>
                   {unidades.map((u) => (
                     <option key={u.id} value={u.id}>{u.nome}</option>
                   ))}
@@ -330,18 +330,18 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
               </div>
             )}
             <div className="field"><label htmlFor="inventario-categoria">Categoria</label><select id="inventario-categoria" aria-label="Filtrar por categoria" value={filtroCategoria} onChange={e => selecionarCategoria(e.target.value)}>
-              <option value="">Todas as categorias</option>{categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+              <option value="">Todas as Categorias</option>{categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select></div>
-            <div className="field"><label htmlFor="inventario-familia">Tipo de item</label><select id="inventario-familia" aria-label="Filtrar por tipo de item" value={filtroFamilia} onChange={e => setFiltroFamilia(e.target.value)}>
-              <option value="">Todos os tipos de item</option>{familias.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
+            <div className="field"><label htmlFor="inventario-familia">Tipo de Item</label><select id="inventario-familia" aria-label="Filtrar por tipo de item" value={filtroFamilia} onChange={e => setFiltroFamilia(e.target.value)}>
+              <option value="">Todos os Tipos de Item</option>{familias.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
             </select></div>
-            <button type="button" className="btn btn-outline" onClick={limparSelecao}>Limpar seleção</button>
+            <button type="button" className="btn btn-outline" onClick={limparSelecao}>Limpar Seleção</button>
           </div>
-          {erroCadastros && <div role="alert" className="inventario-painel-erro">Falha ao carregar filtros: {erroCadastros}<button className="btn btn-outline" onClick={carregarCadastros}>Recarregar filtros</button></div>}
+          {erroCadastros && <div role="alert" className="inventario-painel-erro">Falha ao carregar filtros: {erroCadastros}<button className="btn btn-outline" onClick={carregarCadastros}>Recarregar Filtros</button></div>}
         </div>
       </div>
-      {exibePainel && painel}
-      <div className="gestao-lista inventario-lista" id="tabela-equipamentos">
+      {exibePainel && (!modoRelatorio || modoDashboard) && painel}
+      {!modoDashboard && <div className="gestao-lista inventario-lista" id="tabela-equipamentos">
         <div
           className="gestao-tabela-scroll lista-cartoes lista-cartoes--inventario"
           role="region"
@@ -415,7 +415,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
             {!carregando &&
               (falhaCarregamento ? (
                 <button className="btn btn-outline inventario-vazio-acao" onClick={carregar}>
-                  Tentar novamente
+                  Tentar Novamente
                 </button>
               ) : (
                 (busca || filtroUnidade || filtroStatus || ordenacao || filtroCategoria || filtroFamilia) && (
@@ -425,7 +425,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
                       limparSelecao();
                     }}
                   >
-                    Limpar filtros
+                    Limpar Filtros
                   </button>
                 )
               ))}
@@ -475,7 +475,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
             </button>
           </div>
         </div>
-      </div>
+      </div>}
 
     </section>
   );

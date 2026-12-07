@@ -1,0 +1,11 @@
+.contrato-consulta-prestador .equipamento-secao { margin-bottom:20px; }
+.contrato-consulta-prestador h3 { color:#18466f; margin:0 0 18px; }
+.contrato-consulta-prestador dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:20px 28px; margin:0; }
+.contrato-consulta-prestador dt { font-size:13px; color:#637083; margin-bottom:6px; }
+.contrato-consulta-prestador dd { margin:0; font-size:15px; font-weight:600; white-space:pre-wrap; overflow-wrap:anywhere; }
+.contrato-consulta-largo { grid-column:1/-1; }
+.contrato-consulta-prestador .contrato-nota { border-top:3px solid #18466f; }
+.contrato-consulta-tabela { max-width:100%; overflow-x:auto; }
+.contrato-consulta-tabela table { width:100%; border-collapse:collapse; }
+.contrato-consulta-tabela th { text-align:left; background:#edf3fa; color:#18466f; }
+.contrato-consulta-tabela :is(th,td) { padding:12px; border-bottom:1px solid #e1e6ee; font-size:14px; }

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { api } from '../api/client';
 import type { EdicaoAvaliacao } from '../hooks/useEdicaoAvaliacao';
 import { CampoPrioridadeCivil } from './PrioridadeCivil';
@@ -8,6 +8,7 @@ import { nomeEquipamento } from '../utils/manutencao';
 import { useCategoriasCivis } from '../hooks/useCategoriasCivis';
 import { TabelaItens } from './ManutencaoCivil';
 import { MultiSelecao } from './MultiSelecao';
+import { RequisitosCotacao } from './RequisitosCotacao';
 import { rotuloSinapi, SelecaoItem } from './SelecaoItem';
 
 type Executar = (operacao: () => Promise<unknown>) => Promise<void>;
@@ -22,29 +23,29 @@ export function ResumoAvaliacaoTecnica({ m }: { m: Manutencao }) {
     m.tipoEncerramento === 'DUPLICADO' ? 'Chamado duplicado' : m.tipoEncerramento === 'UNIFICADO' ? 'Chamado unificado' : 'Chamado encerrado';
   return (
     <section className="equipamento-secao" aria-labelledby="resumo-avaliacao-titulo">
-      <h3 id="resumo-avaliacao-titulo">Avaliação técnica</h3>
+      <h3 id="resumo-avaliacao-titulo">Avaliação Técnica</h3>
       <dl className="equipamento-dados equipamento-dados--lateral">
         {m.parecerTecnico && (
           <div>
-            <dt>Parecer</dt>
+            <dt>Anotação da Avaliação Técnica</dt>
             <dd className="avaliacao-texto">{m.parecerTecnico}</dd>
           </div>
         )}
         {m.parecerVistoria && (
           <div>
-            <dt>Parecer da vistoria</dt>
+            <dt>Parecer da Vistoria</dt>
             <dd className="avaliacao-texto">{m.parecerVistoria}</dd>
           </div>
         )}
         {m.orientacoesTerceirizada && (
           <div>
-            <dt>Orientações para a terceirizada</dt>
+            <dt>Orientações para a Terceirizada</dt>
             <dd className="avaliacao-texto">{m.orientacoesTerceirizada}</dd>
           </div>
         )}
         {previstos.length > 0 && (
           <div>
-            <dt>Itens previstos</dt>
+            <dt>Itens Previstos</dt>
             <dd>
               <TabelaItens linhas={previstos} rotulo="Itens previstos" encaixada />
             </dd>
@@ -137,7 +138,7 @@ export function LinhasEditaveis({ m, edicao }: { m: Manutencao; edicao: EdicaoAv
             </span>
             {edicao.achados.length > 0 && (
               <select aria-label="Equipamento encontrado" value={edicao.equipamentoId} onChange={(e) => edicao.setEquipamentoId(e.target.value)}>
-                <option value="">Manter o equipamento atual</option>
+                <option value="">Manter o Equipamento Atual</option>
                 {edicao.achados.map((eq) => (
                   <option key={eq.id} value={eq.id}>
                     {eq.tombamento} · {eq.descricao} ({eq.unidade.nome})
@@ -151,9 +152,9 @@ export function LinhasEditaveis({ m, edicao }: { m: Manutencao; edicao: EdicaoAv
       {civil &&
         linha(
           'aval-categoria',
-          'Tipo de problema',
+          'Tipo de Problema',
           <select id="aval-categoria" value={form.categoriaCivilId} onChange={campo('categoriaCivilId')}>
-            <option value="">Não informado</option>
+            <option value="">Não Informado</option>
             {categorias.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nome}
@@ -165,7 +166,11 @@ export function LinhasEditaveis({ m, edicao }: { m: Manutencao; edicao: EdicaoAv
             )}
           </select>,
         )}
-      {linha(
+      {civil && (m.contrato?.prestador.nome || edicao.prestadorId) && linha(
+        'aval-prestador-civil', 'Prestador',
+        <output id="aval-prestador-civil">{m.contrato?.prestador.nome ?? edicao.prestadores.find((p) => p.id === edicao.prestadorId)?.nome}</output>,
+      )}
+      {!civil && linha(
         'aval-prestador',
         'Prestador',
         <select id="aval-prestador" value={edicao.prestadorId} onChange={(e) => edicao.trocarPrestador(e.target.value)}>
@@ -177,21 +182,21 @@ export function LinhasEditaveis({ m, edicao }: { m: Manutencao; edicao: EdicaoAv
           ))}
         </select>,
       )}
-      {linha(
+      {!civil && linha(
         'aval-item',
-        'Item do contrato',
+        'Item do Contrato',
         <select id="aval-item" value={form.contratoItemId} onChange={campo('contratoItemId')} disabled={!edicao.prestadorId}>
           <option value="">Selecione…</option>
           {edicao.itensContrato.map((i) => (
             <option key={i.id} value={i.id} title={i.rotulo}>
-              {i.servico} — {i.saldoGlobal ? 'saldo global' : 'saldo'} {formatarMoeda(i.saldo)}
+              {i.servico} — {i.saldoGlobal ? 'Saldo Global' : 'Saldo'} {formatarMoeda(i.saldo)}
             </option>
           ))}
         </select>,
       )}
       {linha(
         'aval-descricao',
-        'Descrição do problema',
+        'Descrição do Problema',
         <textarea id="aval-descricao" rows={3} maxLength={2000} value={form.descricaoProblema} onChange={campo('descricaoProblema')} />,
         true,
       )}
@@ -199,7 +204,7 @@ export function LinhasEditaveis({ m, edicao }: { m: Manutencao; edicao: EdicaoAv
   );
 }
 
-type Destino = 'encerrar' | 'informacoes' | 'orcamento' | 'dispensa' | null;
+type Destino = 'encerrar' | 'informacoes' | 'dispensa' | null;
 
 export function AvaliacaoTecnica({
   m,
@@ -217,6 +222,12 @@ export function AvaliacaoTecnica({
   const [prioridadeCivil, setPrioridadeCivil] = useState<PrioridadeCivil | ''>(m.prioridadeCivil ?? 'MEDIA');
   const [destino, setDestino] = useState<Destino>(null);
   const [tipoEncerramento, setTipoEncerramento] = useState('ENCERRADO');
+  const dialogoOrcamento = useRef<HTMLDialogElement>(null);
+  const tituloOrcamento = useId();
+  const [erroOrcamento, setErroOrcamento] = useState('');
+  const [itensOrcar, setItensOrcar] = useState(['']);
+  const instrucoesOrcamento = itensOrcar.map((item) => item.trim()).filter(Boolean)
+    .map((item, indice) => `${indice + 1}. ${item}`).join('\n');
   const [motivo, setMotivo] = useState('');
   const [numeroOriginal, setNumeroOriginal] = useState('');
   // O campo do item é também a busca: ao digitar, a lista (datalist) vem filtrada da tabela
@@ -253,12 +264,12 @@ export function AvaliacaoTecnica({
 
   return (
     <section className="equipamento-secao avaliacao-tecnica" aria-labelledby="avaliacao-titulo">
-      <h3 id="avaliacao-titulo">Avaliação técnica</h3>
+      <h3 id="avaliacao-titulo">Avaliação Técnica</h3>
       {/* Depois da vistoria o chamado volta à avaliação: o parecer precisa estar à vista de quem vai decidir de novo */}
       {m.parecerVistoria && (
         <dl className="equipamento-dados equipamento-dados--lateral">
           <div>
-            <dt>Parecer da vistoria</dt>
+            <dt>Parecer da Vistoria</dt>
             <dd className="avaliacao-texto">{m.parecerVistoria}</dd>
           </div>
         </dl>
@@ -271,9 +282,10 @@ export function AvaliacaoTecnica({
 
       {civil && (
         <div className="avaliacao-bloco">
-          <h4>Itens previstos</h4>
+          <h4>Itens Previstos</h4>
           <div className="avaliacao-adicionar">
             <SelecaoItem
+              ariaLabel="Pesquisar no SINAPI"
               texto={textoItem}
               itens={itensSinapi}
               onTexto={(t) => {
@@ -325,28 +337,28 @@ export function AvaliacaoTecnica({
 
       <div className="avaliacao-textos">
         <div className="field">
-          <label htmlFor="aval-orientacoes">Orientações para a terceirizada</label>
+          <label htmlFor="aval-orientacoes">Orientações para a Terceirizada</label>
           <textarea id="aval-orientacoes" rows={2} maxLength={2000} value={form.orientacoesTerceirizada} onChange={campo('orientacoesTerceirizada')} />
         </div>
         <div className="field">
-          <label htmlFor="aval-parecer">Parecer da avaliação técnica *</label>
-          <textarea id="aval-parecer" rows={2} maxLength={1000} value={form.parecerTecnico} onChange={campo('parecerTecnico')} />
+          <label htmlFor="aval-parecer">Anotação da Avaliação Técnica</label>
+          <textarea id="aval-parecer" placeholder="Ex.: chamado revisado. Aguardando saldo do contrato." rows={2} maxLength={1000} value={form.parecerTecnico} onChange={campo('parecerTecnico')} />
         </div>
       </div>
 
       {destino === 'encerrar' && (
         <div className="avaliacao-encerrar" role="group" aria-label="Encerrar chamado">
           <div className="field">
-            <label htmlFor="aval-tipo-encerramento">Como encerrar</label>
+            <label htmlFor="aval-tipo-encerramento">Como Encerrar</label>
             <select id="aval-tipo-encerramento" value={tipoEncerramento} onChange={(e) => setTipoEncerramento(e.target.value)}>
               <option value="ENCERRADO">Encerrado</option>
               <option value="DUPLICADO">Duplicado</option>
-              <option value="UNIFICADO">Unificado a outro chamado</option>
+              <option value="UNIFICADO">Unificado a Outro Chamado</option>
             </select>
           </div>
           {tipoEncerramento !== 'ENCERRADO' && (
             <div className="field">
-              <label htmlFor="aval-original">Chamado original (número) *</label>
+              <label htmlFor="aval-original">Chamado Original (Número) *</label>
               <input id="aval-original" inputMode="numeric" placeholder="Ex.: 12" value={numeroOriginal} onChange={(e) => setNumeroOriginal(e.target.value.replace(/\D/g, ''))} />
             </div>
           )}
@@ -357,20 +369,48 @@ export function AvaliacaoTecnica({
         </div>
       )}
 
-      {destino === 'orcamento' && (
-        <div className="avaliacao-encerrar avaliacao-encerrar--simples" role="group" aria-label="Solicitar orçamento">
-          <div className="field avaliacao-encerrar-motivo">
-            <label htmlFor="aval-instrucoes-orcamento">O que o prestador deve orçar? *</label>
-            <textarea id="aval-instrucoes-orcamento" rows={3} maxLength={2000} autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+      {civil && <dialog className="avaliacao-dialogo-orcamento" aria-labelledby={tituloOrcamento} ref={dialogoOrcamento}>
+        <h3 id={tituloOrcamento}>Solicitar Orçamento</h3>
+        {itensOrcar.map((item, indice) => <div className="field avaliacao-cotacao-item" key={indice}>
+          <label htmlFor={`${tituloOrcamento}-${indice}`}>Item {indice + 1} A Orçar</label>
+          <div className="actions-row">
+            <input id={`${tituloOrcamento}-${indice}`} placeholder="Descrição, quantidade e especificações" maxLength={500}
+              value={item} onChange={(e) => setItensOrcar(itensOrcar.map((valor, i) => i === indice ? e.target.value : valor))} />
+            {itensOrcar.length > 1 && <button type="button" className="btn btn-outline" aria-label={`Remover item ${indice + 1}`}
+              onClick={() => setItensOrcar(itensOrcar.filter((_, i) => i !== indice))}>Remover</button>}
           </div>
-          <p className="itens-aviso">O prestador envia três cotações em PDF. O fiscal escolhe uma ou pede novas; a publicação no Diário Oficial é feita fora do sistema.</p>
+        </div>)}
+        <button type="button" className="btn btn-outline" disabled={itensOrcar.length >= 20}
+          onClick={() => setItensOrcar([...itensOrcar, ''])}>Adicionar Item</button>
+        <RequisitosCotacao />
+        {erroOrcamento && <p role="alert">{erroOrcamento}</p>}
+        {!edicao.itemEscolhido && <p role="status">A triagem precisa vincular um contrato e um serviço elegível ao chamado para enviar a solicitação.</p>}
+        {instrucoesOrcamento.length > 2000 && <p role="alert">Reduza a descrição dos itens para até 2.000 caracteres no total.</p>}
+        <div className="avaliacao-acoes">
+          <button type="button" className="btn btn-outline" disabled={ocupado} onClick={() => dialogoOrcamento.current?.close()}>Cancelar</button>
+          <button type="button" className="btn btn-primary"
+            disabled={ocupado || !edicao.itemEscolhido || !prioridadeCivil || instrucoesOrcamento.length < 4 || instrucoesOrcamento.length > 2000}
+            onClick={() => {
+              setErroOrcamento('');
+              void executar(async () => {
+                try {
+                  if (!semMudanca) await edicao.salvar();
+                  await api.post(`/manutencoes/${m.id}/solicitar-orcamento`, { instrucoes: instrucoesOrcamento, prioridadeCivil });
+                  setItensOrcar(['']);
+                  dialogoOrcamento.current?.close();
+                } catch (erro) {
+                  setErroOrcamento(erro instanceof Error ? erro.message : 'Não foi possível solicitar o orçamento.');
+                  throw erro;
+                }
+              });
+            }}>Enviar Solicitação</button>
         </div>
-      )}
+      </dialog>}
 
       {destino === 'dispensa' && (
         <div className="avaliacao-encerrar avaliacao-encerrar--simples" role="group" aria-label="Encaminhar sem orçamento">
           <div className="field avaliacao-encerrar-motivo">
-            <label htmlFor="aval-dispensa">Qual o risco à vida? *</label>
+            <label htmlFor="aval-dispensa">Qual o Risco à Vida? *</label>
             <textarea id="aval-dispensa" rows={3} maxLength={1000} autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           </div>
           <p className="itens-aviso">Exceção: o chamado vai ao prestador sem orçamento prévio, com esta justificativa registrada, e a publicação é feita depois.</p>
@@ -380,14 +420,14 @@ export function AvaliacaoTecnica({
       {destino === 'informacoes' && (
         <div className="avaliacao-encerrar avaliacao-encerrar--simples" role="group" aria-label="Pedir informações">
           <div className="field avaliacao-encerrar-motivo">
-            <label htmlFor="aval-informacoes">O que falta saber? *</label>
+            <label htmlFor="aval-informacoes">O Que Falta Saber? *</label>
             <input id="aval-informacoes" maxLength={500} autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           </div>
           <p className="itens-aviso">O chamado volta à triagem, que fala com o solicitante pelo chat. A escolha do item de contrato será refeita.</p>
         </div>
       )}
 
-      {civil && (destino === null || destino === 'orcamento' || destino === 'dispensa') &&
+      {civil && (destino === null || destino === 'dispensa') &&
         <CampoPrioridadeCivil id="avaliacao-prioridade" valor={prioridadeCivil} onChange={setPrioridadeCivil} />}
       {exigeOrcamento && !destino && (
         <p className="itens-aviso" role="status">
@@ -396,7 +436,7 @@ export function AvaliacaoTecnica({
       )}
 
       <div className="avaliacao-acoes">
-        {destino === 'orcamento' || destino === 'dispensa' ? (
+        {destino === 'dispensa' ? (
           <>
             <button type="button" className="btn btn-outline" onClick={() => setDestino(null)}>
               Cancelar
@@ -404,17 +444,15 @@ export function AvaliacaoTecnica({
             <button
               type="button"
               className="btn btn-primary"
-              disabled={ocupado || !prioridadeCivil || motivo.trim().length < (destino === 'dispensa' ? 10 : 3)}
+              disabled={ocupado || !prioridadeCivil || motivo.trim().length < 10}
               onClick={() =>
                 executar(async () => {
                   if (!semMudanca) await edicao.salvar();
-                  await (destino === 'orcamento'
-                    ? api.post(`/manutencoes/${m.id}/solicitar-orcamento`, { instrucoes: motivo.trim(), prioridadeCivil })
-                    : api.post(`/manutencoes/${m.id}/dispensar-orcamento`, { justificativa: motivo.trim(), prioridadeCivil }));
+                  await api.post(`/manutencoes/${m.id}/dispensar-orcamento`, { justificativa: motivo.trim(), prioridadeCivil });
                 })
               }
             >
-              {destino === 'orcamento' ? 'Solicitar orçamento' : 'Encaminhar sem orçamento'}
+              Encaminhar sem Orçamento
             </button>
           </>
         ) : destino === 'informacoes' ? (
@@ -428,7 +466,7 @@ export function AvaliacaoTecnica({
               disabled={ocupado || motivo.trim().length < 3}
               onClick={() => executar(() => api.post(`/manutencoes/${m.id}/solicitar-informacoes`, { motivo: motivo.trim() }))}
             >
-              Devolver à triagem
+              Devolver à Triagem
             </button>
           </>
         ) : destino === 'encerrar' ? (
@@ -450,32 +488,32 @@ export function AvaliacaoTecnica({
                 )
               }
             >
-              Confirmar encerramento
+              Confirmar Encerramento
             </button>
           </>
         ) : (
           <>
             <button type="button" className="btn btn-outline avaliacao-acoes-esquerda" disabled={ocupado} onClick={() => { setMotivo(''); setDestino('encerrar'); }}>
-              Encerrar chamado
+              Encerrar Chamado
             </button>
             <button type="button" className="btn btn-outline" disabled={ocupado} onClick={() => { setMotivo(''); setDestino('informacoes'); }}>
-              Pedir informações
+              Pedir Informações
             </button>
             <button type="button" className="btn btn-outline" disabled={ocupado} onClick={() => executar(() => api.post(`/manutencoes/${m.id}/marcar-vistoria`, {}))}>
-              Marcar vistoria
+              Marcar Vistoria
             </button>
             {civil && (
-              <button type="button" className="btn btn-outline" disabled={ocupado || !edicao.itemEscolhido} onClick={() => { setMotivo(''); setDestino('orcamento'); }}>
-                Solicitar orçamento
+              <button type="button" className="btn btn-outline" disabled={ocupado} onClick={() => { setErroOrcamento(''); dialogoOrcamento.current?.showModal(); }}>
+                Solicitar Orçamento
               </button>
             )}
             {exigeOrcamento && (
               <button type="button" className="btn btn-outline" disabled={ocupado || !edicao.itemEscolhido} onClick={() => { setMotivo(''); setDestino('dispensa'); }}>
-                Encaminhar sem orçamento (risco à vida)
+                Encaminhar sem Orçamento (Risco à Vida)
               </button>
             )}
             <button type="button" className="btn btn-outline" disabled={ocupado || semMudanca} onClick={() => executar(edicao.salvar)}>
-              Salvar e manter em análise
+              Salvar e Manter em Análise
             </button>
             <button
               type="button"
@@ -488,7 +526,7 @@ export function AvaliacaoTecnica({
                 })
               }
             >
-              Aprovar e devolver à triagem
+              Aprovar e Devolver à Triagem
             </button>
             <button
               type="button"
@@ -501,7 +539,7 @@ export function AvaliacaoTecnica({
                 })
               }
             >
-              Encaminhar ao prestador
+              Encaminhar ao Prestador
             </button>
           </>
         )}

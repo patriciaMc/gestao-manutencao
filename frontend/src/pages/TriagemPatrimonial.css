@@ -1,0 +1,130 @@
+.patrimonio-abertura-campos,
+.triagem-patrimonial-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem 1rem;
+  max-width: 52rem;
+}
+
+.patrimonio-abertura-campos .nova-solicitacao-campo-titulo {
+  max-width: none;
+}
+
+.patrimonio-impacto,
+.triagem-patrimonial-filtros {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.patrimonio-finalidade {
+  max-width: 24rem;
+}
+
+.patrimonio-comprovante {
+  background: #fff4d9;
+  color: #573903;
+  border-left: 3px solid #c67813;
+  border-radius: 6px;
+  padding: 0.75rem;
+}
+
+.patrimonio-comprovante p {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.triagem-patrimonial-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.triagem-patrimonial-tabela {
+  overflow-x: auto;
+}
+
+.triagem-patrimonial-tabela table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.triagem-patrimonial-tabela th,
+.triagem-patrimonial-tabela td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--border, #dedede);
+  vertical-align: top;
+}
+
+.triagem-patrimonial-tabela th {
+  background: #f5f5f5;
+}
+
+.triagem-patrimonial-tabela small {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.triagem-patrimonial-tabela .btn {
+  white-space: nowrap;
+}
+
+.triagem-patrimonial-prioridade {
+  display: inline-block;
+  border-radius: 1rem;
+  padding: 0.2rem 0.55rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #384558;
+  background: #edf0f4;
+}
+
+.triagem-patrimonial-prioridade.prioridade-1 { color: #9d1a20; background: #fbe4e5; }
+.triagem-patrimonial-prioridade.prioridade-2 { color: #644300; background: #fff0c2; }
+.triagem-patrimonial-prioridade.prioridade-3 { color: #145650; background: #d8efeb; }
+
+.triagem-patrimonial,
+.triagem-patrimonial .form-secao,
+.triagem-patrimonial-tabela {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 700px) {
+  .triagem-patrimonial .equipamento-pagina-cabecalho {
+    flex-wrap: wrap;
+  }
+
+  .triagem-patrimonial-tabela table,
+  .triagem-patrimonial-tabela tbody {
+    display: block;
+  }
+
+  .triagem-patrimonial-tabela thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .triagem-patrimonial-tabela tr {
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--border, #dedede);
+  }
+
+  .triagem-patrimonial-tabela td {
+    display: block;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.triagem-patrimonial-campos > *,
+.patrimonio-abertura-campos > * {
+  min-width: 0;
+}

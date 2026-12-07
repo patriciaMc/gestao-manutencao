@@ -40,7 +40,7 @@ describe('Formulário de categoria de itens', () => {
 
     const salvar = await screen.findByRole('button', { name: /salvar|criar|cadastrar/i });
     expect(salvar).toBeDisabled();
-    await userEvent.type(screen.getByLabelText('Nome da categoria'), 'Imagem');
+    await userEvent.type(screen.getByLabelText('Nome da Categoria'), 'Imagem');
     await userEvent.click(salvar);
 
     await waitFor(() => expect(window.location.pathname).toBe('/configuracoes/itens/categorias'));
@@ -52,7 +52,7 @@ describe('Formulário de categoria de itens', () => {
     const chamadas = mockFetch({ ...gestor, '/categorias': { body: [categoria] } });
     abrir('/configuracoes/itens/categorias/c1');
 
-    const nome = await screen.findByLabelText('Nome da categoria');
+    const nome = await screen.findByLabelText('Nome da Categoria');
     await waitFor(() => expect(nome).toHaveValue('Esterilização'));
     await userEvent.clear(screen.getByLabelText('Descrição'));
     await userEvent.type(screen.getByLabelText('Descrição'), 'Autoclaves e seladoras');
@@ -95,7 +95,7 @@ describe('Formulário de categoria de itens', () => {
     const alerta = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
     abrir('/configuracoes/itens/categorias/nova');
 
-    await userEvent.type(await screen.findByLabelText('Nome da categoria'), 'Imagem');
+    await userEvent.type(await screen.findByLabelText('Nome da Categoria'), 'Imagem');
     await userEvent.click(screen.getByRole('button', { name: /salvar|criar|cadastrar/i }));
 
     await waitFor(() => expect(alerta).toHaveBeenCalledWith('Categoria já existe.'));

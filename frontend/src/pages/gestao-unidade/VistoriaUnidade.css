@@ -1,0 +1,15 @@
+.configuracao-caderno {
+  width: min(54rem, calc(100% - 2rem));
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.configuracao-caderno fieldset { margin: 0 0 14px; padding: 12px; }
+.configuracao-caderno-opcoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 8px 14px;
+  max-height: 13rem;
+  overflow: auto;
+}
+.configuracao-caderno label:not(.field) { display: flex; align-items: baseline; gap: 8px; }
+.configuracao-caderno .actions-row { justify-content: flex-end; }

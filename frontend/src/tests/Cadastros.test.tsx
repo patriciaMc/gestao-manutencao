@@ -97,18 +97,18 @@ describe('Atas', () => {
     });
     render(<App />);
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Nova ata' }));
-    expect(await screen.findByRole('heading', { name: 'Nova ata' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('link', { name: 'Nova Ata' }));
+    expect(await screen.findByRole('heading', { name: 'Nova Ata' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const salvar = screen.getByRole('button', { name: 'Salvar' });
     expect(salvar).toBeDisabled();
 
-    await waitFor(() => expect(screen.getByLabelText('Fornecedor do cadastro')).toBeEnabled());
-    await userEvent.type(screen.getByLabelText('Número da ata'), '099/2026');
-    await userEvent.selectOptions(screen.getByLabelText('Fornecedor do cadastro'), 'pr1');
+    await waitFor(() => expect(screen.getByLabelText('Fornecedor do Cadastro')).toBeEnabled());
+    await userEvent.type(screen.getByLabelText('Número da Ata'), '099/2026');
+    await userEvent.selectOptions(screen.getByLabelText('Fornecedor do Cadastro'), 'pr1');
     await userEvent.type(screen.getByLabelText('Processo SEI'), '2026.000099');
     expect(screen.getByRole('option', { name: 'Tecnomed' })).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Valor total (R$)'), '5000');
+    await userEvent.type(screen.getByLabelText('Valor Total (R$)'), '5000');
     await userEvent.type(screen.getByLabelText('Vencimento'), '2027-01-31');
     await userEvent.click(salvar);
 
@@ -134,10 +134,10 @@ describe('Atas', () => {
     });
     render(<App />);
 
-    const numero = await screen.findByLabelText('Número da ata');
+    const numero = await screen.findByLabelText('Número da Ata');
     await waitFor(() => expect(numero).toHaveValue('045/2026'));
     expect(numero).toBeDisabled();
-    const fornecedor = screen.getByLabelText('Fornecedor do cadastro');
+    const fornecedor = screen.getByLabelText('Fornecedor do Cadastro');
     await userEvent.selectOptions(fornecedor, 'pr1');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
@@ -228,29 +228,29 @@ describe('Contratos', () => {
     });
     render(<App />);
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Novo contrato' }));
-    expect(await screen.findByRole('heading', { name: 'Novo contrato' })).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Número do contrato'), 'CONT-2026-777');
+    await userEvent.click(await screen.findByRole('link', { name: 'Novo Contrato' }));
+    expect(await screen.findByRole('heading', { name: 'Novo Contrato' })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Número do Contrato'), 'CONT-2026-777');
     await screen.findByRole('option', { name: 'Tecnomed' });
-    await userEvent.selectOptions(screen.getByLabelText('Origem dos dados do item'), 'CATALOGO');
+    await userEvent.selectOptions(screen.getByLabelText('Origem dos Dados do Item'), 'CATALOGO');
     await screen.findByRole('option', { name: 'Serviço de calibração' });
-    await userEvent.selectOptions(screen.getByLabelText('Prestador de serviço'), 'pr1');
+    await userEvent.selectOptions(screen.getByLabelText('Prestador de Serviço'), 'pr1');
     expect(screen.queryByLabelText('Tipo de contrato')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Condições de pagamento')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Observações')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Equipamento')).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Descrição'), 'Calibração anual');
-    await userEvent.selectOptions(screen.getByLabelText('Tipo de serviço'), 'sv1');
+    await userEvent.selectOptions(screen.getByLabelText('Tipo de Serviço'), 'sv1');
     await userEvent.type(screen.getByLabelText('Valor do item (R$)'), '1500.50');
-    await userEvent.click(screen.getByRole('button', { name: '+ Adicionar item' }));
+    await userEvent.click(screen.getByRole('button', { name: '+ Adicionar Item' }));
     const linha2 = screen.getByRole('group', { name: 'Item 2' });
-    await userEvent.type(within(linha2).getByLabelText('Tipo de serviço'), 'Inspeção de bombas');
+    await userEvent.type(within(linha2).getByLabelText('Tipo de Serviço'), 'Inspeção de bombas');
     await userEvent.selectOptions(within(linha2).getByLabelText('Modalidade'), 'CIVIL');
-    await userEvent.type(within(linha2).getByLabelText('Categoria do item'), 'Casa de bombas');
+    await userEvent.type(within(linha2).getByLabelText('Categoria do Item'), 'Casa de bombas');
     await userEvent.type(within(linha2).getByLabelText('Valor do item (R$)'), '500');
     expect(screen.getByText(/2\.000,50/)).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Início da vigência'), '2026-01-01');
-    await userEvent.type(screen.getByLabelText('Término da vigência'), '2026-12-31');
+    await userEvent.type(screen.getByLabelText('Início da Vigência'), '2026-01-01');
+    await userEvent.type(screen.getByLabelText('Término da Vigência'), '2026-12-31');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     expect(await screen.findByRole('heading', { name: 'Contratos' })).toBeInTheDocument();
@@ -275,20 +275,20 @@ describe('Contratos', () => {
     });
     render(<App />);
 
-    await userEvent.type(await screen.findByLabelText('Número do contrato'), 'GLOBAL-01');
+    await userEvent.type(await screen.findByLabelText('Número do Contrato'), 'GLOBAL-01');
     await screen.findByRole('option', { name: 'Tecnomed' });
-    await userEvent.selectOptions(screen.getByLabelText('Prestador de serviço'), 'pr1');
+    await userEvent.selectOptions(screen.getByLabelText('Prestador de Serviço'), 'pr1');
     await userEvent.type(screen.getByLabelText('Descrição'), 'Manutenção predial');
-    await userEvent.type(screen.getByLabelText('Início da vigência'), '2026-01-01');
-    await userEvent.type(screen.getByLabelText('Término da vigência'), '2026-12-31');
-    await userEvent.selectOptions(screen.getByLabelText('Como o valor está definido no contrato?'), 'GLOBAL');
+    await userEvent.type(screen.getByLabelText('Início da Vigência'), '2026-01-01');
+    await userEvent.type(screen.getByLabelText('Término da Vigência'), '2026-12-31');
+    await userEvent.selectOptions(screen.getByLabelText('Como o Valor Está Definido no Contrato?'), 'GLOBAL');
     expect(screen.queryByLabelText('Valor do item (R$)')).not.toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Valor global do contrato (R$)'), '15000');
+    await userEvent.type(screen.getByLabelText('Valor Global do Contrato (R$)'), '15000');
     await screen.findByText('Categorias preenchidas com o cadastro do prestador.');
-    const painel = screen.getByRole('region', { name: 'Valor global e referências de preço' });
-    expect(within(painel).queryByLabelText('Tipo de serviço')).not.toBeInTheDocument();
-    expect(within(painel).queryByLabelText('Categoria do item')).not.toBeInTheDocument();
-    expect(within(painel).queryByRole('button', { name: '+ Adicionar item' })).not.toBeInTheDocument();
+    const painel = screen.getByRole('region', { name: 'Valor Global e Referências de Preço' });
+    expect(within(painel).queryByLabelText('Tipo de Serviço')).not.toBeInTheDocument();
+    expect(within(painel).queryByLabelText('Categoria do Item')).not.toBeInTheDocument();
+    expect(within(painel).queryByRole('button', { name: '+ Adicionar Item' })).not.toBeInTheDocument();
     expect(within(painel).getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
     expect(within(painel).getByRole('button', { name: 'Cadastrar orçamento' })).toBeEnabled();
     expect(within(painel).getByRole('checkbox', { name: 'Hidráulica' })).toBeChecked();
@@ -319,12 +319,12 @@ describe('Contratos', () => {
     render(<App />);
 
     await screen.findByText('Categorias preenchidas com o cadastro do prestador.');
-    expect(screen.queryByLabelText('Categoria do item')).not.toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Número do contrato'), 'GLOBAL-02');
+    expect(screen.queryByLabelText('Categoria do Item')).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Número do Contrato'), 'GLOBAL-02');
     await userEvent.type(screen.getByLabelText('Descrição'), 'Manutenção civil');
-    await userEvent.type(screen.getByLabelText('Início da vigência'), '2026-01-01');
-    await userEvent.type(screen.getByLabelText('Término da vigência'), '2026-12-31');
-    await userEvent.type(screen.getByLabelText('Valor global do contrato (R$)'), '15000');
+    await userEvent.type(screen.getByLabelText('Início da Vigência'), '2026-01-01');
+    await userEvent.type(screen.getByLabelText('Término da Vigência'), '2026-12-31');
+    await userEvent.type(screen.getByLabelText('Valor Global do Contrato (R$)'), '15000');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => {
       const post = chamadas.find((c) => c.init?.method === 'POST' && c.url.endsWith('/contratos'));
@@ -342,10 +342,10 @@ describe('Contratos', () => {
     });
     render(<App />);
 
-    const painel = await screen.findByRole('region', { name: 'Valor global e referências de preço' });
+    const painel = await screen.findByRole('region', { name: 'Valor Global e Referências de Preço' });
     await within(painel).findByText('Categorias preenchidas com o cadastro do prestador.');
     expect(within(painel).getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
-    expect(within(painel).queryByLabelText('Categoria do item')).not.toBeInTheDocument();
+    expect(within(painel).queryByLabelText('Categoria do Item')).not.toBeInTheDocument();
     expect(within(painel).queryByRole('button', { name: '+ Adicionar categoria de cobertura' })).not.toBeInTheDocument();
   });
 

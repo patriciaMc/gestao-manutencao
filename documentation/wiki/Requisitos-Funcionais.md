@@ -13,10 +13,15 @@ Extraído da seção 2.3–2.5 do [RFC v1.0](https://github.com/victor-moy/gesta
 
 O cadastro de usuários vincula **Unidade** à unidade do Patrimônio e **Prestador** à empresa contratada. Para **Operador**, os atalhos de Triagem, Avaliação técnica, Preparar medição e Conferir medição acrescentam as permissões da função ao cadastro.
 
+Uma pessoa com conta autenticada, inclusive sem perfil liberado, pode solicitar acesso e acompanhar a decisão. O formulário oferece Apoio e Coordenação de Unidade, Prestador, as funções de Patrimônio, Triagem, Técnico, Administrador e Gestor em cada modalidade de manutenção, e Desenvolvedor. Solicitações de prestador registram a empresa e o número do contrato. Quem administra usuários analisa a solicitação, atribui as permissões no cadastro existente e registra uma devolutiva. A solicitação, por si só, não concede acesso nem altera os perfis configurados. A lista de contratos do prestador apresenta somente os contratos vinculados à sua empresa.
+
+
 Patrimônio e Manutenção usam o mesmo cadastro de unidades e setores. Os setores comuns são cadastrados nas unidades existentes e incluídos na criação de novas unidades. No chamado civil, o usuário escolhe os setores afetados. No chamado de equipamentos, o setor filtra os bens ativos da unidade pelo local registrado no Inventário. A opção de consultar todos os setores também permite localizar bens cujo setor ainda precisa ser cadastrado.
 
 
 ## Gestão de Patrimônio
+
+Em **Inventário › Importar Patrimônio**, quem tem `INVENTARIO_GERENCIAR` pode baixar um modelo CSV e conferir uma planilha CSV ou TSV antes de gravar. Cada linha representa um bem. A confirmação cadastra os bens novos e reutiliza ou cadastra as unidades, setores, famílias e tipos na mesma transação. A família é a categoria do catálogo. O grupo do tipo pode ser equipamento ou periférico. Tombamentos já cadastrados aparecem na conferência e são ignorados. A importação original do e-Pública continua disponível no Galpão.
 
 | ID | Requisito |
 |---|---|
@@ -29,6 +34,11 @@ Patrimônio e Manutenção usam o mesmo cadastro de unidades e setores. Os setor
 | RF10 | O sistema deve registrar e exibir o histórico completo de movimentações e eventos de cada equipamento. |
 
 ## Manutenção
+
+O prestador civil encontra suas ordens em **Medição**, com busca por número do chamado ou da OS. Após registrar a execução, pode emitir a medição física em PDF (pela impressão do navegador) ou CSV, identificada com a empresa do contrato. Pode anexar separadamente a OS e a medição assinadas em PDF. A medição assinada pode chegar até a conferência, enquanto o chamado não estiver concluído.
+
+
+Na manutenção civil, o prestador pode incluir uma anotação para a equipe ao gerar a OS. A anotação fica registrada na ordem e sai na impressão. A OS também reserva espaço para anotações manuscritas em campo.
 
 | ID | Requisito |
 |---|---|
@@ -50,14 +60,14 @@ Patrimônio e Manutenção usam o mesmo cadastro de unidades e setores. Os setor
 | RF58 | O cadastro de **tipo de serviço** (Configurações › Prestadores de serviço › Tipos de serviço) deve indicar se o serviço **necessita avaliação técnica** (Sim/Não; padrão Não), com a informação exibida na lista e a mudança auditada. Por enquanto a marcação é apenas guardada: o fluxo de manutenção ainda não tem a etapa de avaliação técnica e só passará a usá-la quando ela for criada. |
 | RF60 | O **tipo de problema** do chamado civil é cadastrado pelo Administrador (Configurações › Chamados civis), cada um com **perguntas** que o solicitante responde ao abrir o chamado, em lista de opções pré-definidas ou em texto corrido, obrigatórias ou não. As respostas ficam no chamado com o texto da pergunta da época; perguntas retiradas deixam de ser feitas, mas não somem dos chamados antigos. |
 | RF61 | Ao abrir um chamado civil, o sistema mostra os chamados em aberto da mesma unidade e do mesmo tipo de problema e permite **acrescentar** o problema a um deles (enquanto ainda está na triagem ou na avaliação técnica) em vez de abrir outro. Um chamado também pode reunir **vários problemas** do mesmo tipo, cada um com descrição e fotos. Ao abrir manutenção de equipamento, o solicitante confirma que o item está mesmo na unidade. |
-| RF62 | Na avaliação técnica, além de seguir em análise, encaminhar ao prestador e encerrar, o avaliador pode **pedir informações** (o chamado volta à triagem com o motivo, que fala com o solicitante pelo chat e escolhe o item de contrato de novo), **marcar uma vistoria** (o chamado fica *Aguardando Vistoria*, sem ir ao prestador; depois da visita registra-se o parecer e o chamado volta à avaliação, que decide de novo) ou **aprovar e devolver à triagem**: o chamado entra na fila *Avaliado, a encaminhar*, de onde o triador o atribui ao prestador, podendo trocar o item de contrato. |
-| RF63 | No chamado civil, o prestador **gera a ordem de serviço** (equipe, dia e escopo; uma por chamado, com número próprio e versão para imprimir e assinar em papel) e o chamado passa a “em rota”. Terminado o serviço, marca **executado** informando entrada, saída, resultado (total ou parcial) e observação, e o chamado fica com a **documentação pendente** (status *Doc. pendente*). O chamado aparece como **Doc. pendente** até o prestador enviar a **OS assinada** em PDF (o que antes ia num relatório de execução está na própria OS); depois de enviado o documento não se altera. O fiscal pode recusar o documento com motivo e o prestador envia outro. Com a OS assinada válida o chamado segue para a confirmação da Unidade. |
+| RF62 | Na avaliação técnica, além de seguir em análise, encaminhar ao prestador e encerrar, o avaliador pode **pedir informações** (o chamado volta à triagem com o motivo, que fala com o solicitante pelo chat e escolhe o item de contrato de novo), **marcar uma vistoria** (o chamado fica *Aguardando Vistoria*, sem ir ao prestador; depois da visita registra-se o parecer e o chamado volta à avaliação, que decide de novo) ou **aprovar e devolver à triagem**: o chamado entra na fila *Avaliado, a encaminhar*, de onde o triador o atribui ao prestador, podendo trocar o item de contrato. A opção **Devolutivas da Avaliação Técnica** reúne os chamados avaliados e os que voltaram com pedido de informações na fila Civil ou de Equipamentos correspondente. |
+| RF63 | No chamado civil, o prestador **gera a ordem de serviço** (equipe, dia e escopo; uma por chamado, com número próprio e versão para imprimir e assinar em papel) e o chamado passa a “em rota”. Terminado o serviço, marca **executado** informando entrada, saída, resultado (total ou parcial) e observação, e o chamado fica com a **documentação pendente** (status *Doc. pendente*). O chamado aparece como **Doc. pendente** até o prestador enviar a **OS assinada** em PDF (o relatório de execução para a medição é preenchido no SGP); depois de enviado o documento não se altera. O fiscal pode recusar o documento com motivo e o prestador envia outro. Com a OS assinada válida o chamado segue para a confirmação da Unidade. |
 | RF64 | O prestador lança serviços e materiais (tabela SINAPI) apenas com a quantidade e **não vê nem altera valores** do chamado civil: preço, desconto do contrato, saldo e custo ficam restritos ao administrativo e ao fiscal. |
 | RF65 | O **tipo de serviço** pode exigir **orçamento prévio** (serviço fora da SINAPI ou que o contrato exige aprovar antes). Nesse caso o chamado civil passa pela avaliação técnica, que **solicita o orçamento** com instruções; o prestador envia o orçamento em **PDF** (até 5 arquivos numa única entrega por rodada, sem alterar depois de enviado); o fiscal **aprova, informando o valor aprovado** (conferido contra o saldo do item; libera o prestador a gerar a OS) ou **rejeita com motivo**, abrindo outra rodada de envio. A publicação no Diário Oficial é feita fora do sistema. Em **risco à vida** a avaliação técnica pode dispensar o orçamento, registrando a justificativa, e o chamado segue ao prestador. Os arquivos e valores não aparecem para a Unidade. |
 | RF59 | Quem tem `MANUTENCAO_TRIAR` pode **bloquear** um chamado antes da execução, informando o motivo, e **desbloqueá-lo** depois: ele volta ao status em que estava. Enquanto bloqueado, equipamento e saldo continuam reservados e o prestador não age sobre o chamado. O sistema guarda o tempo parado para que o prazo (SLA, a implementar) o desconte. A lista de chamados tem o filtro **sem interação** (nenhuma mensagem no chat nem mudança de status desde a abertura). |
-| RF50 | No chamado civil não há orçamento prévio. Encaminhado o chamado, o prestador o vê como **aguardando execução** e marca **iniciar execução**. Ao concluir, ele **confirma a finalização informando os serviços e materiais executados**, escolhidos na **tabela SINAPI** com a quantidade; ele não digita preço. O preço unitário é o da tabela com o **desconto do item de contrato** (proposta vencedora, cadastrado no contrato), congelado na linha junto com o código, o preço de tabela e o percentual usados. Só se confirma a finalização com ao menos um item. O total dos itens é o custo do chamado e não pode exceder o saldo do item de contrato. |
+| RF50 | Na execução civil, o prestador gera a OS e registra os dados da execução. Quando o contrato exige orçamento prévio, aplica-se o RF65. Os serviços e materiais são lançados na medição. Para itens SINAPI, quantidade, preço de tabela e desconto contratual compõem o valor da linha. O [valor aprovado na conferência final](#conferencia-final-da-medicao) determina o consumo contratual definitivo. |
 | RF51 | Depois que a Unidade confirma que o problema foi resolvido (ou contesta, o que encerra o atendimento e abre um subchamado na triagem), o Administrador dá a **aprovação final**, que autoriza a medição e conclui o chamado, ou **solicita ajustes** com motivo: o chamado volta à execução, o valor deixa de ocupar o saldo, o prestador é avisado e corrige os itens; ao finalizar de novo, o chamado volta **direto ao Administrador** (sem nova confirmação da Unidade). |
-| RF52 | Terminado o reparo, o prestador confirma a conclusão e a Unidade confirma que o problema foi resolvido (ou contesta; o motivo fica registrado, o atendimento se encerra e um subchamado é aberto na triagem, ligado ao caso e sem o prestador anterior; ele aparece como **Contestado**, para todos os perfis, até a triagem decidir). Se a Unidade não responder em **7 dias corridos**, o chamado é dado como resolvido automaticamente e segue para a aprovação final do Administrador (no chamado de equipamento a confirmação dupla do retorno continua obrigatória). Depois da confirmação da Unidade, o Administrador **autoriza a medição**, o que conclui o chamado e finaliza o consumo do saldo do item de contrato no valor do orçamento aprovado. |
+| RF52 | Terminado o reparo, o prestador confirma a conclusão e a Unidade confirma que o problema foi resolvido (ou contesta; o motivo fica registrado, o atendimento se encerra e um subchamado é aberto na triagem, ligado ao caso e sem o prestador anterior; ele aparece como **Contestado**, para todos os perfis, até a triagem decidir). Se a Unidade não responder em **7 dias corridos**, o chamado é dado como resolvido automaticamente e segue para a aprovação final do Administrador (no chamado de equipamento a confirmação dupla do retorno continua obrigatória). Depois da confirmação da Unidade, a fiscalização **autoriza a medição** conforme a [regra de conferência final](#conferencia-final-da-medicao). A aprovação conclui o chamado civil e fixa no saldo contratual o valor aprovado na medição. |
 
 ## Cessão de Uso
 
@@ -67,6 +77,12 @@ Patrimônio e Manutenção usam o mesmo cadastro de unidades e setores. Os setor
 | RF21 | O sistema deve permitir que o Administrador aprove ou negue uma solicitação de cessão de uso. |
 | RF22 | O sistema deve permitir que a unidade de origem confirme a saída do equipamento. |
 | RF23 | O sistema deve permitir que a unidade de destino confirme o recebimento e atualize automaticamente a localização do tombamento. |
+
+## Unidades por distrito e prédio
+
+Em **Configurações → Unidades**, quem gerencia configurações pode informar o distrito e o nome do prédio. Para cadastrar uma subunidade, selecione a unidade principal ativa que já tem prédio. A subunidade herda o distrito e o prédio e conserva seu próprio cadastro, inventário e PBA. O filtro por distrito inclui as subunidades do mesmo prédio.
+
+As etiquetas de inventário, individuais e em lote, exibem o número do patrimônio. O endereço do QR Code inclui o tombamento para identificação na leitura. O detalhe continua sujeito às permissões de inventário.
 
 ## Empréstimo
 
@@ -87,7 +103,28 @@ Patrimônio e Manutenção usam o mesmo cadastro de unidades e setores. Os setor
 | RF36 | O sistema deve distinguir dois tipos de estoque no Galpão: estoque interno (equipamentos sob guarda física do galpão) e estoque Branet (registro oficial de saída). O Galpão deve poder visualizar e atualizar cada estoque separadamente. |
 | RF37 | O sistema deve permitir que o Galpão confirme o despacho físico de um equipamento para uma unidade de destino, atualizando o estoque interno. |
 
+### Triagem patrimonial
+
+A abertura de Ampliação, Substituição, Recolha ou Empréstimo exige ambiente de uso e impacto no atendimento. Inauguração e Reforma são finalidades opcionais, pois o tipo continua identificando o fluxo patrimonial. Se a solicitação decorrer de notificação sanitária ou determinação judicial, o comprovante deve ser enviado junto com a abertura, em PDF, JPEG, PNG ou WebP de até 5 MB. Um comprovante pode atender aos itens enviados juntos. A unidade solicitante e os operadores com permissão de gerenciar solicitações podem abrir o documento. A cessão de uso realizada pelo operador e os pedidos automáticos de baixa seguem seus fluxos próprios.
+
+| Prioridade | Regra, em ordem de aplicação | Orientação na fila |
+|---|---|---|
+| P1 | Exigência legal comprovada ou paralisação de serviço essencial em ambiente assistencial | Reserva técnica, 24–48 h |
+| P2 | Redução da capacidade de atendimento ou finalidade Inauguração/Reforma | Próxima rota logística, 5–7 dias úteis |
+| P3 | Demais casos | Fila ordinária por unidade, com endereço para organizar a rota |
+
+**Patrimônio → Solicitações patrimoniais → Triagem** fica disponível a operadores com a permissão de gerenciar solicitações. A fila mostra pendências de aprovação, ordenadas por prioridade, com busca por número, título, unidade, endereço e tombamento. Os chamados antigos ou automáticos sem dados de impacto aparecem como **Sem classificação**. Na aprovação de Ampliação ou Substituição, a classificação automática também define a prioridade de estoque. Para pedidos legados nesses dois fluxos, a prioridade continua sendo informada na aprovação.
+
+### Processo SEI e inclusão patrimonial em alteração de layout
+
+Informe o número do processo SEI nos novos pedidos manuais de Ampliação, Substituição ou Empréstimo. Em Ampliação ou Substituição, é possível vincular uma alteração da própria unidade cadastrada em Projetos ou Cronogramas. Se o cadastro já tem SEI, o formulário propõe o número e a API verifica a correspondência.
+
+Ao aprovar, o Patrimônio confere o inventário, os pedidos aprovados ainda aguardando incorporação e a quantidade solicitada. O limite de referência é o quantitativo aprovado na PBA. Se o item vinculado a uma alteração de layout não estiver previsto ou se a inclusão exceder esse limite, o responsável autoriza a exceção e informa a justificativa. Sem padrão cadastrado, o sistema também pede autorização explícita. O histórico registra autor, processo, alteração de layout, quantidade, versão da PBA quando disponível e justificativa. A autorização vale para o pedido e o envio continua no fluxo patrimonial. A PBA permanece com os valores aprovados.
+
+
 ## Controle de Atas
+
+O menu de cada área lista suas próprias atas. O cadastro iniciado em Civil ou Equipamentos já sugere a área correspondente. As atas anteriores à classificação são exibidas em Patrimônio e podem ser reclassificadas na edição.
 
 | ID | Requisito |
 |---|---|
@@ -237,8 +274,96 @@ Em Configurações › Chamados, Categorias civis e Categorias de equipamentos u
 
 Na abertura de uma preventiva de Equipamentos, o cronograma permite consultar os bens do Inventário agrupados por categoria da unidade selecionada. A consulta usa a localização atual do bem, inclui itens sob guarda temporária da unidade e omite bens baixados. Cada item apresenta descrição, tombamento e setor quando disponível.
 
+Nos chamados vinculados ao cronograma de Limpeza de Reservatórios de Água, depois de marcar o serviço como executado, o prestador anexa OS assinada, laudo e medição em PDF. Pode enviar os documentos selecionados em uma ou mais entregas. O chamado só segue para o retorno da unidade quando os três documentos estão vigentes.
+
+No cronograma civil, a planilha de limpeza de reservatórios permite importar texto tabulado, editar registros e exportar o resultado. A grade é um rascunho da aba e não altera o banco de dados nem gera chamados. Ao abrir o cadastro pelo cartão de caixa-d’água ou cisterna, o serviço determina o título da programação e o formulário exibe a categoria Limpeza de Reservatórios de Água sem listar as categorias gerais.
+
 Na preventiva Civil, o formulário gera o título e permite definir os setores afetados e as categorias do serviço. Ao ativar, a equipe escolhe Estudo de preventiva (avaliação técnica) ou Preventiva agendada (triagem). O sistema cria um chamado MAN e o vincula ao cronograma na mesma transação. As conversas e o andamento usam esse chamado, que chega à medição pelo fluxo de execução existente. O encaminhamento exige cobertura preventiva quando o item de contrato é classificado.
 
 O cadastro do tipo de equipamento permite marcar a necessidade de ponto de dreno para instalação de equipamento novo. Essa indicação não gera exigência para corretivas ou movimentações do inventário.
 
 Em Manutenção › Gestão das unidades, a equipe com permissão de triagem ou configurações seleciona uma unidade e acessa a mesma ficha de infraestrutura, PBA e laudos. O abastecimento registra o tipo de reservatório, a quantidade e a capacidade em litros de cada caixa-d’água ou cisterna. Capacidades cadastradas no formato antigo aparecem como caixas individuais.
+
+Os formulários da ficha abrem em consulta. Operadores com permissão de Triagem de Manutenção ou Gerenciamento de Configurações podem editar e salvar os dados e anexar PBA ou laudos. O perfil Unidade consulta sua própria ficha e os documentos disponíveis.
+
+### Consulta dos documentos da medição
+
+O setor com MANUTENCAO_CONSULTAR e permissão de medição, fiscalização ou contratos acessa os documentos da medição vinculada ao chamado. A conferência exibe OS assinada, PDF original da medição, PDF gerado de conferência, CSV e relatório de execução, sem históricos de chamados. A consulta e o download são autenticados; Unidade, Galpão e Terceirizada não recebem acesso por essas rotas internas. O PDF original é entregue sem regeneração, preservando os bytes do arquivo anexado. Não há validação criptográfica automática da assinatura: a situação anexado indica somente o recebimento. O CSV é um arquivo de dados para conferência.
+
+### Conferência final da medição
+
+<a id="conferencia-final-da-medicao"></a>
+
+**Decisão registrada em 07/12/2026.** As regras abaixo valem para a correção de Civil e Equipamentos. A implementação foi validada localmente na branch isolada `correcao/medicao`, commit `38f3051296e63ac58d53788f8cc338d539c1d413`. A publicação segue pendente. [Decisão aprovada](../auditoria-sgp.html#regra-correcao-32) · [Validação local](../auditoria-sgp.html#validacao-37)
+
+| Regra | Aplicação e evidência |
+| --- | --- |
+| Ordem de serviço | Em Equipamentos, o prestador responsável gera a OS antes do retorno e anexa a OS assinada em PDF após registrar a execução. A Unidade e a fiscalização confirmam a devolução do patrimônio. No Civil, a OS segue o RF63 e pode depender da documentação adicional prevista para o serviço. [Ensaio de OS, retorno e reemissão](../auditoria-sgp.html#implementacao-35) |
+| Pré-requisitos | Exigir a OS assinada vigente, a medição emitida e o relatório de execução preenchido no SGP. A falta de um requisito impede a aprovação. A conferência é interna. No Civil, a aprovação exige `MANUTENCAO_FISCALIZAR`. Em Equipamentos, exige `MANUTENCAO_CONSULTAR` e `MANUTENCAO_MEDICAO_CONFERIR` ou `MANUTENCAO_FISCALIZAR`. [Testes da autorização e revisão de permissões](../auditoria-sgp.html#revisao-36) |
+| Valor contratual e SEI | Usar o valor da versão vigente que a fiscalização aprovou, por chamado. O custo da execução permanece no histórico. Havendo diferença, a fiscalização pede correção ou registra justificativa para aceitar o valor. A decisão verifica saldo e limite contratual aplicável e registra autoria, data, versão, valor e justificativa. [Conciliação entre decisão, contrato e planilha](../auditoria-sgp.html#validacao-37) |
+| Revisão e histórico | Na Medição do prestador, cada chamado aparece uma vez. O número do chamado e a ação Ver histórico abrem as emissões desse atendimento, com detalhes e arquivos de cada medição. Em lotes, os detalhes exibem os itens do chamado selecionado e os arquivos mantêm o lote completo. Antes da conferência, refazer a medição com nova emissão, mantendo os arquivos da versão anterior. Registros históricos divergentes ficam **A conciliar** e conservam o saldo registrado até revisão formal. O ajuste após conferência requer decisão formal e permanece pendente de implementação. [Teste de reemissão e tratamento do legado](../auditoria-sgp.html#implementacao-35) |
+| Exportação para o SEI | Usar **Gestão de Medição › Por chamado** para copiar ou baixar CSV. Cada valor liberado entra uma vez, com chamado, unidade, contrato, processo SEI quando cadastrado e identificador da versão. A tela pode exibir subtotais. Lotes com chamados pendentes ou a conciliar devem ser identificados como parciais. [Testes de CSV e cópia](../auditoria-sgp.html#validacao-37) |
+
+A aprovação apresenta a revisão do relatório e o PDF da OS que a fiscalização vai conferir. Se algum deles mudar, a API rejeita a decisão e a tela oferece a atualização da conferência. Em Equipamentos, as duas confirmações de retorno são consolidadas na mesma transação, e o PDF da OS identifica o patrimônio e aponta o QR para o chamado. A exportação marca como parcial o lote com chamado a conciliar. Essas correções foram testadas localmente no commit `030009a`. A publicação e a colagem direta no Google Sheets seguem pendentes. [Validação das correções](../auditoria-sgp.html#correcoes-e-layout)
+
+### Conferência da OS por QR Code (04/12/2026)
+
+O detalhe Civil não exibe o lançamento de Itens Executados. O prestador gera a OS antes de marcar como executado; entrada, saída, resultado e observação continuam obrigatórios. Itens e valores são tratados na medição; executar sem itens não gera custo zero nem consome saldo de contrato.
+
+O QR Code da OS abre o chamado com a referência da ordem, mantendo o destino após o login. Apenas abrir/ler não grava concordância. A unidade do chamado ou um operador com MANUTENCAO_CONSULTAR pode responder Sim ou Não e registrar observação (obrigatória na discordância), após confirmação explícita. O servidor obtém a identidade da sessão, valida a OS e o isolamento por unidade e grava mensagem e auditoria na mesma transação. A declaração aparece na conversa interna e no histórico, sem substituir a confirmação formal de retorno nem mudar o status automaticamente. O prestador não pode atestar a própria execução. A declaração de usuário conectado não é assinatura digital de PDF. A rota é limitada a 20 tentativas por minuto por usuário.
+
+### Preparação e verso da OS — 05/12/2026
+
+O prestador identifica a equipe e informa observação antes de gerar o PDF da OS. A primeira emissão solicita o dia e já baixa o arquivo; a reemissão pode ajustar equipe e observação da mesma ordem por POST /manutencoes/:id/preparar-os, mantendo número, QR e status. Só o prestador do chamado pode ajustar, enquanto EM_EXECUCAO e sem execução ou documentos registrados, com auditoria transacional. O PDF é frente e verso, com tabela manual para materiais/serviços e identificação das salas atendidas, observações e resultado total/parcial/não executado no verso. A regra anterior de uma página passa a valer para a frente, seguida do verso de preenchimento.
+
+### Cronograma de medição por contrato
+
+Em **Contratos → Prestadores → Contratos do prestador**, abra um contrato e selecione **Cronograma de medição**. O setor cadastra a competência, o número da medição e as datas de início e fechamento. O fechamento é inclusivo. Períodos do mesmo contrato não podem se sobrepor, e cada número pode ser usado em uma competência por ano de referência. Períodos com emissões ficam bloqueados para edição. O prestador consulta o cronograma do próprio contrato.
+
+Em contrato com cronograma, o sistema usa a execução da OS no fuso de São Paulo. Em registros de equipamentos sem OS, usa a data do retorno registrado ou da conclusão. A competência define o número da medição. Um lote reúne chamados do mesmo contrato e período. Emissões e refações para o mesmo período usam o mesmo número e recebem uma sequência de emissão própria. A Gestão de Medição consolida por período, e o histórico e os arquivos preservam as emissões individuais. Contratos sem cronograma continuam usando a numeração manual. Chamados sem período correspondente em contrato com cronograma aguardam o cadastro do período.
+
+### Execução para a fila de medição — 06/12/2026
+
+O prestador informa data e hora de entrada e de saída separadamente, resultado e observação. O navegador combina os campos em instantes ISO respeitando seu fuso; a API mantém a validação da execução e OS previamente gerada. Após registrar o retorno, o chamado aparece como Executado e o prestador é encaminhado à fila de Medição. Chamados executados podem iniciar a preparação com itens mesmo antes da OS assinada; emissão final conserva as validações de assinatura, preços e itens do backend.
+
+
+### OS — descrição e impressão (06/12/2026)
+A geração utiliza a descrição original do chamado, sem campo editável de escopo. Informações da manutenção destacadas, com o problema no mesmo bloco. Após gerar, abre visualização do PDF com impressão automática, botão Imprimir OS e download alternativo. Frente, verso, fotos e QR preservados.
+
+
+### Fotos e apresentação da OS — 06/12/2026
+Imagens do chamado aparecem em galeria aberta, fora dos blocos recolhíveis, inclusive no perfil prestador e na medição. OS com cabeçalho destacado, identificação em duas colunas, descrição e fotos incorporadas. Verso manual preservado. Verificação: build; cinco testes PDF/fotos; navegador com quatro imagens PNG/WebP, sem duplicações, tela móvel sem transbordamento; PDF renderizado e inspecionado.
+
+
+### Orçamentos comparativos vinculados ao chamado — 06/12/2026
+Menu Civil › Orçamentos, para prestador e operadores com consulta de manutenção. O prestador seleciona um chamado Civil do próprio contrato e informa um item comum (descrição, unidade e quantidade), justificativa e três lojas. Cada loja registra razão social, CNPJ numérico/alfanumérico, endereço, contatos, vendedor, identificação da assinatura no PDF, datas, preço, frete, grupo/controlador, sócios e consulta cadastral. Total calculado por quantidade × preço + frete. Exatamente três PDFs distintos de até 8 MB; tipo verificado por conteúdo.
+
+Bloqueios: CNPJ inválido, mesma raiz matriz/filial, grupo comercial informado igual, dados incompletos e ausência das declarações. O sistema não garante atividade cadastral, independência ou assinatura por algoritmo: o prestador registra evidências e declara, a fiscalização verifica. Estados EM_ANALISE, APROVADO, DEVOLVIDO; decisão condicionada ao estado anterior e auditada. Aprovar exige quatro conferências e parecer; registra a proposta escolhida, sem modificar execução, SLA, tabela SINAPI ou pagamento. Nova entrega corrigida mantém o histórico.
+
+API `/orcamentos`: isolamento por prestador e vínculo atual do chamado, arquivos autenticados, aprovação com MANUTENCAO_FISCALIZAR. Persistência PostgreSQL em pesquisa_orcamento; migração `20261206010000_pesquisa_orcamento` preparada, não aplicada ao banco remoto. Primeiro executar `npm --prefix backend run prisma:migrate`, gerar cliente e implantar API no ambiente real, após os procedimentos normais do ambiente. Não executar migrações sobre base desconhecida.
+
+Publicação sgp-teste-60487 é demonstração: dados em localStorage e PDFs no IndexedDB, no mesmo navegador. Não há comunicação entre contas em computadores diferentes. O usuário administrativo de demonstração recebeu a permissão fictícia de fiscalização para testar o fluxo; permissões de usuários reais permanecem inalteradas.
+
+Manual em `/manual-orcamentos.html` e na tela. Fontes oficiais: Lei 14.133/2021 art.23 (Planalto); IN SEGES/ME65/2021 (Compras.gov.br), com limites de aplicação e exclusão de obras/serviços de engenharia; Receita Federal CNPJ/QSA e manual de DV alfanumérico; VALIDAR/ITI. Exigência de três empresas independentes é regra operacional solicitada, sem apresentá-la como requisito legal universal. Normas municipais e contrato devem orientar o enquadramento.
+
+Verificação: builds frontend/backend; seis testes de validação de CNPJ, raízes, grupos, totais e declarações; dez testes da API incluindo uploads, isolamento, permissões e decisão sem liberação financeira; fluxo no navegador com PDFs, recarga e decisão do operador. Sem testes de banco real, de consulta à Receita ou validação criptográfica automática.
+
+
+### Mais Usados SINAPI e Regra Contratual — 06/12/2026
+A medição oferece cadastro manual de atalhos de códigos SINAPI selecionados e inclui automaticamente o código após inclusão/edição bem-sucedida. Usos acumulam sem duplicar código e ordenam o ranking; remoção tira somente a preferência. Dados locais por prestador + número de contrato, sem armazenar preços ou quantidades. Reabrir um atalho faz consulta autorizada à tabela atual; código expirado/incompatível não é reutilizado silenciosamente. Cadastro não cria código SINAPI no catálogo oficial.
+
+Contrato tem regraSinapi (CONFORME_CONTRATO, COMPOSICOES, ITENS_SEPARADOS) e orientacaoSinapi; editáveis somente na administração de contratos. Default CONFORME_CONTRATO não presume cláusula nem certifica legalidade do lançamento: exige conferência do prestador. Modos restritos filtram catálogo e rejeitam na precificação/fechamento novos itens contrários ao contrato; orçamentos cadastrados na tabela do contrato continuam separados da classificação SINAPI. Mudança de regra auditada. Confirmação do contrato e não duplicação é exigida na tela antes de incluir/finalizar e na API ao emitir com novos itens de catálogo. Sem mapa de componentes das composições, não há detecção automática de duplicidade técnica: depende da conferência e fiscalização.
+
+Migração 20261206020000_regra_sinapi_contrato preparada e não executada sobre banco remoto. Demonstração em Firebase usa API simulada e configurações locais; preferências e alterações deste site não sincronizam navegadores. Backend real: executar migrações e implantar API conforme o ambiente. Não trocar regras dos contratos existentes com base em inferência do programa.
+
+Verificações: builds frontend/backend; 13 testes frontend de revisão e preferências; 17 testes backend de busca SINAPI, regra/preço e preservação das revisões; navegador validou cadastro manual, uso automático, ranking, recarga, consulta atualizada e bloqueio 422 após regra restritiva. Orçamentos conferido no desktop e formulário móvel sem overflow. Lint sem erros, advertências de regex existentes/documentadas.
+
+
+### Informações da Manutenção e Autoria — 06/12/2026
+Tipo de Problema destacado no topo do cartão, seguido da Descrição do Chamado como campo do mesmo bloco. Sem subcartão “Sobre o Problema” e sem campo de leitura “Item do Contrato”. Dados da autoria exibem o nome registrado e a origem: Setor de Manutenção ou Unidade, com identificação da unidade. A conta que está consultando nunca substitui o autor.
+
+Manutencao.solicitanteRegistro guarda uma fotografia da sessão autenticada na criação: id, nome, perfil, origem e unidade. A fonte é o token validado e o cadastro da unidade, não campos de autoria enviados pelo cliente. Aberturas Civil, Equipamentos e programações registram o contexto. Dados pessoais expostos limitados ao nome e à identificação institucional; não incluir e-mail. Para registros antigos, usa o solicitante vinculado; origem ausente aparece como “Origem Não Registrada”. Sem atribuir retrospectivamente autores desconhecidos.
+
+Migração 20261206030000_registro_solicitante preparada, sem execução no banco remoto. A demonstração corrige somente os exemplos fictícios conhecidos com nome genérico “Equipe de demonstração”, atribuindo o autor fictício fixo do exemplo; chamados criados pelas sessões reais da demonstração preservam sua autoria. A troca de perfil não altera os dados do registro.
+
+Validação: builds frontend/backend, três testes da apresentação e snapshot, 49 testes backend (registro e manutenção Civil), navegador confirmou descrição integrada, ausência do Item do Contrato, autoria de Unidade preservada ao consultar como Operador e layout móvel sem transbordamento. Fotos visíveis e fluxos de OS/medição preservados.

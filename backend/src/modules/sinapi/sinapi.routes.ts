@@ -21,12 +21,15 @@ sinapiRouter.get('/', permitirCom(['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR',
   const chamado = manutencaoId ? await buscarPorId(req.usuario!, manutencaoId) : null;
   if (chamado && chamado.tipo !== 'CIVIL') throw new AppError('Tabela de preços disponível apenas para chamados civis.', 422);
   const tabelas = await tabelasParaChamado(chamado?.contratoItem?.contratoId ?? chamado?.contratoId);
+  const contratoId = chamado?.contrato?.id ?? chamado?.contratoId;
+  const regra = contratoId ? (await prisma.contrato.findUnique({ where: { id: contratoId }, select: { regraSinapi: true } }))?.regraSinapi : undefined;
   const itens = await prisma.itemSinapi.findMany({
     where: {
       ativo: true,
       tabelaPrecoId: tabelas ? { in: tabelas } : null,
       ...(chamado && {
-        AND: [{ OR: [{ categoriaCivilId: null }, { categoriaCivilId: chamado.categoriaCivilId ?? null }] }],
+        AND: [{ OR: [{ categoriaCivilId: null }, { categoriaCivilId: chamado.categoriaCivilId ?? null }] },
+          ...(regra === 'COMPOSICOES' ? [{ OR: [{tipo:'COMPOSICAO' as const},{tabelaPreco:{origem:'ORCAMENTO' as const}}] }] : regra === 'ITENS_SEPARADOS' ? [{OR:[{NOT:{tipo:'COMPOSICAO' as const}},{tabelaPreco:{origem:'ORCAMENTO' as const}}]}] : [])],
       }),
       ...(busca
         ? { OR: [{ codigo: { contains: busca, mode: 'insensitive' } }, { descricao: { contains: busca, mode: 'insensitive' } }] }

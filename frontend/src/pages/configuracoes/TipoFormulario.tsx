@@ -165,10 +165,10 @@ export function TipoFormulario() {
       }
     >
       <section className="equipamento-secao">
-        <h3>Dados do tipo</h3>
+        <h3>Dados do Tipo</h3>
         <div className="novo-equipamento-grade">
           <div className="field novo-equipamento-largura-total">
-            <label htmlFor="tipo-imagem-botao">Imagem do item</label>
+            <label htmlFor="tipo-imagem-botao">Imagem do Item</label>
             <div className="imagem-upload">
               <input
                 id="tipo-imagem"
@@ -212,7 +212,7 @@ export function TipoFormulario() {
             />
           </div>
           <div className="field">
-            <label htmlFor="tipo-nome">Nome do item</label>
+            <label htmlFor="tipo-nome">Nome do Item</label>
             <input
               id="tipo-nome"
               placeholder="Ex.: Autoclave vertical 50L"
@@ -247,7 +247,7 @@ export function TipoFormulario() {
             </select>
           </label>
           <div className="field">
-            <label htmlFor="tipo-preco">Preço de referência (R$)</label>
+            <label htmlFor="tipo-preco">Preço de Referência (R$)</label>
             <input
               id="tipo-preco"
               type="number"
@@ -284,28 +284,28 @@ export function TipoFormulario() {
         </div>
       </section>
       <section className="equipamento-secao">
-        <h3>Preparação de infraestrutura para instalação</h3>
+        <h3>Preparação de Infraestrutura para Instalação</h3>
         <p className="dado-apoio">Marque os pontos que a unidade precisa ter para instalar este tipo de equipamento.</p>
         <div className="novo-equipamento-grade">
           <label className="checkbox-linha">
             <input type="checkbox" checked={form.requerHidraulica} disabled={bloqueado || enviando}
               onChange={(e) => setForm({ ...form, requerHidraulica: e.target.checked })} />
-            Requer infraestrutura hidráulica
+            Requer Infraestrutura Hidráulica
           </label>
           <label className="checkbox-linha">
             <input type="checkbox" checked={form.requerEletrica} disabled={bloqueado || enviando}
               onChange={(e) => setForm({ ...form, requerEletrica: e.target.checked })} />
-            Requer infraestrutura elétrica
+            Requer Infraestrutura Elétrica
           </label>
           <label className="checkbox-linha">
             <input type="checkbox" checked={form.requerRede} disabled={bloqueado || enviando}
               onChange={(e) => setForm({ ...form, requerRede: e.target.checked })} />
-            Requer infraestrutura de rede / tecnologia
+            Requer Infraestrutura de Rede / Tecnologia
           </label>
           <label className="checkbox-linha">
             <input type="checkbox" checked={form.requerDrenoNovo} disabled={bloqueado || enviando}
               onChange={(e) => setForm({ ...form, requerDrenoNovo: e.target.checked })} />
-            Requer ponto de dreno apenas para equipamento novo
+            Requer Ponto de Dreno Apenas para Equipamento Novo
           </label>
         </div>
       </section>

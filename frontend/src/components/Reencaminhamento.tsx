@@ -1,3 +1,4 @@
+import { NumeroChamado } from './NumeroChamado';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
@@ -24,7 +25,7 @@ export function MotivoReencaminhamento({ m }: { m: Manutencao }) {
   if (m.status !== 'REENCAMINHAMENTO_SOLICITADO' || !m.motivoReencaminhamento) return null;
   return (
     <section className="equipamento-secao solicitacao-secao-texto">
-      <h3>Reencaminhamento solicitado</h3>
+      <h3>Reencaminhamento Solicitado</h3>
       <p>{m.motivoReencaminhamento}</p>
     </section>
   );
@@ -52,12 +53,12 @@ export function TrajetoriaCaso({ manutencaoId, status }: { manutencaoId: string;
   if (falha) {
     return (
       <section className="equipamento-secao solicitacao-secao-texto">
-        <h3>Trajetória do caso</h3>
+        <h3>Trajetória do Caso</h3>
         <div className="error-banner" role="alert">
           Não foi possível carregar a trajetória.
         </div>
         <button type="button" className="btn btn-outline" onClick={carregar}>
-          Tentar novamente
+          Tentar Novamente
         </button>
       </section>
     );
@@ -66,7 +67,7 @@ export function TrajetoriaCaso({ manutencaoId, status }: { manutencaoId: string;
 
   return (
     <section className="equipamento-secao solicitacao-secao-texto" aria-labelledby="trajetoria-titulo">
-      <h3 id="trajetoria-titulo">Trajetória do caso</h3>
+      <h3 id="trajetoria-titulo">Trajetória do Caso</h3>
       <ol className="trajetoria-lista">
         {etapas.map((e) => {
           const rotulo = codigoManutencao(e.numero);
@@ -76,10 +77,10 @@ export function TrajetoriaCaso({ manutencaoId, status }: { manutencaoId: string;
               <div className="trajetoria-cabecalho">
                 {e.acessivel && !e.atual ? (
                   <Link to={`/manutencoes/${e.id}`} className="trajetoria-numero">
-                    {rotulo}
+                    <NumeroChamado codigo={rotulo} />
                   </Link>
                 ) : (
-                  <span className="trajetoria-numero">{rotulo}</span>
+                  <span className="trajetoria-numero"><NumeroChamado codigo={rotulo} para={e.acessivel ? `/manutencoes/${e.id}` : undefined} /></span>
                 )}
                 <StatusPill valor={statusManutencaoExibido(e).valor}>{statusManutencaoExibido(e).texto}</StatusPill>
               </div>
@@ -122,7 +123,7 @@ export function PedirReencaminhamento({
     <div className="actions-box actions-box--simples">
       <div className="actions-title">Reencaminhar chamado</div>
       <div className="field">
-        <label htmlFor="reenc-motivo">Motivo do reencaminhamento *</label>
+        <label htmlFor="reenc-motivo">Motivo do Reencaminhamento *</label>
         <input id="reenc-motivo" autoFocus maxLength={MOTIVO_MAX} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
       </div>
       <div className="actions-row">
@@ -220,11 +221,11 @@ export function AcoesReencaminhamento({
         <div className="actions-box">
           <div className="actions-title">Decidir o destino do chamado</div>
           <div className="field">
-            <label htmlFor="reenc-destino">O que fazer *</label>
+            <label htmlFor="reenc-destino">O Que Fazer *</label>
             <select id="reenc-destino" value={destino} onChange={(e) => setDestino(e.target.value as Destino)}>
-              <option value="manutencao">Abrir novo chamado de manutenção</option>
+              <option value="manutencao">Abrir Novo Chamado de Manutenção</option>
               <option value="baixa" disabled={!baixaPossivel}>
-                Baixar o equipamento (Patrimônio)
+                Baixar o Equipamento (Patrimônio)
               </option>
             </select>
             {!baixaPossivel && <p className="itens-aviso itens-aviso--acao">A baixa só vale para chamado de equipamento.</p>}
@@ -233,10 +234,10 @@ export function AcoesReencaminhamento({
           {destino === 'manutencao' && (
             <>
               <div className="field">
-                <label htmlFor="reenc-tipo">Tipo do novo chamado</label>
+                <label htmlFor="reenc-tipo">Tipo do Novo Chamado</label>
                 <select id="reenc-tipo" value={tipoNovo} onChange={(e) => setTipoNovo(e.target.value as TipoManutencao)}>
-                  <option value="EQUIPAMENTO">Manutenção de equipamento</option>
-                  <option value="CIVIL">Manutenção civil</option>
+                  <option value="EQUIPAMENTO">Manutenção de Equipamento</option>
+                  <option value="CIVIL">Manutenção Civil</option>
                 </select>
                 <p className="itens-aviso itens-aviso--acao">
                   O novo chamado vai para a triagem, sem prestador: você escolhe o item de contrato ao encaminhá-lo.
@@ -263,11 +264,11 @@ export function AcoesReencaminhamento({
               {precisaDadosCivis && (
                 <>
                   <div className="field">
-                    <label htmlFor="reenc-local">Local afetado *</label>
+                    <label htmlFor="reenc-local">Local Afetado *</label>
                     <input id="reenc-local" maxLength={200} value={local} onChange={(e) => setLocal(e.target.value)} />
                   </div>
                   <div className="field">
-                    <label htmlFor="reenc-categoria">Tipo de problema *</label>
+                    <label htmlFor="reenc-categoria">Tipo de Problema *</label>
                     <select id="reenc-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
                       <option value="">Selecione…</option>
                       {categorias.map((c) => (
@@ -304,7 +305,7 @@ export function AcoesReencaminhamento({
               disabled={ocupado || (destino === 'baixa' ? !laudo : !novoChamadoCompleto)}
               onClick={decidir}
             >
-              {destino === 'baixa' ? 'Confirmar baixa' : 'Abrir novo chamado'}
+              {destino === 'baixa' ? 'Confirmar Baixa' : 'Abrir Novo Chamado'}
             </button>
           </div>
         </div>

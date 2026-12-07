@@ -149,7 +149,7 @@ describe('Relatórios (Administrador)', () => {
     await irParaSubmenu('Cessões de uso');
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Cessões de uso', level: 2 })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Cessões de Uso', level: 2 })).toBeInTheDocument();
     });
     expect(screen.getByText('Valor total cedido')).toBeInTheDocument();
     expect(screen.getByText('Hospital Regional')).toBeInTheDocument();
@@ -187,7 +187,7 @@ describe('Relatórios (Administrador)', () => {
     await irParaSubmenu('Ampliação');
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Itens aguardando estoque' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Itens Aguardando Estoque' })).toBeInTheDocument();
       expect(screen.getByText('Autoclave Vertical')).toBeInTheDocument();
     });
 
@@ -275,7 +275,7 @@ describe('Relatório de manutenções', () => {
       '/relatorios/manutencoes': { body: relatorio },
     });
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Dashboard de manutenção' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Dashboard de Manutenção' })).toBeInTheDocument();
     expect(await screen.findByText(`MAN-${String(relatorio.itens[0].numero).padStart(4, '0')}`)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Emitir PDF' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Exportar para Excel' })).toBeEnabled();
@@ -305,7 +305,7 @@ describe('Relatório de manutenções', () => {
     // gráficos e prestadores
     expect(screen.getByText('Out/26')).toBeInTheDocument();
     expect(screen.getByTitle('Autoclave 75L')).toBeInTheDocument();
-    const mes = screen.getByRole('list', { name: 'Custo por mês' });
+    const mes = screen.getByRole('list', { name: 'Custo por Mês' });
     expect(within(mes).getByText('Out/26')).toBeInTheDocument();
     expect(within(mes).getByText(/1\.500,00/)).toBeInTheDocument();
     const prestadores = screen.getByRole('heading', { name: 'Prestadores', level: 3 }).closest('.card')!;
@@ -335,7 +335,7 @@ describe('Relatório de manutenções', () => {
     await screen.findByText('Total de manutenções');
     await screen.findByRole('option', { name: 'Tecnomed' });
 
-    await userEvent.selectOptions(screen.getByLabelText('Prestador de serviço'), 'p1');
+    await userEvent.selectOptions(screen.getByLabelText('Prestador de Serviço'), 'p1');
     await userEvent.selectOptions(screen.getByLabelText('Situação'), 'Em andamento');
     await userEvent.type(screen.getByLabelText('Buscar manutenções'), 'MAN-0007');
     await waitFor(() => {

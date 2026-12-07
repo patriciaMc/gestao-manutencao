@@ -1,0 +1,34 @@
+import { MemoryRouter } from 'react-router-dom';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { it, expect, vi } from 'vitest';
+import { PaineisOS } from '../components/OrdemServicoCivil';
+import { api } from '../api/client';
+import { abrirImpressaoOrdemServico } from '../components/OrdemServicoPdf';
+import type { Manutencao } from '../types';
+vi.mock('../api/client', () => ({ api: { post: vi.fn() } }));
+vi.mock('../components/OrdemServicoPdf', () => ({ abrirImpressaoOrdemServico: vi.fn() }));
+const base = { id: 'm1', descricaoProblema: 'Reparar torneira', ordemServico: { id: 'os1', numero: 3, equipe: 'Equipe A', dataPrevista: '2026-12-04', anotacaoEquipe: 'Procurar recepção' } } as Manutencao;
+const executar = async (f: () => Promise<unknown>) => { await f(); };
+it('permite revisar a identificação e observação, salva na mesma OS e abre a impressão', async () => {
+  vi.mocked(api.post).mockResolvedValue(base);
+  render(<PaineisOS m={base} painel="preparar-os" fechar={vi.fn()} executar={executar} ocupado={false} />, { wrapper: MemoryRouter });
+  expect(screen.queryByLabelText('Escopo do Serviço *')).not.toBeInTheDocument();
+  const equipe = screen.getByLabelText('Identificação da equipe *');
+  expect(equipe).toHaveValue('Equipe A');
+  await userEvent.clear(equipe);await userEvent.type(equipe, 'João e Maria');
+  await userEvent.clear(screen.getByLabelText('Observação (opcional)'));
+  await userEvent.type(screen.getByLabelText('Observação (opcional)'), 'Atender sala 1 e sala 2.');
+  await userEvent.click(screen.getByRole('button', { name: 'Gerar Ordem de Serviço' }));
+  await waitFor(() => expect(abrirImpressaoOrdemServico).toHaveBeenCalledWith(base));
+  expect(api.post).toHaveBeenCalledWith('/manutencoes/m1/preparar-os', { equipe: 'João e Maria', anotacaoEquipe: 'Atender sala 1 e sala 2.' });
+});
+it('a primeira emissão cria a OS com equipe e observação e abre a impressão', async () => {
+  vi.mocked(api.post).mockResolvedValue(base);
+  render(<PaineisOS m={{ ...base, ordemServico: null }} painel="gerar-os" fechar={vi.fn()} executar={executar} ocupado={false} />, { wrapper: MemoryRouter });
+  expect(screen.getByRole('button', { name: 'Gerar Ordem de Serviço' })).toBeDisabled();
+  await userEvent.type(screen.getByLabelText('Identificação da equipe *'), 'Equipe B');
+  await userEvent.type(screen.getByLabelText('Dia da Visita *'), '2026-12-04');
+  await userEvent.click(screen.getByRole('button', { name: 'Gerar Ordem de Serviço' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/manutencoes/m1/gerar-os', expect.objectContaining({ equipe: 'Equipe B', dataPrevista: '2026-12-04', escopo: 'Reparar torneira' })));
+});

@@ -52,7 +52,7 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
 
   return <section className="equipamento-secao" aria-labelledby="prestador-usuarios-titulo">
     <div className="prestador-usuarios-cabecalho">
-      <h3 id="prestador-usuarios-titulo">Usuários do prestador</h3>
+      <h3 id="prestador-usuarios-titulo">Usuários do Prestador</h3>
       <button ref={botaoCadastro} type="button" className="btn btn-primary"
         aria-expanded={formularioAberto} aria-controls="prestador-usuario-formulario"
         disabled={enviando} onClick={() => {
@@ -61,41 +61,41 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
             setSucesso('');
             setFormularioAberto(true);
           }
-        }}>{formularioAberto ? 'Fechar cadastro' : 'Cadastrar usuário'}</button>
+        }}>{formularioAberto ? 'Fechar Cadastro' : 'Cadastrar Usuário'}</button>
     </div>
     {formularioAberto && <form id="prestador-usuario-formulario" onSubmit={(evento) => void cadastrar(evento)}>
       <div className="novo-equipamento-grade">
-        <label className="field">Nome do usuário
+        <label className="field">Nome do Usuário
           <input ref={primeiroCampo} value={nome} onChange={(e) => setNome(e.target.value)} minLength={3} disabled={enviando} />
         </label>
         <div className="field">
-          <label htmlFor="prestador-usuario-email">E-mail do usuário</label>
+          <label htmlFor="prestador-usuario-email">E-mail do Usuário</label>
           <input type="email" id="prestador-usuario-email" value={email} onChange={(evento) => setEmail(evento.target.value)}
             disabled={enviando} maxLength={254} required />
         </div>
         <div className="field">
-          <label htmlFor="prestador-usuario-senha">Senha provisória</label>
+          <label htmlFor="prestador-usuario-senha">Senha Provisória</label>
           <input id="prestador-usuario-senha" type="password" value={senha} onChange={(e) => setSenha(e.target.value)}
             autoComplete="new-password" aria-describedby="prestador-usuario-senha-ajuda"
             minLength={15} maxLength={256} disabled={enviando} />
           <small id="prestador-usuario-senha-ajuda">Mínimo de 15 caracteres. Se ficar em branco, defina a senha depois na ficha do usuário.</small>
         </div>
         <div className="field">
-          <label htmlFor="prestador-usuario-tipo">Tipo da conta</label>
+          <label htmlFor="prestador-usuario-tipo">Tipo da Conta</label>
           <input id="prestador-usuario-tipo" value="Terceiros" readOnly />
         </div>
       </div>
       <div className="inventario-lista-acoes">
-        <button type="button" className="btn btn-outline" disabled={enviando} onClick={fecharFormulario}>Cancelar cadastro</button>
+        <button type="button" className="btn btn-outline" disabled={enviando} onClick={fecharFormulario}>Cancelar Cadastro</button>
         <button type="submit" className="btn btn-primary" disabled={enviando || !email.trim()}>
-          {enviando ? 'Salvando…' : 'Salvar usuário'}
+          {enviando ? 'Salvando…' : 'Salvar Usuário'}
         </button>
       </div>
     </form>}
     {erro && <p role="alert">{erro}</p>}
     {sucesso && <p role="status">{sucesso}</p>}
     {carregando && <p role="status">Carregando usuários…</p>}
-    {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar novamente</button></p>}
+    {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar Novamente</button></p>}
     {dados?.length ? <ul className="setores-lista">
       {dados.map((conta) => <li key={conta.id}>
         <Link to={`/configuracoes/usuarios/${conta.id}`}>{conta.nome ? `${conta.nome} · ${conta.email}` : conta.email}</Link>

@@ -13,6 +13,8 @@ export function ProblemasCivil({
   m,
   descricao: descricaoChamado,
   podeAcrescentar,
+  fotosEmGaleria = false,
+  integrado = false,
   executar,
   ocupado,
 }: {
@@ -20,6 +22,8 @@ export function ProblemasCivil({
   // Descrição do problema do chamado: aparece no mesmo box das respostas da abertura
   descricao?: string;
   podeAcrescentar: boolean;
+  fotosEmGaleria?: boolean;
+  integrado?: boolean;
   executar: (operacao: () => Promise<unknown>) => Promise<void>;
   ocupado: boolean;
 }) {
@@ -42,11 +46,12 @@ export function ProblemasCivil({
     setFotos([]);
   }
 
+  const Bloco = integrado ? 'div' : 'section';
   return (
     <>
       {(descricaoChamado || respostas.length > 0) && (
-        <section className="equipamento-secao">
-          <h3>Sobre o problema</h3>
+        <Bloco className={integrado ? 'manutencao-respostas-integradas' : 'equipamento-secao'}>
+          {!integrado && <h3>Sobre o Problema</h3>}
           <dl className="equipamento-dados equipamento-dados--lateral">
             {descricaoChamado && (
               <div>
@@ -61,21 +66,21 @@ export function ProblemasCivil({
               </div>
             ))}
           </dl>
-        </section>
+        </Bloco>
       )}
-      <FotosCivil fotos={m.fotos ?? []} />
+      <FotosCivil fotos={(m.fotos ?? []).filter((caminho) => !fotosEmGaleria || /(?:^|\/)arte-[^/]+$/.test(caminho))} />
       {(extras.length > 0 || aceita) && (
         <section className="equipamento-secao">
-          <h3>Problemas adicionais</h3>
+          <h3>Problemas Adicionais</h3>
           {extras.length > 0 && (
             <dl className="equipamento-dados equipamento-dados--lateral">
               {extras.map((p, i) => (
                 <div key={p.id} role="group" aria-label={`Problema acrescentado ${i + 1}`}>
                   <dt>
-                    Problema adicional {i + 1} · {p.criadoPor.nome} · {formatarData(p.criadoEm)}
+                    Problema Adicional {i + 1} · {p.criadoPor.nome} · {formatarData(p.criadoEm)}
                   </dt>
                   <dd className="avaliacao-texto">{p.descricao}</dd>
-                  {p.fotos.length > 0 && (
+                  {!fotosEmGaleria && p.fotos.length > 0 && (
                     <dd className="problema-adicional-fotos">
                       <GradeFotosCivil fotos={p.fotos} />
                     </dd>
@@ -95,7 +100,7 @@ export function ProblemasCivil({
             <div className="solicitacao-acoes problema-adicional-form">
               <div className="actions-box actions-box--simples">
                 <div className="field">
-                  <label htmlFor="problema-descricao">Descrição do problema *</label>
+                  <label htmlFor="problema-descricao">Descrição do Problema *</label>
                   <textarea id="problema-descricao" rows={3} autoFocus value={descricao} onChange={(e) => setDescricao(e.target.value)} />
                 </div>
                 <CampoFotos id="problema-fotos" fotos={fotos} onFotos={setFotos} />

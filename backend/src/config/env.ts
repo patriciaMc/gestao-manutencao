@@ -30,6 +30,10 @@ export const env = {
   // Limites de frequência ficam desligados nos testes automatizados
   rateLimitAtivo: nodeEnv !== 'test',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '12h',
+  emailMedicao: {
+    CIVIL: process.env.EMAIL_MEDICAO_CIVIL?.trim(),
+    EQUIPAMENTO: process.env.EMAIL_MEDICAO_EQUIPAMENTOS?.trim(),
+  },
   smtp: {
     enabled: process.env.SMTP_ENABLED === 'true',
     host: process.env.SMTP_HOST ?? '',

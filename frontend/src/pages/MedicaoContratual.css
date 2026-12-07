@@ -1,12 +1,46 @@
 .medicao-filtros {
-  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 22rem));
+  gap: 12px 16px;
+  padding: 16px 12px;
   border-bottom: 1px solid var(--border, #d6d9dd);
 }
 .medicao-filtros .field {
-  max-width: 32rem;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
   margin: 0;
+}
+.medicao-filtros select {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
 }
 .medicao-numero {
   display: block;
   margin-bottom: 4px;
+}
+
+.medicao-aguardando {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 99px;
+  outline: 1px solid #be842b;
+}
+
+.medicao-filtros-situacao {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.medicao-filtros-contagem {
+  margin-inline-start: 5px;
+  font-variant-numeric: tabular-nums;
+  opacity: .85;
+}
+
+[aria-labelledby="medicao-contratual-titulo"] .inventario-consulta {
+  width: 100%;
+  max-width: 33rem;
 }

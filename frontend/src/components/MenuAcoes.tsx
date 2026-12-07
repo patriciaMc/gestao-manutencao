@@ -11,7 +11,7 @@ export interface ItemAcao {
 
 // Botão "Ações" do topo do detalhe: abre a lista do que o usuário pode fazer naquele chamado agora.
 // Ações diretas executam na hora; as que pedem dados abrem um painel logo abaixo do cabeçalho.
-export function MenuAcoes({ itens, ocupado = false }: { itens: ItemAcao[]; ocupado?: boolean }) {
+export function MenuAcoes({ itens, ocupado = false, secundaria = false }: { itens: ItemAcao[]; ocupado?: boolean; secundaria?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
@@ -53,7 +53,7 @@ export function MenuAcoes({ itens, ocupado = false }: { itens: ItemAcao[]; ocupa
       <button
         ref={botao}
         type="button"
-        className="btn btn-primary menu-acoes-botao"
+        className={`btn ${secundaria ? 'btn-outline' : 'btn-primary'} menu-acoes-botao`}
         aria-haspopup="menu"
         aria-expanded={aberto}
         disabled={ocupado}

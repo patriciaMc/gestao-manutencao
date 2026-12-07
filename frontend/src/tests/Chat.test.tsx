@@ -86,7 +86,7 @@ describe('Chat da manutenção', () => {
     expect(within(lista).getByText('Ana Unidade (você)')).toBeInTheDocument();
     expect(within(lista).getByText('Equipe interna')).toBeInTheDocument();
     expect(within(lista).getByText('Unidade')).toBeInTheDocument();
-    expect(screen.getByText('Setor responsável')).toBeInTheDocument();
+    expect(screen.getByText('Setor Responsável')).toBeInTheDocument();
 
     const botao = screen.getByRole('button', { name: 'Enviar mensagem' });
     expect(botao).toBeDisabled();
@@ -123,7 +123,7 @@ describe('Chat da manutenção', () => {
     mockFetch(rotas({ status: 500, body: { mensagem: 'Falha no servidor' } }));
     render(<App />);
     expect(await screen.findByText('Falha no servidor')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tentar Novamente' })).toBeInTheDocument();
     expect(screen.queryByText(/Nenhuma mensagem ainda/)).not.toBeInTheDocument();
   });
 

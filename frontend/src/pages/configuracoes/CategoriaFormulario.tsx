@@ -113,10 +113,10 @@ export function CategoriaFormulario() {
       }
     >
       <section className="equipamento-secao">
-        <h3>Dados da categoria</h3>
+        <h3>Dados da Categoria</h3>
         <div className="novo-equipamento-grade">
           <div className="field">
-            <label htmlFor="categoria-nome">Nome da categoria</label>
+            <label htmlFor="categoria-nome">Nome da Categoria</label>
             <input
               id="categoria-nome"
               placeholder="Ex.: Esterilização"
@@ -139,16 +139,16 @@ export function CategoriaFormulario() {
         </div>
       </section>
       <section className="equipamento-secao">
-        <h3>Perguntas do formulário de equipamento</h3>
+        <h3>Perguntas do Formulário de Equipamento</h3>
         <div className="field">
-          <label htmlFor="categoria-perguntas">Uma pergunta por linha</label>
+          <label htmlFor="categoria-perguntas">Uma Pergunta por Linha</label>
           <textarea id="categoria-perguntas" rows={4} value={form.perguntasChamado}
             onChange={(e) => setForm({ ...form, perguntasChamado: e.target.value })} disabled={bloqueado} />
           <small>As perguntas aparecem quando o equipamento selecionado pertence a esta categoria. As respostas opcionais ficam na descrição do chamado.</small>
         </div>
       </section>
       {categoria && <section className="equipamento-secao">
-        <h3>{emChamados ? 'Instalação e preparação de infraestrutura' : 'Tipos desta categoria'}</h3>
+        <h3>{emChamados ? 'Instalação e Preparação de Infraestrutura' : 'Tipos Desta Categoria'}</h3>
         {emChamados && <p className="dado-apoio">Abra um tipo abaixo para definir os pontos hidráulicos, elétricos e de rede necessários à instalação.</p>}
         {([['EQUIPAMENTO', 'Equipamentos'], ['PERIFERICO', 'Periféricos']] as const).map(([grupo, rotulo]) => (
           <div key={grupo} className="field">
@@ -161,7 +161,7 @@ export function CategoriaFormulario() {
               </li>
             ))}</ul>
             <Link className="btn btn-outline" to={`/configuracoes/itens/tipos/novo?categoriaId=${encodeURIComponent(categoria.id)}&grupo=${grupo}&voltarCategoria=${encodeURIComponent(categoria.id)}${emChamados ? '&origem=chamados' : ''}`}>
-              Adicionar {grupo === 'PERIFERICO' ? 'periférico' : 'equipamento'}
+              Adicionar {grupo === 'PERIFERICO' ? 'Periférico' : 'Equipamento'}
             </Link>
           </div>
         ))}

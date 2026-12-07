@@ -12,7 +12,7 @@ export function CampoPrioridadeCivil({ id, valor, onChange }: {
   return <div className="field">
     <label htmlFor={id}>Prioridade</label>
     <select id={id} value={valor} onChange={(evento) => onChange(evento.target.value as PrioridadeCivil | '')}>
-      <option value="">Selecione a prioridade</option>
+      <option value="">Selecione a Prioridade</option>
       {Object.entries(ROTULO_PRIORIDADE_CIVIL).map(([chave, rotulo]) => <option key={chave} value={chave}>{rotulo}</option>)}
     </select>
   </div>;

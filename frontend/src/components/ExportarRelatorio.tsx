@@ -25,7 +25,21 @@ function baixarExcel(nome: string, linhas: Linhas) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function imprimir(janela: Window, titulo: string, [cabecalho, ...registros]: Linhas) {
+function baixarCsv(nome: string, linhas: Linhas) {
+  const csv = linhas.map((linha) => linha.map((valor) => {
+    const celula = String(valor ?? '');
+    const segura = typeof valor === 'string' && /^(?:[\s\uFEFF]*[=+@-]|[\t\r\n])/.test(celula) ? "'" + celula : celula;
+    return '"' + segura.replace(/"/g, '""') + '"';
+  }).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${nome}.csv`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function imprimir(janela: Window, titulo: string, [cabecalho, ...registros]: Linhas, identificacao: string[]) {
   const doc = janela.document;
   doc.title = titulo;
   doc.documentElement.lang = 'pt-BR';
@@ -47,17 +61,26 @@ function imprimir(janela: Window, titulo: string, [cabecalho, ...registros]: Lin
     const linha = corpo.insertRow();
     for (const valor of registro) linha.insertCell().textContent = String(valor ?? '');
   }
-  doc.body.replaceChildren(heading, tabela);
+  const detalhes = identificacao.map((texto) => {
+    const paragrafo = doc.createElement('p');
+    paragrafo.textContent = texto;
+    return paragrafo;
+  });
+  doc.body.replaceChildren(heading, ...detalhes, tabela);
   janela.focus();
   janela.print();
 }
 
-export function ExportarRelatorio({ titulo, nome, colunas, obterLinhas, desabilitado }: {
+export function ExportarRelatorio({ titulo, nome, colunas, obterLinhas, desabilitado, usarCsv = false, identificacao = [], somentePdf = false, rotuloPdf = 'Emitir PDF' }: {
   titulo: string;
   nome: string;
   colunas: string[];
   obterLinhas: () => Linhas | Promise<Linhas>;
   desabilitado?: boolean;
+  usarCsv?: boolean;
+  identificacao?: string[];
+  somentePdf?: boolean;
+  rotuloPdf?: string;
 }) {
   const [exportando, setExportando] = useState(false);
   const [erro, setErro] = useState('');
@@ -76,7 +99,8 @@ export function ExportarRelatorio({ titulo, nome, colunas, obterLinhas, desabili
     setExportando(true);
     try {
       const linhas = [colunas, ...await obterLinhas()];
-      if (janela) imprimir(janela, titulo, linhas);
+      if (janela) imprimir(janela, titulo, linhas, identificacao);
+      else if (usarCsv) baixarCsv(nome, linhas);
       else baixarExcel(nome, linhas);
     } catch (e) {
       janela?.close();
@@ -86,9 +110,9 @@ export function ExportarRelatorio({ titulo, nome, colunas, obterLinhas, desabili
     }
   }
 
-  return <div className="inventario-lista-acoes">
-    <button className="btn btn-outline" type="button" disabled={desabilitado || exportando} onClick={() => void exportar('pdf')}>Emitir PDF</button>
-    <button className="btn btn-outline" type="button" disabled={desabilitado || exportando} onClick={() => void exportar('excel')}>Exportar para Excel</button>
+  return <div className="inventario-lista-acoes relatorio-exportacao">
+    <button className="btn btn-primary" type="button" disabled={desabilitado || exportando} onClick={() => void exportar('pdf')}>{rotuloPdf}</button>
+    {!somentePdf && <button className="btn btn-primary" type="button" disabled={desabilitado || exportando} onClick={() => void exportar('excel')}>{usarCsv ? 'Exportar CSV' : 'Exportar para Excel'}</button>}
     {erro && <span role="alert">{erro}</span>}
   </div>;
 }

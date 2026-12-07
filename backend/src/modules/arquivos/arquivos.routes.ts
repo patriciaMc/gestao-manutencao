@@ -10,7 +10,7 @@ export const arquivosRouter = Router();
 
 // Os nomes gravados pelo upload são sempre UUID + extensão; qualquer outra
 // coisa (../, barras, nomes arbitrários) é recusada antes de tocar o disco.
-const NOME_VALIDO = /^[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/;
+const NOME_VALIDO = /^(?:arte-)?[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/;
 
 function nomeSeguro(nome: string) {
   if (!NOME_VALIDO.test(nome)) throw new AppError('Arquivo não encontrado.', 404);
@@ -30,6 +30,16 @@ arquivosRouter.get('/solicitacoes/:arquivo', autenticar, async (req, res) => {
   const nome = nomeSeguro(req.params.arquivo);
   const url = `/uploads/solicitacoes/${nome}`;
   const { perfil, unidadeId, prestadorId } = req.usuario!;
+  const exigencias = await prisma.solicitacao.findMany({
+    where: { documentoExigenciaUrl: url },
+    select: { unidadeOrigemId: true },
+  });
+  if (exigencias.length) {
+    const podeConferir = perfil === Perfil.OPERADOR && req.usuario!.permissoes.includes('SOLICITACOES_GERENCIAR');
+    const unidadeSolicitante = perfil === Perfil.UNIDADE && exigencias.some((s) => s.unidadeOrigemId === unidadeId);
+    if (!podeConferir && !unidadeSolicitante) throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
+    return enviar(res, FOTOS_DIR, nome);
+  }
   const solicitacao = await prisma.solicitacao.findFirst({
     where: { anexoUrl: url },
     select: { unidadeOrigemId: true, unidadeDestinoId: true },

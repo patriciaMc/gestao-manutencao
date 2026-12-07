@@ -18,7 +18,7 @@ export function CamposTipoServico({ id = 'servico', form, setForm, bloqueado }: 
   return (
     <div className="novo-equipamento-grade">
       <div className="field novo-equipamento-largura-total">
-        <label htmlFor={id + "-nome"}>Nome do tipo de serviço</label>
+        <label htmlFor={id + "-nome"}>Nome do Tipo de Serviço</label>
         <input
           id={id + "-nome"}
           placeholder="Ex.: Serviço de manutenção preventiva e corretiva"
@@ -31,7 +31,7 @@ export function CamposTipoServico({ id = 'servico', form, setForm, bloqueado }: 
         />
       </div>
       <div className="field novo-equipamento-largura-total">
-        <label htmlFor={id + "-avaliacao"}>Necessita avaliação técnica</label>
+        <label htmlFor={id + "-avaliacao"}>Necessita Avaliação Técnica</label>
         <select
           id={id + "-avaliacao"}
           value={form.exigeAvaliacaoTecnica ? 'sim' : 'nao'}
@@ -43,7 +43,7 @@ export function CamposTipoServico({ id = 'servico', form, setForm, bloqueado }: 
         </select>
       </div>
       <div className="field novo-equipamento-largura-total">
-        <label htmlFor={id + "-orcamento"}>Exige orçamento prévio</label>
+        <label htmlFor={id + "-orcamento"}>Exige Orçamento Prévio</label>
         <select
           id={id + "-orcamento"}
           value={form.exigeOrcamentoPrevio ? 'sim' : 'nao'}
@@ -51,7 +51,7 @@ export function CamposTipoServico({ id = 'servico', form, setForm, bloqueado }: 
           disabled={bloqueado}
         >
           <option value="nao">Não</option>
-          <option value="sim">Sim: o chamado civil só segue com 3 cotações e orçamento aprovado</option>
+          <option value="sim">Sim: o Chamado Civil Só Segue com 3 Cotações e Orçamento Aprovado</option>
         </select>
       </div>
       <div className="field novo-equipamento-largura-total">

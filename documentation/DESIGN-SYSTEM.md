@@ -15,6 +15,8 @@ Sob **Solicitações** no menu, as subopções **Triagem Civil** e **Triagem Equ
 
 O **Painel de chamados** acompanha a unidade, a categoria, o tipo de serviço, o status e os termos pesquisados. Os indicadores filtram a tabela e mostram os totais antes desse último filtro. O cartão **Nova demanda** abre o formulário da modalidade correspondente às permissões do usuário. O sino do cabeçalho mostra mensagens não lidas e leva à conversa do chamado.
 
+Na busca de chamados, o prestador pode abrir o **Mapa de calor**. A matriz agrupa por unidade ou tipo de unidade e compara por prioridade ou categoria do chamado. Os números mostram o volume dentro dos filtros da busca. Selecionar uma célula filtra a listagem abaixo. A cor indica volume e o número permanece visível em cada célula.
+
 Na triagem Civil, **Pedir avaliação técnica** e **Encaminhar ao prestador** ficam no cabeçalho do chamado. Para encaminhar, selecione o item do contrato e a prioridade. Baixa é programada, Média tem 48 horas e Crítica tem 2 horas. O prazo começa quando a execução é liberada ao prestador.
 
 **Avaliação Técnica** abre a fila de chamados enviados pela triagem. O submenu **Agenda de visitas** mantém o número MAN e leva ao detalhe original do chamado. Os perfis de avaliação e vistoria gerenciam as anotações técnicas no próprio **Histórico do chamado**. A agenda filtra data e situação e registra o responsável pela visita. As anotações são pessoais até que o autor as compartilhe com a equipe técnica. O autor pode arquivar uma anotação em privado ou incluí-la no **Histórico do chamado**. As anotações incluídas no histórico são visíveis à triagem, avaliação, vistoria, fiscalização e aos operadores com permissão de gerenciar configurações, desde que possam consultar manutenções. Desarquivar retira a anotação do histórico e conserva a escolha de compartilhamento. **Preventivas e layout** agrupa dois cronogramas independentes, com cadastro em página própria.
@@ -28,7 +30,7 @@ Tokens globais em `frontend/src/styles.css`; padrões das telas autenticadas em 
 - Raios de 8–12 px; sombras excepcionais; bordas finas.
 - Os campos usam fonte de 16 px; para o iOS não dar zoom na tela ao focá-los, o viewport recebe `maximum-scale=1` **só enquanto um campo está em foco** (`utils/zoomCampos.ts`). Fora disso o zoom por pinça fica liberado (acessibilidade). Se o zoom voltar em algum aparelho, a alternativa é fonte de 16 px nos campos em telas de toque.
 - Tipografia: pilha nativa do sistema, sem fonte externa. A escala em rem fica nos tokens `--fonte-*` de `styles.css`. Texto principal e campos usam 16 px. Rótulos, filtros, botões e texto secundário usam 14 px. Datas, selos e legendas compactas usam 12 px. Títulos de seção usam 18 ou 20 px e títulos de página, 24 px. Indicadores em destaque usam 32 ou 40 px.
-- Rótulos em *sentence case* ("Novo equipamento", "Unidade de origem"), sem dois-pontos e sem asterisco de obrigatório.
+- Menus, títulos, botões e rótulos usam capitalização natural em português, com artigos, preposições e conjunções em minúscula quando usados no meio do texto, como em “Novo Equipamento”, “Dados da Unidade” e “Salvar e Continuar”. Preserve siglas e nomes próprios.
 
 ## Padrão único de formulário e componentes
 
@@ -53,6 +55,12 @@ Regras para não repetir erros:
 
 Onde está cada coisa: campos, rótulos, foco (grafite, em todo o sistema), botões (`.btn-outline`, `.btn-primary`: 32px, 12px) e caixa de seleção/interruptor ficam **só** em `Padrao.css`. As regras antigas por área (`.novo-equipamento`, `.nova-solicitacao`, `.solicitacao-acoes`, avaliação técnica, relatórios, estoque, início) que repetiam tamanho de fonte, altura, borda ou botão foram removidas; as áreas só mantêm layout (grade, margens, largura). Para um caso novo, **acrescente a variante em `Padrao.css`** em vez de criar tamanho local. O botão em texto (`.btn-link`) fica fora do padrão de botão de propósito. Ainda existem dois nomes para o mesmo card de seção (`.equipamento-secao` e `.form-secao` na Nova Solicitação), com aparência igual; a fusão fica para uma próxima etapa.
 
+### Revisão visual antes de publicar
+
+- Use as cores e os espaçamentos dos componentes existentes. Reserve cores de situação para mensagens que também tenham um rótulo.
+- Em formulários largos, limite a largura de leitura, alinhe campos relacionados e mantenha a ordem de preenchimento no celular. Concentrar quantidade, data ou código em uma coluna compacta deixa espaço para descrições e seleção de itens.
+- Abra a tela real em desktop e celular. Confira preenchimento, rótulos, foco por teclado, mensagens de validação e largura da página com um e com vários registros.
+
 ## Estrutura de uma página
 
 1. Cabeçalho global em largura total (nome do sistema + usuário).
@@ -63,7 +71,7 @@ Onde está cada coisa: campos, rótulos, foco (grafite, em todo o sistema), bot�
 
 ### Submenus
 
-Relatórios abre submenus no menu lateral (Visão geral, Ampliação, Empréstimos, Cessões de uso, Manutenções); apenas o submenu selecionado fica marcado, o item pai não.
+Cada módulo agrupa seus relatórios em uma opção no menu lateral. Na página, o título fica à esquerda e as ações ficam à direita. A faixa azul-clara abaixo do cabeçalho reúne as visões do módulo. A opção atual tem fundo azul e texto branco, com `aria-current="page"` para indicar a seleção. A navegação quebra em múltiplas linhas quando necessário.
 
 ### Configurações
 
@@ -158,7 +166,7 @@ Caixa de entrada operacional, alinhada às listas do Inventário/Estoque (superf
 
 ## Relatórios
 
-Quatro relatórios, um por submenu, só com o nome do relatório no título (sem frase explicativa):
+Use `.btn.btn-primary` para ações principais e `.btn.btn-outline` para ações secundárias em todo o sistema. O botão principal é azul preenchido. O secundário tem fundo claro e contorno neutro, como Voltar e Limpar Seleção. Na faixa de navegação, as opções têm contorno azul e a opção ativa tem fundo azul preenchido. Para alternar entre visões de uma área, use `.navegacao-secao` e `.navegacao-secao-opcoes`, com `aria-current="page"` na opção selecionada. Nos relatórios, use o nome do relatório como título e coloque **Emitir PDF** e **Exportar para Excel** entre as ações principais. Dashboard e Mapa ficam dentro da área de Relatórios.
 
 - filtros em um card no topo com `<select>` nativos (Período com opção "Personalizado", Unidade de origem, Item);
 - **cards de KPI pequenos** (rótulo + valor, barra fina de proporção quando fizer sentido); sem "no período", sem clique para detalhar;
@@ -208,3 +216,81 @@ A barra de busca e os filtros de unidade, categoria e família/tipo ficam visív
 A taxonomia existente é Categoria → TipoEquipamento. Nesta entrega o rótulo “Família / tipo de item” corresponde ao TipoEquipamento, sem criar classificação inferida ou alterar o banco. Uma família acima de vários tipos é outra evolução de domínio. Agrupamentos por unidade usam a proprietária; empréstimos não duplicam o tombamento. A nota do painel explicita esse critério.
 
 O Inventário apresenta os indicadores da seleção, a distribuição por categoria, a cobertura de unidades e o ranking pesquisável. Os atalhos de cadastro respeitam as permissões dos formulários correspondentes.
+
+### Medição do prestador
+
+A consulta reúne chamados elegíveis e medições emitidas em uma página, com uma busca por chamado, título ou unidade. O cabeçalho não oferece os atalhos “Nova medição” e “Medições emitidas”; a preparação começa no chamado elegível. Cada medição mostra número, emissão, chamados, unidade e situação do PDF assinado. “Mais detalhes” expande o documento emitido sob demanda com contrato, OS, conclusão, relatório de execução e itens/quantidades/valores. PDF, CSV e o envio protegido do PDF assinado permanecem disponíveis na linha. As seções têm respiro entre si e as ações quebram em telas estreitas.
+
+Na conferência interna de medição Civil (permissão de consulta e medição/fiscalização), o chamado aguardando medição abre em largura completa, sem histórico da unidade/mesma categoria nem histórico do chamado. Os documentos ficam no topo: PDF original da OS, PDF original da medição anexado, PDF de conferência gerado e CSV. Relatório de execução permanece expandido. Arquivo anexado não equivale a assinatura digital validada; o PDF de conferência gerado não contém a assinatura do original. Outros perfis e etapas mantêm seus históricos.
+
+A conferência interna usa cabeçalho azul claro “Medição do serviço”, resumo com número, valor e situação dos PDFs, cartões de documentos em duas colunas e relatório de execução em área própria. Informações do chamado ficam na seção seguinte. No celular os documentos empilham. A situação de anexo não afirma validade criptográfica da assinatura.
+
+### Referência do chamado
+
+Números de manutenção são apresentados pelo componente NumeroChamado: rótulo visível “Número do chamado”, código MAN em negrito e fundo azul claro. O destaque é maior no cabeçalho do detalhe e compacto em listas, cartões, conversas, notificações, medições, cronogramas e OS. Códigos e sequências não mudam; solicitações patrimoniais, OS, contratos e medições mantêm sua identificação própria.
+
+A conferência do setor se organiza em dois blocos: primeiro Informações do chamado, incluindo Sobre o Problema e a descrição; depois Medição do serviço, incluindo documentos, relatório de execução e Itens Executados. Os conteúdos internos não são repetidos em cartões externos.
+
+“Refazer medição” no detalhe do prestador abre diretamente o chamado atual com os itens da emissão anterior, permitindo editar quantidades e itens. Finalizar cria outra emissão e mantém o documento anterior e seus PDFs; a conferência do setor passa a apontar para a emissão mais recente. Uma medição já conferida pelo setor não pode ser refeita pelo prestador.
+
+“Ver histórico de medições” no chamado do prestador abre somente as emissões daquele atendimento, incluindo versões anteriores, com PDF, CSV, PDF anexado e detalhes. A consulta geral do menu Medição permanece disponível separadamente.
+
+### PDF de medição
+
+Relatório próprio do SGP em A4 vertical, com azul escuro e verde: empresa e logo do perfil, faixa de identificação do chamado, dados de unidade/local, contrato, OS e conclusão, tabela com origem/código/quantidade/preços, total, relato da execução e responsável técnico. O relato curto permanece na mesma página. Tabelas e textos longos continuam com identificação e paginação. O PDF gerado é destinado à assinatura posterior; PDFs anexados originais não são regenerados. O CSV mantém seus campos.
+
+### OS e confirmação em campo
+
+No detalhe Civil, a OS substitui o bloco de lançamento de Itens Executados. Gerar OS é a ação primária do prestador antes da execução. O QR abre uma seção de conferência no topo do chamado, identificando a OS e a pessoa conectada, com seleção explícita Sim/Não, observação e botão Registrar resposta. Nenhuma resposta é marcada previamente; a discordância exige justificativa. A confirmação de gravação aparece na própria seção, e erros permitem tentar novamente. Os itens da medição continuam na tela específica.
+
+A ação **Gerar Ordem de Serviço** baixa o arquivo PDF da OS com QR Code, sem abrir a impressão do navegador. Quando a OS já existe, o arquivo usa o mesmo número e registro. Antes da criação, a ação abre o formulário de equipe, data e escopo.
+
+A OS em PDF ocupa uma folha A4, sem seção de Escopo do serviço. Preserva QR Code, identificação, equipe, data, descrição, anotações e espaço para preenchimento e assinaturas. O texto ajusta de 10 a 8 pontos; conteúdos excepcionalmente extensos usam resumo explicitamente sinalizado e acesso integral pelo QR, sem modificar os dados do chamado.
+
+Quando há fotos no chamado, a OS incorpora uma grade numerada, sem duplicatas, incluindo fotos dos problemas adicionais e mantendo a proporção. As imagens usam download autenticado e as URLs temporárias são liberadas; a geração falha visivelmente quando uma foto não pode ser incluída. A grade aproveita a altura disponível e preserva uma folha A4 e as assinaturas.
+
+### OS frente e verso — 05/12/2026
+
+Gerar Ordem de Serviço abre identificação da equipe e observação. Na primeira emissão informa também o dia da visita; o escopo não é solicitado novamente. O envio cria ou prepara a mesma OS e baixa o PDF. Equipe e observação podem ser revistas pelo prestador vinculado enquanto a OS está em execução, antes do registro da execução e do envio de documentos; documentos já emitidos não são alterados.
+
+O PDF tem duas páginas A4 para impressão frente e verso: frente com dados, fotos, QR Code, equipe, observação e assinaturas; verso com 14 linhas manuais de materiais/serviços, quantidade, unidade, sala/setor e observação, seguido de observações gerais, atendimento em várias salas, resultado e identificação do responsável pelo preenchimento. Ambas as páginas identificam a mesma OS e o número do chamado.
+
+### Registro da execução e medição — 06/12/2026
+
+Entrada e saída têm campos distintos de data e hora, em duas colunas no computador e empilhados no celular. O registro exige todos os campos, resultado e observação, e recusa saída anterior à entrada. Após resposta bem-sucedida da API, navega para a fila de Medição com confirmação visível. EXECUTADO é exibido como Executado. A fila permite Preparar medição mesmo sem itens ou OS assinada; a assinatura continua obrigatória para finalizar a emissão.
+
+### Códigos de chamado navegáveis — 06/12/2026
+
+O código do chamado é um link para seu detalhe nas listas, cabeçalhos, medições, relatórios, cronogramas e referências cruzadas. Em conversas e notificações, o código abre o chamado e o título/atalho separado mantém o acesso à conversa. Não criar links aninhados: NumeroChamado recebe para quando não há link externo; quando já está dentro do link do detalhe, mantém o conteúdo sem outro elemento de navegação. O cartão no celular não pode sobrepor o link do número. Referências sem permissão continuam sujeitas às restrições existentes.
+
+Na geração da OS, Identificação da equipe e Dia da visita ficam lado a lado no computador, com maior largura para a equipe. Em telas de até 600 px, os campos são empilhados para preservar legibilidade. A observação permanece abaixo, na largura do formulário.
+
+
+### OS — descrição e impressão (06/12/2026)
+A geração utiliza a descrição original do chamado, sem campo editável de escopo. Informações da manutenção destacadas, com o problema no mesmo bloco. Após gerar, abre visualização do PDF com impressão automática, botão Imprimir OS e download alternativo. Frente, verso, fotos e QR preservados.
+
+
+### Fotos e apresentação da OS — 06/12/2026
+Imagens do chamado aparecem em galeria aberta, fora dos blocos recolhíveis, inclusive no perfil prestador e na medição. OS com cabeçalho destacado, identificação em duas colunas, descrição e fotos incorporadas. Verso manual preservado. Verificação: build; cinco testes PDF/fotos; navegador com quatro imagens PNG/WebP, sem duplicações, tela móvel sem transbordamento; PDF renderizado e inspecionado.
+
+
+Campos de entrada/saída da OS usam largura fixa de 170 px para data e 125 px para hora. Permanecem compactos, lado a lado; em telas menores a linha quebra sem ampliar os campos.
+
+
+Orçamentos: identificação do chamado no topo, campos comuns do item, três cartões de loja em colunas no computador e uma coluna no celular; tabela comparativa com rolagem local; manual consultável e baixável; parecer e checklist de aprovação distinguíveis do envio pelo prestador.
+
+
+### Padrão de Títulos e Atalhos SINAPI — 06/12/2026
+Títulos, rótulos e botões seguem “Refazer Medição”, “Voltar ao Chamado” e “Regra do Contrato”. Artigos, conjunções e preposições internas permanecem minúsculos; siglas como SINAPI, OS, PDF e CSV são preservadas. Não transformar descrições cadastradas, texto das propostas, códigos ou valores. A capitalização fica nos textos-fonte e no formatador de rótulos, sem modificar o DOM após renderização. Orçamentos integra tituloGestao para usar o shell e a navegação padrão do Civil.
+
+Mais Usados: botão na preparação da medição, cadastro do item selecionado e ranking de usos. Preferências no navegador, isoladas por prestador e contrato. Atalhos guardam somente código/descrição/contador; seleção reconsulta catálogo vigente do chamado; preço e regra são aplicados no servidor. Aviso de regra contratual e confirmação de não duplicar componentes da composição precedem a inclusão.
+
+
+Informações da Manutenção: categoria/Tipo de Problema em faixa azul destacada; descrição de largura completa como dado, sem título/cartão Sobre o Problema; nome de quem abriu e origem institucional explícitos. O solicitante vem do registro, nunca do usuário que está lendo. Ocultar Item do Contrato somente na apresentação das informações; manter vínculos financeiros e controles de edição existentes.
+
+
+Busca de Chamado em Orçamentos: formulário próprio com largura máxima de 390px; campo e botão de 36px alinhados pela base. Não usar actions-row para agrupar o rótulo/campo com o botão, pois a linha pode esticar o botão até a altura do rótulo. A busca não valida os campos do formulário de envio de propostas.
+
+Controles de formulário proporcionais: botões de ação não devem esticar com a altura da linha. Datas usam 180 px, horários 125 px e números 160 px, respeitando o espaço disponível no celular. Campos de texto simples têm limite de 32 rem; áreas de descrição mantêm a largura de leitura do formulário. Campos especializados podem definir uma largura menor.
+
+Padrão visual aprovado pela usuária em 06/12/2026 (formulário Gerar Ordem de Serviço): rótulos acima dos controles; textos simples e seletores de até 360 px; datas de 180 px, horários de 125 px, números de 160 px; altura dos controles de 36 px. Observações e descrições ocupam a largura disponível, com altura inicial mínima de 90 px. Não preencher espaço vazio esticando botões ou campos curtos. Respeitar o limite de largura do celular; busca de catálogo tem espaço adicional para descrições. Aplicar esse padrão em novas telas e manter controles especializados acessíveis.

@@ -9,6 +9,7 @@ import { validarBody } from '../../middlewares/validate';
 import { AppError } from '../../errors/AppError';
 import { registrarAuditoria } from '../../services/auditoria.service';
 import { tabelasContratoRouter } from '../sinapi/tabelas-contrato.routes';
+import { periodosMedicaoRouter } from './periodos-medicao.routes';
 import { comprometidoPorItem, saldoDoItem, totalComprometido } from './saldo';
 
 // Contratos de manutenção, garantia e serviços (Configurações do Sistema)
@@ -23,6 +24,7 @@ contratosRouter.use((req, res, next) =>
 );
 
 contratosRouter.use('/:id/precos', permitirCom('CONTRATOS_GERENCIAR'), tabelasContratoRouter);
+contratosRouter.use('/:id/periodos-medicao', periodosMedicaoRouter);
 
 const selecaoItens = {
   orderBy: { criadoEm: 'asc' },
@@ -85,7 +87,6 @@ contratosRouter.get('/', async (req, res) => {
   res.json(
     contratos.map((c) => ({
       ...c,
-      ...(req.usuario!.perfil === Perfil.TERCEIRIZADA ? { processoSei: undefined } : {}),
       saldoDisponivelGlobal: c.saldoGlobal
         ? saldoDoItem(c.valorTotal ?? 0, totalComprometido(c.itens.map((i) => i.id), comprometido))
         : null,
@@ -128,6 +129,8 @@ const MSG_REPETIDO = { message: 'o mesmo serviço não pode aparecer duas vezes 
 
 // O valor total não é informado: o servidor o calcula somando os itens.
 const contratoSchema = z.object({
+  regraSinapi: z.enum(['CONFORME_CONTRATO', 'COMPOSICOES', 'ITENS_SEPARADOS']).optional(),
+  orientacaoSinapi: z.string().trim().max(2000).nullable().optional(),
   numero: z.string().min(1),
   prestadorId: z.string().uuid(),
   objeto: z.string().min(2),
@@ -220,7 +223,7 @@ contratosRouter.post('/', validarBody(contratoSchema), async (req, res) => {
         acao: 'CADASTRAR_CONTRATO',
         entidade: 'contrato',
         entidadeId: criado.id,
-        dadosDepois: { numero: criado.numero, prestadorId: criado.prestadorId, itens: itens.length, valorTotal: criado.valorTotal },
+        dadosDepois: { regraSinapi: criado.regraSinapi, orientacaoSinapi: criado.orientacaoSinapi, numero: criado.numero, prestadorId: criado.prestadorId, itens: itens.length, valorTotal: criado.valorTotal },
       },
       tx,
     );
@@ -374,6 +377,8 @@ contratosRouter.patch(
           entidade: 'contrato',
           entidadeId: atualizado.id,
           dadosAntes: {
+            regraSinapi: antes.regraSinapi,
+            orientacaoSinapi: antes.orientacaoSinapi,
             numero: antes.numero,
             status: antes.status,
             itens: antes.itens.length,
@@ -416,6 +421,9 @@ contratosRouter.delete('/:id', permitirCom('CONTRATOS_GERENCIAR'), async (req, r
     }
     if (await tx.tabelaPrecoContrato.count({ where: { contratoId: contrato.id } })) {
       throw new AppError('O contrato possui tabelas de preços. Desative-o para preservar o histórico.', 422);
+    }
+    if (await tx.periodoMedicao.count({ where: { contratoId: contrato.id } })) {
+      throw new AppError('O contrato possui cronograma de medição. Desative-o para preservar o cadastro.', 422);
     }
     await tx.contrato.delete({ where: { id: contrato.id } });
   });

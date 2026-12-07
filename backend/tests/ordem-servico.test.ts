@@ -65,8 +65,8 @@ describe('Documento da OS (OS assinada)', () => {
       enviadoPorId: 'terc-1',
       arquivo: expect.stringMatching(/^\/uploads\/laudos\/[0-9a-f-]{36}\.pdf$/),
     });
-    expect(prismaMock.manutencao.updateMany.mock.calls[0][0]).toMatchObject({
-      where: { id: MAN, status: 'EXECUTADO' },
+    expect(prismaMock.manutencao.update.mock.calls[0][0]).toMatchObject({
+      where: { id: MAN },
       data: { status: 'AGUARDANDO_RETORNO', aguardandoRetornoEm: expect.any(Date) },
     });
     expect(prismaMock.logAuditoria.create.mock.calls[0][0].data).toMatchObject({ acao: 'ENVIAR_DOCUMENTO_OS', dadosDepois: { tipo: 'OS_ASSINADA' } });
@@ -75,7 +75,7 @@ describe('Documento da OS (OS assinada)', () => {
   it('documento recusado não conta: o novo envio no lugar dele conclui a documentação', async () => {
     preparar('EXECUTADO', [doc('OS_ASSINADA', { recusadoEm: new Date() })]);
     expect((await enviar('OS_ASSINADA')).status).toBe(201);
-    expect(prismaMock.manutencao.updateMany).toHaveBeenCalled();
+    expect(prismaMock.manutencao.update).toHaveBeenCalled();
   });
 
   it('documento já enviado não se edita nem se duplica', async () => {
@@ -87,11 +87,16 @@ describe('Documento da OS (OS assinada)', () => {
     expect(fs.readdirSync(LAUDOS_DIR).filter((f) => !antes.has(f))).toHaveLength(0);
   });
 
-  it('o relatório de execução não é mais um documento da OS', async () => {
-    preparar('EXECUTADO');
-    expect((await enviar('RELATORIO')).status).toBe(422);
-    expect(prismaMock.documentoOS.create).not.toHaveBeenCalled();
-  });
+  it.each(['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'])(
+    'registra a medição assinada separadamente durante %s', async (status) => {
+      preparar(status, status === 'EXECUTADO' ? [] : [doc('OS_ASSINADA')]);
+      expect((await enviar('RELATORIO')).status).toBe(201);
+      expect(prismaMock.documentoOS.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ tipo: 'RELATORIO', enviadoPorId: 'terc-1' }),
+      }));
+      expect(prismaMock.manutencao.update).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(['EM_EXECUCAO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO', 'CONCLUIDA'])('só se envia depois de marcar "executado" (recusa em %s)', async (status) => {
     preparar(status);
@@ -236,6 +241,16 @@ describe('Executado: dados da execução', () => {
     });
   });
 
+  it('permite executar com a OS gerada sem exigir itens ou criar custo zero', async () => {
+    preparar();
+    const base = chamado({ status: 'EM_EXECUCAO', linhasRelatorio: [], motivoAjuste: null, custoFinal: null });
+    prismaMock.manutencao.findUnique.mockResolvedValue(base);
+    prismaMock.manutencao.findUniqueOrThrow.mockReset().mockResolvedValueOnce(base).mockResolvedValue(chamado({ status: 'EXECUTADO' }));
+    expect((await retorno(execucao)).status).toBe(200);
+    expect(prismaMock.contratoItem.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.manutencao.updateMany.mock.calls[0][0].data).toMatchObject({ status: 'EXECUTADO', custoFinal: null });
+  });
+
   it('exige a OS gerada, os dados da execução, saída depois da entrada e não no futuro', async () => {
     preparar(null);
     expect((await retorno(execucao)).status).toBe(422); // sem OS
@@ -247,4 +262,19 @@ describe('Executado: dados da execução', () => {
     expect((await retorno({ ...execucao, saidaEm: '2999-01-01T00:00:00.000Z' })).status).toBe(422);
     expect(prismaMock.ordemServico.update).not.toHaveBeenCalled();
   });
+});
+
+it('o prestador remove somente o PDF vigente da medição, sem alterar a situação do chamado', async () => {
+  prismaMock.manutencao.findFirst.mockResolvedValue(chamado({ status: 'AGUARDANDO_MEDICAO', ordemServico: { id: 'os-1' } }));
+  prismaMock.documentoOS.findFirst.mockResolvedValue({ arquivo: '/uploads/laudos/arquivo-teste.pdf' } as never);
+  prismaMock.documentoOS.deleteMany.mockResolvedValue({ count: 1 });
+  const resposta = await request(app).delete(`/manutencoes/${MAN}/documentos/${DOC}/medicao-assinada`).set(terc());
+  expect(resposta.status).toBe(204);
+  expect(prismaMock.manutencao.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+    where: { id: MAN, tipo: 'CIVIL', contrato: { prestadorId: 'prestador-1' } },
+  }));
+  expect(prismaMock.documentoOS.deleteMany).toHaveBeenCalledWith({
+    where: { id: DOC, ordemServicoId: 'os-1', tipo: 'RELATORIO', recusadoEm: null },
+  });
+  expect(prismaMock.manutencao.update).not.toHaveBeenCalled();
 });

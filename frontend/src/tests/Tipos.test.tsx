@@ -91,10 +91,10 @@ describe('Tipos de itens', () => {
     // os campos ficam desabilitados enquanto os dados carregam
     await waitFor(() => expect(codigo).toBeEnabled());
     await userEvent.type(codigo, 'RX-1');
-    await userEvent.type(screen.getByLabelText('Nome do item'), 'Raio-X');
+    await userEvent.type(screen.getByLabelText('Nome do Item'), 'Raio-X');
     await waitFor(() => expect(screen.getByRole('option', { name: 'Esterilização' })).toBeInTheDocument());
     await userEvent.selectOptions(screen.getByLabelText('Categoria'), 'c1');
-    await userEvent.type(screen.getByLabelText('Preço de referência (R$)'), '100');
+    await userEvent.type(screen.getByLabelText('Preço de Referência (R$)'), '100');
     expect(screen.queryByLabelText('Preço de mercado (R$)')).not.toBeInTheDocument();
     const permitida = screen.getByLabelText('Manutenção permitida');
     expect(permitida).toHaveValue('ambas');
@@ -126,7 +126,7 @@ describe('Tipos de itens', () => {
 
     const codigo = await screen.findByLabelText('Código');
     await waitFor(() => expect(codigo).toHaveValue('AUT-V50'));
-    await userEvent.clear(screen.getByLabelText('Preço de referência (R$)'));
+    await userEvent.clear(screen.getByLabelText('Preço de Referência (R$)'));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(window.location.pathname).toBe('/configuracoes/itens/tipos'));

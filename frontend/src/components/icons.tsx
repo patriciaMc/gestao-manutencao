@@ -211,3 +211,7 @@ export const IconeCarta = () => (
     <path d="m3 7 9 6 9-6" />
   </Icone>
 );
+
+export const IconeEditar = () => (
+  <Icone><path d="m14 5 5 5M4 20l5-1L20 8a2 2 0 0 0-5-5L4 14z" /></Icone>
+);

@@ -85,10 +85,10 @@ describe('Reencaminhamento de chamados', () => {
     await acao('Reencaminhar');
     const confirmar = screen.getByRole('button', { name: 'Confirmar' });
     expect(confirmar).toBeDisabled();
-    await userEvent.type(screen.getByLabelText('Motivo do reencaminhamento *'), 'curto');
+    await userEvent.type(screen.getByLabelText('Motivo do Reencaminhamento *'), 'curto');
     expect(confirmar).toBeDisabled();
-    await userEvent.clear(screen.getByLabelText('Motivo do reencaminhamento *'));
-    await userEvent.type(screen.getByLabelText('Motivo do reencaminhamento *'), MOTIVO);
+    await userEvent.clear(screen.getByLabelText('Motivo do Reencaminhamento *'));
+    await userEvent.type(screen.getByLabelText('Motivo do Reencaminhamento *'), MOTIVO);
     expect(confirmar).toBeEnabled();
 
     await userEvent.click(confirmar);
@@ -132,7 +132,7 @@ describe('Reencaminhamento de chamados', () => {
     render(<App />);
 
     expect(await screen.findByText(MOTIVO)).toBeInTheDocument();
-    expect(screen.queryByLabelText('O que fazer *')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('O Que Fazer *')).not.toBeInTheDocument();
     await acao('Confirmar reencaminhamento');
     await waitFor(() => expect(chamadas.some((c) => c.url.endsWith('/manutencoes/m1/confirmar-reencaminhamento'))).toBe(true));
   });
@@ -152,9 +152,9 @@ describe('Reencaminhamento de chamados', () => {
     render(<App />);
 
     await acao('Decidir destino do chamado');
-    expect(await screen.findByRole('option', { name: 'Baixar o equipamento (Patrimônio)' })).toBeDisabled();
-    await userEvent.selectOptions(screen.getByLabelText('Tipo do novo chamado'), 'EQUIPAMENTO');
-    const abrir = screen.getByRole('button', { name: 'Abrir novo chamado' });
+    expect(await screen.findByRole('option', { name: 'Baixar o Equipamento (Patrimônio)' })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText('Tipo do Novo Chamado'), 'EQUIPAMENTO');
+    const abrir = screen.getByRole('button', { name: 'Abrir Novo Chamado' });
     expect(abrir).toBeDisabled();
     await userEvent.selectOptions(await screen.findByLabelText('Equipamento *'), 'eq1');
     await userEvent.click(abrir);
@@ -186,8 +186,8 @@ describe('Reencaminhamento de chamados', () => {
     render(<App />);
 
     await acao('Decidir destino do chamado');
-    await userEvent.selectOptions(await screen.findByLabelText('O que fazer *'), 'baixa');
-    expect(screen.getByRole('button', { name: 'Confirmar baixa' })).toBeDisabled();
+    await userEvent.selectOptions(await screen.findByLabelText('O Que Fazer *'), 'baixa');
+    expect(screen.getByRole('button', { name: 'Confirmar Baixa' })).toBeDisabled();
     expect(screen.getByText('Laudo de baixa (PDF) *')).toBeInTheDocument();
   });
 
@@ -206,7 +206,7 @@ describe('Reencaminhamento de chamados', () => {
     });
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Trajetória do caso' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Trajetória do Caso' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'MAN-0012' })).toHaveAttribute('href', '/manutencoes/m1');
     // A etapa atual e a sem acesso não viram link
     expect(screen.queryByRole('link', { name: 'MAN-0013' })).not.toBeInTheDocument();
@@ -224,6 +224,6 @@ describe('Reencaminhamento de chamados', () => {
     render(<App />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar a trajetória.');
-    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tentar Novamente' })).toBeInTheDocument();
   });
 });

@@ -1,3 +1,6 @@
+import { NumeroChamado } from './NumeroChamado';
+import { useMemo } from 'react';
+import QRCode from 'qrcode';
 import { createPortal } from 'react-dom';
 import type { Manutencao, OrdemServico } from '../types';
 import { codigoManutencao, formatarData } from '../utils/format';
@@ -27,6 +30,16 @@ export function OsImpressao({ m, os, codigo }: { m: Manutencao; os: OrdemServico
 
 export function OsPapel({ m, os, codigo }: { m: Manutencao; os: OrdemServico; codigo: string }) {
   const local = [m.localAfetado, m.categoriaCivil?.nome].filter(Boolean);
+  const qr = useMemo(() => {
+    const endereco = new URL(`/manutencoes/${encodeURIComponent(m.id)}`, window.location.origin);
+    endereco.searchParams.set('conferirOS', os.id);
+    const { size, data } = QRCode.create(endereco.href).modules;
+    const margem = 4;
+    const lado = size + margem * 2;
+    const modulos = Array.from(data).flatMap((ativo, i) => ativo
+      ? [`M${i % size + margem},${Math.floor(i / size) + margem}h1v1h-1z`] : []).join('');
+    return { lado, modulos };
+  }, [m.id, os.id]);
   return (
     <div className="os-papel" aria-hidden>
       <header className="os-papel-topo">
@@ -41,7 +54,18 @@ export function OsPapel({ m, os, codigo }: { m: Manutencao; os: OrdemServico; co
           <span>Ordem de serviço</span>
           <strong>{codigo}</strong>
         </div>
+        <div className="os-papel-qr">
+          <svg viewBox={`0 0 ${qr.lado} ${qr.lado}`} shapeRendering="crispEdges" aria-hidden="true">
+            <rect width={qr.lado} height={qr.lado} fill="white" />
+            <path d={qr.modulos} />
+          </svg>
+          <span>Conferir execução da OS</span>
+        </div>
       </header>
+      <div className="os-papel-empresa">
+        <span>Empresa responsável</span>
+        <strong>{m.contrato?.prestador.nome ?? 'Não informada'}</strong>
+      </div>
 
       <section>
         <h2>Atendimento</h2>
@@ -51,18 +75,18 @@ export function OsPapel({ m, os, codigo }: { m: Manutencao; os: OrdemServico; co
               <th>Unidade</th>
               <td>{m.unidade.nome}</td>
               <th>Chamado</th>
-              <td>{codigoManutencao(m.numero)}</td>
+              <td><NumeroChamado codigo={codigoManutencao(m.numero)} /></td>
             </tr>
             <tr>
-              <th>Local e tipo</th>
+              <th>Local e Tipo</th>
               <td>{local.length > 0 ? local.join(' · ') : '—'}</td>
-              <th>Prestador</th>
-              <td>{m.contrato?.prestador.nome ?? '—'}</td>
+              <th>Contrato</th>
+              <td>{m.contrato?.numero ?? '—'}</td>
             </tr>
             <tr>
               <th>Equipe</th>
               <td>{os.equipe}</td>
-              <th>Dia da visita</th>
+              <th>Dia da Visita</th>
               <td>{formatarData(os.dataPrevista)}</td>
             </tr>
           </tbody>
@@ -70,14 +94,14 @@ export function OsPapel({ m, os, codigo }: { m: Manutencao; os: OrdemServico; co
       </section>
 
       <section>
-        <h2>Problema relatado</h2>
+        <h2>Problema Relatado</h2>
         <div className="os-papel-texto">{m.descricaoProblema}</div>
       </section>
 
-      <section>
-        <h2>Escopo do serviço</h2>
-        <div className="os-papel-texto">{os.escopo}</div>
-      </section>
+      {os.anotacaoEquipe && <section>
+        <h2>Anotação para a Equipe</h2>
+        <div className="os-papel-texto">{os.anotacaoEquipe}</div>
+      </section>}
 
       <section>
         <h2>Execução</h2>
@@ -104,6 +128,7 @@ export function OsPapel({ m, os, codigo }: { m: Manutencao; os: OrdemServico; co
                 <span className="os-papel-opcao">
                   <i /> Parcial
                 </span>
+                <span className="os-papel-opcao"><i /> Não resolvido · outro setor</span>
               </td>
             </tr>
           </tbody>
@@ -111,12 +136,13 @@ export function OsPapel({ m, os, codigo }: { m: Manutencao; os: OrdemServico; co
       </section>
 
       <section>
-        <h2>Serviços e materiais executados</h2>
+        <h2>Serviços e Materiais Executados</h2>
         <table className="os-papel-tabela os-papel-itens">
           <thead>
             <tr>
               <th className="os-papel-n">Nº</th>
-              <th>Descrição</th>
+              <th>Serviço ou Material</th>
+              <th>Setor</th>
               <th className="os-papel-q">Qtd.</th>
               <th className="os-papel-q">Un.</th>
             </tr>
@@ -128,6 +154,7 @@ export function OsPapel({ m, os, codigo }: { m: Manutencao; os: OrdemServico; co
                 <td />
                 <td />
                 <td />
+                <td />
               </tr>
             ))}
           </tbody>
@@ -135,7 +162,7 @@ export function OsPapel({ m, os, codigo }: { m: Manutencao; os: OrdemServico; co
       </section>
 
       <section>
-        <h2>Observações</h2>
+        <h2>Anotações da Equipe em Campo</h2>
         <div className="os-papel-linhas">
           {Array.from({ length: LINHAS_OBSERVACOES }, (_, i) => (
             <div key={i} />
@@ -155,7 +182,7 @@ export function OsPapel({ m, os, codigo }: { m: Manutencao; os: OrdemServico; co
       </div>
 
       <footer className="os-papel-rodape">
-        {codigo} · {codigoManutencao(m.numero)} · Emitida em {new Date().toLocaleDateString('pt-BR')}
+        {codigo} · <NumeroChamado codigo={codigoManutencao(m.numero)} /> · Emitida em {new Date().toLocaleDateString('pt-BR')}
       </footer>
     </div>
   );

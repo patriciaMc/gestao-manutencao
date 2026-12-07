@@ -286,3 +286,14 @@ describe('Validação do token de sessão', () => {
     }
   });
 });
+
+it('permite ao prestador consultar preço somente para chamado vinculado à empresa', async () => {
+  const id = '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6';
+  prismaMock.manutencao.findFirst.mockResolvedValue(null);
+  const res = await request(app).post(`/medicao-prestador/chamado/${id}/precificar`)
+    .set(auth('TERCEIRIZADA', { prestadorId: 'empresa-a' })).send({ itemSinapiId: id, quantidade: 2 });
+  expect(res.status).toBe(404);
+  expect(prismaMock.manutencao.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+    where: expect.objectContaining({ id, contrato: { prestadorId: 'empresa-a' } }),
+  }));
+});

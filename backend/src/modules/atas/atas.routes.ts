@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Perfil } from '@prisma/client';
+import { Perfil, TipoManutencao } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -76,7 +76,10 @@ atasRouter.get('/alertas', async (_req, res) => {
   res.json(alertas);
 });
 
+const modalidadeAta = z.nativeEnum(TipoManutencao).nullable().optional();
+
 const ataSchema = z.object({
+  modalidade: modalidadeAta,
   numero: z.string().min(1),
   fornecedor: z.string().trim().min(2, 'informe o fornecedor').optional(),
   prestadorId: z.string().uuid().optional(),
@@ -99,6 +102,7 @@ atasRouter.post(
     const ata = await prisma.ata.create({
       data: {
         numero: req.body.numero,
+        modalidade: req.body.modalidade,
         fornecedor,
         ...(req.body.prestadorId && { prestadorId: req.body.prestadorId }),
         ...(req.body.processoSei !== undefined && { processoSei: req.body.processoSei }),
@@ -114,7 +118,7 @@ atasRouter.post(
       acao: 'CADASTRAR_ATA',
       entidade: 'ata',
       entidadeId: ata.id,
-      dadosDepois: { numero: ata.numero, valorTotal: ata.valorTotal, vencimento: ata.vencimento },
+      dadosDepois: { modalidade: ata.modalidade, numero: ata.numero, valorTotal: ata.valorTotal, vencimento: ata.vencimento },
     });
     res.status(201).json(ata);
   },
@@ -125,6 +129,7 @@ atasRouter.patch(
   permitirCom('ATAS_GERENCIAR'),
   validarBody(
     z.object({
+      modalidade: modalidadeAta,
       fornecedor: z.string().trim().min(2).optional(),
       prestadorId: z.string().uuid().optional(),
       processoSei: z.string().trim().min(1).max(80).nullable().optional(),
@@ -148,7 +153,7 @@ atasRouter.patch(
       acao: 'ATUALIZAR_ATA',
       entidade: 'ata',
       entidadeId: ata.id,
-      dadosAntes: { saldo: antes.saldo, vencimento: antes.vencimento, ativo: antes.ativo },
+      dadosAntes: { modalidade: antes.modalidade, saldo: antes.saldo, vencimento: antes.vencimento, ativo: antes.ativo },
       dadosDepois: dados,
     });
     res.json(comFornecedor(ata));

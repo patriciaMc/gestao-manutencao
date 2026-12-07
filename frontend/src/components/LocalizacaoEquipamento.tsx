@@ -53,9 +53,9 @@ export function LocalizacaoEquipamento({ equipamento, salvar, cancelar }: {
   }
 
   return <form className="equipamento-secao" onSubmit={(evento) => void enviar(evento)}>
-    <h3>Alterar localização</h3>
+    <h3>Alterar Localização</h3>
     <div className="field">
-      <label htmlFor="localizacao-unidade">Unidade de destino</label>
+      <label htmlFor="localizacao-unidade">Unidade de Destino</label>
       <select id="localizacao-unidade" value={unidadeId} disabled={enviando || !unidades.length}
         onChange={(evento) => { setUnidadeId(evento.target.value); setSetorId(''); setSetores([]); }}>
         {!unidades.some((unidade) => unidade.id === equipamento.unidade.id) &&
@@ -64,17 +64,17 @@ export function LocalizacaoEquipamento({ equipamento, salvar, cancelar }: {
       </select>
     </div>
     <div className="field">
-      <label htmlFor="localizacao-setor">Setor de destino</label>
+      <label htmlFor="localizacao-setor">Setor de Destino</label>
       <select id="localizacao-setor" value={setorId} disabled={enviando || carregandoSetores || falhaSetores}
         onChange={(evento) => setSetorId(evento.target.value)}>
-        <option value="">{carregandoSetores ? 'Carregando setores…' : 'Sem setor informado'}</option>
+        <option value="">{carregandoSetores ? 'Carregando Setores…' : 'Sem Setor Informado'}</option>
         {setores.map((setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
       </select>
     </div>
     {(erro || falhaSetores) && <p role="alert">{erro || 'Não foi possível carregar os setores desta unidade.'}</p>}
     <div className="inventario-lista-acoes">
       <button type="button" className="btn btn-outline" disabled={enviando} onClick={cancelar}>Cancelar</button>
-      <button type="submit" className="btn btn-primary" disabled={!podeSalvar}>Salvar localização</button>
+      <button type="submit" className="btn btn-primary" disabled={!podeSalvar}>Salvar Localização</button>
     </div>
   </form>;
 }

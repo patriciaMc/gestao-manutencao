@@ -22,8 +22,10 @@
 /* As telas de gestão aproveitam toda a área disponível; o limite estreito
    da página pública deixava grandes margens laterais nos formulários. */
 .app-shell--gestao .page {
-  max-width: none;
+  max-width: none !important;
   width: 100%;
+  margin-left: 0;
+  margin-right: 0;
   box-sizing: border-box;
   padding-left: clamp(20px, 3vw, 48px);
   padding-right: clamp(20px, 3vw, 48px);
@@ -134,8 +136,9 @@
 
 .app-shell--gestao .page {
   width: 100%;
-  max-width: 1240px;
-  padding: 32px 32px 80px;
+  max-width: none;
+  margin: 0;
+  padding: 16px 12px 48px;
 }
 
 .inventario-page .page-header.inventario-cabecalho {
@@ -414,13 +417,6 @@
   border-radius: 8px;
   font-size: var(--fonte-secundaria);
   font-weight: 600;
-}
-.inventario-page .inventario-vazio-acao.btn-primary,
-.inventario-page .inventario-vazio-acao.btn-primary:hover {
-  border-color: #303030;
-  background: #303030;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, .08);
-  color: #fff;
 }
 .inventario-equipamento-link,
 .inventario-unidade strong,
@@ -907,7 +903,7 @@
 .historico-card .equipamento-evento p + p { color: var(--text-muted); font-size: var(--fonte-legenda); }
 
 /* Submenus da navegação lateral (ex.: relatórios) */
-.app-shell--gestao .sidebar-submenu {
+.app-shell--gestao .sidebar-submenu:not([hidden]) {
   display: grid;
   gap: 2px;
   margin: 2px 0 6px 18px;
@@ -1199,7 +1195,6 @@ a.app-topbar-wordmark:hover strong { opacity: .85; }
 .relatorio-civil-rejeitada td.relatorio-civil-num { color: var(--text-secondary); text-decoration: line-through; }
 .relatorio-civil-acoes { text-align: right; white-space: nowrap; }
 .relatorio-civil-acoes > * + * { margin-left: 6px; }
-.relatorio-civil .btn-primary, .relatorio-civil .btn-primary:hover { border-color: #303030; background: #303030; box-shadow: 0 1px 0 rgba(0, 0, 0, .08); }
 @media (max-width: 600px) {
   .relatorio-civil { min-width: 0; }
   .relatorio-civil thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -1327,7 +1322,6 @@ a.trajetoria-numero:focus-visible { outline: 2px solid #005bd3; outline-offset: 
 .avaliacao-encerrar .avaliacao-encerrar-motivo { grid-column: auto; }
 /* Painel de um campo só (motivo, instruções): ocupa a largura toda em vez da primeira coluna da grade */
 .avaliacao-encerrar--simples { grid-template-columns: minmax(0, 1fr); align-items: start; }
-.avaliacao-tecnica .btn-primary, .avaliacao-tecnica .btn-primary:hover { border-color: #303030; background: #303030; color: #fff; box-shadow: 0 1px 0 rgba(0, 0, 0, .08); }
 /* Lançar item executado: mesmos rótulos e campos compactos da avaliação técnica */
 .lancar-itens-form { padding-top: 12px; border-top: 1px solid var(--border); margin-bottom: 16px; }
 .lancar-itens .field { margin: 0 0 12px; }
@@ -1551,3 +1545,27 @@ div.multi-selecao label.multi-selecao-opcao input:focus-visible { outline: 2px s
 .setores-edicao-linha input { flex: 1 1 160px; min-width: 0; }
 
 .prestador-acoes-civil { flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+
+.avaliacao-acoes button,
+.avaliacao-dialogo-orcamento button { text-transform: none; }
+
+.avaliacao-dialogo-orcamento {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  color: var(--text);
+  background: var(--surface, white);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.avaliacao-dialogo-orcamento::backdrop { background: rgb(15 23 42 / 45%); }
+.avaliacao-cotacao-item input { flex: 1; min-width: 12rem; }
+.avaliacao-dialogo-orcamento .itens-aviso { margin-block: 16px; }
+
+.inventario-status.inventario-status--etapa {
+  color: var(--status-tom);
+  background: color-mix(in srgb, var(--status-tom) 12%, white);
+}
+
+.inventario-status.inventario-status--etapa > span { background: var(--status-tom); }

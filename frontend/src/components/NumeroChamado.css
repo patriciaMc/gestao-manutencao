@@ -1,0 +1,14 @@
+.numero-chamado-destaque { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 7px 10px; border: 1px solid #c2d4e7; border-left: 3px solid #194b7d; border-radius: 5px; background: #edf4fc; color: #173e65; vertical-align: middle; text-align: left; white-space: normal; }
+.numero-chamado-destaque .numero-chamado-rotulo { font-family: inherit; font-size: 10px; line-height: 1.3; letter-spacing: .35px; text-transform: none; font-weight: 650; color: #42617e; }
+.numero-chamado-destaque strong { font-family: inherit; font-size: 15px; line-height: 1.35; font-weight: 750; white-space: nowrap; color: #173e65; }
+.equipamento-titulo-linha > .numero-chamado-destaque { padding: 10px 14px; }
+.equipamento-titulo-linha > .numero-chamado-destaque strong { font-size: 20px; }
+@media print { .numero-chamado-destaque { background: transparent; border-color: #888; break-inside: avoid; } }
+
+a.numero-chamado-link { text-decoration: none; cursor: pointer; position: relative; z-index: 1; scroll-margin-top: 90px; }
+a.numero-chamado-link:hover { border-color: #194b7d; background: #e0ecfa; }
+a.numero-chamado-link:focus-visible { outline: 2px solid #005bd3; outline-offset: 3px; }
+.sidebar-conversa-item { display: grid; gap: 4px; padding: 6px 10px; }
+.sidebar-conversa-item > .numero-chamado-link { justify-self: start; }
+
+.conversa-lista a.numero-chamado-link, .inicio-mensagens a.numero-chamado-link { display: inline-flex; flex-direction: column; margin-bottom: 6px; }

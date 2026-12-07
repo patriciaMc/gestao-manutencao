@@ -1,0 +1,25 @@
+.gestao-medicoes { width: 100%; min-width: 0; max-width: none; }
+.gestao-medicoes .page-header { flex-wrap: wrap; gap: 12px; }
+.gestao-medicoes .actions-row { flex-wrap: wrap; margin: 0; }
+.gestao-medicoes-filtros, .gestao-medicoes-totais {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 16px;
+}
+.gestao-medicoes-filtros .field { display: grid; gap: 6px; min-width: 0; margin: 0; }
+.gestao-medicoes-filtros select { width: 100%; min-width: 0; }
+.gestao-medicoes-totais > div {
+  padding: 16px 20px;
+  border: 1px solid #b9cfe4;
+  border-radius: 8px;
+  background: #edf4fb;
+}
+.gestao-medicoes-totais dt { color: #335a7e; }
+.gestao-medicoes-totais dd { margin: 4px 0 0; color: #173e65; font-size: 1.45rem; font-weight: 700; }
+.gestao-medicoes-resultados.equipamento-secao { padding: 0; overflow: hidden; }
+.gestao-medicoes .gestao-medicoes-visoes { padding: 14px 16px; border-bottom: 1px solid var(--border, #d6d9dd); }
+.gestao-medicoes-resultados .gestao-medicoes-vazio { margin: 0; padding: 28px 16px; text-align: center; }
+.gestao-medicoes-tabela { margin: 0; }
+.gestao-medicoes-tabela tr > :last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gestao-medicoes-subtotal { background: #edf4fb; }
+.gestao-medicoes-subtotal td { font-weight: 650; }

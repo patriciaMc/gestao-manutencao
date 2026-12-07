@@ -30,10 +30,10 @@ export function ExportarEtiquetasInventario({ itens, desabilitado }: {
   }
 
   return <>
-    <button type="button" className="btn btn-outline qr-botao-destaque"
+    <button type="button" className="btn btn-primary qr-botao-destaque"
       onClick={() => void gerar()} disabled={desabilitado || gerando || !itens.length}
       title="Inclui todos os itens que correspondem aos filtros, em todas as páginas">
-      <IconeQrCode /> {gerando ? 'Gerando PDF…' : 'Gerar etiquetas QR em PDF'}
+      <IconeQrCode /> {gerando ? 'Gerando PDF…' : 'Gerar Etiquetas QR em PDF'}
     </button>
     {erro && <span role="alert">{erro}</span>}
   </>;

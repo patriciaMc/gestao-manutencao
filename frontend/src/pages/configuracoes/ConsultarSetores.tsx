@@ -18,16 +18,16 @@ export function ConsultarSetores({ unidade, fechar }: { unidade: Unidade; fechar
   return <>
     <header className="setores-dialogo-cabecalho">
       <div>
-        <h2 id="setores-dialogo-titulo">Setores cadastrados</h2>
+        <h2 id="setores-dialogo-titulo">Setores Cadastrados</h2>
         <p>{unidade.nome}</p>
       </div>
       <button type="button" className="btn btn-outline" autoFocus onClick={fechar}>Fechar</button>
     </header>
     {carregando && <p role="status">Carregando setores…</p>}
-    {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar novamente</button></p>}
+    {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar Novamente</button></p>}
     {dados && !falha && <>
       <div className="field">
-        <label htmlFor="setores-dialogo-busca">Buscar setor</label>
+        <label htmlFor="setores-dialogo-busca">Buscar Setor</label>
         <input id="setores-dialogo-busca" value={busca} onChange={(evento) => setBusca(evento.target.value)} />
       </div>
       <p role="status">{setores.length} de {dados.length} setores</p>
@@ -39,7 +39,7 @@ export function ConsultarSetores({ unidade, fechar }: { unidade: Unidade; fechar
       </ul> : <p>{busca ? 'Nenhum setor encontrado.' : 'Nenhum setor cadastrado.'}</p>}
     </>}
     <footer className="setores-dialogo-acoes">
-      <Link to={`/configuracoes/unidades/${unidade.id}/setores`} className="btn btn-primary" onClick={fechar}>Editar setores</Link>
+      <Link to={`/configuracoes/unidades/${unidade.id}/setores`} className="btn btn-primary" onClick={fechar}>Editar Setores</Link>
     </footer>
   </>;
 }

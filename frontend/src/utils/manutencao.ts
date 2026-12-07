@@ -1,6 +1,7 @@
 import type { EventoManutencao } from '../types';
 
 const ROTULO_EVENTO: Record<string, string> = {
+  REMOVER_MEDICAO_ASSINADA: 'PDF da medição assinada removido',
   ATIVAR_PREVENTIVA_CIVIL: 'Preventiva civil ativada',
   MENSAGEM_UNIDADE_PREVENTIVA: 'Mensagem da unidade durante a preventiva',
   ABRIR_MANUTENCAO: 'Manutenção solicitada',

@@ -1,23 +1,34 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { PaginaCadastro } from '../../components/PaginaCadastro';
 import { useCarga } from '../../hooks/useCarga';
 import { useMensagemTemporaria } from '../../hooks/useMensagemTemporaria';
-import type { PrestadorServico, Setor, Unidade } from '../../types';
+import type { PrestadorServico, Setor, TipoConta, Unidade } from '../../types';
 import { semAlteracoes } from '../../utils/form';
 import { ROTULO_PERFIL } from '../../utils/format';
-import { GRUPOS_PERMISSOES } from '../../utils/permissoes';
+import { GRUPOS_PERMISSOES, ROTULO_TIPO_CONTA } from '../../utils/permissoes';
 
 const IDS_PERMISSOES: string[] = GRUPOS_PERMISSOES.flatMap((g) => g.permissoes.map((p) => p.id));
 
-// Na tela, as áreas com uma permissão só ficam juntas em um grupo, para o formulário não virar uma lista de linhas vazias
-const [GRUPO_MANUTENCOES, ...OUTROS_GRUPOS] = GRUPOS_PERMISSOES;
-const GRUPOS_NA_TELA: Array<{ grupo: string; permissoes: ReadonlyArray<{ id: string; rotulo: string }> }> = [
-  { grupo: 'Solicitações - Manutenções', permissoes: GRUPO_MANUTENCOES.permissoes },
-  { grupo: 'Áreas do sistema', permissoes: OUTROS_GRUPOS.flatMap((g) => [...g.permissoes]) },
-];
 import type { UsuarioLista } from './Usuarios';
+
+const MODELOS_INTERNOS = {
+  SAP: ['USUARIOS_ADMINISTRAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR',
+    'CONTRATOS_GERENCIAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'RELATORIOS_VISUALIZAR',
+    'SOLICITACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'ATAS_GERENCIAR', 'ESTOQUE_GERENCIAR'],
+  TECNICO: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_MEDICAO_PREPARAR'],
+  GESTOR: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR',
+    'CONTRATOS_FINANCEIRO_CONSULTAR', 'RELATORIOS_VISUALIZAR'],
+  ADMINISTRADOR: IDS_PERMISSOES,
+} satisfies Record<string, string[]>;
+const MODULOS_MANUTENCAO = [
+  { grupo: 'Chamados', ids: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER'] },
+  { grupo: 'Triagem e cronogramas', ids: ['MANUTENCAO_TRIAR'] },
+  { grupo: 'Avaliação técnica e vistorias', ids: ['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'] },
+  { grupo: 'Medição e gestão', ids: ['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR'] },
+];
+const [MANUTENCAO, ...OUTROS_MODULOS] = GRUPOS_PERMISSOES;
 
 const FUNCOES_MANUTENCAO = [
   { nome: 'Triagem', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR'] },
@@ -26,7 +37,7 @@ const FUNCOES_MANUTENCAO = [
   { nome: 'Conferir medição', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_CONFERIR'] },
 ];
 
-const VAZIO = { numeroUsuarioPrefeitura: '', setorId: '', funcao: '', usuarioSei: '', senha: '', nome: '', email: '', matricula: '', perfil: '', unidadeId: '', prestadorId: '', ativo: true, usuarioTeste: false, permissoes: [] as string[] };
+const VAZIO = { ipFixo: '', numeroUsuarioPrefeitura: '', setorId: '', funcao: '', usuarioSei: '', senha: '', nome: '', email: '', matricula: '', perfil: '', tipoConta: '' as TipoConta | '', unidadeId: '', prestadorId: '', ativo: true, usuarioTeste: false, permissoes: [] as string[] };
 
 export function UsuarioFormulario() {
   const { id } = useParams();
@@ -66,11 +77,13 @@ export function UsuarioFormulario() {
       nome: encontrado.nome,
       email: encontrado.email,
       matricula: encontrado.matricula,
+      ipFixo: encontrado.ipFixo ?? '',
       numeroUsuarioPrefeitura: encontrado.numeroUsuarioPrefeitura ?? '',
       setorId: encontrado.setorId ?? '',
       funcao: encontrado.funcao ?? '',
       usuarioSei: encontrado.usuarioSei ?? '',
       perfil: encontrado.perfil,
+      tipoConta: encontrado.tipoConta ?? '' as const,
       unidadeId: encontrado.unidadeId ?? '',
       prestadorId: encontrado.prestadorId ?? '',
       ativo: encontrado.ativo,
@@ -119,6 +132,8 @@ export function UsuarioFormulario() {
           ...dadosMunicipais,
           nome: form.nome,
           perfil: form.perfil,
+          tipoConta: form.tipoConta || null,
+          ...(form.ipFixo !== inicial.ipFixo && { ipFixo: form.ipFixo.trim() || null }),
           unidadeId: form.unidadeId || null,
           prestadorId: form.perfil === 'TERCEIRIZADA' ? form.prestadorId || null : null,
           ativo: form.ativo,
@@ -133,6 +148,9 @@ export function UsuarioFormulario() {
           ...(form.nome.trim() ? { nome: form.nome.trim() } : {}),
           email: form.email,
           perfil: form.perfil,
+          tipoConta: form.tipoConta || null,
+          ...(form.matricula.trim() && { matricula: form.matricula.trim() }),
+          ...(form.ipFixo.trim() && { ipFixo: form.ipFixo.trim() }),
           unidadeId: cadastroMunicipal ? form.unidadeId || null : null,
           prestadorId: form.perfil === 'TERCEIRIZADA' ? form.prestadorId || null : null,
           usuarioTeste: form.usuarioTeste,
@@ -157,6 +175,32 @@ export function UsuarioFormulario() {
     }));
   }
 
+  const contaSelecionada = form.perfil === 'OPERADOR' && form.tipoConta ? form.tipoConta : form.perfil;
+
+  function selecionarConta(valor: string) {
+    const modelo = Object.hasOwn(MODELOS_INTERNOS, valor) ? valor as keyof typeof MODELOS_INTERNOS : null;
+    const perfil = modelo ? 'OPERADOR' : valor;
+    setForm(atual => ({
+      ...atual, perfil, tipoConta: modelo ?? '',
+      unidadeId: perfil === atual.perfil ? atual.unidadeId : '',
+      setorId: perfil === atual.perfil ? atual.setorId : '',
+      permissoes: modelo ? [...MODELOS_INTERNOS[modelo]] : perfil === atual.perfil ? atual.permissoes : [],
+    }));
+  }
+
+  function linhaPermissoes(grupo: string, permissoes: ReadonlyArray<{ id: string; rotulo: string }>) {
+    return <div key={grupo} className="permissoes-grupo" role="group" aria-label={grupo}>
+      <strong className="permissoes-grupo-nome">{grupo}</strong>
+      <div className="permissoes-opcoes">
+        {permissoes.map(({ id, rotulo }) => <label key={id} className="permissoes-opcao">
+          <input type="checkbox" checked={form.permissoes.includes(id)}
+            onChange={e => alternarPermissao(id, e.target.checked)} disabled={bloqueado} />
+          {rotulo}
+        </label>)}
+      </div>
+    </div>;
+  }
+
   return (
     <PaginaCadastro
       id="usuario"
@@ -172,11 +216,11 @@ export function UsuarioFormulario() {
       falha={falha ?? (naoEncontrado ? 'Usuário não encontrado.' : null)}
     >
       <section className="equipamento-secao">
-        <h3>Dados do usuário</h3>
+        <h3>Dados do Usuário</h3>
         <div className="novo-equipamento-grade">
           {(editando || cadastroMunicipal) && (
             <div className="field">
-              <label htmlFor="usuario-nome">Nome completo</label>
+              <label htmlFor="usuario-nome">Nome Completo</label>
               <input
                 id="usuario-nome"
                 value={form.nome}
@@ -199,7 +243,7 @@ export function UsuarioFormulario() {
             />
           </div>
           <div className="field">
-            <label htmlFor="usuario-senha">{editando ? 'Nova senha' : 'Senha inicial'}</label>
+            <label htmlFor="usuario-senha">{editando ? 'Nova Senha' : 'Senha Inicial'}</label>
             <input
               id="usuario-senha"
               type="password"
@@ -216,18 +260,19 @@ export function UsuarioFormulario() {
               Mínimo de 15 caracteres.
             </small>
           </div>
-          {editando && (
+          {(editando || form.perfil) && (
             <div className="field">
               <label htmlFor="usuario-matricula">Matrícula</label>
-              <input id="usuario-matricula" value={form.matricula} disabled />
+              <input id="usuario-matricula" value={form.matricula} disabled={editando || bloqueado} maxLength={100}
+                onChange={e => setForm({ ...form, matricula: e.target.value })} />
             </div>
           )}
           <div className="field">
-            <label htmlFor="usuario-perfil">Perfil de acesso</label>
+            <label htmlFor="usuario-perfil">Perfil de Acesso</label>
             <select
               id="usuario-perfil"
-              value={form.perfil}
-              onChange={(e) => setForm({ ...form, perfil: e.target.value, unidadeId: '', setorId: '' })}
+              value={contaSelecionada}
+              onChange={e => selecionarConta(e.target.value)}
               disabled={bloqueado || usuario?.perfil === 'TERCEIRIZADA'}
               required
             >
@@ -237,11 +282,27 @@ export function UsuarioFormulario() {
                 .filter(([valor]) => (editando || valor !== 'SEM_ACESSO') && (valor !== 'TERCEIRIZADA' || !editando || usuario?.perfil === 'TERCEIRIZADA'))
                 .map(([valor, rotulo]) => (
                   <option key={valor} value={valor}>
-                    {rotulo}
+                    {valor === 'UNIDADE' ? 'Unidade de atendimento' : rotulo}
                   </option>
                 ))}
+              {usuario?.perfil !== 'TERCEIRIZADA' && (Object.keys(MODELOS_INTERNOS) as (keyof typeof MODELOS_INTERNOS)[])
+                .map(tipo => <option key={tipo} value={tipo}>{ROTULO_TIPO_CONTA[tipo]}</option>)}
             </select>
           </div>
+          {form.perfil && <div className="field">
+            <label htmlFor="usuario-ip-fixo">IP fixo</label>
+            <input id="usuario-ip-fixo" value={form.ipFixo} onChange={e => setForm({ ...form, ipFixo: e.target.value })}
+              disabled={bloqueado} maxLength={45} autoComplete="off" placeholder="IPv4 ou IPv6" />
+          </div>}
+          {form.perfil === 'UNIDADE' && <div className="field">
+            <label htmlFor="usuario-tipo-unidade">Atribuição na unidade</label>
+            <select id="usuario-tipo-unidade" value={form.tipoConta} disabled={bloqueado} required={!editando}
+              onChange={e => setForm({ ...form, tipoConta: e.target.value as TipoConta | '' })}>
+              <option value="">Selecione…</option>
+              <option value="APOIO">Apoio</option>
+              <option value="COORDENACAO">Coordenação</option>
+            </select>
+          </div>}
           {/* No cadastro novo a unidade só aparece quando o perfil exige */}
           {cadastroMunicipal && (
           <div className="field">
@@ -264,7 +325,7 @@ export function UsuarioFormulario() {
           )}
           {cadastroMunicipal && <>
             <div className="field">
-              <label htmlFor="usuario-numero-prefeitura">Número de usuário da Prefeitura</label>
+              <label htmlFor="usuario-numero-prefeitura">Número de Usuário da Prefeitura</label>
               <input id="usuario-numero-prefeitura" maxLength={80} value={form.numeroUsuarioPrefeitura} disabled={bloqueado}
                 onChange={(e) => setForm({ ...form, numeroUsuarioPrefeitura: e.target.value })} />
             </div>
@@ -274,7 +335,7 @@ export function UsuarioFormulario() {
                 onChange={(e) => setForm({ ...form, setorId: e.target.value })}>
                 <option value="">Selecione…</option>
                 {form.setorId && !setores.some((setor) => setor.id === form.setorId && setor.ativo) &&
-                  <option value={form.setorId}>Setor cadastrado</option>}
+                  <option value={form.setorId}>Setor Cadastrado</option>}
                 {setores.filter((setor) => setor.ativo && setor.unidadeId === form.unidadeId)
                   .map((setor) => <option value={setor.id} key={setor.id}>{setor.nome}</option>)}
               </select>
@@ -293,7 +354,7 @@ export function UsuarioFormulario() {
           </>}
           {form.perfil === 'TERCEIRIZADA' && (
             <div className="field">
-              <label htmlFor="usuario-prestador">Prestador de serviço</label>
+              <label htmlFor="usuario-prestador">Prestador de Serviço</label>
               <select
                 id="usuario-prestador"
                 value={form.prestadorId}
@@ -301,10 +362,10 @@ export function UsuarioFormulario() {
                 disabled={bloqueado}
                 required
               >
-                <option value="">{dados?.prestadores === null ? 'Não foi possível carregar os prestadores' : 'Selecione…'}</option>
+                <option value="">{dados?.prestadores === null ? 'Não Foi Possível Carregar os Prestadores' : 'Selecione…'}</option>
                 {(dados?.prestadores ?? []).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.nome}
+                    {p.nome}{p.cnpj && ` · CNPJ ${p.cnpj}`}
                   </option>
                 ))}
               </select>
@@ -332,15 +393,22 @@ export function UsuarioFormulario() {
                 onChange={(e) => setForm({ ...form, usuarioTeste: e.target.checked })}
                 disabled={bloqueado}
               />
-              Usuário de teste
+              Usuário de Teste
             </label>
           </div>
         </div>
       </section>
+      {form.tipoConta === 'SAP' && <section className="equipamento-secao">
+        <h3>Cadastro e aprovação de acesso</h3>
+        <div className="actions-row">
+          <Link className="btn btn-outline" to="/configuracoes/usuarios/pedidos-acesso">Solicitações de perfil</Link>
+          <Link className="btn btn-outline" to="/contratos/prestadores">Empresas prestadoras</Link>
+        </div>
+      </section>}
       {form.perfil === 'OPERADOR' && (
         <section className="equipamento-secao permissoes-secao" aria-labelledby="usuario-permissoes-titulo">
           <div className="permissoes-cabecalho">
-            <h3 id="usuario-permissoes-titulo">Permissões do operador</h3>
+            <h3 id="usuario-permissoes-titulo">Permissões do Operador</h3>
             <span className="permissoes-contagem" role="status">
               {form.permissoes.length === 1 ? '1 permissão selecionada' : `${form.permissoes.length} permissões selecionadas`}
             </span>
@@ -356,31 +424,11 @@ export function UsuarioFormulario() {
               </button>
             ))}
           </div>
-          {GRUPOS_NA_TELA.map((grupo, indice) => (
-            <div
-              key={grupo.grupo}
-              className="permissoes-grupo"
-              role="group"
-              aria-labelledby={`permissoes-grupo-${indice}`}
-            >
-              <span className="permissoes-grupo-nome" id={`permissoes-grupo-${indice}`}>
-                {grupo.grupo}
-              </span>
-              <div className="permissoes-opcoes">
-                {grupo.permissoes.map((permissao) => (
-                  <label key={permissao.id} className="permissoes-opcao">
-                    <input
-                      type="checkbox"
-                      checked={form.permissoes.includes(permissao.id)}
-                      onChange={(e) => alternarPermissao(permissao.id, e.target.checked)}
-                      disabled={bloqueado}
-                    />
-                    {permissao.rotulo}
-                  </label>
-                ))}
-              </div>
-            </div>
-          ))}
+          <div role="group" aria-label="Solicitações - Manutenções">
+            {MODULOS_MANUTENCAO.map(({ grupo, ids }) =>
+              linhaPermissoes(grupo, MANUTENCAO.permissoes.filter(p => ids.includes(p.id))))}
+          </div>
+          {OUTROS_MODULOS.map(({ grupo, permissoes }) => linhaPermissoes(grupo, permissoes))}
         </section>
       )}
     </PaginaCadastro>

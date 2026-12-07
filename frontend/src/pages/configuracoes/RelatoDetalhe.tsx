@@ -74,10 +74,10 @@ export function RelatoDetalhe() {
           </section>
 
           <section className="equipamento-secao">
-            <h3>O que a pessoa contou</h3>
+            <h3>O Que a Pessoa Contou</h3>
             <dl className="equipamento-dados">
               <div>
-                <dt>Quem enviou</dt>
+                <dt>Quem Enviou</dt>
                 <dd>
                   {relato.usuario.nome}
                   <span className="dado-apoio">
@@ -98,11 +98,11 @@ export function RelatoDetalhe() {
                 <dd className="relato-navegador">{relato.navegador || 'Não informado'}</dd>
               </div>
               <div className="relato-largura-total">
-                <dt>O que esperava</dt>
+                <dt>O Que Esperava</dt>
                 <dd className="relato-texto">{relato.esperado || 'Não informado'}</dd>
               </div>
               <div className="relato-largura-total">
-                <dt>O que aconteceu</dt>
+                <dt>O Que Aconteceu</dt>
                 <dd className="relato-texto">{relato.aconteceu}</dd>
               </div>
             </dl>

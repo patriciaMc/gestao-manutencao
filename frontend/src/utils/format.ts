@@ -15,15 +15,14 @@ export function formatarMoeda(valor: number | string | null | undefined) {
   return Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
-// Converte um bucket "AAAA-MM" (usado nos relatórios agrupados por mês) em
-// rótulo curto pra eixo de gráfico, ex.: "2026-07" -> "Jul/26"
-// Converte texto em CAIXA ALTA para "Primeira Letra De Cada Palavra Maiúscula"
+const conectivos = new Set('um uma uns umas a à às as ao aos com da das de do dos e em entre na nas no nos o os ou para pela pelas pelo pelos por sem sob sobre'.split(' '));
+
 export function capitalizarPalavras(texto: string) {
-  return texto
-    .toLowerCase()
-    .split(' ')
-    .map((palavra) => (palavra ? palavra.charAt(0).toUpperCase() + palavra.slice(1) : palavra))
-    .join(' ');
+  return texto.replace(/[\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*/gu, (palavra, posicao: number) => {
+    const minuscula = palavra.toLocaleLowerCase('pt-BR');
+    if (posicao > 0 && texto.slice(0, posicao).trim() && conectivos.has(minuscula) && palavra !== 'OS') return minuscula;
+    return palavra.charAt(0).toLocaleUpperCase('pt-BR') + palavra.slice(1);
+  });
 }
 
 export const ROTULO_ESTADO: Record<string, string> = {
@@ -62,7 +61,7 @@ export const ROTULO_TIPO_UNIDADE: Record<string, string> = {
 };
 
 export const ROTULO_STATUS_MANUTENCAO: Record<string, string> = {
-  PENDENTE_APROVACAO: 'Pendente Aprovação',
+  PENDENTE_APROVACAO: 'Novo',
   // Pseudo-status: o chamado aberto pela contestação da Unidade, enquanto espera a triagem (ver statusManutencaoExibido)
   CONTESTADO: 'Contestado',
   AGUARDANDO_AVALIACAO_TECNICA: 'Aguardando Avaliação Técnica',
@@ -74,7 +73,7 @@ export const ROTULO_STATUS_MANUTENCAO: Record<string, string> = {
   ORCAMENTO_REGISTRADO: 'Orçamento Registrado',
   AGUARDANDO_EXECUCAO: 'Aguardando Execução',
   EM_EXECUCAO: 'Em Andamento',
-  EXECUTADO: 'Doc. pendente',
+  EXECUTADO: 'Executado',
   AGUARDANDO_RETORNO: 'Aguardando Retorno',
   AGUARDANDO_MEDICAO: 'Aguardando Medição',
   REENCAMINHAMENTO_SOLICITADO: 'Reencaminhamento Solicitado',

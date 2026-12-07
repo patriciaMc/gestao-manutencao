@@ -1,3 +1,4 @@
+import { NumeroChamado } from './NumeroChamado';
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import type { CategoriaCivil, ChamadoAberto, Setor } from '../types';
@@ -30,6 +31,7 @@ export interface DadosCivil {
 interface Props {
   setores: Setor[];
   categorias: CategoriaCivil[];
+  categoriaFixa?: boolean;
   // Chamados em aberto da mesma categoria; o solicitante pode acrescentar o problema a um deles em vez de abrir outro
   abertos: ChamadoAberto[];
   acrescentarEm: ChamadoAberto | null;
@@ -38,6 +40,8 @@ interface Props {
   onChange: (proximo: DadosCivil) => void;
   fotos: File[];
   onFotos: (fotos: File[]) => void;
+  rotuloDescricao?: string;
+  exemploDescricao?: string;
 }
 
 export const categoriaDoChamado = (categorias: CategoriaCivil[], id: string) => categorias.find((c) => c.id === id);
@@ -78,7 +82,7 @@ export function CampoFotos({ id, fotos, onFotos, rotulo = 'Fotos' }: { id: strin
       />
       <div className="campo-anexo">
         <button type="button" className="btn btn-outline" disabled={fotos.length >= MAX_FOTOS_CIVIL} onClick={() => input.current?.click()}>
-          Anexar fotos
+          Anexar Fotos
         </button>
       </div>
       {fotos.length > 0 && (
@@ -100,7 +104,7 @@ export function CampoFotos({ id, fotos, onFotos, rotulo = 'Fotos' }: { id: strin
 }
 
 // Campos da abertura de manutenção civil: problema na unidade, sala ou instalação, sem equipamento com patrimônio
-export function CamposManutencaoCivil({ setores, categorias, abertos, acrescentarEm, onAcrescentar, valor, onChange, fotos, onFotos }: Props) {
+export function CamposManutencaoCivil({ setores, categorias, categoriaFixa, abertos, acrescentarEm, onAcrescentar, valor, onChange, fotos, onFotos, rotuloDescricao = 'Descrição do problema', exemploDescricao }: Props) {
   const categoria = categoriaDoChamado(categorias, valor.categoriaCivilId);
   const acrescentando = acrescentarEm !== null;
 
@@ -120,7 +124,7 @@ export function CamposManutencaoCivil({ setores, categorias, abertos, acrescenta
 
       {acrescentando ? (
         <div className="aviso-manutencao" role="status">
-          <strong>Acrescentando ao chamado {codigoManutencao(acrescentarEm.numero)}</strong>
+          <strong>Acrescentando ao chamado <NumeroChamado codigo={codigoManutencao(acrescentarEm.numero)} para={`/manutencoes/${acrescentarEm.id}`} /></strong>
           <p>
             O problema abaixo será somado a esse chamado, que continua na triagem.
           </p>
@@ -130,7 +134,7 @@ export function CamposManutencaoCivil({ setores, categorias, abertos, acrescenta
           <div className="field">
             {setores.length > 0 ? (
               <>
-                <label htmlFor="civil-setor">Setor afetado *</label>
+                <label htmlFor="civil-setor">Setor Afetado *</label>
                 <MultiSelecao
                   id="civil-setor"
                   opcoes={setores}
@@ -141,7 +145,7 @@ export function CamposManutencaoCivil({ setores, categorias, abertos, acrescenta
               </>
             ) : (
               <>
-                <label htmlFor="civil-local">Local afetado *</label>
+                <label htmlFor="civil-local">Local Afetado *</label>
                 <input
                   id="civil-local"
                   maxLength={200}
@@ -154,7 +158,8 @@ export function CamposManutencaoCivil({ setores, categorias, abertos, acrescenta
             )}
           </div>
           <div className="field">
-            <label htmlFor="civil-categoria">Tipo de problema *</label>
+            <label htmlFor="civil-categoria">Tipo de Problema *</label>
+            {categoriaFixa ? <input id="civil-categoria" readOnly value={categoria?.nome ?? 'Confecção de Placas'} /> :
             <select id="civil-categoria" value={valor.categoriaCivilId} onChange={(e) => trocarCategoria(e.target.value)} required>
               <option value="">Selecione...</option>
               {categorias.map((c) => (
@@ -162,7 +167,7 @@ export function CamposManutencaoCivil({ setores, categorias, abertos, acrescenta
                   {c.nome}
                 </option>
               ))}
-            </select>
+            </select>}
             {categoria?.significado && (
               <small className="dado-apoio">{categoria?.significado}</small>
             )}
@@ -171,20 +176,20 @@ export function CamposManutencaoCivil({ setores, categorias, abertos, acrescenta
           {abertos.length > 0 && (
             <section className="civil-parecidos" role="status" aria-labelledby="civil-abertos-titulo">
               <h4 id="civil-abertos-titulo">
-                Já há chamados abertos deste tipo na sua unidade <span className="civil-parecidos-total">{abertos.length}</span>
+                Já Há Chamados Abertos Deste Tipo na Sua Unidade <span className="civil-parecidos-total">{abertos.length}</span>
               </h4>
               <p>Se for o mesmo assunto, acrescente o seu problema a um deles em vez de abrir outro chamado.</p>
               <ul>
                 {abertos.map((a) => (
                   <li key={a.id} className="civil-parecido">
                     <Link to={`/manutencoes/${a.id}`} className="civil-parecido-texto" aria-label={`Abrir ${codigoManutencao(a.numero)}`}>
-                      <span className="civil-parecido-numero">{codigoManutencao(a.numero)}</span>
+                      <span className="civil-parecido-numero"><NumeroChamado codigo={codigoManutencao(a.numero)} /></span>
                       <span className="civil-parecido-sub">{[a.titulo, a.localAfetado].filter(Boolean).join(' · ')}</span>
                     </Link>
                     <StatusPill valor={statusManutencaoExibido(a).valor}>{statusManutencaoExibido(a).texto}</StatusPill>
                     {a.aceitaProblemas ? (
                       <button type="button" className="btn btn-outline" onClick={() => onAcrescentar(a)}>
-                        Acrescentar a este
+                        Acrescentar a Este
                       </button>
                     ) : (
                       <span className="dado-apoio">Já está com o prestador</span>
@@ -219,9 +224,10 @@ export function CamposManutencaoCivil({ setores, categorias, abertos, acrescenta
       )}
 
       <div className="field">
-        <label htmlFor="civil-descricao">Descrição do problema *</label>
+        <label htmlFor="civil-descricao">{rotuloDescricao} *</label>
         <textarea
           id="civil-descricao"
+          placeholder={exemploDescricao}
           rows={3}
           value={valor.descricaoProblema}
           onChange={(e) => onChange({ ...valor, descricaoProblema: e.target.value })}

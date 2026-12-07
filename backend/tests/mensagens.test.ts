@@ -46,7 +46,7 @@ describe('Chat da solicitação', () => {
     expect(res.status).toBe(200);
     expect(res.body).toHaveLength(1);
     expect(prismaMock.mensagemChat.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { solicitacaoId: ID }, orderBy: { criadoEm: 'asc' } }),
+      expect.objectContaining({ where: { solicitacaoId: ID, prestadorId: null }, orderBy: { criadoEm: 'asc' } }),
     );
   });
 
@@ -58,7 +58,7 @@ describe('Chat da solicitação', () => {
       .set(auth('OPERADOR'));
     expect(prismaMock.mensagemChat.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { solicitacaoId: ID, criadoEm: { gt: new Date('2026-10-10T10:00:00.000Z') } },
+        where: { solicitacaoId: ID, prestadorId: null, criadoEm: { gt: new Date('2026-10-10T10:00:00.000Z') } },
       }),
     );
   });
@@ -95,7 +95,7 @@ describe('Chat da solicitação', () => {
       .send({ texto: '  Bom dia  ' });
     expect(res.status).toBe(201);
     expect(prismaMock.mensagemChat.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { solicitacaoId: ID, autorId: 'user-9', texto: 'Bom dia' } }),
+      expect.objectContaining({ data: { solicitacaoId: ID, prestadorId: null, autorId: 'user-9', texto: 'Bom dia' } }),
     );
     // mensagem da própria unidade não dispara e-mail
     expect(prismaMock.notificacao.create).not.toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe('Chat da manutenção', () => {
       .send({ texto: 'Orçamento chegou' });
     expect(res.status).toBe(201);
     expect(prismaMock.mensagemChat.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { manutencaoId: ID, autorId: 'gm-1', texto: 'Orçamento chegou' } }),
+      expect.objectContaining({ data: { manutencaoId: ID, prestadorId: null, autorId: 'gm-1', texto: 'Orçamento chegou' } }),
     );
   });
 
@@ -184,7 +184,7 @@ describe('Lista de conversas', () => {
       }),
     );
     expect(prismaMock.manutencao.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { mensagens: { some: {} }, unidadeId: 'un-1' } }),
+      expect.objectContaining({ where: { mensagens: { some: { prestadorId: null } }, unidadeId: 'un-1' } }),
     );
   });
 
@@ -237,9 +237,9 @@ describe('Mensagens não lidas', () => {
     expect(prismaMock.manutencao.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          mensagens: { some: {} },
+          mensagens: { some: { prestadorId: null } },
           OR: [
-            { mensagens: { some: { autorId: 'op-1' } } },
+            { mensagens: { some: { autorId: 'op-1', prestadorId: null } } },
             { solicitanteId: 'op-1' },
             { decididoPorId: 'op-1' },
             { status: 'PENDENTE_APROVACAO', decididoPorId: null },
@@ -359,4 +359,35 @@ it('sinaliza imediatamente a conversa após gravar e impede inscrição de outra
   } finally {
     desligar();
   }
+});
+
+it('prestador só responde depois de receber mensagem no canal reservado da manutenção', async () => {
+  const prestador = auth('TERCEIRIZADA', { sub: 'terc-1', prestadorId: 'prest-1' });
+  prismaMock.manutencao.findUnique.mockResolvedValue({ ...manutencao, tipo: 'CIVIL', contrato: { prestadorId: 'prest-1' } } as never);
+  prismaMock.mensagemChat.findFirst.mockResolvedValueOnce(null);
+  const rota = `/manutencoes/${ID}/mensagens-prestador`;
+  expect((await request(app).post(rota).set(prestador).send({ texto: 'Recebido' })).status).toBe(403);
+  expect(prismaMock.mensagemChat.create).not.toHaveBeenCalled();
+  prismaMock.mensagemChat.findFirst.mockResolvedValueOnce({ id: 'anterior' } as never);
+  prismaMock.mensagemChat.create.mockResolvedValueOnce(mensagem as never);
+  prismaMock.usuario.findMany.mockResolvedValue([]);
+  expect((await request(app).post(rota).set(prestador).send({ texto: 'Recebido' })).status).toBe(201);
+  expect(prismaMock.mensagemChat.findFirst).toHaveBeenLastCalledWith({
+    where: { manutencaoId: ID, prestadorId: 'prest-1', autor: { perfil: 'OPERADOR' } }, select: { id: true },
+  });
+  expect(prismaMock.mensagemChat.create).toHaveBeenCalledWith(expect.objectContaining({
+    data: { manutencaoId: ID, prestadorId: 'prest-1', autorId: 'terc-1', texto: 'Recebido' },
+  }));
+  expect(prismaMock.notificacao.create).not.toHaveBeenCalled();
+});
+
+it('a unidade não acessa mensagens reservadas entre manutenção e prestador', async () => {
+  const unidade = auth('UNIDADE', { unidadeId: 'unidade-1' });
+  prismaMock.manutencao.findUnique.mockResolvedValue({ ...manutencao, tipo: 'CIVIL', contrato: { prestadorId: 'prest-1' } } as never);
+  expect((await request(app).get(`/manutencoes/${ID}/mensagens-prestador`).set(unidade)).status).toBe(403);
+  prismaMock.mensagemChat.findMany.mockResolvedValue([]);
+  expect((await request(app).get(`/manutencoes/${ID}/mensagens`).set(unidade)).status).toBe(200);
+  expect(prismaMock.mensagemChat.findMany).toHaveBeenCalledWith(expect.objectContaining({
+    where: { manutencaoId: ID, prestadorId: null },
+  }));
 });

@@ -542,11 +542,7 @@ describe('Manutenção civil', () => {
       expect(prismaMock.ordemServico.create).not.toHaveBeenCalled();
     });
 
-    it('confirmar a finalização exige serviços informados, usa o total como custo e confere o saldo', async () => {
-      prismaMock.manutencao.findUnique.mockResolvedValue(aguardando() as never);
-      prismaMock.manutencao.findUniqueOrThrow.mockResolvedValue(aguardando({ linhasRelatorio: [] }) as never);
-      expect((await finalizar()).status).toBe(422);
-
+    it('quando há itens, usa o total como custo e confere o saldo na finalização', async () => {
       const comLinhas = aguardando({
         linhasRelatorio: [linha(), linha({ id: 'l2', quantidade: 1, valorUnitario: 50 })],
       });

@@ -8,31 +8,39 @@ import { notificar } from '../../services/notificacao.service';
 import * as avisos from '../../services/avisos.eventos';
 import { AuthPayload } from '../../middlewares/auth';
 import { includePadrao, TIPOS_COM_ATA, tentarReservarDoEstoque, buscarGalpaoPadraoRecolha } from './solicitacoes.comum';
+import { registrarExcecaoLayout } from './solicitacoes.layout';
 import { buscarPorId } from './solicitacoes.consulta';
 
 // UC11/UC17/RN04 — aprovação pelo Administrador. Para Ampliação e
 // Substituição, o sistema decide sozinho se reserva do estoque de galpão ou
 // se fica aguardando disponibilidade — o solicitante nunca vê ata/saldo
 // (feedback do Administrador: gestão de ata é assunto interno).
-// `prioridade` (1–3) é definida pelo Administrador, não pelo solicitante, e usada
-// depois pra ordenar quem atender primeiro quando chega estoque novo —
-// obrigatória pra Ampliação/Substituição (feedback do cliente 18/08).
+// A classificação automática ordena a fila de estoque. Pedidos legados
+// de Ampliação e Substituição recebem prioridade manual na aprovação.
 export async function aprovar(
   usuario: AuthPayload,
   id: string,
   prioridade?: number,
   etapaRecolha?: 'PATRIMONIO' | 'BRANET',
+  motivoExcecaoLayout?: string,
 ) {
   const solicitacao = await buscarPorId(usuario, id);
   if (solicitacao.status !== 'PENDENTE_APROVACAO') {
     throw new AppError('Somente solicitações pendentes podem ser aprovadas.', 422);
   }
-  if (TIPOS_COM_ATA.includes(solicitacao.tipo) && !prioridade) {
+  const prioridadeAtendimento = solicitacao.prioridadeTriagem ?? prioridade;
+  if (TIPOS_COM_ATA.includes(solicitacao.tipo) && !prioridadeAtendimento) {
     throw new AppError('Informe a prioridade da solicitação.', 422);
   }
 
   if (TIPOS_COM_ATA.includes(solicitacao.tipo)) {
     const atualizada = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "unidade" WHERE id = ${solicitacao.unidadeOrigemId} FOR NO KEY UPDATE`;
+      const pendentes = await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "solicitacao" WHERE id = ${id} AND status = 'PENDENTE_APROVACAO' FOR NO KEY UPDATE
+      `;
+      if (!pendentes.length) throw new AppError('A solicitação já saiu da fila de aprovação.', 409);
+      const motivo = await registrarExcecaoLayout(tx, solicitacao, usuario, motivoExcecaoLayout);
       const pool = await tentarReservarDoEstoque(
         tx,
         solicitacao.tipoEquipamentoId!,
@@ -40,8 +48,8 @@ export async function aprovar(
       );
       const novoStatus = pool ? 'RESERVADO' : 'AGUARDANDO_DISPONIBILIDADE';
       const s = await tx.solicitacao.update({
-        where: { id },
-        data: { status: novoStatus, decididoPorId: usuario.sub, prioridade },
+        where: { id, status: 'PENDENTE_APROVACAO' },
+        data: { status: novoStatus, decididoPorId: usuario.sub, prioridade: prioridadeAtendimento, motivoExcecaoLayout: motivo },
         include: includePadrao,
       });
       await registrarAuditoria(

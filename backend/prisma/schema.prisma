@@ -132,6 +132,25 @@ enum TipoSolicitacao {
   RECOLHA
 }
 
+enum AmbienteUsoPatrimonial {
+  REDE_FRIO
+  EMERGENCIA
+  CONSULTORIO
+  FARMACIA
+  ADMINISTRATIVO
+}
+
+enum ImpactoPatrimonial {
+  PARALISA
+  REDUZ
+  SEM_IMPACTO
+}
+
+enum FinalidadePatrimonial {
+  INAUGURACAO
+  REFORMA
+}
+
 enum StatusSolicitacao {
   PENDENTE_APROVACAO
   NEGADA
@@ -194,6 +213,8 @@ model Usuario {
   // Identificador do login anterior, preservado para registros históricos.
   keycloakSub      String?            @unique @map("keycloak_sub")
   perfil           Perfil
+  tipoConta        String? @map("tipo_conta")
+  ipFixo           String? @map("ip_fixo")
   ativo            Boolean            @default(true)
   // Conta de teste: só estas aparecem no "Entrar como" (e só nelas se pode entrar). Marcada em Configurações › Usuários.
   usuarioTeste     Boolean            @default(false) @map("usuario_teste")
@@ -223,6 +244,7 @@ model Usuario {
   unidadesResponsavel    Unidade[]             @relation("UnidadeResponsavel")
   avisos                 AvisoUsuario[]
   relatosProblema        RelatoProblema[]
+  pedidosDeAcesso        PedidoAcesso[]
   anotacoesTecnicas      AnotacaoTecnica[]
   programacoesManutencao ProgramacaoManutencao[]
   problemasCriados       ManutencaoProblema[]  @relation("ProblemaCriadoPor")
@@ -264,6 +286,11 @@ model Unidade {
   complexidade  ComplexidadeUnidade?
   endereco      String?
   emailBase     String?     @map("email_base")
+  distrito      String?
+  predio        String?
+  unidadePrincipalId String? @map("unidade_principal_id")
+  unidadePrincipal Unidade? @relation("UnidadesDoPredio", fields: [unidadePrincipalId], references: [id], onDelete: Restrict)
+  subunidades Unidade[] @relation("UnidadesDoPredio")
   // Responsável é um usuário do sistema (selecionado no cadastro)
   responsavelId String?     @map("responsavel_id")
   responsavel   Usuario?    @relation("UnidadeResponsavel", fields: [responsavelId], references: [id])
@@ -272,6 +299,8 @@ model Unidade {
 
   dadosGestao Json? @map("dados_gestao")
   documentosGestao DocumentoGestaoUnidade[]
+  padraoPba PadraoPbaUnidade?
+  registrosLayout RegistroLayoutProjeto[]
 
   usuarios                Usuario[]
   equipamentos            Equipamento[]         @relation("EquipamentoUnidade")
@@ -287,6 +316,7 @@ model Unidade {
   estoquesGalpao          EstoqueGalpao[]
   programacoesManutencao  ProgramacaoManutencao[]
 
+  @@index([unidadePrincipalId])
   @@map("unidade")
 }
 
@@ -302,8 +332,64 @@ model DocumentoGestaoUnidade {
   arquivo    Bytes
   criadoEm   DateTime @default(now()) @map("criado_em")
 
+  padroesPba PadraoPbaUnidade[]
+  registrosLayout RegistroLayoutProjeto[]
+
   @@index([unidadeId, data])
   @@map("documento_gestao_unidade")
+}
+
+model PadraoPbaUnidade {
+  unidadeId String @id @map("unidade_id")
+  unidade Unidade @relation(fields: [unidadeId], references: [id], onDelete: Restrict)
+  documentoId String @map("documento_id")
+  documento DocumentoGestaoUnidade @relation(fields: [documentoId], references: [id], onDelete: Restrict)
+  versao Int @default(1)
+  itens QuantitativoPba[]
+
+  @@map("padrao_pba_unidade")
+}
+
+model QuantitativoPba {
+  unidadeId String @map("unidade_id")
+  padrao PadraoPbaUnidade @relation(fields: [unidadeId], references: [unidadeId], onDelete: Cascade)
+  tipoEquipamentoId String @map("tipo_equipamento_id")
+  tipoEquipamento TipoEquipamento @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Restrict)
+  minimo Int
+  aprovado Int
+
+  @@id([unidadeId, tipoEquipamentoId])
+  @@map("quantitativo_pba")
+}
+
+model RegistroLayoutProjeto {
+  id String @id @default(uuid())
+  unidadeId String @map("unidade_id")
+  unidade Unidade @relation(fields: [unidadeId], references: [id], onDelete: Restrict)
+  titulo String
+  descricao String
+  processoSei String? @map("processo_sei")
+  pbaId String? @map("pba_id")
+  pba DocumentoGestaoUnidade? @relation(fields: [pbaId], references: [id], onDelete: Restrict)
+  situacao String
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  solicitacoesPatrimoniais Solicitacao[]
+
+  @@index([unidadeId, criadoEm])
+  @@map("registro_layout_projeto")
+}
+
+model ModeloPlacaProjeto {
+  id String @id @default(uuid())
+  titulo String
+  aplicacao String
+  revisao String
+  arquivo Bytes
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  @@unique([titulo, aplicacao, revisao])
+  @@map("modelo_placa_projeto")
 }
 
 model Categoria {
@@ -347,6 +433,8 @@ model TipoEquipamento {
   equipamentos   Equipamento[]
   solicitacoes   Solicitacao[]
   estoquesGalpao EstoqueGalpao[]
+
+  quantitativosPba QuantitativoPba[]
 
   @@map("tipo_equipamento")
 }
@@ -415,6 +503,9 @@ model Movimentacao {
 }
 
 model Manutencao {
+  solicitanteRegistro Json? @map("solicitante_registro")
+  pesquisasOrcamento PesquisaOrcamento[]
+  medicaoPrestador             MedicaoPrestadorChamado?
   programacoesPreventivas ProgramacaoManutencao[]
   id                           String               @id @default(uuid())
   // Número sequencial legível para referenciar a manutenção (MAN-0001)
@@ -643,6 +734,17 @@ model Solicitacao {
   // Nome dado por quem abre o pedido, para reconhecê-lo nas listas (opcional; sem ele vale o nome do item)
   titulo                    String?            @db.VarChar(80)
   justificativa             String
+  processoSei               String?            @map("processo_sei")
+  layoutProjetoId           String?            @map("layout_projeto_id")
+  layoutProjeto             RegistroLayoutProjeto? @relation(fields: [layoutProjetoId], references: [id], onDelete: Restrict)
+  programacaoLayoutId       String?            @map("programacao_layout_id")
+  programacaoLayout         ProgramacaoManutencao? @relation(fields: [programacaoLayoutId], references: [id], onDelete: Restrict)
+  motivoExcecaoLayout       String?            @map("motivo_excecao_layout")
+  ambienteUso               AmbienteUsoPatrimonial?   @map("ambiente_uso")
+  impactoAtendimento        ImpactoPatrimonial?       @map("impacto_atendimento")
+  finalidadePatrimonial     FinalidadePatrimonial?    @map("finalidade_patrimonial")
+  prioridadeTriagem         Int?                      @map("prioridade_triagem")
+  documentoExigenciaUrl     String?                   @map("documento_exigencia_url")
   origemRecurso             OrigemRecurso?     @map("origem_recurso")
   ataId                     String?            @map("ata_id")
   ata                       Ata?               @relation(fields: [ataId], references: [id])
@@ -695,6 +797,8 @@ model Solicitacao {
   avisos       AvisoUsuario[]
 
   @@index([manutencaoOrigemId])
+  @@index([layoutProjetoId])
+  @@index([programacaoLayoutId])
   @@map("solicitacao")
 }
 
@@ -717,11 +821,46 @@ model PrestadorServico {
   categoriasEquipamentosIds String[] @default([]) @map("categorias_equipamentos_ids")
   manutencaoPredial Boolean? @map("manutencao_predial")
 
+  responsavelMedicao String? @map("responsavel_medicao")
+  creaMedicao String? @map("crea_medicao")
+  logoMedicao String? @map("logo_medicao")
+  medicoes MedicaoPrestador[]
+
   contratos Contrato[]
   atas      Ata[]
   usuarios  Usuario[]
 
   @@map("prestador_servico")
+}
+
+model MedicaoPrestador {
+  id          String @id @default(uuid())
+  prestadorId String @map("prestador_id")
+  prestador   PrestadorServico @relation(fields: [prestadorId], references: [id], onDelete: Restrict)
+  numero      String
+  emitidaEm   DateTime @default(now()) @map("emitida_em")
+  documento   Json
+  pdfAssinado Bytes? @map("pdf_assinado")
+  chamados    MedicaoPrestadorChamado[]
+
+  periodoId String? @map("periodo_id")
+  periodo PeriodoMedicao? @relation(fields: [periodoId], references: [id], onDelete: Restrict)
+  emissao Int?
+  substituiMedicaoId String? @map("substitui_medicao_id")
+
+  @@unique([periodoId, emissao])
+  @@index([prestadorId, numero])
+  @@map("medicao_prestador")
+}
+
+model MedicaoPrestadorChamado {
+  manutencaoId String @id @map("manutencao_id")
+  manutencao   Manutencao @relation(fields: [manutencaoId], references: [id], onDelete: Restrict)
+  medicaoId    String @map("medicao_id")
+  medicao      MedicaoPrestador @relation(fields: [medicaoId], references: [id], onDelete: Restrict)
+
+  @@index([medicaoId])
+  @@map("medicao_prestador_chamado")
 }
 
 // Serviço que pode compor um contrato, ex.: "Serviço de manutenção preventiva e corretiva".
@@ -743,6 +882,8 @@ model ServicoContrato {
 }
 
 model Contrato {
+  regraSinapi String @default("CONFORME_CONTRATO") @map("regra_sinapi")
+  orientacaoSinapi String? @map("orientacao_sinapi")
   id             String           @id @default(uuid())
   numero         String           @unique
   prestadorId    String           @map("prestador_id")
@@ -765,9 +906,27 @@ model Contrato {
 
   tabelasPreco TabelaPrecoContrato[]
   movimentos ContratoMovimento[]
+  periodosMedicao PeriodoMedicao[]
 
   @@index([prestadorId])
   @@map("contrato")
+}
+
+model PeriodoMedicao {
+  id String @id @default(uuid())
+  contratoId String @map("contrato_id")
+  contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Restrict)
+  competencia String @db.VarChar(7)
+  ano Int
+  numero Int
+  inicio DateTime @db.Date
+  fechamento DateTime @db.Date
+  emissoes MedicaoPrestador[]
+
+  @@unique([contratoId, competencia])
+  @@unique([contratoId, ano, numero])
+  @@index([contratoId, inicio, fechamento])
+  @@map("periodo_medicao")
 }
 
 model ContratoMovimento {
@@ -817,6 +976,7 @@ model ContratoItem {
 }
 
 model Ata {
+  modalidade          TipoManutencao?
   id                  String   @id @default(uuid())
   numero              String   @unique
   fornecedor          String   @default("")
@@ -897,6 +1057,7 @@ model MensagemChat {
   solicitacao   Solicitacao? @relation(fields: [solicitacaoId], references: [id], onDelete: Cascade)
   manutencaoId  String?      @map("manutencao_id")
   manutencao    Manutencao?  @relation(fields: [manutencaoId], references: [id], onDelete: Cascade)
+  prestadorId   String?      @map("prestador_id")
   autorId       String       @map("autor_id")
   autor         Usuario      @relation(fields: [autorId], references: [id])
   texto         String
@@ -904,6 +1065,7 @@ model MensagemChat {
 
   @@index([solicitacaoId, criadoEm])
   @@index([manutencaoId, criadoEm])
+  @@index([manutencaoId, prestadorId, criadoEm])
   @@map("mensagem_chat")
 }
 
@@ -918,6 +1080,7 @@ model LeituraConversa {
   manutencaoId  String?      @map("manutencao_id")
   manutencao    Manutencao?  @relation(fields: [manutencaoId], references: [id], onDelete: Cascade)
   lidaAte       DateTime     @map("lida_ate")
+  lidaPrestadorAte DateTime? @map("lida_prestador_ate")
 
   @@unique([usuarioId, solicitacaoId])
   @@unique([usuarioId, manutencaoId])
@@ -1043,6 +1206,8 @@ enum ResultadoExecucao {
 enum TipoDocumentoOS {
   OS_ASSINADA
   RELATORIO
+  LAUDO_LIMPEZA
+  MEDICAO_LIMPEZA
 }
 
 // Ordem de serviço do chamado civil, uma por chamado. A assinatura é em papel: o sistema guarda o que foi planejado,
@@ -1056,6 +1221,7 @@ model OrdemServico {
   equipe             String
   dataPrevista       DateTime           @map("data_prevista") @db.Date
   escopo             String
+  anotacaoEquipe     String?            @map("anotacao_equipe")
   geradaPorId        String             @map("gerada_por_id")
   geradaPor          Usuario            @relation("OrdemGeradaPor", fields: [geradaPorId], references: [id])
   geradaEm           DateTime           @default(now()) @map("gerada_em")
@@ -1064,6 +1230,7 @@ model OrdemServico {
   saidaEm            DateTime?          @map("saida_em")
   resultado          ResultadoExecucao?
   observacaoExecucao String?            @map("observacao_execucao")
+  relatorioExecucao  String?            @map("relatorio_execucao")
   executadaEm        DateTime?          @map("executada_em")
   documentos         DocumentoOS[]
 
@@ -1145,6 +1312,8 @@ model AnotacaoTecnica {
   autor        Usuario    @relation(fields: [autorId], references: [id], onDelete: Restrict)
   texto        String
   compartilhada Boolean   @default(false)
+  desativada Boolean @default(false)
+  destinatarios String[] @default([])
   arquivadaEm  DateTime?  @map("arquivada_em")
   criadoEm     DateTime   @default(now()) @map("criado_em")
 
@@ -1168,6 +1337,10 @@ model ProgramacaoManutencao {
   observacoes    String?
   setoresLayout  String[]                 @default([]) @map("setores_layout")
   servicosLayout String[]                 @default([]) @map("servicos_layout")
+  prestadoresPrevistos String[]          @default([]) @map("prestadores_previstos")
+  programacaoOrigemId String?            @map("programacao_origem_id")
+  programacaoOrigem ProgramacaoManutencao? @relation("EtapasPreventiva", fields: [programacaoOrigemId], references: [id], onDelete: Restrict)
+  etapasGeradas ProgramacaoManutencao[]   @relation("EtapasPreventiva")
   processoSei    String?                  @map("processo_sei")
   iniciadaEm     DateTime?                @map("iniciada_em")
   chamadoPreventivaId String?             @map("chamado_preventiva_id")
@@ -1178,10 +1351,54 @@ model ProgramacaoManutencao {
   pbaArquivo     Bytes?                   @map("pba_arquivo")
   dataPrevista   DateTime                 @map("data_prevista") @db.Date
   concluidaEm    DateTime?                @map("concluida_em")
+  canceladaEm    DateTime?                @map("cancelada_em")
+  motivoCancelamento String?             @map("motivo_cancelamento")
   criadoPorId    String                   @map("criado_por_id")
   criadoPor      Usuario                  @relation(fields: [criadoPorId], references: [id], onDelete: Restrict)
   criadoEm       DateTime                 @default(now()) @map("criado_em")
 
+  solicitacoesPatrimoniais Solicitacao[]
+
+  @@unique([programacaoOrigemId, etapa])
   @@index([tipo, dataPrevista])
   @@map("programacao_manutencao")
+}
+
+model PedidoAcesso {
+  id           String   @id @default(uuid())
+  usuarioId    String   @map("usuario_id")
+  usuario      Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+  funcao       String
+  unidade      String?
+  empresa      String?
+  contrato     String?
+  galpao       String?
+  justificativa String
+  situacao     String   @default("PENDENTE")
+  devolutiva   String?
+  criadoEm     DateTime @default(now()) @map("criado_em")
+  decididoEm   DateTime? @map("decidido_em")
+
+  @@index([usuarioId, criadoEm])
+  @@index([situacao, criadoEm])
+  @@map("pedido_acesso")
+}
+
+
+// Pesquisa comparativa: decisão documental não autoriza execução ou pagamento.
+model PesquisaOrcamento {
+  id String @id @default(uuid())
+  manutencaoId String @map("manutencao_id")
+  manutencao Manutencao @relation(fields: [manutencaoId], references: [id], onDelete: Restrict)
+  prestadorId String @map("prestador_id")
+  status String @default("EM_ANALISE")
+  dados Json
+  arquivos Json
+  enviadoPor String @map("enviado_por")
+  enviadoPorId String @map("enviado_por_id")
+  enviadoEm DateTime @default(now()) @map("enviado_em")
+  decisao Json?
+  @@index([prestadorId, status])
+  @@index([manutencaoId])
+  @@map("pesquisa_orcamento")
 }

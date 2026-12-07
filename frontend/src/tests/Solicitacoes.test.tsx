@@ -48,20 +48,20 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
     expect(screen.queryByRole('link', { name: /nova triagem/i })).not.toBeInTheDocument();
     const tabela = screen.getByRole('table', { name: 'Solicitações da seleção atual' });
     expect(within(tabela).getAllByText(/^MAN-/).map((el) => el.textContent)).toEqual(['MAN-0002', 'MAN-0001']);
-    await userEvent.type(screen.getByRole('textbox', { name: 'Buscar chamados' }), 'eletrica centro');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Buscar Chamados' }), 'eletrica centro');
     expect(within(tabela).getByText('MAN-0001')).toBeInTheDocument();
     expect(within(tabela).queryByText('MAN-0002')).not.toBeInTheDocument();
-    await userEvent.clear(screen.getByRole('textbox', { name: 'Buscar chamados' }));
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Buscar Chamados' }));
     await userEvent.selectOptions(screen.getByLabelText('Categoria'), 'Elétrica');
     expect(within(tabela).queryByText('MAN-0002')).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Situação' })).toBeInTheDocument();
     await userEvent.selectOptions(await screen.findByLabelText('Unidade'), 'u1');
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'CONCLUIDA');
-    await userEvent.type(screen.getByRole('textbox', { name: 'Buscar chamados' }), 'MAN-0001');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Buscar Chamados' }), 'MAN-0001');
     await waitFor(() => expect(chamadas.some(({ url }) =>
       url.endsWith('/manutencoes?unidadeId=u1&tipo=CIVIL&status=CONCLUIDA'),
     )).toBe(true));
-    await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar Filtros' }));
     expect(screen.getByLabelText('Unidade')).toHaveValue('');
     expect(screen.getByLabelText('Status')).toHaveValue('');
     await userEvent.click(within(submenus).getByRole('button', { name: 'Expandir opções de Equipamentos' }));
@@ -79,6 +79,9 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
     localStorage.setItem('sgp_token', 'token-teste');
     const chamadas = mockFetch({
       ...me,
+      '/solicitacoes/layouts-elegiveis': { body: [
+        { id: 'layout-1', titulo: 'Ampliação do consultório', origem: 'PROJETOS', processoSei: '26.0.000123-4' },
+      ] },
       '/solicitacoes': (init) =>
         init?.method === 'POST'
           ? {
@@ -131,11 +134,16 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
     // o título é obrigatório: sem ele o envio fica bloqueado
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
     await userEvent.type(screen.getByRole('textbox', { name: 'Título' }), '  Esterilização da UBS Centro  ');
+    await userEvent.selectOptions(screen.getByLabelText(/ambiente de uso/i), 'ADMINISTRATIVO');
+    await userEvent.click(screen.getByRole('radio', { name: /sem impacto assistencial/i }));
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+    await userEvent.selectOptions(screen.getByLabelText('Alteração de layout'), 'layout-1');
+    expect(screen.getByLabelText(/número do processo sei/i)).toHaveValue('26.0.000123-4');
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Solicitações patrimoniais' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Solicitações Patrimoniais' })).toBeInTheDocument();
     });
     const post = chamadas.find(
       (c) => c.url.includes('/solicitacoes') && c.init?.method === 'POST',
@@ -143,6 +151,8 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
     expect(post).toBeDefined();
     const corpo = JSON.parse(String(post!.init!.body));
     expect(corpo.tipo).toBe('AMPLIACAO');
+    expect(corpo.processoSei).toBe('26.0.000123-4');
+    expect(corpo.layout).toEqual({ id: 'layout-1', origem: 'PROJETOS' });
     expect(corpo.titulo).toBe('Esterilização da UBS Centro');
     expect(corpo.itens).toEqual([
       { tipoEquipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6', quantidade: 1 },
@@ -286,7 +296,7 @@ it('pagina solicitações e abre o detalhe em página própria pelo teclado', as
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByText('Ampliar atendimento')).toBeInTheDocument();
   // sem tombamento (ampliação), o apoio é o código do tipo do item
-  const informacoes = screen.getByRole('heading', { name: 'Informações da solicitação' }).closest('section') as HTMLElement;
+  const informacoes = screen.getByRole('heading', { name: 'Informações da Solicitação' }).closest('section') as HTMLElement;
   expect(within(informacoes).getByText('Item').nextElementSibling).toHaveTextContent(`Item 11${pedido.tipoEquipamento.codigo}`);
 });
 
@@ -360,7 +370,7 @@ it('oferece nova tentativa quando a consulta falha', async () => {
   await screen.findByText('Não foi possível carregar as solicitações.');
   expect(screen.queryByText('Nenhuma solicitação encontrada')).not.toBeInTheDocument();
   falhar = false;
-  await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Tentar Novamente' }));
   await screen.findByText('Autoclave de teste');
 });
 
@@ -386,15 +396,39 @@ it('gestor ajusta o tombamento, o formulário fecha e a confirmação aparece', 
   const campo = screen.getByRole('textbox', { name: 'Tombamento do item 1' });
   await userEvent.clear(campo);
   await userEvent.type(campo, '11');
-  await userEvent.click(screen.getByRole('button', { name: 'Salvar ajuste' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar Ajuste' }));
 
   await waitFor(() => expect(chamadas.some((c) => c.url.endsWith('/ajustar-tombamento'))).toBe(true));
   const patch = chamadas.find((c) => c.url.endsWith('/ajustar-tombamento'));
   expect(JSON.parse(String(patch?.init?.body)).itens[0]).toMatchObject({ tombamento: '11' });
   // O painel fecha e a ação segue disponível no menu, com os dados recarregados
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Salvar ajuste' })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Salvar Ajuste' })).not.toBeInTheDocument());
   await userEvent.click(await screen.findByRole('button', { name: 'Ações' }));
   expect(await screen.findByRole('menuitem', { name: 'Ajustar tombamento' })).toBeInTheDocument();
+});
+
+it('Patrimônio autoriza a inclusão vinculada ao layout com justificativa', async () => {
+  const detalhe = { ...pedido, tipo: 'AMPLIACAO', prioridadeTriagem: 2, processoSei: '26.0.000123-4',
+    layoutProjetoId: 'layout-1', layoutProjeto: { titulo: 'Ampliação do consultório' } };
+  const chamadas = abrirLista({
+    '/solicitacoes/s1/conferencia-layout': { body: {
+      aprovado: 1, temPba: true, inventario: 1, comprometido: 0, projetado: 2, exigeExcecao: true,
+    } },
+    '/solicitacoes/s1/aprovar': { body: {} },
+    '/solicitacoes/s1': { body: detalhe },
+    '/solicitacoes': { body: [detalhe] },
+  }, 'OPERADOR');
+  await userEvent.click(await screen.findByRole('link', { name: 'Ver solicitação de Autoclave de teste' }));
+  expect(await screen.findByText('26.0.000123-4')).toBeInTheDocument();
+  await acao('Aprovar solicitação');
+  const autorizar = await screen.findByRole('checkbox', { name: /autorizar inclusão fora do padrão/i });
+  expect(screen.getByRole('button', { name: 'Autorizar e aprovar' })).toBeDisabled();
+  await userEvent.click(autorizar);
+  const motivo = 'Incluir um equipamento no novo consultório.';
+  await userEvent.type(screen.getByRole('textbox', { name: /justificativa da autorização/i }), motivo);
+  await userEvent.click(screen.getByRole('button', { name: 'Autorizar e aprovar' }));
+  await waitFor(() => expect(chamadas.find((chamada) => chamada.url.endsWith('/aprovar'))?.init?.body)
+    .toBe(JSON.stringify({ motivoExcecaoLayout: motivo })));
 });
 
 it('empréstimo é aprovado com um clique, sem segunda confirmação', async () => {
@@ -411,14 +445,14 @@ it('empréstimo é aprovado com um clique, sem segunda confirmação', async () 
   }, 'OPERADOR');
   await userEvent.click(await screen.findByRole('link', { name: 'Ver solicitação de Monitor' }));
   // Informações: o nome do item em cima e o tombamento embaixo
-  const informacoes = (await screen.findByRole('heading', { name: 'Informações da solicitação' })).closest('section') as HTMLElement;
+  const informacoes = (await screen.findByRole('heading', { name: 'Informações da Solicitação' })).closest('section') as HTMLElement;
   const item = within(informacoes).getByText('Item').nextElementSibling as HTMLElement;
   expect(item).toHaveTextContent('Monitor555');
   await acao('Aprovar solicitação');
 
   await waitFor(() => expect(chamadas.some((c) => c.url.endsWith('/solicitacoes/s1/aprovar') && c.init?.method === 'POST')).toBe(true));
   expect(chamadas.some((c) => c.url.endsWith('/solicitacoes/s1/aprovar') && c.init?.method === 'POST')).toBe(true);
-  expect(screen.queryByRole('button', { name: 'Confirmar aprovação' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Confirmar Aprovação' })).not.toBeInTheDocument();
 });
 
 it('mostra o histórico da solicitação com ação, autor e data, e avisa se não carregar', async () => {
@@ -474,7 +508,7 @@ it('reservado: o gestor lança no Branet por um painel aberto pelo menu Ações'
   await acao('Lançar no Branet');
   const lancar = screen.getByRole('button', { name: 'Lançar no Branet' });
   expect(lancar).toBeDisabled();
-  await userEvent.type(screen.getByLabelText('Número do pedido *'), 'PED-9');
+  await userEvent.type(screen.getByLabelText('Número do Pedido *'), 'PED-9');
   await userEvent.type(screen.getByLabelText('Tombamento do item 1'), '777');
   await userEvent.type(screen.getByLabelText('Descrição do item 1'), 'Autoclave');
   await userEvent.click(lancar);
@@ -525,7 +559,7 @@ it('abre pelo sino a conversa com nova mensagem do chamado', async () => {
   });
   render(<App />);
   await userEvent.click(await screen.findByLabelText('Notificações do chat (1 não lidas)'));
-  const alerta = await within(screen.getByText('Mensagens não lidas', { selector: 'strong' }).parentElement!)
+  const alerta = await within(screen.getByText('Mensagens Não Lidas', { selector: 'strong' }).parentElement!)
     .findByRole('link', { name: /MAN-0001.*Vazamento/ });
   expect(alerta).toHaveAttribute('href', '/conversas/manutencao/m1');
   await userEvent.click(alerta);
@@ -544,16 +578,16 @@ it('combina SLA civil, prestador e situação', async () => {
   ] } });
   const tabela = await screen.findByRole('table', { name: 'Solicitações da seleção atual' });
   await within(tabela).findByText('Prazo vencido Alfa');
-  await userEvent.selectOptions(screen.getByLabelText('SLA civil'), 'vencido');
+  await userEvent.selectOptions(screen.getByLabelText('SLA Civil'), 'vencido');
   await userEvent.selectOptions(screen.getByLabelText('Prestador'), 'p1');
   expect(within(tabela).getByText('Prazo vencido Alfa')).toBeVisible();
   expect(within(tabela).queryByText('Prazo vencido Beta')).not.toBeInTheDocument();
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Situação' }), 'vencidos');
   expect(within(tabela).getByText('Prazo vencido Alfa')).toBeVisible();
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Situação' }), '');
-  await userEvent.selectOptions(screen.getByLabelText('SLA civil'), 'programado');
+  await userEvent.selectOptions(screen.getByLabelText('SLA Civil'), 'programado');
   expect(within(tabela).getByText('Serviço programado')).toBeVisible();
-  await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Limpar Filtros' }));
   expect(within(tabela).getByText('No prazo Alfa')).toBeVisible();
 });
 
@@ -570,18 +604,18 @@ it('filtra os chamados pelo card de SLA vencido na lista civil', async () => {
     ] },
   });
   render(<App />);
-  const painel = await screen.findByRole('region', { name: 'Painel de SLA civil' });
+  const painel = await screen.findByRole('region', { name: 'Painel de SLA Civil' });
   const tabela = await screen.findByRole('table', { name: 'Solicitações da seleção atual' });
   await within(tabela).findByText('Chamado no prazo');
   await userEvent.click(within(painel).getByRole('button', { name: /^Vencido/ }));
   expect(within(tabela).getByText('Chamado vencido')).toBeVisible();
   expect(within(tabela).queryByText('Chamado no prazo')).not.toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: 'Buscar chamados' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Buscar Chamados' })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('link', { name: 'Buscar chamados civis' }));
-  expect(screen.queryByRole('region', { name: 'Painel de SLA civil' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Painel de SLA Civil' })).not.toBeInTheDocument();
   expect(within(tabela).getByText('Chamado vencido')).toBeVisible();
-  await userEvent.click(screen.getByRole('link', { name: 'Ver painel de SLA' }));
-  expect(screen.getByRole('region', { name: 'Painel de SLA civil' })).toBeVisible();
+  await userEvent.click(screen.getByRole('link', { name: 'Ver Painel de SLA' }));
+  expect(screen.getByRole('region', { name: 'Painel de SLA Civil' })).toBeVisible();
 });
 
 it('mostra os mesmos indicadores em equipamentos sem inventar prazos de SLA', async () => {
@@ -595,7 +629,7 @@ it('mostra os mesmos indicadores em equipamentos sem inventar prazos de SLA', as
     ] },
   });
   render(<App />);
-  const painel = await screen.findByRole('region', { name: 'Painel de SLA de equipamentos' });
+  const painel = await screen.findByRole('region', { name: 'Painel de SLA de Equipamentos' });
   const semPrazo = within(painel).getByRole('button', { name: /^Sem SLA definido/ });
   await waitFor(() => expect(semPrazo).toBeEnabled());
   expect(semPrazo).toHaveTextContent('1');

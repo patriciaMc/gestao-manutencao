@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { Prisma } from '@prisma/client';
+import { Prisma, Perfil } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
@@ -10,7 +10,7 @@ import { resumirFinanceiro, validarMovimento, type Lancamento } from './financei
 
 export const financeiroContratoRouter = Router();
 const editores = ['CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR'] as const;
-const leitores = permitirCom([...editores, 'CONTRATOS_FINANCEIRO_CONSULTAR']);
+const leitores = permitirCom([...editores, 'CONTRATOS_FINANCEIRO_CONSULTAR'], Perfil.TERCEIRIZADA);
 const valor = z.number().int().positive().max(99_999_999_999_999);
 const codigo = z.string().trim().min(1).max(80);
 const data = z.iso.date();
@@ -39,6 +39,10 @@ async function carregar(tx: Prisma.TransactionClient, id: string) {
 }
 
 financeiroContratoRouter.get('/:id/financeiro', autenticar, leitores, async (req, res) => {
+  if (req.usuario!.perfil === Perfil.TERCEIRIZADA) {
+    const proprio = req.usuario!.prestadorId && await prisma.contrato.findFirst({where:{id:req.params.id,prestadorId:req.usuario!.prestadorId},select:{id:true}});
+    if (!proprio) throw new AppError('Contrato não encontrado.',404);
+  }
   const { base, historico, numero } = await carregar(prisma, req.params.id);
   res.json({ ...base, numero, ...resumirFinanceiro(base, historico) });
 });

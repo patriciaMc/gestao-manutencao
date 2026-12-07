@@ -78,17 +78,18 @@ describe('Formulário de usuário', () => {
     abrir('/configuracoes/usuarios/novo');
 
     await userEvent.type(await campo('E-mail'), 'maria@joinville.sc.gov.br');
-    expect(screen.queryByLabelText('Nome completo')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Nome Completo')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Matrícula')).not.toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('Senha inicial'), 'senha inicial de teste');
+    await userEvent.type(screen.getByLabelText('Senha Inicial'), 'senha inicial de teste');
     expect(screen.queryByLabelText('Unidade')).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Sem acesso' })).not.toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByLabelText('Perfil de acesso'), 'UNIDADE');
+    await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), 'UNIDADE');
     expect(screen.getByLabelText('Unidade')).toBeRequired();
+    await userEvent.selectOptions(screen.getByLabelText('Atribuição na unidade'), 'APOIO');
     await userEvent.selectOptions(screen.getByLabelText('Unidade'), 'un1');
     await userEvent.selectOptions(await screen.findByLabelText('Setor'), 's1');
-    await userEvent.type(screen.getByLabelText('Número de usuário da Prefeitura'), '000123');
+    await userEvent.type(screen.getByLabelText('Número de Usuário da Prefeitura'), '000123');
     await userEvent.type(screen.getByLabelText('Função'), 'Fiscal do contrato');
     await userEvent.type(screen.getByLabelText('Usuário SEI'), 'fiscal.teste');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -99,6 +100,7 @@ describe('Formulário de usuário', () => {
       email: 'maria@joinville.sc.gov.br',
       senha: 'senha inicial de teste',
       perfil: 'UNIDADE',
+      tipoConta: 'APOIO',
       unidadeId: 'un1',
       prestadorId: null,
       usuarioTeste: false,
@@ -110,8 +112,8 @@ describe('Formulário de usuário', () => {
     const chamadas = rotas();
     abrir('/configuracoes/usuarios/novo');
     await userEvent.type(await campo('E-mail'), 'teste@joinville.sc.gov.br');
-    await userEvent.selectOptions(screen.getByLabelText('Perfil de acesso'), 'OPERADOR');
-    const caixa = screen.getByRole('checkbox', { name: 'Usuário de teste' });
+    await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), 'OPERADOR');
+    const caixa = screen.getByRole('checkbox', { name: 'Usuário de Teste' });
     expect(caixa).not.toBeChecked();
     await userEvent.click(caixa);
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -125,7 +127,7 @@ describe('Formulário de usuário', () => {
     abrir('/configuracoes/usuarios/novo');
 
     await campo('E-mail');
-    await userEvent.selectOptions(screen.getByLabelText('Perfil de acesso'), 'OPERADOR');
+    await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), 'OPERADOR');
 
     expect(screen.getByLabelText('Unidade')).not.toBeRequired();
   });
@@ -134,7 +136,7 @@ describe('Formulário de usuário', () => {
     const chamadas = rotas();
     abrir('/configuracoes/usuarios/u2');
 
-    const nome = await screen.findByLabelText('Nome completo');
+    const nome = await screen.findByLabelText('Nome Completo');
     await waitFor(() => expect(nome).toHaveValue('Rodrigo Unidade'));
     expect(screen.getByLabelText('E-mail')).toBeDisabled();
     expect(screen.getByLabelText('Matrícula')).toBeDisabled();
@@ -156,7 +158,7 @@ describe('Formulário de usuário', () => {
     abrir('/configuracoes/usuarios/novo');
 
     await userEvent.type(await campo('E-mail'), 'maria@joinville.sc.gov.br');
-    await userEvent.selectOptions(screen.getByLabelText('Perfil de acesso'), 'OPERADOR');
+    await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), 'OPERADOR');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(alerta).toHaveBeenCalledWith('E-mail já cadastrado.'));
@@ -182,15 +184,15 @@ describe('Formulário de unidade', () => {
       const chamadas = rotas({ '/setores': { body: [setor] } });
       abrir('/configuracoes/unidades');
       await userEvent.click(await screen.findByRole('button', { name: 'Ver setores de UBS Centro' }));
-      expect(await screen.findByRole('dialog', { name: 'Setores cadastrados' })).toBeVisible();
+      expect(await screen.findByRole('dialog', { name: 'Setores Cadastrados' })).toBeVisible();
       expect(await screen.findByText('Recepção')).toBeVisible();
-      await userEvent.click(screen.getByRole('link', { name: 'Editar setores' }));
+      await userEvent.click(screen.getByRole('link', { name: 'Editar Setores' }));
       expect(await screen.findByRole('heading', { name: 'Setores de UBS Centro' })).toBeVisible();
       await userEvent.click(await screen.findByRole('button', { name: 'Editar setor Recepção' }));
       const nome = screen.getByLabelText('Novo nome de Recepção');
       await userEvent.clear(nome);
       await userEvent.type(nome, 'Recepção principal');
-      await userEvent.click(screen.getByRole('button', { name: 'Salvar nome' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar Nome' }));
       const patch = chamadas.find((item) => item.url.endsWith('/setores/st1') && item.init?.method === 'PATCH');
       expect(JSON.parse(String(patch?.init?.body))).toEqual({ nome: 'Recepção principal' });
     } finally {
@@ -201,11 +203,13 @@ describe('Formulário de unidade', () => {
     }
   });
 
-  it('cadastra uma unidade', async () => {
+  it('cadastra uma unidade com distrito e prédio', async () => {
     const chamadas = rotas();
     abrir('/configuracoes/unidades/nova');
 
-    await userEvent.type(await campo('Nome da unidade'), 'UPA Norte');
+    await userEvent.type(await campo('Nome da Unidade'), 'UPA Norte');
+    await userEvent.type(screen.getByLabelText('Distrito'), 'Norte');
+    await userEvent.type(screen.getByLabelText('Nome do prédio'), 'Prédio da UPA');
     await userEvent.type(screen.getByLabelText('Endereço'), 'Av. B, 20');
     await userEvent.type(screen.getByLabelText('E-mail'), 'norte@joinville.sc.gov.br');
     await userEvent.selectOptions(screen.getByLabelText('Responsável'), 'u2');
@@ -214,11 +218,30 @@ describe('Formulário de unidade', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/configuracoes/unidades'));
     const post = chamadas.find((c) => c.init?.method === 'POST' && c.url.endsWith('/unidades'));
     expect(JSON.parse(String(post?.init?.body))).toMatchObject({
-      nome: 'UPA Norte',
+      nome: 'UPA Norte', distrito: 'Norte', predio: 'Prédio da UPA',
       endereco: 'Av. B, 20',
       emailBase: 'norte@joinville.sc.gov.br',
       responsavelId: 'u2',
     });
+  });
+
+  it('preenche distrito e prédio a partir da unidade principal ao cadastrar subunidade', async () => {
+    const chamadas = rotas({ '/unidades': (init) => init?.method === 'POST'
+      ? { status: 201, body: {} }
+      : { body: [{ ...unidade, distrito: 'Norte', predio: 'Prédio da UBS' }] } });
+    abrir('/configuracoes/unidades/nova');
+    await userEvent.type(await campo('Nome da Unidade'), 'Ambulatório da UBS Centro');
+    await userEvent.selectOptions(screen.getByLabelText('Unidade principal'), 'un1');
+    expect(screen.getByLabelText('Distrito')).toHaveValue('Norte');
+    expect(screen.getByLabelText('Nome do prédio')).toHaveValue('Prédio da UBS');
+    expect(screen.getByLabelText('Nome do prédio')).toHaveAttribute('readonly');
+    await userEvent.type(screen.getByLabelText('Endereço'), 'Rua B, 20');
+    await userEvent.type(screen.getByLabelText('E-mail'), 'ambulatorio@example.invalid');
+    await userEvent.selectOptions(screen.getByLabelText('Responsável'), 'u2');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/configuracoes/unidades'));
+    const post = chamadas.find((chamada) => chamada.init?.method === 'POST');
+    expect(JSON.parse(String(post?.init?.body))).toMatchObject({ unidadePrincipalId: 'un1' });
   });
 
   it('edita e exclui a unidade com confirmação', async () => {
@@ -226,7 +249,7 @@ describe('Formulário de unidade', () => {
     vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValue(true);
     abrir('/configuracoes/unidades/un1');
 
-    const nome = await screen.findByLabelText('Nome da unidade');
+    const nome = await screen.findByLabelText('Nome da Unidade');
     await waitFor(() => expect(nome).toHaveValue('UBS Centro'));
     await userEvent.click(screen.getByRole('button', { name: 'Excluir' }));
     expect(chamadas.some((c) => c.init?.method === 'DELETE')).toBe(false);
@@ -243,7 +266,7 @@ describe('Formulário de unidade', () => {
     const alerta = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
     abrir('/configuracoes/unidades/un1');
 
-    const nome = await screen.findByLabelText('Nome da unidade');
+    const nome = await screen.findByLabelText('Nome da Unidade');
     await waitFor(() => expect(nome).toHaveValue('UBS Centro'));
     await userEvent.type(nome, ' II');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -283,7 +306,7 @@ describe('Formulário de unidade', () => {
     expect(screen.queryByRole('option', { name: 'Recepção' })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: outroTipo })).not.toBeInTheDocument();
     await userEvent.selectOptions(seletor, sugestao);
-    await userEvent.click(screen.getByRole('button', { name: 'Adicionar setor sugerido' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar Setor Sugerido' }));
     const chamada = chamadas.find((item) => item.url.endsWith('/setores') && item.init?.method === 'POST');
     expect(JSON.parse(String(chamada?.init?.body))).toEqual({ unidadeId: 'un1', nome: sugestao });
   });

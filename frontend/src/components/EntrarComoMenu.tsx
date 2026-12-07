@@ -72,7 +72,7 @@ export function EntrarComoMenu({ aoEntrar }: { aoEntrar: () => void }) {
         aria-controls={idLista}
         onClick={alternar}
       >
-        <IconeUsuarios /> Entrar como
+        <IconeUsuarios /> Entrar Como
         <span className={`user-menu-seta${aberto ? ' user-menu-seta--aberta' : ''}`} aria-hidden>
           <IconeChevron />
         </span>
@@ -98,7 +98,7 @@ export function EntrarComoMenu({ aoEntrar }: { aoEntrar: () => void }) {
                 <span className="user-menu-estado" role="alert">
                   Não foi possível carregar os usuários.{' '}
                   <button type="button" className="user-menu-link" onClick={carregar}>
-                    Tentar novamente
+                    Tentar Novamente
                   </button>
                 </span>
               )}

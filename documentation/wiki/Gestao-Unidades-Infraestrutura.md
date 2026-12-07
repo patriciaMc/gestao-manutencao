@@ -19,3 +19,13 @@ Importação exclusiva das três abas SCI exportadas como CSV UTF-8 (não XLSX d
 
 ## Local da importação em massa
 A importação SCI fica exclusivamente na página inicial Gestão das unidades (sem unidade selecionada), para operador com CONFIGURACOES_GERENCIAR. A seleção de unidade abre apenas o cadastro individual; voltar à gestão retorna à importação. O resultado do lote permanece visível sem recarregar a página. A API de importação e suas permissões permanecem inalteradas.
+
+## Projetos e padronização patrimonial
+
+A permissão **Gerenciar projetos, PBAs e modelos de placas**, atribuída em Configurações → Usuários, habilita a área **Projetos**. A equipe seleciona a unidade, reaproveita ou anexa uma PBA na ficha existente e informa a referência e a data da aprovação. O cadastro de cada tipo de item usa o catálogo patrimonial e registra o mínimo e a quantidade aprovada. Com o mínimo em branco na edição, vale a quantidade aprovada.
+
+Em **Patrimônio → Inventário → Padronização por unidade**, quem gerencia o inventário pode consultar a comparação. O saldo compara os tombamentos ativos e em manutenção atribuídos à unidade, mais os empréstimos recebidos sob guarda temporária. Exclui baixas, cessões e empréstimos enviados. Quantidade acima do aprovado gera sinalização de sobra. Quantidade abaixo do mínimo gera sinalização de falta. Tipos sem parâmetro ficam identificados em uma contagem separada. A comparação é informativa e as quantidades são apuradas no inventário registrado.
+
+A aba **Alterações de layout** registra estudos da unidade, descrição, situação, processo SEI e vínculo opcional à PBA. Ela também consulta as alterações já registradas no cronograma de Manutenção para a unidade. Estudos cadastrados em Projetos são registros do setor.
+
+A aba **Placas e manuais** aceita PDF de até 5 MB com título, revisão e aplicação. Pode ser usado por todas as unidades, apenas na Vila da Saúde ou nas demais unidades com identidade padrão. A abertura da solicitação de placas oferece os PDFs das revisões mais recentes compatíveis com o vínculo da unidade. Projetos mantém as revisões cadastradas disponíveis para consulta.

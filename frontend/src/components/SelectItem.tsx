@@ -1,4 +1,6 @@
 import type { Categoria, Equipamento } from '../types';
+import { useState } from 'react';
+import { correspondeOpcao } from '../utils/buscaOpcao';
 
 // Seleção de item no mesmo componente (<select>) usado nos demais formulários,
 // com as opções agrupadas por categoria.
@@ -21,17 +23,21 @@ export function SelectEquipamento({
   required,
   idsExcluidos = [],
 }: SelectEquipamentoProps) {
+  const [busca, setBusca] = useState('');
   const excluidos = new Set(idsExcluidos);
   const grupos = new Map<string, Equipamento[]>();
   for (const eq of equipamentos) {
     if (excluidos.has(eq.id) && eq.id !== value) continue;
     const categoria = eq.tipoEquipamento.categoria?.nome ?? 'Outros';
+    if (eq.id !== value && !correspondeOpcao(`${categoria} ${eq.tipoEquipamento.nome} ${eq.tombamento}`, busca)) continue;
     if (!grupos.has(categoria)) grupos.set(categoria, []);
     grupos.get(categoria)!.push(eq);
   }
   const ordenados = [...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
 
-  return (
+  return (<>
+    <input type="search" aria-label={`Buscar opções de ${label}`} placeholder="Digite para buscar"
+      value={busca} onChange={(e) => setBusca(e.target.value)} />
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} required={required}>
       <option value="">Selecione...</option>
       {ordenados.map(([categoria, itens]) => (
@@ -44,6 +50,7 @@ export function SelectEquipamento({
         </optgroup>
       ))}
     </select>
+    </>
   );
 }
 
@@ -66,13 +73,17 @@ export function SelectTipoEquipamento({
   idsExcluidos = [],
   placeholder = 'Selecione...',
 }: SelectTipoEquipamentoProps) {
+  const [busca, setBusca] = useState('');
   const excluidos = new Set(idsExcluidos);
 
-  return (
+  return (<>
+    <input type="search" aria-label={`Buscar opções de ${label}`} placeholder="Digite para buscar"
+      value={busca} onChange={(e) => setBusca(e.target.value)} />
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} required={required}>
       <option value="">{placeholder}</option>
       {categorias.map((categoria) => {
-        const tipos = categoria.tipos.filter((t) => !excluidos.has(t.id) || t.id === value);
+        const tipos = categoria.tipos.filter((t) => t.id === value ||
+          (!excluidos.has(t.id) && correspondeOpcao(`${categoria.nome} ${t.nome} ${t.codigo}`, busca)));
         if (tipos.length === 0) return null;
         return (
           <optgroup key={categoria.id} label={categoria.nome}>
@@ -85,5 +96,6 @@ export function SelectTipoEquipamento({
         );
       })}
     </select>
+    </>
   );
 }

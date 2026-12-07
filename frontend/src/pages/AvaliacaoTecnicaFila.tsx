@@ -1,3 +1,5 @@
+import { NumeroChamado } from '../components/NumeroChamado';
+import { EmitirVistoria } from './gestao-unidade/VistoriaUnidade';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -16,7 +18,7 @@ type Chamado = Pick<Manutencao, 'id' | 'numero' | 'tipo' | 'titulo' | 'descricao
 interface Resultado { itens: Chamado[]; total: number; porPagina: number }
 
 const titulacao: Record<Visao, string> = {
-  fila: 'Avaliação técnica', agenda: 'Agenda de visitas',
+  fila: 'Avaliação Técnica', agenda: 'Agenda de Visitas',
 };
 
 function valoresDataLocal(iso: string | null) {
@@ -45,11 +47,11 @@ function Agendamento({ chamado, aoGravar }: { chamado: Chamado; aoGravar: () => 
     }
   }
   return <form className="planejamento-formulario planejamento-filtros" onSubmit={salvar}>
-    <div className="field"><label htmlFor={`visita-${chamado.id}`}>Data e hora da visita</label>
+    <div className="field"><label htmlFor={`visita-${chamado.id}`}>Data e Hora da Visita</label>
       <input id={`visita-${chamado.id}`} type="datetime-local" required value={data} onChange={(evento) => setData(evento.target.value)} /></div>
-    <div className="field"><label htmlFor={`responsavel-${chamado.id}`}>Responsável pela visita</label>
+    <div className="field"><label htmlFor={`responsavel-${chamado.id}`}>Responsável pela Visita</label>
       <input id={`responsavel-${chamado.id}`} maxLength={120} value={responsavel} onChange={(evento) => setResponsavel(evento.target.value)} /></div>
-    <button className="btn btn-outline" disabled={gravando} type="submit">{chamado.vistoriaAgendadaEm ? 'Reagendar' : 'Agendar visita'}</button>
+    <button className="btn btn-outline" disabled={gravando} type="submit">{chamado.vistoriaAgendadaEm ? 'Reagendar' : 'Agendar Visita'}</button>
     {erro && <span role="alert">{erro}</span>}
   </form>;
 }
@@ -104,13 +106,13 @@ function ListaAvaliacaoTecnica({ visao, modalidade }: { visao: Visao; modalidade
   const recarregar = () => setAtualizacao((valor) => valor + 1);
 
   return <section className="gestao-page" aria-labelledby="titulo-avaliacao">
-    <header className="page-header"><h2 id="titulo-avaliacao">{titulacao[visao]}{modalidade && (modalidade === 'CIVIL' ? ' · Civil' : ' · Equipamentos')}</h2></header>
+    <header className="page-header"><h2 id="titulo-avaliacao">{titulacao[visao]}{modalidade && (modalidade === 'CIVIL' ? ' · Civil' : ' · Equipamentos')}</h2>{filtros.unidadeId && <EmitirVistoria rota={`/unidades/${encodeURIComponent(filtros.unidadeId)}/gestao`} contexto={titulacao[visao]} />}</header>
     <section className="equipamento-secao planejamento-filtros" aria-label="Filtros da avaliação técnica">
-      <div className="field"><label htmlFor="avaliacao-busca">Buscar chamado</label>
+      <div className="field"><label htmlFor="avaliacao-busca">Buscar Chamado</label>
         <input id="avaliacao-busca" placeholder="Número MAN, unidade ou categoria" value={filtros.busca} maxLength={120} onChange={(evento) => filtrar('busca', evento.target.value)} /></div>
       <div className="field"><label htmlFor="avaliacao-unidade">Unidade</label>
         <select id="avaliacao-unidade" value={filtros.unidadeId} onChange={(evento) => filtrar('unidadeId', evento.target.value)}>
-          <option value="">Todas as unidades</option>
+          <option value="">Todas as Unidades</option>
           {unidades.dados?.map((unidade) => <option value={unidade.id} key={unidade.id}>{unidade.nome}</option>)}
         </select></div>
       {!modalidade && <div className="field"><label htmlFor="avaliacao-tipo">Modalidade</label>
@@ -118,28 +120,28 @@ function ListaAvaliacaoTecnica({ visao, modalidade }: { visao: Visao; modalidade
           <option value="">Todas</option><option value="CIVIL">Civil</option><option value="EQUIPAMENTO">Equipamentos</option>
         </select></div>}
       {visao === 'agenda' && <>
-        <div className="field"><label htmlFor="agenda-data">Data prevista</label>
+        <div className="field"><label htmlFor="agenda-data">Data Prevista</label>
           <input id="agenda-data" type="date" value={filtros.data} disabled={filtros.situacao === 'sem-data'}
             onChange={(evento) => filtrar('data', evento.target.value)} /></div>
         <div className="field"><label htmlFor="agenda-situacao">Situação</label>
           <select id="agenda-situacao" value={filtros.situacao} onChange={(evento) => filtrar('situacao', evento.target.value)}>
-            <option value="pendentes">Necessita visita</option><option value="sem-data">Sem data agendada</option>
+            <option value="pendentes">Necessita Visita</option><option value="sem-data">Sem Data Agendada</option>
             <option value="agendadas">Agendadas</option><option value="realizadas">Realizadas</option>
           </select></div>
       </>}
       {unidades.falha && <p role="status">{unidades.falha}</p>}
     </section>
     {carregando && <p role="status">Carregando chamados…</p>}
-    {erro && <p role="alert">{erro} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar novamente</button></p>}
+    {erro && <p role="alert">{erro} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar Novamente</button></p>}
     {!carregando && !erro && dados && <>
-      {visao === 'agenda' && <h3 className="planejamento-subtitulo">{filtros.situacao === 'realizadas' ? 'Visitas realizadas' : 'Chamados que precisam de visita'}</h3>}
+      {visao === 'agenda' && <h3 className="planejamento-subtitulo">{filtros.situacao === 'realizadas' ? 'Visitas Realizadas' : 'Chamados Que Precisam de Visita'}</h3>}
       {dados.itens.length === 0 && <p>Nenhum chamado para os filtros selecionados.</p>}
       <div className="planejamento-lista">{dados.itens.map((chamado) => {
         const situacao = statusManutencaoExibido(chamado);
         const numero = codigoManutencao(chamado.numero);
         return <article className="equipamento-secao planejamento-item" key={chamado.id}>
           <div className="planejamento-item-topo">
-            <h3><Link to={`/manutencoes/${chamado.id}`}>{numero} · {chamado.titulo || chamado.descricaoProblema}</Link></h3>
+            <h3><Link to={`/manutencoes/${chamado.id}`}><NumeroChamado codigo={numero} /> · {chamado.titulo || chamado.descricaoProblema}</Link></h3>
             <StatusPill valor={situacao.valor}>{situacao.texto}</StatusPill>
           </div>
           <p>{chamado.unidade.nome} · {chamado.tipo === 'CIVIL' ? 'Civil' : 'Equipamentos'}</p>
@@ -147,7 +149,7 @@ function ListaAvaliacaoTecnica({ visao, modalidade }: { visao: Visao; modalidade
             <p>{chamado.vistoriaAgendadaEm ? formatarDataHora(chamado.vistoriaAgendadaEm) : 'Sem data agendada'}{chamado.vistoriaResponsavel ? ` · ${chamado.vistoriaResponsavel}` : ''}</p>
             {chamado.status === 'AGUARDANDO_VISTORIA' && <Agendamento chamado={chamado} aoGravar={recarregar} />}
             {chamado.parecerVistoria && <p><strong>Parecer da vistoria</strong><br />{chamado.parecerVistoria}</p>}
-            <AnotacoesChamado chamadoId={chamado.id} aoAtualizar={recarregar} />
+            <AnotacoesChamado chamadoId={chamado.id} />
           </>}
         </article>;
       })}</div>

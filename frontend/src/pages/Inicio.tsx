@@ -1,12 +1,15 @@
+import { NumeroChamado } from '../components/NumeroChamado';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { ContagemNaoLidas } from '../components/ContagemNaoLidas';
+import { AlertasLimpezaReservatorios } from '../components/AlertasLimpezaReservatorios';
+import { pode } from '../utils/permissoes';
 import { IconeChevron, IconeInventario, IconeManutencoes, IconeSolicitacoes } from '../components/icons';
 import { useConversas } from '../hooks/useConversas';
 import type { Alerta, AvisoUsuario, ListaAvisos } from '../types';
-import { caminhoConversa, codigoConversa, tituloConversa } from '../utils/conversas';
+import { caminhoOrigem, caminhoConversa, codigoConversa, tituloConversa } from '../utils/conversas';
 import './Inicio.css';
 
 function formatarQuando(iso: string) {
@@ -106,14 +109,18 @@ export function Inicio() {
         <div>
           <h2 id="inicio-titulo">Bem-vindo, {primeiroNome}</h2>
         </div>
+        {usuario?.perfil === 'SEM_ACESSO' && <Link className="btn btn-primary" to="/solicitar-perfil">Solicitar Perfil de Acesso</Link>}
       </header>
+
+      {usuario?.perfil === 'OPERADOR' && pode(usuario, 'MANUTENCAO_TRIAR') && pode(usuario, 'MANUTENCAO_AVALIAR') &&
+        pode(usuario, 'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR') && <AlertasLimpezaReservatorios />}
 
       {usuario?.perfil === 'UNIDADE' && (
         <section className="inicio-lista inicio-servicos-unidade" aria-labelledby="inicio-servicos-titulo">
           <header className="inicio-lista-cabecalho">
             <div className="inicio-lista-titulo">
-              <h3 id="inicio-servicos-titulo">Abrir chamado</h3>
-              <Link to="/inventario" className="btn btn-outline"><IconeInventario /> Inventário da unidade</Link>
+              <h3 id="inicio-servicos-titulo">Abrir Chamado</h3>
+              <Link to="/inventario" className="btn btn-outline"><IconeInventario /> Inventário da Unidade</Link>
             </div>
             {usuario.unidadeNome && <p>{usuario.unidadeNome}</p>}
           </header>
@@ -165,7 +172,7 @@ export function Inicio() {
                 <strong>Não foi possível carregar as pendências.</strong>
                 <span>Tente novamente para conferir o que precisa da sua atenção.</span>
                 <button type="button" className="btn btn-outline" onClick={carregarAlertas}>
-                  Tentar novamente
+                  Tentar Novamente
                 </button>
               </div>
             )}
@@ -233,7 +240,7 @@ export function Inicio() {
                 <div className="inicio-estado-vazio" role="alert">
                   <strong>Não foi possível carregar as atualizações.</strong>
                   <button type="button" className="btn btn-outline" onClick={carregarAvisos}>
-                    Tentar novamente
+                    Tentar Novamente
                   </button>
                 </div>
               )}
@@ -303,7 +310,7 @@ export function Inicio() {
           <section className="inicio-lista inicio-lista--mensagens" aria-labelledby="inicio-mensagens-titulo">
             <header className="inicio-lista-cabecalho">
               <div className="inicio-lista-titulo">
-                <h3 id="inicio-mensagens-titulo">Mensagens não lidas</h3>
+                <h3 id="inicio-mensagens-titulo">Mensagens Não Lidas</h3>
                 {totalNaoLidas > 0 && (
                   <span className="inicio-contagem" aria-label={`${totalNaoLidas} mensagens não lidas`}>
                     {totalNaoLidas}
@@ -318,7 +325,7 @@ export function Inicio() {
                 <div className="inicio-estado-vazio" role="alert">
                   <strong>Não foi possível carregar as mensagens</strong>
                   <button type="button" className="btn btn-outline" onClick={recarregarConversas}>
-                    Tentar novamente
+                    Tentar Novamente
                   </button>
                 </div>
               ) : !conversas ? (
@@ -334,11 +341,11 @@ export function Inicio() {
               ) : (
                 <ul className="inicio-mensagens">
                   {conversasNaoLidas.slice(0, 5).map((c) => (
-                    <li key={`${c.contexto}-${c.id}`}>
-                      <Link to={caminhoConversa(c.contexto, c.id)} className="inicio-mensagem">
+                    <li key={`${c.contexto}-${c.id}-${Boolean(c.canalPrestador)}`}>
+                      <NumeroChamado codigo={codigoConversa(c)} para={caminhoOrigem(c.contexto, c.id)} />
+                      <Link to={caminhoConversa(c.contexto, c.id, c.canalPrestador)} className="inicio-mensagem">
                         <span className="inicio-mensagem-corpo">
                           <strong>
-                            <span className="req-numero">{codigoConversa(c)}</span>
                             <span className="inicio-mensagem-titulo">{tituloConversa(c)}</span>
                           </strong>
                           <span className="inicio-mensagem-trecho">

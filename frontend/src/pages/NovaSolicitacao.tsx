@@ -1,13 +1,23 @@
+import { NumeroChamado } from '../components/NumeroChamado';
+import { CamposPlaca, modeloPlaca, placaInicial, type VinculoVila } from '../components/CamposPlaca';
+import { CampoPrioridadeCivil } from '../components/PrioridadeCivil';
+import { contratosParaChamado, contratosVigentes, itemDaModalidade, rotuloItemContrato } from '../utils/coberturaContratual';
+import { EscolhaAberturaPatrimonio, FORMULARIOS_PATRIMONIO } from './EscolhaAberturaPatrimonio';
+import { EscolhaAberturaManutencao } from './EscolhaAberturaManutencao';
+import { ATENDIMENTOS_CIVIS, ATENDIMENTOS_EQUIPAMENTOS, COMUNICADO_LAYOUT, GRUPOS_EQUIPAMENTOS, INFRAESTRUTURA_PATRIMONIO, categoriaDaInfraestrutura, pertenceAoGrupo } from '../utils/aberturaManutencao';
 import { pode } from '../utils/permissoes';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { useMensagemTemporaria } from '../hooks/useMensagemTemporaria';
 import { semAlteracoes } from '../utils/form';
-import type { Categoria, ChamadoAberto, Equipamento, Setor, TipoSolicitacao as TipoSolicitacaoValor, Unidade } from '../types';
+import type { Categoria, ChamadoAberto, Contrato, PrioridadeCivil, Equipamento, Setor, TipoSolicitacao as TipoSolicitacaoValor, Unidade } from '../types';
 import { caminhoConversa } from '../utils/conversas';
 import { codigoManutencao, ROTULO_ESTADO, ROTULO_TIPO_SOLICITACAO } from '../utils/format';
+import { AMBIENTES_PATRIMONIAIS, FINALIDADES_PATRIMONIAIS, IMPACTOS_PATRIMONIAIS } from '../utils/triagemPatrimonial';
+import './TriagemPatrimonial.css';
+import './Ampliacao.css';
 import { CampoAnexo } from '../components/CampoAnexo';
 import { IconeFechar } from '../components/icons';
 import { SelectEquipamento, SelectTipoEquipamento } from '../components/SelectItem';
@@ -40,10 +50,53 @@ const CATALOGO_TIPOS: Array<{
 
 export function NovaSolicitacao() {
   const { usuario } = useAuth();
+  const [params] = useSearchParams();
+  const modulo = params.get('modulo');
+  if (usuario?.perfil === 'TERCEIRIZADA') {
+    const equipamentos = modulo === 'equipamentos' || params.get('natureza') === 'EQUIPAMENTO';
+    return <Navigate replace to={`/solicitacoes?modulo=${equipamentos ? 'equipamentos' : 'civil'}`} />;
+  }
+  const podePatrimonio = pode(usuario, 'SOLICITACOES_GERENCIAR');
+  const podeManutencao = pode(usuario, 'MANUTENCAO_ESCREVER');
+  const aberturaPatrimonio = modulo === 'patrimonio' && (podePatrimonio || podeManutencao);
+  const formularioPatrimonio = podePatrimonio && FORMULARIOS_PATRIMONIO.find(({ tipo }) => tipo === params.get('tipo'));
+  if (aberturaPatrimonio && !formularioPatrimonio) {
+    return <EscolhaAberturaPatrimonio podePatrimonio={podePatrimonio} podeManutencao={podeManutencao} />;
+  }
+  const natureza = params.get('natureza');
+  const civil = modulo === 'civil' || natureza === 'CIVIL';
+  const equipamentos = modulo === 'equipamentos' || natureza === 'EQUIPAMENTO';
+  const atendimento = params.get('atendimento');
+  const grupo = params.get('grupo');
+  const podeProgramar = pode(usuario, 'MANUTENCAO_TRIAR');
+  const perfilUnidade = usuario?.perfil === 'UNIDADE';
+  const atendimentoValido = civil ? (perfilUnidade
+    ? atendimento === 'CORRETIVA' || atendimento === COMUNICADO_LAYOUT.id
+    : ATENDIMENTOS_CIVIS.some(({ id }) => id === atendimento))
+    : ATENDIMENTOS_EQUIPAMENTOS.some(({ id }) => id === atendimento && id !== 'PREVENTIVA');
+  const escolhe = (civil || equipamentos) && !params.get('equipamento') && (perfilUnidade || pode(usuario, 'MANUTENCAO_ESCREVER'));
+  if (escolhe && (!atendimentoValido || (!civil && !GRUPOS_EQUIPAMENTOS.some(({ id }) => id === grupo)))) {
+    const escolha = new URLSearchParams(params);
+    if (atendimento === 'PREVENTIVA' && !podeProgramar) escolha.delete('atendimento');
+    return <EscolhaAberturaManutencao civil={civil} parametros={escolha} podeProgramar={podeProgramar} perfilUnidade={perfilUnidade} />;
+  }
+  return <FormularioNovaSolicitacao key={aberturaPatrimonio ? params.get('tipo') : escolhe ? `${modulo}:${atendimento}:${grupo}:${params.get('infra')}` : 'solicitacao'} />;
+}
+
+function FormularioNovaSolicitacao() {
+  const { usuario } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   // Vindo do detalhe do equipamento (ou do QR), o item já chega escolhido nos tipos que usam um equipamento existente
   const [params] = useSearchParams();
+  const atendimento = usuario?.perfil === 'UNIDADE' || pode(usuario, 'MANUTENCAO_ESCREVER') ? params.get('atendimento') : null;
+  const comunicadoLayout = usuario?.perfil === 'UNIDADE' && atendimento === COMUNICADO_LAYOUT.id;
+  const [processoSei, setProcessoSei] = useState('');
+  const exibirSei = comunicadoLayout || (usuario?.perfil === 'UNIDADE' && (atendimento === 'INSTALACAO' || atendimento === 'DESINSTALACAO'));
+  const grupoEquipamento = atendimento ? params.get('grupo') : null;
+  const nomeGrupo = GRUPOS_EQUIPAMENTOS.find(({ id }) => id === grupoEquipamento && id !== 'TODOS')?.nome;
+  const opcaoCivil = comunicadoLayout ? COMUNICADO_LAYOUT : ATENDIMENTOS_CIVIS.find(({ id }) => id === atendimento);
+  const opcaoEquipamento = ATENDIMENTOS_EQUIPAMENTOS.find(({ id }) => id === atendimento);
   const equipamentoInicial = params.get('equipamento') ?? '';
   const naturezaInicial = params.get('natureza');
   const operadorAbreManutencao = (naturezaInicial === 'CIVIL' || naturezaInicial === 'EQUIPAMENTO') && pode(usuario, 'MANUTENCAO_ESCREVER');
@@ -51,7 +104,12 @@ export function NovaSolicitacao() {
   const noPatrimonio = modulo === 'patrimonio';
   const noModuloManutencao = modulo === 'civil' || modulo === 'equipamentos';
   const aberturaCivilDireta = modulo === 'civil' || (params.get('tipo') === 'MANUTENCAO' && naturezaInicial === 'CIVIL');
-  const tipoPredefinido = noModuloManutencao || aberturaCivilDireta;
+  const patrimonial = noPatrimonio && pode(usuario, 'SOLICITACOES_GERENCIAR')
+    ? FORMULARIOS_PATRIMONIO.find(({ tipo }) => tipo === params.get('tipo')) : undefined;
+  const infraestrutura = operadorAbreManutencao && aberturaCivilDireta
+    ? INFRAESTRUTURA_PATRIMONIO.find(({ id }) => id === params.get('infra')) : undefined;
+  const [categoriaSugerida, setCategoriaSugerida] = useState(false);
+  const tipoPredefinido = noModuloManutencao || aberturaCivilDireta || Boolean(patrimonial);
   const dialogoCategorias = useRef<HTMLDialogElement>(null);
   const podeAbrirManutencao = !noPatrimonio && (operadorAbreManutencao || usuario?.perfil === 'UNIDADE');
   const listaDestino = noPatrimonio || noModuloManutencao ? `/solicitacoes?modulo=${modulo}` : '/solicitacoes';
@@ -60,7 +118,10 @@ export function NovaSolicitacao() {
   // Vindo do inventário ("Abrir manutenção"), o tipo já chega escolhido
   // Manutenção é um só tipo na tela; "civil" ou "patrimonial" se escolhe logo abaixo
   const [tipoBase, setTipo] = useState<TipoNovo | null>(
-    (params.get('tipo') === 'MANUTENCAO' || noModuloManutencao) && podeAbrirManutencao ? 'MANUTENCAO' : null,
+    patrimonial?.tipo ?? ((params.get('tipo') === 'MANUTENCAO' || noModuloManutencao) && podeAbrirManutencao ? 'MANUTENCAO' : null),
+  );
+  const [tipoFormularioCivil, setTipoFormularioCivil] = useState<'CORRETIVA' | null>(
+    atendimento || params.get('formulario') === 'CORRETIVA' ? 'CORRETIVA' : null,
   );
   const [manutencaoCivil, setManutencaoCivil] = useState(modulo === 'civil' || (modulo !== 'equipamentos' && naturezaInicial === 'CIVIL'));
   const tipo: TipoNovo | null = tipoBase === 'MANUTENCAO' && manutencaoCivil ? 'MANUTENCAO_CIVIL' : tipoBase;
@@ -74,12 +135,50 @@ export function NovaSolicitacao() {
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [respostasPorEquipamento, setRespostasPorEquipamento] = useState<Record<string, Record<string, string>>>({});
+  const [ambienteUso, setAmbienteUso] = useState('');
+  const [impactoAtendimento, setImpactoAtendimento] = useState('');
+  const [finalidadePatrimonial, setFinalidadePatrimonial] = useState('');
+  const [exigenciaLegal, setExigenciaLegal] = useState(false);
+  const [documentoLegal, setDocumentoLegal] = useState<File | null>(null);
   const [anexo, setAnexo] = useState<File | null>(null);
+  const solicitaPlaca = tipo === 'MANUTENCAO_CIVIL' && opcaoCivil?.id === 'PLACAS';
+  const [placa, setPlaca] = useState(placaInicial);
+  const [cadastroPlaca, setCadastroPlaca] = useState<{ unidade: string; vila?: VinculoVila }>();
+  const podeDefinirAtendimento = operadorAbreManutencao && (tipo === 'MANUTENCAO_CIVIL' || tipo === 'MANUTENCAO');
+  const solicitaVistoria = podeDefinirAtendimento && tipo === 'MANUTENCAO_CIVIL' && opcaoCivil?.id === 'VISTORIA';
+  const [responsavelVistoria, setResponsavelVistoria] = useState<'MANUTENCAO' | 'PRESTADOR'>('MANUTENCAO');
+  const vistoriaInterna = solicitaVistoria && responsavelVistoria === 'MANUTENCAO';
+  const [prestadorId, setPrestadorId] = useState('');
+  const [itemContratoId, setItemContratoId] = useState('');
+  const [prioridade, setPrioridade] = useState<PrioridadeCivil | ''>('');
+  const { categorias: categoriasCivis, falha: falhaCategoriasCivis } = useCategoriasCivis(tipo === 'MANUTENCAO_CIVIL');
+  const categoriaPlaca = solicitaPlaca ? categoriasCivis.find(({ nome }) => nome.trim().toLocaleLowerCase('pt-BR') === 'confecção de placas') : undefined;
+  const cargaContratos = useCarga(() => api.get<Contrato[]>('/manutencoes/contratos-abertura'), podeDefinirAtendimento && !vistoriaInterna, 'Não foi possível consultar os contratos.');
+  const modalidadeContrato = tipo === 'MANUTENCAO_CIVIL' ? 'CIVIL' : 'EQUIPAMENTO';
+  const contratos = contratosVigentes(cargaContratos.dados ?? []).map((contrato) => ({
+    ...contrato, itens: (contrato.itens ?? []).filter((item) => itemDaModalidade(item, modalidadeContrato) &&
+      (!solicitaPlaca || !item.modalidade || item.categoriaCivilId === categoriaPlaca?.id)),
+  })).filter((contrato) => contrato.prestador?.id && contrato.itens.length);
+  const prestadores = [...new Map(contratos.map(({ prestador }) => [prestador.id, prestador])).values()]
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const contratosPrestador = contratos.filter(({ prestador }) => prestador.id === prestadorId);
+  const itensPrestador = contratosPrestador.flatMap(({ itens }) => itens);
+  useEffect(() => {
+    if (!solicitaPlaca || !unidadeManutencao) return;
+    let atual = true;
+    api.get<{ vilaSaude: VinculoVila }>(`/manutencoes/civil/modelo-placa?unidadeId=${encodeURIComponent(unidadeManutencao)}`)
+      .then(({ vilaSaude }) => { if (atual) setCadastroPlaca({ unidade: unidadeManutencao, vila: vilaSaude }); })
+      .catch(() => { if (atual) setCadastroPlaca({ unidade: unidadeManutencao }); });
+    return () => { atual = false; };
+  }, [solicitaPlaca, unidadeManutencao]);
+  const consultandoPlaca = Boolean(unidadeManutencao && cadastroPlaca?.unidade !== unidadeManutencao);
+  const vilaPlaca = cadastroPlaca?.unidade === unidadeManutencao ? cadastroPlaca?.vila : undefined;
   const [fotosCivil, setFotosCivil] = useState<File[]>([]);
   // Setores ativos do cadastro compartilhado com Patrimônio.
   const [setoresDaUnidade, setSetoresDaUnidade] = useState<Setor[]>([]);
   // Tipos de problema cadastrados (com perguntas) e chamados já abertos do tipo escolhido
-  const { categorias: categoriasCivis, falha: falhaCategoriasCivis } = useCategoriasCivis(tipo === 'MANUTENCAO_CIVIL');
+  const categoriasCivisDisponiveis = solicitaPlaca ? (categoriaPlaca ? [categoriaPlaca] : []) : prestadorId ? categoriasCivis.filter(({ id }) =>
+    itensPrestador.some((item) => !item.modalidade || item.categoriaCivilId === id)) : categoriasCivis;
   const [abertos, setAbertos] = useState<ChamadoAberto[]>([]);
   const [acrescentarEm, setAcrescentarEm] = useState<ChamadoAberto | null>(null);
   // Manutenção de equipamento: o solicitante confirma que o item está mesmo na unidade antes de abrir
@@ -142,6 +241,17 @@ export function NovaSolicitacao() {
     extras: [] as DadosCivil['extras'],
   };
   const [form, setForm] = useState(inicial);
+  useEffect(() => {
+    if (categoriaPlaca) setForm((atual) => atual.categoriaCivilId === categoriaPlaca.id ? atual : {
+      ...atual, categoriaCivilId: categoriaPlaca.id, respostas: {},
+    });
+  }, [categoriaPlaca]);
+  useEffect(() => {
+    if (!infraestrutura || categoriaSugerida || !categoriasCivis.length) return;
+    const categoria = categoriasCivis.find(({ nome }) => categoriaDaInfraestrutura(infraestrutura, nome));
+    if (categoria) setForm((atual) => atual.categoriaCivilId ? atual : { ...atual, categoriaCivilId: categoria.id });
+    setCategoriaSugerida(true);
+  }, [infraestrutura, categoriasCivis, categoriaSugerida]);
 
   useEffect(() => {
     if ((tipo !== 'MANUTENCAO_CIVIL' && tipo !== 'MANUTENCAO') || (operadorAbreManutencao && !unidadeTriagem)) return;
@@ -244,13 +354,53 @@ export function NovaSolicitacao() {
 
   const botaoAdicionar = (chave: ChaveItens, vazio: Record<string, unknown>) => (
     <button type="button" className="btn btn-outline itens-adicionar" onClick={() => adicionarItem(chave, vazio)}>
-      + Adicionar item
+      + Adicionar Item
     </button>
   );
 
+  const eManutencao = tipo === 'MANUTENCAO' || tipo === 'MANUTENCAO_CIVIL';
+  const aceitaLayoutPatrimonial = tipo === 'AMPLIACAO' || tipo === 'SUBSTITUICAO';
+  const exigeSeiPatrimonial = aceitaLayoutPatrimonial || tipo === 'EMPRESTIMO';
+  const [layoutPatrimonial, setLayoutPatrimonial] = useState('');
+  const cargaLayouts = useCarga(() => api.get<Array<{
+    id: string; origem: 'PROJETOS' | 'CRONOGRAMAS'; titulo: string; processoSei: string | null;
+  }>>('/solicitacoes/layouts-elegiveis'), aceitaLayoutPatrimonial, 'Não foi possível carregar as alterações de layout.');
+  const layouts = cargaLayouts.dados ?? [];
+  const layoutSelecionado = layouts.find((item) => item.id === layoutPatrimonial);
+  const faltaSei = (comunicadoLayout || exigeSeiPatrimonial) && !processoSei.trim();
+  const exigeClassificacao = Boolean(tipo && !eManutencao && tipo !== 'CESSAO_USO');
+  const anexoComprovante = exigeClassificacao && exigenciaLegal
+    ? documentoLegal ?? (tipo === 'SUBSTITUICAO' ? form.itensSubstituicao.find((item) => item.anexo)?.anexo : anexo)
+    : null;
+  const classificacaoIncompleta = exigeClassificacao &&
+    (!ambienteUso || !impactoAtendimento || (exigenciaLegal && !anexoComprovante));
+
   async function aoEnviar(e: FormEvent) {
     e.preventDefault();
-    if (!tipo || bloqueioPreventiva || (consultaPreventiva && verificandoPreventiva) || (tipo === 'MANUTENCAO' && !equipamentoSelecionado)) return;
+    if (classificacaoIncompleta) return;
+    if (vinculoIncompleto || (solicitaVistoria && !vistoriaInterna && !prestadorId)) return;
+    if (faltaSei || !tipo || bloqueioPreventiva || (consultaPreventiva && verificandoPreventiva) || (tipo === 'MANUTENCAO' && !equipamentoSelecionado)) return;
+    const descricaoComSei = exibirSei && processoSei.trim()
+      ? `Processo SEI: ${processoSei.trim()}\n\n${form.descricaoProblema}` : form.descricaoProblema;
+    if (solicitaPlaca && (!placa.producao || (placa.producao === 'SIM' && !placa.setor) || consultandoPlaca)) return;
+    if (solicitaPlaca && placa.arte && (placa.arte.size > 5 * 1024 * 1024 || !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(placa.arte.type))) {
+      setErro('Anexe a arte em PDF, JPEG, PNG ou WebP, com até 5 MB.');
+      return;
+    }
+    const descricaoFinal = solicitaPlaca ? [
+      descricaoComSei,
+      `Vila da Saúde: ${vilaPlaca === 'SIM' ? 'Sim' : vilaPlaca === 'NAO' ? 'Não' : 'Não informado'}`,
+      `Modelo da arte: ${modeloPlaca(vilaPlaca)}`,
+      placa.largura && placa.altura ? `Tamanho: ${placa.largura} × ${placa.altura} cm (largura × altura)` : '',
+      `Produzir arte: ${placa.producao === 'SIM' ? 'Sim' : 'Não'}`,
+      placa.setor ? `Setor responsável pela arte: ${placa.setor}` : '',
+    ].filter(Boolean).join('\n') : solicitaVistoria
+      ? `${descricaoComSei}\n\nResponsável pela vistoria: ${vistoriaInterna ? 'Setor de Manutenção' : 'Prestador'}`
+      : descricaoComSei;
+    if (descricaoFinal.length > 2000) {
+      setErro('Reduza a descrição para que o registro tenha até 2.000 caracteres.');
+      return;
+    }
     setErro(null);
     try {
       if (tipo === 'MANUTENCAO_CIVIL') {
@@ -262,7 +412,7 @@ export function NovaSolicitacao() {
           return api.post(`/manutencoes/${chamadoId}/problemas`, p);
         };
         const problemas = [{ descricao: form.descricaoProblema, fotos: fotosCivil }, ...form.extras];
-        if (acrescentarEm) {
+        if (acrescentarEm && !prestadorId && !prioridade) {
           for (const p of problemas) await enviarProblema(acrescentarEm.id, p.descricao, p.fotos);
           void navigate(`/manutencoes/${acrescentarEm.id}`);
           return;
@@ -270,8 +420,13 @@ export function NovaSolicitacao() {
         const dados = new FormData();
         const categoria = categoriasCivis.find((item) => item.id === form.categoriaCivilId);
         if (!categoria) return;
-        dados.append('titulo', categoria.nome.trim().slice(0, 80).trimEnd());
-        dados.append('descricaoProblema', form.descricaoProblema);
+        const titulo = solicitaPlaca ? categoria.nome : infraestrutura ? infraestrutura.nome : opcaoCivil && opcaoCivil.id !== 'CORRETIVA' ? `${opcaoCivil.nome} · ${categoria.nome}` : categoria.nome;
+        dados.append('titulo', titulo.trim().slice(0, 80).trimEnd());
+        dados.append('descricaoProblema', descricaoFinal);
+        if (solicitaPlaca && placa.arte) dados.append('artePlaca', placa.arte);
+        if (podeDefinirAtendimento && itemVinculado) dados.append('contratoItemId', itemVinculado);
+        if (vistoriaInterna) dados.append('vistoriaInterna', 'true');
+        if (podeDefinirAtendimento && prioridade) dados.append('prioridadeCivil', prioridade);
         if (setoresDaUnidade.length > 0) form.setorIds.forEach((setorId) => dados.append('setorIds', setorId));
         else dados.append('localAfetado', form.localAfetado.trim());
         dados.append('categoriaCivilId', form.categoriaCivilId);
@@ -289,14 +444,15 @@ export function NovaSolicitacao() {
           void navigate(`/manutencoes/${criado.id}`);
           return;
         }
-        void navigate(listaDestino);
+        void navigate(vistoriaInterna ? (pode(usuario, 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR') ? '/avaliacao-tecnica/agenda?tipo=CIVIL' : `/manutencoes/${criado.id}`) : listaDestino);
         return;
       }
       if (tipo === 'MANUTENCAO') {
         await api.post('/manutencoes', {
           equipamentoId: equipamentoSelecionado!.id,
-          titulo: `${equipamentoSelecionado!.tipoEquipamento.nome} — ${form.descricaoProblema.trim().replace(/\s+/g, ' ')}`.slice(0, 80).trimEnd(),
-          descricaoProblema: form.descricaoProblema,
+          ...(podeDefinirAtendimento && itemVinculado && { contratoItemId: itemVinculado }),
+          titulo: `${opcaoEquipamento && opcaoEquipamento.id !== 'CORRETIVA' ? opcaoEquipamento.nome + ' · ' : ''}${equipamentoSelecionado!.tipoEquipamento.nome} — ${form.descricaoProblema.trim().replace(/\s+/g, ' ')}`.slice(0, 80).trimEnd(),
+          descricaoProblema: descricaoComSei,
           ...(perguntasEquipamento.length > 0 && {
             respostasEquipamento: perguntasEquipamento.flatMap((pergunta) => {
               const resposta = Object.hasOwn(respostasEquipamento, pergunta) ? respostasEquipamento[pergunta].trim() : undefined;
@@ -307,9 +463,19 @@ export function NovaSolicitacao() {
         void navigate(listaDestino);
         return;
       }
-      const { ids } = await api.post<{ ids: string[] }>('/solicitacoes', {
+      const solicitacao = {
         tipo,
+        ...(exigeClassificacao ? {
+          ambienteUso,
+          impactoAtendimento,
+          finalidadePatrimonial: finalidadePatrimonial || undefined,
+          exigenciaLegal,
+        } : {}),
         titulo: form.titulo.trim(),
+        ...(exigeSeiPatrimonial && { processoSei: processoSei.trim() }),
+        ...(aceitaLayoutPatrimonial && layoutSelecionado && {
+          layout: { id: layoutSelecionado.id, origem: layoutSelecionado.origem },
+        }),
         // Substituição carrega justificativa por item, não aqui (feedback do
         // cliente 25/08) — os demais tipos continuam com uma só, global.
         ...(tipo !== 'SUBSTITUICAO' ? { justificativa: form.justificativa } : {}),
@@ -358,19 +524,27 @@ export function NovaSolicitacao() {
               })),
             }
           : {}),
-      });
+      };
+      let dadosCriacao: typeof solicitacao | FormData = solicitacao;
+      if (anexoComprovante) {
+        const dados = new FormData();
+        dados.append('dados', JSON.stringify(solicitacao));
+        dados.append('documento', anexoComprovante);
+        dadosCriacao = dados;
+      }
+      const { ids } = await api.post<{ ids: string[] }>('/solicitacoes', dadosCriacao);
       if (tipo === 'SUBSTITUICAO') {
         // Anexo por item — cada id criado corresponde, na mesma ordem, ao
         // item da lista que o gerou (ver solicitacoes.service.ts)
         await Promise.all(
           form.itensSubstituicao.map((item, i) => {
-            if (!item.anexo) return null;
+            if (!item.anexo || item.anexo === anexoComprovante) return null;
             const dados = new FormData();
             dados.append('anexo', item.anexo);
             return api.post(`/solicitacoes/${ids[i]}/anexo`, dados);
           }),
         );
-      } else if (anexo) {
+      } else if (anexo && anexo !== anexoComprovante) {
         await Promise.all(
           ids.map((id) => {
             const dados = new FormData();
@@ -394,9 +568,15 @@ export function NovaSolicitacao() {
     .filter((item) => item.tipo !== 'MANUTENCAO' || podeAbrirManutencao)
     .filter((item) => !noModuloManutencao || item.tipo === 'MANUTENCAO');
   // Itens emprestados à unidade aparecem no inventário, mas só a unidade dona abre manutenção
-  const equipamentosDaUnidade = equipamentos.filter((eq) => eq.unidade.id === unidadeManutencao);
+  const combinaGrupo = (item: Equipamento) => pertenceAoGrupo(grupoEquipamento, {
+    ...item.tipoEquipamento,
+    categoria: item.tipoEquipamento.categoria ?? categorias.find(({ id }) => id === item.tipoEquipamento.categoriaId),
+  });
+  const cobreEquipamento = (equipamento: Equipamento) => !prestadorId || modalidadeContrato !== 'EQUIPAMENTO' ||
+    itensPrestador.some((item) => !item.modalidade || (item.categoriaEquipamentoId === equipamento.tipoEquipamento.categoriaId &&
+      (!item.tipoEquipamentoId || item.tipoEquipamentoId === equipamento.tipoEquipamento.id)));
+  const equipamentosDaUnidade = equipamentos.filter((eq) => eq.unidade.id === unidadeManutencao && combinaGrupo(eq) && cobreEquipamento(eq));
   const equipamentosDoSetor = equipamentosDaUnidade.filter((eq) => !form.setorEquipamentoId || eq.setor?.id === form.setorEquipamentoId);
-  const eManutencao = tipo === 'MANUTENCAO' || tipo === 'MANUTENCAO_CIVIL';
   const codigoCategoria = (item: Equipamento) => item.tipoEquipamento.categoriaId || SEM_CATEGORIA;
   const categoriasDaUnidade = [...new Map(equipamentosDoSetor.map((item) => {
     const id = codigoCategoria(item);
@@ -433,7 +613,7 @@ export function NovaSolicitacao() {
   const itemVindoDaFicha = !categoriaId && form.equipamentoManutencaoId === equipamentoInicial
     ? equipamentosDaUnidade.find((item) => item.id === equipamentoInicial) : undefined;
   const equipamentosDaCategoria = (resultadoCategoria?.itens ?? (itemVindoDaFicha ? [itemVindoDaFicha] : []))
-    .filter((item) => !form.setorEquipamentoId || item.setor?.id === form.setorEquipamentoId);
+    .filter((item) => combinaGrupo(item) && cobreEquipamento(item) && (!form.setorEquipamentoId || item.setor?.id === form.setorEquipamentoId));
   const numeroPatrimonio = form.buscaTombamento.trim();
   const chavePatrimonio = tipo === 'MANUTENCAO' && unidadeManutencao && numeroPatrimonio
     ? JSON.stringify([unidadeManutencao, numeroPatrimonio]) : '';
@@ -453,9 +633,17 @@ export function NovaSolicitacao() {
   }, [chavePatrimonio, numeroPatrimonio, unidadeManutencao]);
 
   const resultadoPatrimonio = consultaPatrimonio?.chave === chavePatrimonio ? consultaPatrimonio : undefined;
-  const itemPorPatrimonio = resultadoPatrimonio?.item;
+  const localizadoPorPatrimonio = resultadoPatrimonio?.item;
+  const itemPorPatrimonio = localizadoPorPatrimonio && combinaGrupo(localizadoPorPatrimonio) && cobreEquipamento(localizadoPorPatrimonio) ? localizadoPorPatrimonio : null;
   const equipamentoSelecionado = numeroPatrimonio ? itemPorPatrimonio
     : equipamentosDaCategoria.find((eq) => eq.id === form.equipamentoManutencaoId);
+  const alvoContrato = tipo === 'MANUTENCAO_CIVIL' ? form.categoriaCivilId : equipamentoSelecionado;
+  const itensElegiveis = alvoContrato ? contratosParaChamado(contratosPrestador, {
+    tipo: modalidadeContrato, equipamento: equipamentoSelecionado ? { ...equipamentoSelecionado, tipoEquipamentoId: equipamentoSelecionado.tipoEquipamento.id } : null, categoriaCivilId: form.categoriaCivilId,
+  }) : [];
+  const idsElegiveis = itensElegiveis.flatMap(({ itens }) => itens.map(({ id }) => id));
+  const itemVinculado = idsElegiveis.includes(itemContratoId) ? itemContratoId : idsElegiveis.length === 1 ? idsElegiveis[0] : '';
+  const vinculoIncompleto = Boolean(podeDefinirAtendimento && prestadorId && !itemVinculado);
   const categoriaEquipamento = categorias.find((categoria) => categoria.id === equipamentoSelecionado?.tipoEquipamento.categoriaId);
   const perguntasEquipamento = categoriaEquipamento?.perguntasChamado ?? [];
   const idEquipamentoSelecionado = equipamentoSelecionado?.id ?? '';
@@ -479,6 +667,8 @@ export function NovaSolicitacao() {
   const manutencaoIncompleta =
     (eManutencao && operadorAbreManutencao && !unidadeTriagem) ||
     (tipo === 'MANUTENCAO' && (!equipamentoSelecionado || form.descricaoProblema.trim().length < 5 || !itemNaUnidade)) ||
+    vinculoIncompleto || (solicitaVistoria && !vistoriaInterna && !prestadorId) ||
+    (solicitaPlaca && (consultandoPlaca || !placa.producao || (placa.producao === 'SIM' && !placa.setor) || Boolean(placa.largura) !== Boolean(placa.altura))) ||
     (tipo === 'MANUTENCAO_CIVIL' && civilIncompleto(form, setoresDaUnidade.length > 0, categoriasCivis, acrescentarEm !== null));
 
   const infoTipo = CATALOGO_TIPOS.find((item) => item.tipo === tipoBase);
@@ -488,19 +678,19 @@ export function NovaSolicitacao() {
       <div className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
           <h2 id="nova-solicitacao-titulo">
-            {tipo === 'MANUTENCAO_CIVIL' ? 'Abrir chamado civil'
-              : tipo === 'MANUTENCAO' ? 'Abrir chamado de equipamentos' : 'Nova solicitação'}
+            {(comunicadoLayout ? COMUNICADO_LAYOUT.nome : undefined) ?? infraestrutura?.nome ?? patrimonial?.nome ?? (tipo === 'MANUTENCAO_CIVIL' ? 'Abrir chamado civil'
+              : tipo === 'MANUTENCAO' ? 'Abrir chamado de equipamentos' : 'Nova solicitação')}
           </h2>
         </div>
         <div className="nova-solicitacao-acoes">
           <button type="button" className="btn btn-outline" onClick={voltar}>
-            Cancelar
+            {atendimento ? 'Voltar' : 'Cancelar'}
           </button>
           <button
             type="submit"
             form="form-nova-solicitacao"
             className="btn btn-primary"
-            disabled={!tipo || bloqueioPreventiva || (consultaPreventiva && verificandoPreventiva) || (!eManutencao && !form.titulo.trim()) || manutencaoIncompleta || semAlteracoes(inicial, form)}
+            disabled={faltaSei || !tipo || bloqueioPreventiva || (consultaPreventiva && verificandoPreventiva) || (!eManutencao && !form.titulo.trim()) || manutencaoIncompleta || classificacaoIncompleta || semAlteracoes(inicial, form)}
           >
             Enviar
           </button>
@@ -510,20 +700,40 @@ export function NovaSolicitacao() {
 
       {bloqueioPreventiva && preventiva && <div className="error-banner" role="alert">
         <p><strong>Sua unidade está em preventiva civil.</strong> Comunique o que precisa pelo chat do chamado da preventiva.</p>
-        {preventiva.chamadoPreventiva && <Link className="btn btn-outline"
-          to={caminhoConversa('manutencao', preventiva.chamadoPreventiva.id)}>
-          Conversar no chamado {codigoManutencao(preventiva.chamadoPreventiva.numero)}
-        </Link>}
+        {preventiva.chamadoPreventiva && <>
+          <NumeroChamado codigo={codigoManutencao(preventiva.chamadoPreventiva.numero)} para={`/manutencoes/${preventiva.chamadoPreventiva.id}`} />
+          <Link className="btn btn-outline" to={caminhoConversa('manutencao', preventiva.chamadoPreventiva.id)}>Conversar no Chamado</Link>
+        </>}
       </div>}
       {consultaPreventiva && falhaPreventiva && <p role="status">
-        {falhaPreventiva} <button type="button" className="btn btn-outline" onClick={reverPreventiva}>Consultar novamente</button>
+        {falhaPreventiva} <button type="button" className="btn btn-outline" onClick={reverPreventiva}>Consultar Novamente</button>
       </p>}
 
-      <div className={eManutencao ? 'manutencao-com-historico' : undefined}>
-      {eManutencao && <HistoricoTriagem key={caminhoHistorico ?? tipo ?? ''} caminho={caminhoHistorico} unidade={unidadeHistorico} categoria={categoriaHistorico?.nome} />}
+      {modulo === 'civil' && !tipoFormularioCivil ? <section className="equipamento-secao formulario-escolha-civil" aria-labelledby="escolha-formulario-civil">
+        <h3 id="escolha-formulario-civil">O Que Você Precisa Solicitar?</h3>
+        <p className="campo-ajuda">Escolha o tipo de atendimento. Preventivas, limpeza, dedetização e roçada seguem o cronograma da Manutenção.</p>
+        <div className="cronograma-tipos-grid">
+          <button type="button" className="cronograma-tipo-card" onClick={() => { setTipoFormularioCivil('CORRETIVA'); setTipo('MANUTENCAO'); setManutencaoCivil(true); }}>
+            <strong>Manutenção corretiva</strong><span>Comunicar um problema que precisa de reparo.</span><small>Abrir formulário →</small>
+          </button>
+          <Link className="cronograma-tipo-card" to="/programacoes/preventivas?modalidade=CIVIL"><strong>Manutenção preventiva</strong><span>Serviço programado conforme cronograma.</span><small>Ver cronograma →</small></Link>
+          <Link className="cronograma-tipo-card" to="/programacoes/layout?modalidade=CIVIL"><strong>Alteração de layout</strong><span>Alteração de salas, setores ou circulação.</span><small>Abrir formulário →</small></Link>
+          <Link className="cronograma-tipo-card" to="/programacoes/preventivas?modalidade=CIVIL&categoria=CAIXA_DAGUA"><strong>Limpeza de caixa d’água</strong><span>Agendamento periódico dos reservatórios.</span><small>Ver cronograma →</small></Link>
+          <Link className="cronograma-tipo-card" to="/programacoes/preventivas?modalidade=CIVIL&categoria=DEDETIZAÇÃO"><strong>Dedetização</strong><span>Controle de pragas conforme programação.</span><small>Ver cronograma →</small></Link>
+          <Link className="cronograma-tipo-card" to="/programacoes/preventivas?modalidade=CIVIL&categoria=ROÇADA"><strong>Roçada</strong><span>Manutenção de áreas externas da unidade.</span><small>Ver cronograma →</small></Link>
+        </div>
+      </section> : <div className={eManutencao ? 'manutencao-com-historico manutencao-historico-sob-demanda' : undefined}>
+      {eManutencao && <HistoricoTriagem comoBotao key={caminhoHistorico ?? tipo ?? ''} caminho={caminhoHistorico} unidade={unidadeHistorico} categoria={categoriaHistorico?.nome} />}
       <form id="form-nova-solicitacao" onSubmit={aoEnviar}>
+        {exibirSei && <section className="equipamento-secao">
+          <div className="field">
+            <label htmlFor="processo-sei-chamado">Número do Processo SEI{comunicadoLayout ? ' *' : ' (Opcional)'}</label>
+            <input id="processo-sei-chamado" value={processoSei} maxLength={60} required={comunicadoLayout}
+              onChange={(evento) => setProcessoSei(evento.target.value)} />
+          </div>
+        </section>}
         {(tipo !== 'MANUTENCAO' || !noModuloManutencao || operadorAbreManutencao) && <section className="equipamento-secao">
-          <h3>{tipoPredefinido ? 'Dados do chamado' : 'Tipo de solicitação'}</h3>
+          <h3>{tipoPredefinido ? 'Dados do Chamado' : 'Tipo de Solicitação'}</h3>
           {!tipoPredefinido && <div className="field nova-solicitacao-campo-tipo">
             <label htmlFor="nova-solicitacao-tipo">Tipo</label>
             <select
@@ -573,10 +783,50 @@ export function NovaSolicitacao() {
             </div>
           )}
           {tipo === 'MANUTENCAO_CIVIL' && <div className="field nova-solicitacao-campo-tipo">
-            <label htmlFor="civil-tipo-manutencao">Tipo de manutenção</label>
-            <input id="civil-tipo-manutencao" value="Corretiva" readOnly />
+            <label htmlFor="civil-tipo-manutencao">Tipo de Manutenção</label>
+            <input id="civil-tipo-manutencao" value={infraestrutura?.nome ?? opcaoCivil?.nome ?? 'Corretiva'} readOnly disabled={usuario?.perfil === 'UNIDADE'} />
           </div>}
+          {solicitaVistoria && <div className="field nova-solicitacao-campo-tipo">
+            <label htmlFor="abertura-responsavel-vistoria">Responsável pela Vistoria</label>
+            <select id="abertura-responsavel-vistoria" value={responsavelVistoria} onChange={(e) => {
+              setResponsavelVistoria(e.target.value === 'PRESTADOR' ? 'PRESTADOR' : 'MANUTENCAO');
+              setPrestadorId('');
+              setItemContratoId('');
+              setPrioridade('');
+            }}>
+              <option value="MANUTENCAO">Setor de Manutenção</option>
+              <option value="PRESTADOR">Prestador</option>
+            </select>
+          </div>}
+          {podeDefinirAtendimento && !vistoriaInterna && <>
+            <div className="field nova-solicitacao-campo-tipo">
+              <label htmlFor="abertura-prestador">Prestador</label>
+              <select id="abertura-prestador" value={prestadorId} onChange={(e) => {
+                setPrestadorId(e.target.value);
+                setItemContratoId('');
+                setAcrescentarEm(null);
+                setForm({ ...form, categoriaCivilId: categoriaPlaca?.id ?? '', respostas: solicitaPlaca ? form.respostas : {}, categoriaEquipamentoId: '',
+                  tipoEquipamentoManutencaoId: '', equipamentoManutencaoId: '', buscaTombamento: '' });
+              }}>
+                <option value="">{solicitaVistoria ? 'Selecione o Prestador' : 'Definir Depois na Triagem'}</option>
+                {prestadores.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+              </select>
+              {cargaContratos.falha && <p role="status">Não foi possível consultar os prestadores.</p>}
+            </div>
+            {tipo === 'MANUTENCAO_CIVIL' && <CampoPrioridadeCivil id="abertura-prioridade-civil" valor={prioridade} onChange={(valor) => { setPrioridade(valor); if (valor) setAcrescentarEm(null); }} />}
+            {prestadorId && alvoContrato && <div className="field nova-solicitacao-campo-tipo">
+              <label htmlFor="abertura-item-contrato">Item do Contrato</label>
+              <select id="abertura-item-contrato" value={itemVinculado} onChange={(e) => setItemContratoId(e.target.value)}>
+                <option value="">Selecione um Item</option>
+                {itensElegiveis.map((c) => <optgroup key={c.id} label={c.numero}>
+                  {c.itens.map((item) => <option key={item.id} value={item.id}>{rotuloItemContrato(item)}</option>)}
+                </optgroup>)}
+              </select>
+              {!idsElegiveis.length && <p role="status">O prestador selecionado não tem cobertura para este chamado.</p>}
+            </div>}
+          </>}
           {!eManutencao && (
+          <div className="patrimonio-abertura-campos">
           <div className="field nova-solicitacao-campo-titulo">
             <label htmlFor="nova-solicitacao-titulo-campo">Título</label>
             <input
@@ -588,7 +838,67 @@ export function NovaSolicitacao() {
               required
             />
           </div>
+          {exigeClassificacao && <div className="field">
+            <label htmlFor="patrimonio-ambiente">Ambiente de uso *</label>
+            <select id="patrimonio-ambiente" value={ambienteUso} onChange={(e) => setAmbienteUso(e.target.value)} required>
+              <option value="">Selecione o ambiente</option>
+              {Object.entries(AMBIENTES_PATRIMONIAIS).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
+            </select>
+          </div>}
+          {exigeSeiPatrimonial && <div className="field">
+            <label htmlFor="patrimonio-sei">Número do processo SEI *</label>
+            <input id="patrimonio-sei" value={processoSei} maxLength={60} required
+              onChange={(e) => setProcessoSei(e.target.value)} />
+          </div>}
+          {aceitaLayoutPatrimonial && <div className="field">
+            <label htmlFor="patrimonio-layout">Alteração de layout</label>
+            <select id="patrimonio-layout" disabled={cargaLayouts.carregando || Boolean(cargaLayouts.falha)}
+              value={layoutPatrimonial} onChange={(e) => {
+                const id = e.target.value;
+                setLayoutPatrimonial(id);
+                const sei = layouts.find((item) => item.id === id)?.processoSei;
+                if (sei) setProcessoSei(sei);
+              }}>
+              <option value="">Sem vínculo com alteração de layout</option>
+              {layouts.map((item) => <option key={item.id} value={item.id}>
+                {item.titulo} · {item.origem === 'PROJETOS' ? 'Projetos' : 'Cronogramas'}
+              </option>)}
+            </select>
+            {cargaLayouts.falha && <small role="alert">{cargaLayouts.falha}</small>}
+          </div>}
+          </div>
           )}
+        </section>}
+
+        {exigeClassificacao && <section className="form-secao patrimonio-impacto">
+          <h3>Classificação de impacto (triagem)</h3>
+          <fieldset className="opcoes-radio opcoes-radio--grupo">
+            <legend>Impacto no atendimento atual *</legend>
+            {Object.entries(IMPACTOS_PATRIMONIAIS).map(([valor, rotulo]) => (
+              <label className="opcao-radio" key={valor}>
+                <input type="radio" name="impacto-patrimonial" value={valor} checked={impactoAtendimento === valor}
+                  onChange={() => setImpactoAtendimento(valor)} required />
+                {rotulo}
+              </label>
+            ))}
+          </fieldset>
+          <div className="field patrimonio-finalidade">
+            <label htmlFor="patrimonio-finalidade">Finalidade (opcional)</label>
+            <select id="patrimonio-finalidade" value={finalidadePatrimonial} onChange={(e) => setFinalidadePatrimonial(e.target.value)}>
+              <option value="">Nenhuma das opções</option>
+              {Object.entries(FINALIDADES_PATRIMONIAIS).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
+            </select>
+          </div>
+          <label className="opcao-radio">
+            <input type="checkbox" checked={exigenciaLegal} onChange={(e) => setExigenciaLegal(e.target.checked)} />
+            Decorre de notificação sanitária ou determinação judicial
+          </label>
+          {exigenciaLegal && <div className="patrimonio-comprovante">
+            <strong>Comprovante obrigatório</strong>
+            <p>Anexe o documento aqui ou use o campo de anexo da solicitação.</p>
+            <CampoAnexo arquivo={documentoLegal} preview={null} onSelecionar={setDocumentoLegal}
+              onRemover={() => setDocumentoLegal(null)} />
+          </div>}
         </section>}
 
         {tipo && (
@@ -739,7 +1049,7 @@ export function NovaSolicitacao() {
               <div className="form-secao-titulo">Itens a Emprestar</div>
               <div className="info-grid itens-alinhado">
                 <div className="field">
-                  <label htmlFor="emprestimo-unidade">Unidade de destino *</label>
+                  <label htmlFor="emprestimo-unidade">Unidade de Destino *</label>
                   <select
                     id="emprestimo-unidade"
                     value={form.unidadeDestinoId}
@@ -755,7 +1065,7 @@ export function NovaSolicitacao() {
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="emprestimo-data">Data final do empréstimo *</label>
+                  <label htmlFor="emprestimo-data">Data Final do Empréstimo *</label>
                   <input
                     id="emprestimo-data"
                     type="date"
@@ -793,8 +1103,10 @@ export function NovaSolicitacao() {
           {tipo === 'MANUTENCAO' && (
             <div className="form-secao">
               <div className="form-secao-titulo">Identificar equipamento</div>
+              {opcaoEquipamento && <p><strong>{opcaoEquipamento.nome}</strong>{nomeGrupo && ` · ${nomeGrupo}`}. {opcaoEquipamento.ajuda}</p>}
+              {localizadoPorPatrimonio && !itemPorPatrimonio && <p role="status">Este patrimônio pertence a outro grupo. Volte à escolha de atendimento para trocar o grupo.</p>}
               <div className="field">
-                <label htmlFor="manutencao-busca-tombamento">Número de patrimônio</label>
+                <label htmlFor="manutencao-busca-tombamento">Número de Patrimônio</label>
                 <input id="manutencao-busca-tombamento" placeholder="Digite o número completo da etiqueta" maxLength={200} value={form.buscaTombamento}
                   onChange={(e) => { setBuscaManual(false); filtrarEquipamentos({ buscaTombamento: e.target.value }); }} />
               </div>
@@ -806,36 +1118,36 @@ export function NovaSolicitacao() {
                   if (!buscaManual && numeroPatrimonio) filtrarEquipamentos({ buscaTombamento: '' });
                   setBuscaManual(!buscaManual);
                 }}>
-                {buscaManual ? 'Recolher busca por setor e categoria' : 'Buscar por setor e categoria'}
+                {buscaManual ? 'Recolher Busca por Setor e Categoria' : 'Buscar por Setor e Categoria'}
               </button>}
               <div id="manutencao-busca-manual" hidden={!buscaManual}>
                 {buscaManual && <>
                   {setoresDaUnidade.length > 0 && <div className="field">
-                    <label htmlFor="manutencao-setor-equipamento">Setor do equipamento</label>
+                    <label htmlFor="manutencao-setor-equipamento">Setor do Equipamento</label>
                     <select id="manutencao-setor-equipamento" value={form.setorEquipamentoId}
                       onChange={(e) => filtrarEquipamentos({ setorEquipamentoId: e.target.value, categoriaEquipamentoId: '', tipoEquipamentoManutencaoId: '' })}>
-                      <option value="">Todos os setores da unidade</option>
+                      <option value="">Todos os Setores da Unidade</option>
                       {setoresDaUnidade.map((setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
                     </select>
                     {form.setorEquipamentoId && !equipamentosDoSetor.length &&
                       <small role="status">Nenhum equipamento ativo cadastrado neste setor.</small>}
                   </div>}
                   {!numeroPatrimonio && categoriasDaUnidade.length > 0 && <div className="field manutencao-categoria-campo">
-                    <label htmlFor="manutencao-categoria">Categoria do equipamento</label>
+                    <label htmlFor="manutencao-categoria">Categoria do Equipamento</label>
                     <select id="manutencao-categoria" value={form.categoriaEquipamentoId}
                       onChange={(e) => filtrarEquipamentos({ categoriaEquipamentoId: e.target.value, tipoEquipamentoManutencaoId: '' })}>
-                      <option value="">Selecione a categoria</option>
+                      <option value="">Selecione a Categoria</option>
                       {categoriasDaUnidade.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
                     </select>
                     {categoriaEscolhida && <small className="manutencao-categoria-nota">
                       {categoriaEscolhida.descricao && `${categoriaEscolhida.descricao} `}Exemplos: {categoriaEscolhida.exemplos}.
                     </small>}
                     <button className="btn btn-outline manutencao-categoria-consultar" type="button"
-                      onClick={() => dialogoCategorias.current?.showModal()}>Consultar categorias</button>
+                      onClick={() => dialogoCategorias.current?.showModal()}>Consultar Categorias</button>
                     <dialog ref={dialogoCategorias} className="manutencao-categorias-dialogo"
                       aria-labelledby="manutencao-categorias-titulo">
                       <div className="historico-cabecalho">
-                        <h3 id="manutencao-categorias-titulo">Categorias da unidade</h3>
+                        <h3 id="manutencao-categorias-titulo">Categorias da Unidade</h3>
                         <button type="button" className="btn btn-outline" onClick={() => dialogoCategorias.current?.close()}>Fechar</button>
                       </div>
                       <ul>
@@ -852,10 +1164,10 @@ export function NovaSolicitacao() {
                     </dialog>
                   </div>}
                   {!numeroPatrimonio && form.categoriaEquipamentoId && tiposDaCategoria.length > 1 && <div className="field">
-                    <label htmlFor="manutencao-tipo-equipamento">Tipo de equipamento</label>
+                    <label htmlFor="manutencao-tipo-equipamento">Tipo de Equipamento</label>
                     <select id="manutencao-tipo-equipamento" value={form.tipoEquipamentoManutencaoId}
                       onChange={(e) => filtrarEquipamentos({ tipoEquipamentoManutencaoId: e.target.value })}>
-                      <option value="">Todos os tipos</option>
+                      <option value="">Todos os Tipos</option>
                       {(['EQUIPAMENTO', 'PERIFERICO'] as const).map((grupo) => {
                         const tipos = tiposDaCategoria.filter((tipo) => (tipo.grupoChamado ?? 'EQUIPAMENTO') === grupo);
                         return tipos.length > 0 && <optgroup key={grupo} label={grupo === 'PERIFERICO' ? 'Periféricos' : 'Equipamentos'}>
@@ -873,7 +1185,7 @@ export function NovaSolicitacao() {
                       onChange={(e) => setForm({ ...form, equipamentoManutencaoId: e.target.value })}
                       required
                     >
-                      <option value="">{!numeroPatrimonio && !categoriaId && !itemVindoDaFicha ? 'Selecione primeiro a categoria' : 'Selecione o equipamento'}</option>
+                      <option value="">{!numeroPatrimonio && !categoriaId && !itemVindoDaFicha ? 'Selecione Primeiro a Categoria' : 'Selecione o Equipamento'}</option>
                       {equipamentosParaManutencao.map((eq) => (
                         <option key={eq.id} value={eq.id}>
                           {eq.tipoEquipamento.nome} — {eq.tombamento}
@@ -896,7 +1208,7 @@ export function NovaSolicitacao() {
                 <div><dt>Setor</dt><dd>{equipamentoSelecionado.setor?.nome ?? 'Sem setor cadastrado'}</dd></div>
                 <div><dt>Conservação</dt><dd>{ROTULO_ESTADO[equipamentoSelecionado.estadoConservacao] ?? 'Não informada'}</dd></div>
                 {equipamentoSelecionado.nomenclaturaEpublica &&
-                  <div><dt>Nomenclatura ePública</dt><dd>{equipamentoSelecionado.nomenclaturaEpublica}</dd></div>}
+                  <div><dt>Nomenclatura EPública</dt><dd>{equipamentoSelecionado.nomenclaturaEpublica}</dd></div>}
               </dl>}
               <div className="field">
                 <label className="checkbox-linha interruptor-linha" htmlFor="manutencao-item-na-unidade">
@@ -914,7 +1226,7 @@ export function NovaSolicitacao() {
                 {categoriaEquipamento.nome} · {subtituloEquipamento} · {equipamentoSelecionado.tipoEquipamento.nome}
               </h3>}
               {perguntasEquipamento.length > 0 && <fieldset>
-                <legend>Perguntas da categoria</legend>
+                <legend>Perguntas da Categoria</legend>
                 {perguntasEquipamento.map((pergunta, indice) => <div className="field" key={pergunta}>
                   <label htmlFor={`manutencao-equipamento-pergunta-${indice}`}>{pergunta}</label>
                   <input id={`manutencao-equipamento-pergunta-${indice}`} maxLength={500}
@@ -925,9 +1237,11 @@ export function NovaSolicitacao() {
                 </div>)}
               </fieldset>}
               <div className="field">
-                <label htmlFor="manutencao-problema">Descrição do problema *</label>
+                <label htmlFor="manutencao-problema">{opcaoEquipamento && opcaoEquipamento.id !== 'CORRETIVA' ? 'Descrição do Serviço' : 'Descrição do Problema'} *</label>
                 <textarea
                   id="manutencao-problema"
+                  placeholder={opcaoEquipamento?.id === 'INSTALACAO' ? 'Informe o local de instalação e a infraestrutura disponível.'
+                    : opcaoEquipamento?.id === 'DESINSTALACAO' ? 'Informe o local atual, o motivo da retirada e o destino, se conhecido.' : undefined}
                   rows={3}
                   value={form.descricaoProblema}
                   onChange={(e) => setForm({ ...form, descricaoProblema: e.target.value })}
@@ -940,22 +1254,35 @@ export function NovaSolicitacao() {
           {tipo === 'MANUTENCAO_CIVIL' && (
             <CamposManutencaoCivil
               setores={setoresDaUnidade}
-              categorias={categoriasCivis}
-              abertos={abertos}
+              categorias={categoriasCivisDisponiveis}
+              categoriaFixa={solicitaPlaca}
+              rotuloDescricao={solicitaPlaca ? 'Dados da Placa' : opcaoCivil?.id === 'VISTORIA' ? 'Motivo da vistoria' : undefined}
+              exemploDescricao={infraestrutura?.ajuda ?? (opcaoCivil?.id === 'PLACAS' ? 'Informe o texto da placa, a quantidade e a sala ou setor.'
+                : opcaoCivil?.id === 'VISTORIA' ? 'Informe o que precisa ser avaliado e por quê.' : undefined)}
+              abertos={prestadorId || prioridade || infraestrutura || (opcaoCivil && opcaoCivil.id !== 'CORRETIVA') ? [] : abertos}
               acrescentarEm={acrescentarEm}
               onAcrescentar={setAcrescentarEm}
               valor={form}
-              onChange={(v) => setForm({ ...form, ...v })}
+              onChange={(v) => {
+                setForm({ ...form, ...v });
+                if (v.categoriaCivilId !== form.categoriaCivilId) setItemContratoId('');
+              }}
               fotos={fotosCivil}
               onFotos={setFotosCivil}
             />
           )}
 
+          {solicitaPlaca && !categoriaPlaca && categoriasCivis.length > 0 &&
+            <p role="alert">A categoria Confecção de Placas precisa estar ativa no cadastro de manutenção civil.</p>}
+          {solicitaPlaca && <CamposPlaca dados={placa} alterar={setPlaca} vila={vilaPlaca}
+            consultando={consultandoPlaca} falha={Boolean(unidadeManutencao && !consultandoPlaca && !vilaPlaca)}
+          />}
+
           {tipo === 'CESSAO_USO' && (
             <div className="form-secao">
               <div className="form-secao-titulo">Itens a Ceder</div>
               <div className="field itens-alinhado">
-                <label htmlFor="cessao-entidade">Entidade externa *</label>
+                <label htmlFor="cessao-entidade">Entidade Externa *</label>
                 <input
                   id="cessao-entidade"
                   placeholder="Ex: Hospital Regional (outro município)"
@@ -1043,7 +1370,13 @@ export function NovaSolicitacao() {
           </>
         )}
         </form>
-      </div>
+      </div>}
+      {!pode(usuario, 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_FISCALIZAR',
+        'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR') && <footer className="actions-row">
+        <Link className="btn btn-outline" to="/conversas" target="_blank" rel="noopener noreferrer">
+          Estou com Dúvida, Preciso de Ajuda
+        </Link>
+      </footer>}
     </section>
   );
 }

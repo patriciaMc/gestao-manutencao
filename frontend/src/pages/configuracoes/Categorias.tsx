@@ -35,7 +35,7 @@ export function Categorias() {
       }}
       acoes={
         <Link to={`${rota}/nova`} className="btn btn-primary">
-          Nova categoria
+          Nova Categoria
         </Link>
       }
       itens={categorias}

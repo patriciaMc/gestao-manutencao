@@ -105,7 +105,7 @@ export function RelatorioEmprestimos() {
                   <th scope="col">Tombamento</th>
                   <th scope="col">Origem</th>
                   <th scope="col">Destino</th>
-                  <th scope="col">Retorno previsto</th>
+                  <th scope="col">Retorno Previsto</th>
                   <th scope="col">Status</th>
                 </tr>
               </thead>

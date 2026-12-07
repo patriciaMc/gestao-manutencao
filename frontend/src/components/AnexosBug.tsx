@@ -65,7 +65,7 @@ export function AnexosBug({ arquivos, onAdicionar, onRemover }: Props) {
       )}
       <div className="campo-anexo-vazio">
         <button type="button" className="btn btn-outline anexos-bug-botao" disabled={cheio} onClick={() => input.current?.click()}>
-          {arquivos.length === 0 ? 'Anexar arquivo' : 'Anexar outro'}
+          {arquivos.length === 0 ? 'Anexar Arquivo' : 'Anexar Outro'}
         </button>
         <span>
           PDF, PNG, JPG ou WebP até 3 MB · {arquivos.length} de {MAX_ANEXOS_BUG}

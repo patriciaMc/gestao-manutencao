@@ -46,8 +46,8 @@ describe('Configurações — entrar como outro usuário', () => {
   // O "Entrar como" começa recolhido: abre o menu do usuário e depois a lista
   async function abrirMenuDoUsuario() {
     await userEvent.click(await screen.findByRole('button', { name: 'Menu do usuário' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Entrar como' }));
-    return screen.findByRole('group', { name: 'Entrar como' });
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar Como' }));
+    return screen.findByRole('group', { name: 'Entrar Como' });
   }
 
   const pessoa = (extra: Record<string, unknown>) => ({
@@ -66,7 +66,7 @@ describe('Configurações — entrar como outro usuário', () => {
     render(<App />);
     await userEvent.click(await screen.findByRole('button', { name: 'Menu do usuário' }));
     expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Entrar como' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Entrar Como' })).not.toBeInTheDocument();
   });
 
   it('o administrador entra como outro usuário pela lista do menu do usuário, com um clique', async () => {
@@ -83,20 +83,20 @@ describe('Configurações — entrar como outro usuário', () => {
 
     // recolhido: nada de lista nem de chamada à API até clicar em "Entrar como"
     await userEvent.click(await screen.findByRole('button', { name: 'Menu do usuário' }));
-    const alternar = screen.getByRole('button', { name: 'Entrar como' });
+    const alternar = screen.getByRole('button', { name: 'Entrar Como' });
     expect(alternar).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('button', { name: 'Entrar como Rodrigo Unidade' })).not.toBeInTheDocument();
     expect(chamadas.some((c) => c.url.includes('/auth/impersonaveis'))).toBe(false);
     await userEvent.click(alternar);
     expect(alternar).toHaveAttribute('aria-expanded', 'true');
-    const lista = await screen.findByRole('group', { name: 'Entrar como' });
+    const lista = await screen.findByRole('group', { name: 'Entrar Como' });
     expect(await within(lista).findByRole('button', { name: 'Entrar como Rodrigo Unidade' })).toBeInTheDocument();
     // clicar de novo recolhe
     await userEvent.click(alternar);
     expect(screen.queryByRole('button', { name: 'Entrar como Rodrigo Unidade' })).not.toBeInTheDocument();
     await userEvent.click(alternar);
 
-    await userEvent.click(await within(await screen.findByRole('group', { name: 'Entrar como' })).findByRole('button', { name: 'Entrar como Rodrigo Unidade' }));
+    await userEvent.click(await within(await screen.findByRole('group', { name: 'Entrar Como' })).findByRole('button', { name: 'Entrar como Rodrigo Unidade' }));
     await waitFor(() =>
       expect(chamadas.some((c) => c.url.includes('/auth/impersonar/u2') && c.init?.method === 'POST')).toBe(true),
     );
@@ -125,7 +125,7 @@ describe('Configurações — entrar como outro usuário', () => {
     expect(within(lista).getByRole('button', { name: 'Entrar como Rodrigo Unidade' })).toBeInTheDocument();
 
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('group', { name: 'Entrar como' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Entrar Como' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Menu do usuário' })).toHaveFocus();
   });
 
@@ -224,7 +224,7 @@ describe('Configurações — entrar como outro usuário', () => {
       const outro = render(<App />);
       await userEvent.click(await screen.findByRole('button', { name: 'Menu do usuário' }));
       expect(screen.getByRole('button', { name: /Sair/ })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Entrar como' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Entrar Como' })).toBeInTheDocument();
       outro.unmount();
     }
   });
@@ -290,8 +290,8 @@ describe('Configurações — cadastros em páginas', () => {
     window.history.replaceState(null, '', '/configuracoes/unidades/nova');
     render(<App />);
 
-    await userEvent.type(await screen.findByLabelText('Nome da unidade'), 'UBS Aventureiro');
-    await userEvent.selectOptions(screen.getByLabelText('Classificação da unidade'), 'APOIO');
+    await userEvent.type(await screen.findByLabelText('Nome da Unidade'), 'UBS Aventureiro');
+    await userEvent.selectOptions(screen.getByLabelText('Classificação da Unidade'), 'APOIO');
     await userEvent.type(screen.getByLabelText('Endereço'), 'Rua B, 20');
     await userEvent.type(screen.getByLabelText('E-mail'), 'aventureiro@joinville.sc.gov.br');
     await userEvent.selectOptions(await screen.findByLabelText('Responsável'), 'u2');
@@ -374,14 +374,14 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     render(<App />);
     expect(await screen.findByText('Nenhum usuário cadastrado ainda.')).toBeVisible();
     expect(window.location.pathname).toBe('/contratos/prestadores/pr1');
-    expect(screen.queryByLabelText('E-mail do usuário')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar usuário' }));
-    expect(await screen.findByLabelText('Tipo da conta')).toHaveValue('Terceiros');
-    expect(screen.getByLabelText('Tipo da conta')).toHaveAttribute('readonly');
-    await userEvent.type(screen.getByLabelText('Nome do usuário'), 'Técnico Exemplo');
-    await userEvent.type(screen.getByLabelText('Senha provisória'), 'Senha-ficticia-exemplo');
-    await userEvent.type(screen.getByLabelText('E-mail do usuário'), 'tecnico@exemplo.org');
-    await userEvent.click(screen.getByRole('button', { name: 'Salvar usuário' }));
+    expect(screen.queryByLabelText('E-mail do Usuário')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cadastrar Usuário' }));
+    expect(await screen.findByLabelText('Tipo da Conta')).toHaveValue('Terceiros');
+    expect(screen.getByLabelText('Tipo da Conta')).toHaveAttribute('readonly');
+    await userEvent.type(screen.getByLabelText('Nome do Usuário'), 'Técnico Exemplo');
+    await userEvent.type(screen.getByLabelText('Senha Provisória'), 'Senha-ficticia-exemplo');
+    await userEvent.type(screen.getByLabelText('E-mail do Usuário'), 'tecnico@exemplo.org');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar Usuário' }));
     expect(await screen.findByText('Conta de terceiros cadastrada.')).toBeVisible();
     const post = chamadas.find((item) => item.url.endsWith('/usuarios/prestador/pr1') && item.init?.method === 'POST');
     expect(JSON.parse(String(post?.init?.body))).toEqual({ email: 'tecnico@exemplo.org', nome: 'Técnico Exemplo', senha: 'Senha-ficticia-exemplo' });
@@ -396,8 +396,8 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     window.history.replaceState(null, '', '/contratos/prestadores/pr1');
     render(<App />);
 
-    const bloco = await screen.findByRole('region', { name: 'Contratos e serviços' });
-    const link = within(bloco).getByRole('link', { name: 'Ver contratos do prestador' });
+    const bloco = await screen.findByRole('region', { name: 'Contratos e Serviços' });
+    const link = within(bloco).getByRole('link', { name: 'Ver Contratos do Prestador' });
     expect(link).toHaveAttribute('href', '/contratos?prestadorId=pr1');
     expect(within(bloco).getAllByRole('link')).toHaveLength(2);
     await userEvent.click(link);
@@ -418,46 +418,46 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     });
     window.history.replaceState(null, '', '/contratos/prestadores/novo');
     render(<App />);
-    await userEvent.type(await screen.findByLabelText('Nome da empresa'), 'Empresa Teste');
+    await userEvent.type(await screen.findByLabelText('Nome da Empresa'), 'Empresa Teste');
     await userEvent.selectOptions(screen.getByLabelText('Modalidade'), 'EQUIPAMENTO');
-    expect(screen.getByRole('button', { name: 'Cadastrar categorias' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Cadastrar Categorias' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Cadastrar SINAPI' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cadastrar orçamento' })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Modalidade'), 'CIVIL');
     expect(screen.getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Cadastrar itens do contrato' })).toBeEnabled();
-    await userEvent.click(await screen.findByRole('button', { name: 'Selecionar todas as categorias civis' }));
+    expect(screen.getByRole('button', { name: 'Cadastrar Itens do Contrato' })).toBeEnabled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Selecionar Todas as Categorias Civis' }));
     expect(screen.getByRole('checkbox', { name: 'Hidráulica' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Elétrica' })).toBeChecked();
-    await userEvent.click(screen.getByRole('button', { name: 'Ocultar listagem' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ocultar Listagem' }));
     expect(screen.queryByRole('checkbox', { name: 'Hidráulica' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Mostrar listagem' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar Listagem' }));
     expect(screen.getByRole('checkbox', { name: 'Hidráulica' })).toBeChecked();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Elétrica' }));
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamento' }));
-    expect(await screen.findByRole('heading', { name: 'Novo contrato' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Novo Contrato' })).toBeVisible();
     expect(screen.getByLabelText('Modalidade')).toHaveValue('CIVIL');
-    await userEvent.selectOptions(screen.getByLabelText('Origem dos dados do item'), 'CATALOGO');
+    await userEvent.selectOptions(screen.getByLabelText('Origem dos Dados do Item'), 'CATALOGO');
     await screen.findByRole('option', { name: 'Hidráulica' });
-    expect(screen.getByLabelText('Prestador de serviço')).toHaveValue('pr1');
-    await userEvent.type(screen.getByLabelText('Número do contrato'), 'CONT-TESTE');
+    expect(screen.getByLabelText('Prestador de Serviço')).toHaveValue('pr1');
+    await userEvent.type(screen.getByLabelText('Número do Contrato'), 'CONT-TESTE');
     await userEvent.type(screen.getByLabelText('Descrição'), 'Manutenção predial');
-    const objeto = screen.getByRole('region', { name: 'Objeto do contrato' });
+    const objeto = screen.getByRole('region', { name: 'Objeto do Contrato' });
     for (const nome of ['Manutenção corretiva', 'Manutenção preventiva', 'Fornecimento de insumos',
       'Fornecimento de peças', 'Fornecimento de mão de obra']) {
       await userEvent.click(within(objeto).getByRole('checkbox', { name: nome }));
     }
-    await userEvent.type(screen.getByLabelText('Início da vigência'), '2026-01-01');
-    await userEvent.type(screen.getByLabelText('Término da vigência'), '2027-12-31');
-    await userEvent.selectOptions(screen.getByLabelText('Categoria do item'), 'cat-1');
-    await userEvent.selectOptions(screen.getByLabelText('Tipo de serviço'), 'sv1');
+    await userEvent.type(screen.getByLabelText('Início da Vigência'), '2026-01-01');
+    await userEvent.type(screen.getByLabelText('Término da Vigência'), '2027-12-31');
+    await userEvent.selectOptions(screen.getByLabelText('Categoria do Item'), 'cat-1');
+    await userEvent.selectOptions(screen.getByLabelText('Tipo de Serviço'), 'sv1');
     await userEvent.type(screen.getByLabelText('Valor do item (R$)'), '100');
-    expect(screen.getByRole('link', { name: 'Cadastrar itens do contrato' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Cadastrar Itens do Contrato' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Cadastrar SINAPI' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Novo tipo de serviço' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Novo Tipo de Serviço' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar orçamento' }));
-    expect(await screen.findByRole('heading', { name: 'SINAPI e orçamentos' })).toBeVisible();
-    expect(screen.getByLabelText('Origem dos preços')).toHaveValue('ORCAMENTO');
+    expect(await screen.findByRole('heading', { name: 'SINAPI e Orçamentos' })).toBeVisible();
+    expect(screen.getByLabelText('Origem dos Preços')).toHaveValue('ORCAMENTO');
     const post = chamadas.find((item) => item.url.endsWith('/contratos') && item.init?.method === 'POST');
     const postPrestador = chamadas.find((item) => item.url.endsWith('/prestadores') && item.init?.method === 'POST');
     expect(JSON.parse(String(postPrestador?.init?.body))).toMatchObject({ categoriasCivisIds: ['cat-1'], manutencaoPredial: true });
@@ -473,7 +473,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     window.history.replaceState(null, '', '/contratos/prestadores/novo');
     render(<App />);
 
-    await userEvent.type(await screen.findByLabelText('Nome da empresa'), 'TecSaúde Ltda.');
+    await userEvent.type(await screen.findByLabelText('Nome da Empresa'), 'TecSaúde Ltda.');
     await userEvent.type(screen.getByLabelText('CNPJ'), '12345678000190');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
@@ -488,7 +488,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
         email: null,
       });
     });
-    expect(await screen.findByRole('heading', { name: 'Prestadores de serviço' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Prestadores de Serviço' })).toBeInTheDocument();
   });
 
   it('cadastra um tipo de serviço pela lista de prestadores em Contratos', async () => {
@@ -500,18 +500,18 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     window.history.replaceState(null, '', '/contratos/prestadores');
     render(<App />);
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Tipos de serviço' }));
-    await userEvent.click(await screen.findByRole('link', { name: 'Novo tipo de serviço' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Tipos de Serviço' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Novo Tipo de Serviço' }));
     await userEvent.type(
-      await screen.findByLabelText('Nome do tipo de serviço'),
+      await screen.findByLabelText('Nome do Tipo de Serviço'),
       'Serviço de manutenção preventiva e corretiva',
     );
     // Por padrão o tipo de serviço não exige avaliação técnica; aqui o operador marca que exige
-    const avaliacao = screen.getByLabelText('Necessita avaliação técnica');
+    const avaliacao = screen.getByLabelText('Necessita Avaliação Técnica');
     expect(avaliacao).toHaveValue('nao');
     await userEvent.selectOptions(avaliacao, 'sim');
     // e que o chamado civil desse serviço só segue com orçamento prévio
-    const orcamento = screen.getByLabelText('Exige orçamento prévio');
+    const orcamento = screen.getByLabelText('Exige Orçamento Prévio');
     expect(orcamento).toHaveValue('nao');
     await userEvent.selectOptions(orcamento, 'sim');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -525,7 +525,7 @@ describe('Prestadores de serviço e serviços de contrato', () => {
         exigeOrcamentoPrevio: true,
       });
     });
-    expect(await screen.findByRole('heading', { name: 'Tipos de serviço' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tipos de Serviço' })).toBeInTheDocument();
   });
 
   it('usuário terceirizado exige o prestador de serviço', async () => {
@@ -542,10 +542,10 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     render(<App />);
 
     await userEvent.type(await screen.findByLabelText('E-mail'), 'tec@tecsaude.com.br');
-    expect(screen.queryByLabelText('Prestador de serviço')).not.toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText('Perfil de acesso'), 'TERCEIRIZADA');
+    expect(screen.queryByLabelText('Prestador de Serviço')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), 'TERCEIRIZADA');
     await screen.findByRole('option', { name: 'TecSaúde' });
-    await userEvent.selectOptions(screen.getByLabelText('Prestador de serviço'), 'pr1');
+    await userEvent.selectOptions(screen.getByLabelText('Prestador de Serviço'), 'pr1');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => {

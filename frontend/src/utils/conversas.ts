@@ -3,9 +3,9 @@ import { codigoManutencao, codigoSolicitacao, ROTULO_TIPO_SOLICITACAO } from './
 
 export type ContextoConversa = ConversaResumo['contexto'];
 
-export const caminhoConversa = (contexto: ContextoConversa, id: string) => `/conversas/${contexto}/${id}`;
-export const caminhoMensagens = (contexto: ContextoConversa, id: string) =>
-  `/${contexto === 'solicitacao' ? 'solicitacoes' : 'manutencoes'}/${id}/mensagens`;
+export const caminhoConversa = (contexto: ContextoConversa, id: string, canalPrestador = false) => `/conversas/${contexto}/${id}${canalPrestador ? '?canal=prestador' : ''}`;
+export const caminhoMensagens = (contexto: ContextoConversa, id: string, canalPrestador = false) =>
+  `/${contexto === 'solicitacao' ? 'solicitacoes' : 'manutencoes'}/${id}/mensagens${canalPrestador ? '-prestador' : ''}`;
 export const caminhoOrigem = (contexto: ContextoConversa, id: string) =>
   `/${contexto === 'solicitacao' ? 'solicitacoes' : 'manutencoes'}/${id}`;
 

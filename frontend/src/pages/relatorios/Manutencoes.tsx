@@ -1,3 +1,4 @@
+import { NumeroChamado } from '../../components/NumeroChamado';
 import '../Relatorios.css';
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
@@ -28,8 +29,10 @@ const MESES_NO_GRAFICO = 12;
 const ITENS_NO_RANKING = 5;
 
 // Relatório 7 — Manutenções: situação, custo, prazo, prestadores e itens que mais geram manutenção.
-export function RelatorioManutencoes({ modalidade }: { modalidade?: 'CIVIL' | 'EQUIPAMENTO' }) {
-  const titulo = modalidade === 'CIVIL' ? 'Relatório de manutenção civil'
+export function RelatorioManutencoes({ modalidade, visao }: { modalidade?: 'CIVIL' | 'EQUIPAMENTO'; visao?: 'QUANTITATIVO' | 'QUALITATIVO' }) {
+  const titulo = visao === 'QUANTITATIVO' ? 'Relatórios quantitativos'
+    : visao === 'QUALITATIVO' ? 'Relatórios qualitativos'
+    : modalidade === 'CIVIL' ? 'Relatório de manutenção civil'
     : modalidade === 'EQUIPAMENTO' ? 'Relatório de manutenção de equipamentos' : 'Relatório de manutenções';
   const [dados, setDados] = useState<RelatorioManutencoes | null>(null);
   const { unidades, categorias, erro: erroOpcoes } = useOpcoesFiltro();
@@ -89,6 +92,22 @@ export function RelatorioManutencoes({ modalidade }: { modalidade?: 'CIVIL' | 'E
   const maxCusto = Math.max(1, ...meses.map((m) => m.custo));
   const itens = (dados?.porItem ?? []).slice(0, ITENS_NO_RANKING);
   const maxItem = Math.max(1, ...itens.map((i) => i.quantidade));
+  const custoRegistro = (m: ManutencaoRelatorio) => m.custoFinal ?? m.orcamento ?? 0;
+  const agruparGastos = (campo: 'unidade' | 'equipamento') => {
+    const mapa = new Map<string, { total: number; quantidade: number }>();
+    (dados?.itens ?? []).forEach((m) => {
+      const nome = m[campo] || 'Não informado';
+      const atual = mapa.get(nome) ?? { total: 0, quantidade: 0 };
+      atual.total += custoRegistro(m);
+      atual.quantidade += 1;
+      mapa.set(nome, atual);
+    });
+    return [...mapa.entries()].map(([nome, valor]) => ({ nome, ...valor })).sort((a, b) => b.total - a.total);
+  };
+  const gastosUnidade = agruparGastos('unidade').slice(0, 8);
+  const gastosCategoria = agruparGastos('equipamento').slice(0, 8);
+  const maiorGasto = Math.max(1, ...gastosUnidade.map((g) => g.total));
+  const maiorCategoria = Math.max(1, ...gastosCategoria.map((g) => g.total));
 
   return (
     <>
@@ -154,7 +173,7 @@ export function RelatorioManutencoes({ modalidade }: { modalidade?: 'CIVIL' | 'E
         </p>
       )}
 
-      <h3 className="rel-dashboard-titulo">Dashboard de manutenção</h3>
+      <h3 className="rel-dashboard-titulo">Dashboard de Manutenção</h3>
       <div className="stats-grid rel-kpis rel-kpis--cinco">
         <div className="card stat-card">
           <div className="stat-label">Total de manutenções</div>
@@ -204,11 +223,34 @@ export function RelatorioManutencoes({ modalidade }: { modalidade?: 'CIVIL' | 'E
         </div>
       </div>
 
+      <div className="rel-gastos-grid" aria-label="Gastos por unidade e categoria">
+        <div className="card card-pad rel-grafico-cartao">
+          <div className="rel-cabecalho"><h3>Unidades Que Mais Gastaram</h3><p>Ranking pelo custo final ou orçamento</p></div>
+          {gastosUnidade.length ? <ol className="rel-itens-lista">
+            {gastosUnidade.map((g) => <li key={g.nome}>
+              <div className="rel-itens-linha"><span className="rel-itens-nome">{g.nome}</span><span className="rel-itens-qtd">{formatarMoeda(g.total)}</span></div>
+              <div className="rel-itens-trilho"><div className="rel-itens-fill" style={{ width: `${(g.total / maiorGasto) * 100}%` }} /></div>
+              <div className="rel-grafico-apoio">{plural(g.quantidade, 'chamado', 'chamados')}</div>
+            </li>)}
+          </ol> : <div className="empty-state">Sem gastos para os filtros selecionados</div>}
+        </div>
+        <div className="card card-pad rel-grafico-cartao">
+          <div className="rel-cabecalho"><h3>Gastos por Categoria</h3><p>{modalidade === 'CIVIL' ? 'Categorias de manutenção civil' : 'Equipamentos e categorias atendidas'}</p></div>
+          {gastosCategoria.length ? <ol className="rel-itens-lista">
+            {gastosCategoria.map((g) => <li key={g.nome}>
+              <div className="rel-itens-linha"><span className="rel-itens-nome">{capitalizarPalavras(g.nome)}</span><span className="rel-itens-qtd">{formatarMoeda(g.total)}</span></div>
+              <div className="rel-itens-trilho"><div className="rel-itens-fill" style={{ width: `${(g.total / maiorCategoria) * 100}%` }} /></div>
+              <div className="rel-grafico-apoio">{plural(g.quantidade, 'chamado', 'chamados')}</div>
+            </li>)}
+          </ol> : <div className="empty-state">Sem categorias para os filtros selecionados</div>}
+        </div>
+      </div>
+
       <div className={`relatorios-graficos rel-graficos-manutencao${modalidade === 'CIVIL' ? ' rel-graficos-manutencao--civil' : ''}`}>
         <div className="rel-coluna-pilha">
         <div className="card card-pad rel-grafico-cartao">
           <div className="rel-cabecalho">
-            <h3>Custo por mês</h3>
+            <h3>Custo por Mês</h3>
             <p>Mês de abertura da manutenção{(dados?.porMes.length ?? 0) > MESES_NO_GRAFICO ? ` · últimos ${MESES_NO_GRAFICO} meses` : ''}</p>
           </div>
           {dados ? (
@@ -268,7 +310,7 @@ export function RelatorioManutencoes({ modalidade }: { modalidade?: 'CIVIL' | 'E
 
         {modalidade !== 'CIVIL' && <div className="card card-pad rel-grafico-cartao">
           <div className="rel-cabecalho">
-            <h3>Itens com mais manutenções</h3>
+            <h3>Itens com Mais Manutenções</h3>
             <p>Candidatos a reposição</p>
           </div>
           {dados ? (
@@ -315,7 +357,7 @@ export function RelatorioManutencoes({ modalidade }: { modalidade?: 'CIVIL' | 'E
                   <th scope="col">Unidade</th>
                   <th scope="col">Prestador</th>
                   <th scope="col" className="rel-coluna-num">Orçamento</th>
-                  <th scope="col" className="rel-coluna-num">Custo final</th>
+                  <th scope="col" className="rel-coluna-num">Custo Final</th>
                   <th scope="col">Situação</th>
                 </tr>
               </thead>
@@ -323,7 +365,7 @@ export function RelatorioManutencoes({ modalidade }: { modalidade?: 'CIVIL' | 'E
                 {dados.itens.map((m: ManutencaoRelatorio) => (
                   <tr key={m.id}>
                     <td className="rc-principal">
-                      <span className="rel-numero">{codigoManutencao(m.numero)}</span>
+                      <span className="rel-numero"><NumeroChamado codigo={codigoManutencao(m.numero)} para={`/manutencoes/${m.id}`} /></span>
                       <div className="rel-tabela-principal">{m.titulo?.trim() || m.equipamento}</div>
                     </td>
                     <td className="rc-equip" data-label="Item">

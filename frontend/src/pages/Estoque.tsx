@@ -324,7 +324,7 @@ export function Estoque() {
                   value={filtroCategoria}
                   onChange={(e) => setFiltroCategoria(e.target.value)}
                 >
-                  <option value="">Todas as categorias</option>
+                  <option value="">Todas as Categorias</option>
                   {categoriasDisponiveis.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -339,9 +339,9 @@ export function Estoque() {
                   value={ordenacao}
                   onChange={(e) => setOrdenacao(e.target.value as Ordenacao)}
                 >
-                  <option value="">Nome, A–Z</option>
-                  <option value="qtd_asc">Menor quantidade</option>
-                  <option value="qtd_desc">Maior quantidade</option>
+                  <option value="">Nome, a–Z</option>
+                  <option value="qtd_asc">Menor Quantidade</option>
+                  <option value="qtd_desc">Maior Quantidade</option>
                 </select>
               </label>
               <button type="button" className="btn btn-primary" onClick={() => setFiltrosAbertos(false)}>
@@ -425,13 +425,13 @@ export function Estoque() {
             {!carregando &&
               (falhaCarregamento ? (
                 <button className="btn btn-outline inventario-vazio-acao" onClick={carregar}>
-                  Tentar novamente
+                  Tentar Novamente
                 </button>
               ) : (
                 itens.length > 0 &&
                 (busca || filtroCategoria || filtroStatus || ordenacao) && (
                   <button className="btn btn-primary inventario-vazio-acao" onClick={limparFiltros}>
-                    Limpar filtros
+                    Limpar Filtros
                   </button>
                 )
               ))}

@@ -57,3 +57,15 @@ describe('Financeiro de contratos', () => {
     expect(resposta.body.dotacoes).toEqual([{ codigo: '1111', valor: 4500, saldo: 4500 }]);
   });
 });
+
+it('permite ao prestador ler somente o financeiro do próprio contrato e impede alterações',async()=>{
+ const app=criarApp();const id='ab12ab12-ab12-4b12-8b12-ab12ab12ab12';
+ const caminho=`/contratos/${id}/financeiro`;const credencial=auth('TERCEIRIZADA',{prestadorId:'prestador-1'});
+ prismaMock.contrato.findFirst.mockResolvedValue({id} as never);
+ prismaMock.contrato.findUnique.mockResolvedValue({numero:'001',valorTotal:90,ativo:true,status:'ATIVO',vigenciaInicio:new Date('2026-01-01'),vigenciaFim:new Date('2026-12-31'),movimentos:[]} as never);
+ expect((await request(app).get(caminho).set(credencial)).status).toBe(200);
+ expect(prismaMock.contrato.findFirst).toHaveBeenCalledWith({where:{id,prestadorId:'prestador-1'},select:{id:true}});
+ expect((await request(app).post(caminho).set(credencial).send({tipo:'DOTACAO',codigo:'1',valor:100})).status).toBe(403);
+ prismaMock.contrato.findFirst.mockResolvedValue(null);
+ expect((await request(app).get(caminho).set(credencial)).status).toBe(404);
+});

@@ -1,0 +1,111 @@
+import { randomUUID } from 'node:crypto';
+import type { PrismaClient } from '@prisma/client';
+import request from 'supertest';
+import { auth } from './helpers';
+
+const banco = process.env.TEST_DATABASE_URL;
+const rodar = banco ? describe : describe.skip;
+
+rodar('Unidades e aprovação patrimonial de alteração de layout', () => {
+  let prisma: PrismaClient;
+  let api: ReturnType<typeof request>;
+  let operador: ReturnType<typeof auth>;
+
+  beforeAll(async () => {
+    if (!banco || !new URL(banco).pathname.startsWith('/sgp_regressao_')) {
+      throw new Error('Use um banco descartável com as migrações aplicadas.');
+    }
+    process.env.DATABASE_URL = banco;
+    ({ prisma } = await import('../src/lib/prisma'));
+    const { criarApp } = await import('../src/app');
+    api = request(criarApp());
+    const gestor = await prisma.usuario.create({ data: {
+      nome: 'Operador de teste', email: `${randomUUID()}@example.invalid`, perfil: 'OPERADOR', matricula: randomUUID(),
+    } });
+    operador = auth('OPERADOR', { sub: gestor.id });
+  });
+
+  afterAll(async () => { await prisma?.$disconnect(); });
+
+  it('cadastra subunidade no prédio principal, herda correções e impede ciclos e exclusão da raiz', async () => {
+    const chave = randomUUID();
+    const principal = await api.post('/unidades').set(operador).send({
+      nome: `Unidade ${chave}`, tipo: 'UBSF', distrito: 'Distrito Norte', predio: 'Prédio principal',
+    });
+    expect(principal.status).toBe(201);
+    const subunidade = await api.post('/unidades').set(operador).send({
+      nome: `Ambulatório ${chave}`, tipo: 'UBSF', unidadePrincipalId: principal.body.id,
+    });
+    expect(subunidade.status).toBe(201);
+    expect((await api.patch(`/unidades/${principal.body.id}`).set(operador).send({
+      unidadePrincipalId: subunidade.body.id,
+    })).status).toBe(422);
+    expect((await api.delete(`/unidades/${principal.body.id}`).set(operador)).status).toBe(422);
+    expect((await api.patch(`/unidades/${principal.body.id}`).set(operador).send({
+      distrito: 'Distrito Sul', predio: 'Prédio atualizado',
+    })).status).toBe(200);
+    const lista = await api.get('/unidades').set(operador);
+    expect(lista.body.find((item: { id: string }) => item.id === subunidade.body.id)).toMatchObject({
+      distrito: 'Distrito Sul', predio: 'Prédio atualizado', unidadePrincipal: { id: principal.body.id },
+    });
+  });
+
+  it('exige SEI, valida a unidade e autoriza excedente em transação com o histórico', async () => {
+    const chave = randomUUID();
+    const unidade = await prisma.unidade.create({ data: { nome: chave, tipo: 'UBSF' } });
+    const outra = await prisma.unidade.create({ data: { nome: `Outra ${chave}`, tipo: 'UBSF' } });
+    const pessoa = await prisma.usuario.create({ data: {
+      nome: 'Pessoa de teste', email: `${chave}@example.invalid`, perfil: 'UNIDADE', unidadeId: unidade.id, matricula: chave,
+    } });
+    const item = await prisma.tipoEquipamento.create({ data: {
+      nome: 'Item fictício', codigo: chave, categoria: { create: { nome: chave } },
+    } });
+    const documento = await prisma.documentoGestaoUnidade.create({ data: {
+      titulo: 'PBA fictícia', unidadeId: unidade.id, tipo: 'PBA', data: new Date(), formato: 'application/pdf', arquivo: Buffer.from('%PDF-1.4'),
+    } });
+    await prisma.padraoPbaUnidade.create({ data: {
+      unidadeId: unidade.id, documentoId: documento.id,
+      itens: { create: { tipoEquipamentoId: item.id, minimo: 1, aprovado: 1 } },
+    } });
+    const processoSei = '26.0.000123-4';
+    const criarLayout = (unidadeId: string) => prisma.registroLayoutProjeto.create({ data: {
+      titulo: 'Layout fictício', unidadeId, descricao: 'Para validar o vínculo', processoSei, situacao: 'EM_ESTUDO',
+    } });
+    const layout = await criarLayout(unidade.id);
+    const layoutExterno = await criarLayout(outra.id);
+    const solicitante = auth('UNIDADE', { sub: pessoa.id, unidadeId: unidade.id });
+    const dados = {
+      tipo: 'AMPLIACAO', titulo: 'Item para o novo ambiente', justificativa: 'Alteração de layout',
+      ambienteUso: 'ADMINISTRATIVO', impactoAtendimento: 'SEM_IMPACTO',
+      itens: [{ tipoEquipamentoId: item.id, quantidade: 1 }],
+      layout: { origem: 'PROJETOS', id: layout.id },
+    };
+    const enviar = (corpo: object) => api.post('/solicitacoes').set(solicitante).send(corpo);
+    expect((await enviar(dados)).status).toBe(422);
+    expect((await enviar({ ...dados, processoSei: '26.0.000321-4' })).status).toBe(422);
+    expect((await enviar({ ...dados, processoSei, layout: { origem: 'PROJETOS', id: layoutExterno.id } })).status).toBe(422);
+    const opcoes = await api.get('/solicitacoes/layouts-elegiveis').set(solicitante);
+    expect(opcoes.body.map((opcao: { id: string }) => opcao.id)).toEqual([layout.id]);
+
+    const primeiro = await enviar({ ...dados, processoSei });
+    const segundo = await enviar({ ...dados, processoSei });
+    expect([primeiro.status, segundo.status]).toEqual([201, 201]);
+    const ids: string[] = [primeiro.body.ids[0], segundo.body.ids[0]];
+    const aprovacao = (id: string) => `/solicitacoes/${id}/aprovar`;
+    expect((await api.post(aprovacao(ids[0])).set(solicitante).send({})).status).toBe(403);
+
+    const resultados = await Promise.all(ids.map((id) => api.post(aprovacao(id)).set(operador).send({})));
+    expect(resultados.map((resultado) => resultado.status).sort()).toEqual([200, 422]);
+    const pendenteId = ids[resultados.findIndex((resultado) => resultado.status === 422)];
+    const conferencia = await api.get(`/solicitacoes/${pendenteId}/conferencia-layout`).set(operador);
+    expect(conferencia.body).toMatchObject({ aprovado: 1, comprometido: 1, projetado: 2, exigeExcecao: true });
+    const motivoExcecaoLayout = 'Inclusão autorizada para o novo ambiente.';
+    const resposta = await api.post(aprovacao(pendenteId)).set(operador).send({ motivoExcecaoLayout });
+    expect(resposta.status).toBe(200);
+    expect(resposta.body).toMatchObject({ processoSei, motivoExcecaoLayout });
+    expect(await prisma.logAuditoria.count({ where: {
+      entidadeId: pendenteId, acao: 'AUTORIZAR_EXCECAO_LAYOUT',
+    } })).toBe(1);
+    expect((await prisma.quantitativoPba.findFirstOrThrow({ where: { unidadeId: unidade.id } })).aprovado).toBe(1);
+  });
+});

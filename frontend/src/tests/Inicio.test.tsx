@@ -60,7 +60,7 @@ it('exibe boas-vindas, pendências, atualizações e mensagens', async () => {
   expect(screen.getByLabelText('4 pendências em 3 grupos')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Atualizações' })).toBeInTheDocument();
   expect(screen.getByText('Nenhuma atualização nova')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Mensagens não lidas' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Mensagens Não Lidas' })).toBeInTheDocument();
   expect(screen.getByText('Nenhuma mensagem não lida')).toBeInTheDocument();
   expect(screen.queryByText('Em breve')).not.toBeInTheDocument();
   expect(screen.queryByText('Ações rápidas')).not.toBeInTheDocument();
@@ -84,7 +84,7 @@ it('permite tentar novamente quando as pendências falham', async () => {
 
   expect(await screen.findByText('Não foi possível carregar as pendências.')).toBeInTheDocument();
   falhar = false;
-  await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Tentar Novamente' }));
   expect(await screen.findByText('Nada pendente com você agora')).toBeInTheDocument();
 });
 

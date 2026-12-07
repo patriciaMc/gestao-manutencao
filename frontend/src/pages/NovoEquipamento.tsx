@@ -105,7 +105,7 @@ export function NovoEquipamento() {
     <section className="gestao-page equipamento-pagina novo-equipamento" aria-labelledby="novo-equipamento-titulo">
       <div className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
-          <h2 id="novo-equipamento-titulo">Novo equipamento</h2>
+          <h2 id="novo-equipamento-titulo">Novo Equipamento</h2>
         </div>
         <div className="novo-equipamento-acoes">
           <button type="button" className="btn btn-outline" onClick={voltar}>
@@ -133,10 +133,10 @@ export function NovoEquipamento() {
         <div className="equipamento-detalhe-layout">
           <div className="equipamento-detalhe-principal">
             <section className="equipamento-secao">
-              <h3>Informações do equipamento</h3>
+              <h3>Informações do Equipamento</h3>
               <div className="novo-equipamento-grade">
                 <div className="field">
-                  <label htmlFor="ne-tipo">Tipo de equipamento *</label>
+                  <label htmlFor="ne-tipo">Tipo de Equipamento *</label>
                   <select
                     id="ne-tipo"
                     value={form.tipoEquipamentoId}
@@ -157,7 +157,7 @@ export function NovoEquipamento() {
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="ne-tombamento">Número de tombamento *</label>
+                  <label htmlFor="ne-tombamento">Número de Tombamento *</label>
                   <input
                     id="ne-tombamento"
                     value={form.tombamento}
@@ -176,12 +176,12 @@ export function NovoEquipamento() {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="ne-nomenclatura">Nomenclatura do ePública</label>
+                  <label htmlFor="ne-nomenclatura">Nomenclatura do EPública</label>
                   <input id="ne-nomenclatura" value={form.nomenclaturaEpublica} maxLength={200} disabled={bloqueado}
                     onChange={(e) => setForm({ ...form, nomenclaturaEpublica: e.target.value })} />
                 </div>
                 <div className="field">
-                  <label htmlFor="ne-data">Data de aquisição</label>
+                  <label htmlFor="ne-data">Data de Aquisição</label>
                   <input
                     id="ne-data"
                     type="date"
@@ -190,7 +190,7 @@ export function NovoEquipamento() {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="ne-valor">Valor de aquisição (R$)</label>
+                  <label htmlFor="ne-valor">Valor de Aquisição (R$)</label>
                   <input id="ne-valor" type="number" min="0" max="9999999999.99" step="0.01"
                     inputMode="decimal" value={form.valorAquisicao} disabled={bloqueado}
                     onChange={(e) => setForm({ ...form, valorAquisicao: e.target.value })} />
@@ -203,7 +203,7 @@ export function NovoEquipamento() {
             <section className="equipamento-secao">
               <h3>Situação</h3>
               <div className="field">
-                <label htmlFor="ne-estado">Estado de conservação *</label>
+                <label htmlFor="ne-estado">Estado de Conservação *</label>
                 <select
                   id="ne-estado"
                   value={form.estadoConservacao}
@@ -221,7 +221,7 @@ export function NovoEquipamento() {
             <section className="equipamento-secao">
               <h3>Localização</h3>
               <div className="field">
-                <label htmlFor="ne-unidade">Unidade de destino *</label>
+                <label htmlFor="ne-unidade">Unidade de Destino *</label>
                 <select
                   id="ne-unidade"
                   value={form.unidadeId}
@@ -238,10 +238,10 @@ export function NovoEquipamento() {
                 </select>
               </div>
               <div className="field">
-                <label htmlFor="ne-setor">Setor da unidade</label>
+                <label htmlFor="ne-setor">Setor da Unidade</label>
                 <select id="ne-setor" disabled={bloqueado || !unidadeId || falhaSetores} value={form.setorId}
                   onChange={(e) => setForm({ ...form, setorId: e.target.value })}>
-                  <option value="">Sem setor informado</option>
+                  <option value="">Sem Setor Informado</option>
                   {setores.map((setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
                 </select>
                 {falhaSetores && <small role="status">Não foi possível carregar os setores da unidade.</small>}

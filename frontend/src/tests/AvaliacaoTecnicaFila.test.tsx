@@ -15,19 +15,26 @@ it('aplica a navegação do SGP e permite compartilhar, arquivar e desarquivar a
   let texto = '';
   let compartilhada = false;
   let arquivadaEm: string | null = null;
-  const nota = () => ({ id: 'n1', autor, texto, compartilhada, arquivadaEm, criadoEm: '2026-11-24T13:00:00Z' });
+  let desativada = false;
+  let destinatarios: string[] = [];
+  const colega = { id: 'colega', nome: 'Colega da vistoria' };
+  const nota = () => ({ id: 'n1', autor, texto, compartilhada, desativada, destinatarios, arquivadaEm, criadoEm: '2026-11-24T13:00:00Z' });
   const chamadas = mockFetch({
     '/auth/me': { body: { ...autor, perfil: 'OPERADOR', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR'] } },
     '/unidades': { body: [chamado.unidade] },
+    '/avaliacao-tecnica/destinatarios-anotacoes': { body: [colega] },
+    '/avaliacao-tecnica/m1/anotacoes?arquivo=inativas': () => ({ body: desativada && !arquivadaEm ? [nota()] : [] }),
     '/avaliacao-tecnica/m1/anotacoes/n1': (init) => {
       const acao = JSON.parse(String(init?.body));
       if ('compartilhada' in acao) compartilhada = acao.compartilhada;
+      if ('destinatarios' in acao) destinatarios = acao.destinatarios;
+      if ('desativada' in acao) desativada = acao.desativada;
       if ('arquivada' in acao) arquivadaEm = acao.arquivada ? '2026-11-24T14:00:00Z' : null;
       return { body: nota() };
     },
     '/avaliacao-tecnica/m1/anotacoes?arquivo=arquivadas': () => ({ body: arquivadaEm ? [nota()] : [] }),
     '/avaliacao-tecnica/m1/anotacoes': (init) => {
-      if (init?.method !== 'POST') return { body: texto && !arquivadaEm ? [nota()] : [] };
+      if (init?.method !== 'POST') return { body: texto && !arquivadaEm && !desativada ? [nota()] : [] };
       texto = JSON.parse(String(init.body)).texto;
       return { status: 201, body: nota() };
     },
@@ -36,26 +43,34 @@ it('aplica a navegação do SGP e permite compartilhar, arquivar e desarquivar a
     '/avaliacao-tecnica?': { body: { itens: [chamado], total: 1, porPagina: 25 } },
   });
   const { container } = render(<App />);
-  expect(await screen.findByRole('heading', { name: 'Agenda de visitas · Civil' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Agenda de Visitas · Civil' })).toBeInTheDocument();
   expect(container.querySelector('.app-shell--gestao')).not.toBeNull();
   const sub = screen.getByRole('group', { name: 'Submódulos de Manutenção' });
-  expect(within(sub).getByRole('link', { name: 'Agenda de visitas civil' })).toHaveClass('sidebar-sublink', 'active');
-  expect(within(sub).getByRole('link', { name: 'Avaliação técnica de equipamentos' }))
-    .toHaveAttribute('href', '/avaliacao-tecnica?tipo=EQUIPAMENTO');
-  expect(screen.getByLabelText('Data prevista')).toBeInTheDocument();
+  expect(within(sub).getByRole('link', { name: 'Agenda de Visitas' })).toHaveClass('sidebar-sublink', 'active');
+  expect(screen.getByLabelText('Data Prevista')).toBeInTheDocument();
   expect(screen.getByLabelText('Situação')).toHaveValue('pendentes');
-  expect(await screen.findByLabelText('Responsável pela visita')).toBeInTheDocument();
+  expect(await screen.findByLabelText('Responsável pela Visita')).toBeInTheDocument();
 
-  await userEvent.click(screen.getByRole('link', { name: /MAN-0008/ }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Expandir histórico' }));
-  expect(screen.getByRole('checkbox', { name: 'Compartilhar com a equipe técnica' })).not.toBeChecked();
-  await userEvent.type(screen.getByLabelText('Anotação técnica'), 'Levar multímetro.');
-  await userEvent.click(screen.getByRole('button', { name: 'Salvar anotação' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Adicionar Anotação ou Parecer' }));
+  expect(screen.getByRole('checkbox', { name: 'Compartilhar com a Equipe Técnica' })).not.toBeChecked();
+  await userEvent.type(screen.getByLabelText('Anotação ou Parecer'), 'Levar multímetro.');
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar Anotação' }));
   const salvar = chamadas.find((chamada) => chamada.init?.method === 'POST');
   expect(JSON.parse(String(salvar?.init?.body))).toEqual({ texto: 'Levar multímetro.', compartilhada: false });
-  await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar com a equipe' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar com Pessoas' }));
+  await userEvent.click(await screen.findByRole('checkbox', { name: colega.nome }));
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar Compartilhamento' }));
+  expect(await screen.findByText(/Compartilhada com pessoas selecionadas/)).toBeInTheDocument();
+  expect(destinatarios).toEqual([colega.id]);
+  await userEvent.click(screen.getByRole('button', { name: 'Desativar' }));
+  expect(await screen.findByText('Nenhuma anotação ativa.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Inativas' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Ativar' }));
+  expect(await screen.findByText('Nenhuma anotação inativa.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Ativas' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Compartilhar com a Equipe' }));
   expect(await screen.findByText(/Compartilhada com a equipe/)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Arquivar no histórico do chamado' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Arquivar no Histórico do Chamado' }));
   expect(await screen.findByText('Nenhuma anotação ativa.')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Arquivadas' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Desarquivar' }));

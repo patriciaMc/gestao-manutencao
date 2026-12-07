@@ -1,0 +1,61 @@
+.conferencia-medicao { border-top: 3px solid var(--accent, #194b7d); }
+.conferencia-medicao-ajuda { color: var(--text-subdued, #616161); line-height: 1.6; margin: 0 0 16px; }
+.conferencia-documento { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 0; border-bottom: 1px solid var(--border); }
+.conferencia-documento > div:first-child { min-width: 0; flex: 1 1 24rem; }
+.conferencia-documento h4, .conferencia-relatorio h4 { margin: 0 0 6px; font-size: 14px; }
+.conferencia-documento p { margin: 0; color: var(--text-subdued, #616161); font-size: 12px; line-height: 1.6; }
+.conferencia-documento > .btn-link { font-weight: 650; padding: 8px 0; text-align: left; }
+.conferencia-documento .actions-row { margin: 0; }
+.conferencia-relatorio { padding-top: 20px; }
+.conferencia-relatorio p { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; line-height: 1.6; }
+.conferencia-medicao { margin-bottom: 24px; padding: 0 !important; overflow: hidden; border-top: 0; }
+.conferencia-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 24px; background: #eaf2fb; border-bottom: 1px solid #cbdced; }
+.conferencia-sobrancelha { display: block; color: #335a7e; font-size: 11px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; margin-bottom: 6px; }
+.conferencia-cabecalho h2 { margin: 0; color: #173e65; font-size: 26px; }
+.conferencia-cabecalho p { margin: 8px 0 0; color: #486176; }
+.conferencia-situacao { border: 1px solid #dfc88a; background: #fff6dc; color: #695013; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 650; }
+.conferencia-resumo { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; margin: 0; padding: 24px; background: #f8fafc; border-bottom: 1px solid #e0e7ef; }
+.conferencia-resumo > div { border-left: 3px solid #b9cfe4; padding-left: 12px; }
+.conferencia-resumo dt { color: #586b7c; font-size: 12px; margin-bottom: 6px; }
+.conferencia-resumo dd { margin: 0; font-size: 18px; font-weight: 700; color: #173e65; overflow-wrap: anywhere; }
+.conferencia-subtitulo { font-size: 19px !important; margin: 24px 24px 8px !important; }
+.conferencia-medicao-ajuda { margin: 0 24px 20px; max-width: 1000px; font-size: 12px; }
+.conferencia-documentos-grade { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: 0 24px 20px; }
+.conferencia-documentos-grade .conferencia-documento { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; border: 1px solid #d7e0ea; border-radius: 8px; padding: 18px; background: #fff; }
+.conferencia-documentos-grade .conferencia-documento > div:first-child { flex: none; }
+.conferencia-documento h4 { font-size: 16px; color: #263f56; }
+.conferencia-documento > .btn-link { background: #194b7d; color: #fff; padding: 10px 14px; border: 1px solid #194b7d; border-radius: 6px; text-decoration: none; font-size: 13px; }
+.conferencia-documento > .btn-link:focus-visible { outline: 3px solid #5395da; outline-offset: 3px; }
+.conferencia-documento > .btn-link:disabled { opacity: .65; }
+.conferencia-arquivos { margin: 0 24px 24px; padding: 18px; border: 1px solid #b9cfe4; border-radius: 8px; background: #f0f5fb; }
+.conferencia-relatorio { padding: 22px 24px; border-top: 1px solid #d7e0ea; background: #f8fafc; }
+.conferencia-relatorio h3 { font-size: 19px; margin: 0 0 12px; }
+.conferencia-relatorio p { background: #fff; border-left: 3px solid #5983a9; padding: 14px; margin: 0; }
+.conferencia-informacoes { margin-top: 0; border-top: 3px solid #8aa0b5; }
+.conferencia-informacoes .manutencao-informacoes-topo h3 { font-size: 20px; color: #263f56; }
+.conferencia-medicao > [role="alert"], .conferencia-medicao > [role="status"] { margin: 16px 24px; }
+@media(max-width:900px) { .conferencia-resumo { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .conferencia-cabecalho, .conferencia-resumo, .conferencia-relatorio { padding: 18px; } .conferencia-documentos-grade { grid-template-columns: minmax(0,1fr); margin: 0 18px 18px; } .conferencia-arquivos { margin: 0 18px 18px; } .conferencia-subtitulo { margin-left: 18px !important; margin-right: 18px !important; } .conferencia-medicao-ajuda { margin-left: 18px; margin-right: 18px; } .conferencia-cabecalho h2 { font-size: 23px; } .conferencia-resumo dd { font-size: 16px; } .conferencia-arquivos .actions-row { width: 100%; flex-wrap: wrap; } }
+.conferencia-medicao.equipamento-secao > .conferencia-medicao-ajuda { margin: 0 24px 20px; }
+@media(max-width:600px) { .conferencia-medicao.equipamento-secao > .conferencia-medicao-ajuda { margin-left: 18px; margin-right: 18px; } }
+.conferencia-problema-interno { margin-top: 20px; padding-top: 20px; border-top: 1px solid #d7e0ea; }
+.conferencia-problema-interno .equipamento-secao { padding: 0; border: 0; box-shadow: none; margin: 0; }
+.conferencia-informacoes { margin-bottom: 24px; }
+.conferencia-itens-internos { padding: 24px; border-top: 1px solid #d7e0ea; }
+.conferencia-itens-internos .equipamento-secao { border: 0; padding: 0; box-shadow: none; margin: 0; }
+@media(max-width:600px) { .conferencia-itens-internos { padding: 18px; } }
+.conferencia-relatorio .conferencia-descricao {
+  background: #eaf2fb;
+  color: #173e65;
+  font-size: 16px;
+  font-weight: 600;
+}
+.conferencia-cabecalho-relatorio {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 20px 0 12px;
+}
+.conferencia-relatorio .conferencia-cabecalho-relatorio h3 { margin: 0; }

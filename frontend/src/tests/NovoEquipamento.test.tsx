@@ -51,7 +51,7 @@ describe('Novo equipamento (UC02)', () => {
     await abrirInventario();
 
     await userEvent.click(screen.getByRole('link', { name: /novo equipamento/i }));
-    expect(await screen.findByRole('heading', { name: 'Novo equipamento' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Novo Equipamento' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     const cadastrar = screen.getByRole('button', { name: 'Salvar' });
@@ -62,7 +62,7 @@ describe('Novo equipamento (UC02)', () => {
     await userEvent.selectOptions(screen.getByLabelText(/tipo de equipamento/i), 't1');
     await userEvent.selectOptions(screen.getByLabelText(/unidade de destino/i), 'u1');
     await userEvent.type(screen.getByLabelText(/descrição/i), 'Cadeira nova');
-    await userEvent.type(screen.getByLabelText('Valor de aquisição (R$)'), '1500.25');
+    await userEvent.type(screen.getByLabelText('Valor de Aquisição (R$)'), '1500.25');
     await userEvent.click(cadastrar);
 
     expect(await screen.findByRole('heading', { name: 'Inventário' })).toBeInTheDocument();
@@ -96,6 +96,6 @@ describe('Novo equipamento (UC02)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Tombamento já cadastrado.'));
-    expect(screen.getByRole('heading', { name: 'Novo equipamento' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Novo Equipamento' })).toBeInTheDocument();
   });
 });

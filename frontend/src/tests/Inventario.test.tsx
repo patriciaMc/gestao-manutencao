@@ -245,7 +245,7 @@ it('mantém status adicionais, combina busca e unidade e permite limpar filtros 
   expect(
     chamadas.some((c) => c.url.endsWith('/equipamentos?busca=xyz&unidadeId=u1&status=CEDIDO')),
   ).toBe(true);
-  await userEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Limpar Filtros' }));
   await screen.findByText('12345/2024');
   expect(screen.getByRole('textbox', { name: 'Buscar equipamentos' })).toHaveValue('');
   await userEvent.click(screen.getByRole('button', { name: 'Filtrar e ordenar' }));
@@ -267,7 +267,7 @@ it('distingue falha de consulta de inventário vazio e permite tentar novamente'
   await screen.findByText('Não foi possível carregar o inventário.');
   expect(screen.queryByText('Nenhum equipamento encontrado')).not.toBeInTheDocument();
   falhar = false;
-  await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Tentar Novamente' }));
   await screen.findByText('12345/2024');
   expect(screen.queryByText('Falha temporária')).not.toBeInTheDocument();
 });

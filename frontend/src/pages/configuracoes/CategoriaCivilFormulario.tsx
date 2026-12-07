@@ -143,7 +143,7 @@ export function CategoriaCivilFormulario() {
       }
     >
       <section className="equipamento-secao">
-        <h3>Dados do tipo</h3>
+        <h3>Dados do Tipo</h3>
         <div className="novo-equipamento-grade">
           <div className="field novo-equipamento-largura-total">
             <label htmlFor="categoria-civil-nome">Nome *</label>
@@ -158,7 +158,7 @@ export function CategoriaCivilFormulario() {
             />
           </div>
           <div className="field novo-equipamento-largura-total">
-            <label htmlFor="categoria-civil-significado">O que esta categoria inclui?</label>
+            <label htmlFor="categoria-civil-significado">O Que Esta Categoria Inclui?</label>
             <textarea id="categoria-civil-significado" rows={3} maxLength={500} value={form.significado}
               onChange={(e) => setForm({ ...form, significado: e.target.value })} disabled={bloqueado} />
           </div>
@@ -166,7 +166,7 @@ export function CategoriaCivilFormulario() {
       </section>
 
       <section className="equipamento-secao">
-        <h3>Perguntas do formulário civil</h3>
+        <h3>Perguntas do Formulário Civil</h3>
         {form.perguntas.length === 0 && <p className="dado-apoio">Nenhuma pergunta: o chamado desse tipo só pede a descrição do problema.</p>}
         {form.perguntas.map((p, i) => (
           <div key={p.id ?? `nova-${i}`} className="pergunta-bloco" role="group" aria-label={`Pergunta ${i + 1}`}>
@@ -182,15 +182,15 @@ export function CategoriaCivilFormulario() {
               />
             </div>
             <div className="field">
-              <label htmlFor={`pergunta-tipo-${i}`}>Tipo de resposta</label>
+              <label htmlFor={`pergunta-tipo-${i}`}>Tipo de Resposta</label>
               <select id={`pergunta-tipo-${i}`} value={p.tipo} onChange={(e) => editarPergunta(i, { tipo: e.target.value as TipoPergunta })} disabled={bloqueado}>
-                <option value="OPCOES">Seletor de opções pré-definidas</option>
-                <option value="TEXTO">Texto corrido</option>
+                <option value="OPCOES">Seletor de Opções Pré-definidas</option>
+                <option value="TEXTO">Texto Corrido</option>
               </select>
             </div>
             {p.tipo === 'OPCOES' && (
               <div className="field">
-                <label htmlFor={`pergunta-opcoes-${i}`}>Opções (uma por linha, no mínimo duas) *</label>
+                <label htmlFor={`pergunta-opcoes-${i}`}>Opções (uma por Linha, no Mínimo Duas) *</label>
                 <textarea
                   id={`pergunta-opcoes-${i}`}
                   rows={4}
@@ -226,7 +226,7 @@ export function CategoriaCivilFormulario() {
           </div>
         ))}
         <button type="button" className="btn btn-outline itens-adicionar" disabled={bloqueado || form.perguntas.length >= 30} onClick={() => setForm({ ...form, perguntas: [...form.perguntas, { ...PERGUNTA_NOVA }] })}>
-          + Adicionar pergunta
+          + Adicionar Pergunta
         </button>
       </section>
     </PaginaCadastro>

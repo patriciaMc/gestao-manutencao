@@ -16,6 +16,7 @@ const VISUALIZACOES = [
 
 export function Unidades() {
   const [unidades, setUnidades] = useState<Unidade[]>([]);
+  const [distrito, setDistrito] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -34,6 +35,9 @@ export function Unidades() {
 
   useEffect(carregar, []);
 
+  const distritos = [...new Set(unidades.flatMap((u) => u.distrito ? [u.distrito] : []))]
+    .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
   return (<>
     <ListaCadastro
       id="unidades"
@@ -46,15 +50,24 @@ export function Unidades() {
       }}
       acoes={
         <Link to="/configuracoes/unidades/nova" className="btn btn-primary">
-          Nova unidade
+          Nova Unidade
         </Link>
       }
-      itens={unidades}
+      filtros={<div className="unidades-filtros">
+        <div className="field">
+          <label htmlFor="filtro-distrito-unidades">Distrito</label>
+          <select id="filtro-distrito-unidades" value={distrito} onChange={(e) => setDistrito(e.target.value)}>
+            <option value="">Todos os distritos</option>
+            {distritos.map((nome) => <option key={nome} value={nome}>{nome}</option>)}
+          </select>
+        </div>
+      </div>}
+      itens={distrito ? unidades.filter((u) => u.distrito === distrito) : unidades}
       carregando={carregando}
       erro={erro}
       onRecarregar={carregar}
       chave={(u) => u.id}
-      textoBusca={(u) => [u.nome, ROTULO_TIPO_UNIDADE[u.tipo], u.responsavel?.nome, u.emailBase, u.endereco, u.complexidade && ROTULO_COMPLEXIDADE_UNIDADE[u.complexidade]]}
+      textoBusca={(u) => [u.nome, ROTULO_TIPO_UNIDADE[u.tipo], u.responsavel?.nome, u.emailBase, u.endereco, u.distrito, u.predio, u.unidadePrincipal?.nome, u.complexidade && ROTULO_COMPLEXIDADE_UNIDADE[u.complexidade]]}
       visualizacoes={VISUALIZACOES}
       correspondeVisualizacao={(u, valor) => (valor === 'ativa' ? u.ativo : !u.ativo)}
       colunas={[
@@ -70,9 +83,12 @@ export function Unidades() {
                 {u.nome}
               </Link>
               <div className="cadastro-sub">{ROTULO_TIPO_UNIDADE[u.tipo] ?? u.tipo}</div>
+              {u.unidadePrincipal && <div className="cadastro-sub">Subunidade de {u.unidadePrincipal.nome}</div>}
             </>
           ),
         },
+        { titulo: 'Distrito', celula: (u) => u.distrito ?? '—' },
+        { titulo: 'Prédio', celula: (u) => u.predio ?? '—' },
         { titulo: 'Classificação', celula: (u) => u.complexidade ? ROTULO_COMPLEXIDADE_UNIDADE[u.complexidade] : '—' },
         { titulo: 'Endereço', celula: (u) => u.endereco ?? '—', larga: true },
         { titulo: 'Responsável', celula: (u) => u.responsavel?.nome ?? '—' },
@@ -84,12 +100,12 @@ export function Unidades() {
           ),
         },
         { titulo: 'Gestão', celula: (u) => <Link className="btn btn-outline"
-          to={`/configuracoes/unidades/${u.id}/gestao`}>Dados e documentos</Link> },
+          to={`/configuracoes/unidades/${u.id}/gestao`}>Dados e Documentos</Link> },
         {
           titulo: 'Setores',
           celula: (u) => <button type="button" className="btn btn-outline" aria-label={`Ver setores de ${u.nome}`}
             onClick={() => { setUnidadeSelecionada(u); dialogo.current?.showModal(); }}>
-            Ver setores
+            Ver Setores
           </button>,
         },
       ]}

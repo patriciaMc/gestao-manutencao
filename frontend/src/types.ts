@@ -1,3 +1,4 @@
+import type { ClassificacaoPatrimonial } from './utils/triagemPatrimonial';
 export type TipoItemPreco = 'SERVICO' | 'MATERIAL' | 'COMPOSICAO';
 
 export type Perfil = 'OPERADOR' | 'UNIDADE' | 'GALPAO' | 'TERCEIRIZADA' | 'SEM_ACESSO';
@@ -5,6 +6,8 @@ export type Perfil = 'OPERADOR' | 'UNIDADE' | 'GALPAO' | 'TERCEIRIZADA' | 'SEM_A
 export type EstadoConservacao = 'OTIMO' | 'BOM' | 'REGULAR' | 'RUIM' | 'PESSIMO';
 export type StatusEquipamento = 'ATIVO' | 'EM_MANUTENCAO' | 'EMPRESTADO' | 'BAIXADO' | 'CEDIDO';
 export type MotivoBaixa = 'LEILAO' | 'EXTRAVIO' | 'ROUBO' | 'SUBSTITUICAO' | 'OUTRO';
+
+export type TipoConta = 'SAP' | 'GESTOR' | 'ADMINISTRADOR' | 'TECNICO' | 'APOIO' | 'COORDENACAO';
 
 export interface Usuario {
   id: string;
@@ -16,6 +19,8 @@ export interface Usuario {
   funcao?: string | null;
   usuarioSei?: string | null;
   perfil: Perfil;
+  tipoConta?: TipoConta | null;
+  ipFixo?: string | null;
   unidadeId: string | null;
   unidadeNome?: string | null;
   // Perfil Terceirizada: o prestador de serviço que o usuário representa
@@ -41,7 +46,21 @@ export type TipoUnidade =
 
 export type ComplexidadeUnidade = 'BAIXA' | 'MEDIA' | 'ALTA' | 'APOIO';
 
+export interface RegrasCronograma {
+  dias: number[];
+  periodo: 'LIVRE' | 'MANHA' | 'TARDE' | 'INTEGRAL';
+  abastecimento: boolean;
+}
+
 export interface Unidade {
+  distrito?: string | null;
+  predio?: string | null;
+  unidadePrincipalId?: string | null;
+  unidadePrincipal?: { id: string; nome: string } | null;
+  localizacao?: { latitude: number; longitude: number } | null;
+  localizacaoFicticia?: boolean;
+  regrasCronograma?: RegrasCronograma;
+  regrasPorCronograma?: Record<string, RegrasCronograma>;
   id: string;
   nome: string;
   tipo: TipoUnidade;
@@ -259,6 +278,7 @@ export interface EtapaDoCaso {
 }
 
 export interface EventoManutencao {
+  textoConfirmacao?: string;
   textoAnotacao?: string;
   id: string;
   acao: string;
@@ -268,7 +288,10 @@ export interface EventoManutencao {
 }
 
 export interface Manutencao {
-  programacoesPreventivas?: { id: string; servicosLayout?: string[] }[];
+  programacoesPreventivas?: {
+    id: string; tipo?: 'PREVENTIVA' | 'ALTERACAO_LAYOUT'; setoresLayout?: string[];
+    servicosLayout?: string[]; processoSei?: string | null;
+  }[];
   semCoberturaContrato?: boolean;
   id: string;
   numero: number;
@@ -309,6 +332,7 @@ export interface Manutencao {
   motivoNegacao: string | null;
   motivoBloqueio?: string | null;
   ordemServico?: OrdemServico | null;
+  medicaoPrestadorEmitida?: boolean;
   instrucoesOrcamento?: string | null;
   rodadaOrcamento?: number;
   motivoRejeicaoOrcamento?: string | null;
@@ -336,8 +360,9 @@ export interface Manutencao {
     tipoEquipamentoId?: string;
     tipoEquipamento?: { nome: string; categoriaId?: string; categoria?: { nome: string }; permitePreventiva?: boolean; permiteCorretiva?: boolean; preco?: string | null };
   } | null;
-  unidade: { id: string; nome: string };
-  solicitante: { nome: string };
+  unidade: { id: string; nome: string; tipo?: TipoUnidade };
+  solicitanteRegistro?: { id: string; nome: string; perfil: string; origem: string; unidadeId?: string | null; unidadeNome?: string | null } | null;
+  solicitante: { id?: string; nome: string; perfil?: string; unidade?: { nome:string } | null };
   contrato?: { id: string; numero: string; prestadorId?: string; prestador: { nome: string } } | null;
   contratoItem?: { id: string; valor: string; descontoPercentual?: string; servico: { nome: string; exigeOrcamentoPrevio?: boolean } } | null;
 }
@@ -368,7 +393,13 @@ export interface EventoSolicitacao {
   recebimentoOk?: boolean;
 }
 
-export interface Solicitacao {
+export interface Solicitacao extends ClassificacaoPatrimonial {
+  processoSei?: string | null;
+  layoutProjetoId?: string | null;
+  programacaoLayoutId?: string | null;
+  layoutProjeto?: { titulo: string } | null;
+  programacaoLayout?: { titulo: string } | null;
+  motivoExcecaoLayout?: string | null;
   id: string;
   numero: number;
   // Nome dado a quem abre o pedido (opcional; sem ele vale o nome do item)
@@ -407,6 +438,7 @@ export interface Solicitacao {
 }
 
 export interface Ata {
+  modalidade?: 'CIVIL' | 'EQUIPAMENTO' | null;
   processoSei?: string | null;
   prestadorId?: string | null;
   prestador?: { id: string; nome: string } | null;
@@ -575,6 +607,8 @@ export interface ContratoItem {
 }
 
 export interface Contrato {
+  regraSinapi?: string;
+  orientacaoSinapi?: string | null;
   escopoServicos?: string[];
   processoSei?: string | null;
   id: string;
@@ -622,6 +656,7 @@ export interface MensagemChat {
 }
 
 export interface ConversaResumo {
+  canalPrestador?: boolean;
   setor?: string;
   contexto: 'solicitacao' | 'manutencao';
   id: string;
@@ -650,6 +685,7 @@ export interface ChamadoParecido {
 export type SituacaoManutencao = 'EM_ANDAMENTO' | 'CONCLUIDA' | 'NEGADA' | 'BAIXADO';
 
 export interface ManutencaoRelatorio {
+  unidadeId?: string;
   id: string;
   numero: number;
   titulo: string | null;
@@ -689,7 +725,7 @@ export interface RelatorioManutencoes {
 
 export interface DocumentoOS {
   id: string;
-  tipo: 'OS_ASSINADA' | 'RELATORIO';
+  tipo: 'OS_ASSINADA' | 'RELATORIO' | 'LAUDO_LIMPEZA' | 'MEDICAO_LIMPEZA';
   arquivo: string;
   enviadoEm: string;
   recusadoEm: string | null;
@@ -703,11 +739,13 @@ export interface OrdemServico {
   equipe: string;
   dataPrevista: string;
   escopo: string;
+  anotacaoEquipe?: string | null;
   geradaEm: string;
   entradaEm: string | null;
   saidaEm: string | null;
   resultado: 'TOTAL' | 'PARCIAL' | null;
   observacaoExecucao: string | null;
+  relatorioExecucao?: string | null;
   executadaEm: string | null;
   documentos: DocumentoOS[];
 }

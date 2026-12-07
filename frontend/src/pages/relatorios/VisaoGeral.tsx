@@ -118,7 +118,7 @@ export function RelatorioVisaoGeral() {
       {resumoItem && (
         <div className="card card-pad resumo-item-card">
           <div className="rel-cabecalho">
-            <h3>{filtros.tipoEquipamentoId ? 'Item selecionado' : 'Resumo geral'}</h3>
+            <h3>{filtros.tipoEquipamentoId ? 'Item Selecionado' : 'Resumo Geral'}</h3>
             <p>{resumoItem.itemNome}</p>
           </div>
           <div className="resumo-item-stats">
@@ -145,7 +145,7 @@ export function RelatorioVisaoGeral() {
       <div className="relatorios-graficos">
         <div className="card card-pad">
           <div className="rel-cabecalho">
-            <h3>Solicitações por tipo</h3>
+            <h3>Solicitações por Tipo</h3>
             <p>Volume total e situação de cada demanda</p>
           </div>
           {dados ? (
@@ -208,7 +208,7 @@ export function RelatorioVisaoGeral() {
 
         <div className="card card-pad">
           <div className="rel-cabecalho">
-            <h3>Unidades com mais solicitações</h3>
+            <h3>Unidades com Mais Solicitações</h3>
             <p>Ranking por volume</p>
           </div>
           {ranking ? (

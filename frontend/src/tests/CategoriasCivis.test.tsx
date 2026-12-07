@@ -45,7 +45,7 @@ describe('Configurações › tipos de problema do chamado civil', () => {
     render(<App />);
 
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Editar categoria Hidráulica' })).not.toBeInTheDocument());
-    expect(screen.queryByRole('link', { name: 'Novo tipo' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Novo Tipo' })).not.toBeInTheDocument();
   });
 
   it('cadastra um tipo com pergunta de opções e pergunta de texto corrido', async () => {
@@ -60,17 +60,17 @@ describe('Configurações › tipos de problema do chamado civil', () => {
     await userEvent.type(screen.getByLabelText('Nome *'), 'Hidráulica');
     expect(salvar).toBeEnabled();
 
-    await userEvent.click(screen.getByRole('button', { name: '+ Adicionar pergunta' }));
+    await userEvent.click(screen.getByRole('button', { name: '+ Adicionar Pergunta' }));
     // pergunta de opções sem as duas opções mínimas bloqueia o salvar
     expect(salvar).toBeDisabled();
     await userEvent.type(screen.getByLabelText('Pergunta *'), 'O vazamento é contínuo?');
     await userEvent.type(screen.getByLabelText(/Opções/), 'Sim{enter}Não');
     expect(salvar).toBeEnabled();
 
-    await userEvent.click(screen.getByRole('button', { name: '+ Adicionar pergunta' }));
+    await userEvent.click(screen.getByRole('button', { name: '+ Adicionar Pergunta' }));
     const grupo2 = screen.getByRole('group', { name: 'Pergunta 2' });
     await userEvent.type(within(grupo2).getByLabelText('Pergunta *'), 'Observação sobre o local');
-    await userEvent.selectOptions(within(grupo2).getByLabelText('Tipo de resposta'), 'TEXTO');
+    await userEvent.selectOptions(within(grupo2).getByLabelText('Tipo de Resposta'), 'TEXTO');
     // texto corrido não tem lista de opções
     expect(within(grupo2).queryByLabelText(/Opções/)).not.toBeInTheDocument();
     await userEvent.click(within(grupo2).getByLabelText('Resposta obrigatória'));

@@ -1,3 +1,4 @@
+import { AMBIENTES_PATRIMONIAIS, IMPACTOS_PATRIMONIAIS, FINALIDADES_PATRIMONIAIS } from '../utils/triagemPatrimonial';
 import { pode } from '../utils/permissoes';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -11,9 +12,20 @@ import { StatusPill } from '../components/StatusPill';
 import type { EventoSolicitacao, Solicitacao } from '../types';
 import { codigoSolicitacao, formatarData, formatarDataHora, formatarMoeda, ROTULO_TIPO_SOLICITACAO } from '../utils/format';
 import { nomeItem, rotuloEvento, statusExibido, tituloSolicitacao, TIPOS_COM_ATA } from '../utils/solicitacao';
+import { useCarga } from '../hooks/useCarga';
 import { useAlertaNativo } from '../hooks/useAlertaNativo';
 import { EsqueletoDetalhe } from '../components/Esqueletos';
 import { type ItemAcao, MenuAcoes } from '../components/MenuAcoes';
+
+type ConferenciaLayout = { indisponivel: true } | {
+  indisponivel?: false;
+  aprovado: number | null;
+  temPba: boolean;
+  inventario: number;
+  comprometido: number;
+  projetado: number;
+  exigeExcecao: boolean;
+};
 
 export function SolicitacaoDetalhe() {
   const { id } = useParams();
@@ -63,7 +75,7 @@ export function SolicitacaoDetalhe() {
       <section className="gestao-page equipamento-pagina">
         <div className="error-banner" role="alert">{falha}</div>
         <button type="button" className="btn btn-outline" onClick={carregar}>
-          Tentar novamente
+          Tentar Novamente
         </button>
       </section>
     );
@@ -102,6 +114,8 @@ function ConteudoSolicitacao({
   const [erro, setErro] = useState<string | null>(null);
   useAlertaNativo(erro, () => setErro(null));
   const [motivo, setMotivo] = useState('');
+  const [autorizarExcecao, setAutorizarExcecao] = useState(false);
+  const [motivoExcecao, setMotivoExcecao] = useState('');
   const [prioridade, setPrioridade] = useState('');
   // Painel de ação aberto pelo menu "Ações" (cada um pede os dados da ação)
   const [acaoPendente, setAcaoPendente] = useState<'aprovar' | 'negar' | 'branet' | 'ajuste' | 'recebimento' | null>(null);
@@ -166,9 +180,20 @@ function ConteudoSolicitacao({
     }
   }
 
-  // Aprovar só pede dados extras na Ampliação/Substituição (prioridade) e na
-  // Recolha (etapa); nos demais tipos o clique já aprova, sem segunda confirmação.
-  const aprovacaoPedeDados = TIPOS_COM_ATA.includes(s.tipo) || s.tipo === 'RECOLHA';
+  const temLayout = Boolean(s.layoutProjetoId || s.programacaoLayoutId);
+  const precisaPrioridadeManual = TIPOS_COM_ATA.includes(s.tipo) && !s.prioridadeTriagem;
+  const aprovacaoPedeDados = precisaPrioridadeManual || s.tipo === 'RECOLHA' || temLayout;
+  const consultandoLayout = ehAdministrador && s.status === 'PENDENTE_APROVACAO' && temLayout && acaoPendente === 'aprovar';
+  const cargaLayout = useCarga(
+    () => api.get<ConferenciaLayout | null>(`/solicitacoes/${s.id}/conferencia-layout`),
+    consultandoLayout, 'Não foi possível conferir o padrão da PBA.',
+  );
+  const conferencia = cargaLayout.dados?.indisponivel ? null : cargaLayout.dados;
+  const exigeExcecao = Boolean(conferencia?.exigeExcecao);
+  const excecaoIncompleta = temLayout && (
+    cargaLayout.carregando || !conferencia || Boolean(cargaLayout.falha)
+    || (exigeExcecao && (!autorizarExcecao || motivoExcecao.trim().length < 5))
+  );
 
   function aprovarDireto() {
     return executar(() => api.post(`/solicitacoes/${s.id}/aprovar`, {}));
@@ -200,7 +225,15 @@ function ConteudoSolicitacao({
     itensMenu.push({ id, rotulo, aoEscolher, ...extra });
   const direta = (operacao: () => Promise<unknown>) => () => void executar(operacao);
   if (ehAdministrador && pendente) {
-    item('aprovar', 'Aprovar solicitação', () => (aprovacaoPedeDados ? setAcaoPendente('aprovar') : void aprovarDireto()));
+    item('aprovar', 'Aprovar solicitação', () => {
+      if (!aprovacaoPedeDados) {
+        void aprovarDireto();
+        return;
+      }
+      setAutorizarExcecao(false);
+      setMotivoExcecao('');
+      setAcaoPendente('aprovar');
+    });
     item('negar', 'Negar solicitação', () => setAcaoPendente('negar'));
   }
   if (ehAdministrador && aguardandoDisponibilidade) {
@@ -258,7 +291,7 @@ function ConteudoSolicitacao({
               <div className="actions-title">{acaoPendente === 'aprovar' ? 'Aprovar solicitação' : 'Negar solicitação'}</div>
               {acaoPendente === 'aprovar' && (
                 <>
-                  {TIPOS_COM_ATA.includes(s.tipo) && (
+                  {precisaPrioridadeManual && (
                     <div className="field">
                       <label htmlFor="solicitacao-prioridade">Prioridade *</label>
                       <select id="solicitacao-prioridade" value={prioridade} onChange={(e) => setPrioridade(e.target.value)} required>
@@ -271,16 +304,41 @@ function ConteudoSolicitacao({
                       </select>
                     </div>
                   )}
+                  {temLayout && <div className="field">
+                    {cargaLayout.carregando && <span role="status">Conferindo o padrão da PBA…</span>}
+                    {cargaLayout.falha && <span role="alert">{cargaLayout.falha}</span>}
+                    {cargaLayout.dados?.indisponivel && <span role="alert">A alteração de layout vinculada está indisponível.</span>}
+                    {conferencia && !cargaLayout.carregando && !cargaLayout.falha && <>
+                      <strong>Quantitativo da unidade</strong>
+                      <span>Inventário: {conferencia.inventario} · Comprometido: {conferencia.comprometido} · Após o pedido: {conferencia.projetado}</span>
+                      <span>{conferencia.aprovado !== null ? `Limite aprovado na PBA: ${conferencia.aprovado}`
+                        : conferencia.temPba ? 'O tipo de item não consta na PBA da unidade.' : 'A unidade ainda não tem um padrão PBA cadastrado.'}</span>
+                      {exigeExcecao && <>
+                        <label className="opcao-radio">
+                          <input type="checkbox" checked={autorizarExcecao}
+                            onChange={(e) => setAutorizarExcecao(e.target.checked)} />
+                          Autorizar inclusão fora do padrão para esta alteração de layout
+                        </label>
+                        {autorizarExcecao && <div className="field">
+                          <label htmlFor="motivo-excecao-layout">Justificativa da autorização *</label>
+                          <textarea id="motivo-excecao-layout" rows={3} maxLength={1000}
+                            value={motivoExcecao} onChange={(e) => setMotivoExcecao(e.target.value)} />
+                        </div>}
+                      </>}
+                    </>}
+                    <div><button type="button" className="btn btn-outline" disabled={ocupado || cargaLayout.carregando}
+                      onClick={cargaLayout.recarregar}>Atualizar quantitativo</button></div>
+                  </div>}
                   {s.tipo === 'RECOLHA' && (
                     <fieldset className="opcoes-radio opcoes-radio--grupo">
-                      <legend>Etapa da recolha</legend>
+                      <legend>Etapa da Recolha</legend>
                       <label className="opcao-radio">
                         <input type="radio" name="etapa-recolha" checked={etapaRecolha === 'PATRIMONIO'} onChange={() => setEtapaRecolha('PATRIMONIO')} />
-                        Aguardando recolha pelo Patrimônio
+                        Aguardando Recolha pelo Patrimônio
                       </label>
                       <label className="opcao-radio">
                         <input type="radio" name="etapa-recolha" checked={etapaRecolha === 'BRANET'} onChange={() => setEtapaRecolha('BRANET')} />
-                        Aguardando recolha pelo Branet
+                        Aguardando Recolha pelo Branet
                       </label>
                     </fieldset>
                   )}
@@ -288,7 +346,7 @@ function ConteudoSolicitacao({
               )}
               {acaoPendente === 'negar' && (
                 <div className="field">
-                  <label htmlFor="solicitacao-motivo">Motivo da negação *</label>
+                  <label htmlFor="solicitacao-motivo">Motivo da Negação *</label>
                   <input id="solicitacao-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
                 </div>
               )}
@@ -300,17 +358,18 @@ function ConteudoSolicitacao({
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={ocupado || (TIPOS_COM_ATA.includes(s.tipo) && !prioridade) || (s.tipo === 'RECOLHA' && !etapaRecolha)}
+                    disabled={ocupado || excecaoIncompleta || (precisaPrioridadeManual && !prioridade) || (s.tipo === 'RECOLHA' && !etapaRecolha)}
                     onClick={() =>
                       executar(() =>
                         api.post(`/solicitacoes/${s.id}/aprovar`, {
                           ...(prioridade ? { prioridade: Number(prioridade) } : {}),
                           ...(etapaRecolha ? { etapaRecolha } : {}),
+                          ...(exigeExcecao && autorizarExcecao && { motivoExcecaoLayout: motivoExcecao.trim() }),
                         }),
                       )
                     }
                   >
-                    Confirmar aprovação
+                    {exigeExcecao ? 'Autorizar e aprovar' : 'Confirmar aprovação'}
                   </button>
                 ) : (
                   <button
@@ -319,7 +378,7 @@ function ConteudoSolicitacao({
                     disabled={ocupado || !motivo.trim()}
                     onClick={() => executar(() => api.post(`/solicitacoes/${s.id}/negar`, { motivo }))}
                   >
-                    Confirmar negação
+                    Confirmar Negação
                   </button>
                 )}
               </div>
@@ -334,7 +393,7 @@ function ConteudoSolicitacao({
             <div className="actions-box">
               <div className="actions-title">Lançar no Branet</div>
               <div className="field">
-                <label htmlFor="branet-pedido">Número do pedido *</label>
+                <label htmlFor="branet-pedido">Número do Pedido *</label>
                 <input id="branet-pedido" value={numeroPedidoBranet} onChange={(e) => setNumeroPedidoBranet(e.target.value)} />
               </div>
               {s.tipo !== 'CESSAO_USO' && (
@@ -433,7 +492,7 @@ function ConteudoSolicitacao({
                     })
                   }
                 >
-                  Salvar ajuste
+                  Salvar Ajuste
                 </button>
               </div>
             </div>
@@ -447,12 +506,12 @@ function ConteudoSolicitacao({
             <div className="actions-box">
               <div className="actions-title">Confirmar recebimento</div>
               <fieldset className="opcoes-radio">
-                <legend className="gestao-sr-only">Situação do recebimento</legend>
+                <legend className="gestao-sr-only">Situação do Recebimento</legend>
 
                 <div>
                   <label className="opcao-radio">
                     <input type="radio" name="recebimento" checked={recebimentoOk === true} onChange={() => setRecebimentoOk(true)} />
-                    Recebido corretamente
+                    Recebido Corretamente
                   </label>
                   {recebimentoOk === true && (s.itensGerados ?? []).length > 0 && (
                     <div className="opcao-radio-detalhe">
@@ -476,12 +535,12 @@ function ConteudoSolicitacao({
                 <div>
                   <label className="opcao-radio">
                     <input type="radio" name="recebimento" checked={recebimentoOk === false} onChange={() => setRecebimentoOk(false)} />
-                    Com divergência
+                    Com Divergência
                   </label>
                   {recebimentoOk === false && (
                     <div className="opcao-radio-detalhe">
                       <div className="field">
-                        <label htmlFor="recebimento-observacao">Qual a divergência? *</label>
+                        <label htmlFor="recebimento-observacao">Qual a Divergência? *</label>
                         <input id="recebimento-observacao" value={observacaoRecebimento} onChange={(e) => setObservacaoRecebimento(e.target.value)} />
                       </div>
                     </div>
@@ -518,7 +577,7 @@ function ConteudoSolicitacao({
                     )
                   }
                 >
-                  Confirmar recebimento
+                  Confirmar Recebimento
                 </button>
               </div>
             </div>
@@ -528,18 +587,22 @@ function ConteudoSolicitacao({
 
       <div className="solicitacao-layout">
           <section className="equipamento-secao solicitacao-informacoes">
-            <h3>Informações da solicitação</h3>
+            <h3>Informações da Solicitação</h3>
             <dl className="equipamento-dados">
               {/* Unidade e solicitante sempre abrem a tabela */}
               <div>
                 <dt>Unidade</dt>
                 <dd>{s.unidadeOrigem.nome}</dd>
               </div>
+              {s.ambienteUso && <div><dt>Ambiente de uso</dt><dd>{AMBIENTES_PATRIMONIAIS[s.ambienteUso]}</dd></div>}
+              {s.impactoAtendimento && <div><dt>Impacto no atendimento</dt><dd>{IMPACTOS_PATRIMONIAIS[s.impactoAtendimento]}</dd></div>}
+              {s.finalidadePatrimonial && <div><dt>Finalidade</dt><dd>{FINALIDADES_PATRIMONIAIS[s.finalidadePatrimonial]}</dd></div>}
+              {s.prioridadeTriagem && <div><dt>Prioridade da triagem</dt><dd>P{s.prioridadeTriagem}</dd></div>}
               {/* Recolha sempre vai pro galpão padrão — não é informação relevante
                   pra mostrar (feedback do cliente 27/08) */}
               {s.unidadeDestino && s.tipo !== 'RECOLHA' && (
                 <div>
-                  <dt>Unidade de destino</dt>
+                  <dt>Unidade de Destino</dt>
                   <dd>{s.unidadeDestino.nome}</dd>
                 </div>
               )}
@@ -551,7 +614,7 @@ function ConteudoSolicitacao({
               )}
               {s.entidadeExternaNome && (
                 <div>
-                  <dt>Entidade externa</dt>
+                  <dt>Entidade Externa</dt>
                   <dd>{s.entidadeExternaNome}</dd>
                 </div>
               )}
@@ -582,7 +645,7 @@ function ConteudoSolicitacao({
               )}
               {s.numerosPatrimonio && s.numerosPatrimonio.length > 0 && (
                 <div>
-                  <dt>{s.numerosPatrimonio.length > 1 ? 'Nºs de patrimônio' : 'Nº de patrimônio'}</dt>
+                  <dt>{s.numerosPatrimonio.length > 1 ? 'Nºs de Patrimônio' : 'Nº de Patrimônio'}</dt>
                   <dd>{s.numerosPatrimonio.join(', ')}</dd>
                 </div>
               )}
@@ -592,13 +655,16 @@ function ConteudoSolicitacao({
               </div>
               {s.dataRetornoPrevista && (
                 <div>
-                  <dt>Retorno previsto</dt>
+                  <dt>Retorno Previsto</dt>
                   <dd>{formatarData(s.dataRetornoPrevista)}</dd>
                 </div>
               )}
+              {s.processoSei && <div><dt>Processo SEI</dt><dd>{s.processoSei}</dd></div>}
+              {temLayout && <div><dt>Alteração de layout</dt><dd>{s.layoutProjeto?.titulo ?? s.programacaoLayout?.titulo ?? 'Vinculada'}</dd></div>}
+              {s.motivoExcecaoLayout && <div><dt>Inclusão fora do padrão autorizada</dt><dd>{s.motivoExcecaoLayout}</dd></div>}
               {s.ata && ehAdministrador && (
                 <div>
-                  <dt>Ata vinculada</dt>
+                  <dt>Ata Vinculada</dt>
                   <dd>
                     {s.ata.numero} {s.valorVinculado && `(${formatarMoeda(s.valorVinculado)})`}
                   </dd>
@@ -614,28 +680,31 @@ function ConteudoSolicitacao({
           </section>
 
           <section className="equipamento-secao solicitacao-secao-texto">
-            <h3>Anexo</h3>
+            <h3>Anexos</h3>
+            {s.documentoExigenciaUrl && <p><LinkArquivoProtegido caminho={s.documentoExigenciaUrl}>
+              Abrir comprovante de exigência legal
+            </LinkArquivoProtegido></p>}
             {s.anexoUrl ? (
               s.anexoUrl.endsWith('.pdf') ? (
                 <LinkArquivoProtegido caminho={s.anexoUrl}>Ver anexo (PDF)</LinkArquivoProtegido>
               ) : (
                 <ImagemProtegida caminho={s.anexoUrl} alt="Anexo da solicitação" className="solicitacao-anexo-imagem" />
               )
-            ) : (
+            ) : !s.documentoExigenciaUrl && (
               <div className="equipamento-historico-vazio">Sem arquivos anexados</div>
             )}
           </section>
 
           {s.motivoNegacao && (
             <section className="equipamento-secao solicitacao-secao-texto">
-              <h3>Motivo da negação</h3>
+              <h3>Motivo da Negação</h3>
               <p>{s.motivoNegacao}</p>
             </section>
           )}
 
           {s.recebimentoOk === false && s.observacaoRecebimento && (
             <section className="equipamento-secao solicitacao-secao-texto">
-              <h3>Divergência no recebimento</h3>
+              <h3>Divergência no Recebimento</h3>
               <p>{s.observacaoRecebimento}</p>
             </section>
           )}

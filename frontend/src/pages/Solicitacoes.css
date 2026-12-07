@@ -273,3 +273,168 @@
 .chamados-card-sla--no_prazo { border-inline-start: 4px solid #227b58; }
 .chamados-card-sla[aria-pressed="true"] { box-shadow: inset 0 0 0 2px currentColor; }
 .chamados-card-sla:disabled { opacity: .6; cursor: default; }
+
+.chamados-sla-critico {
+  display: table;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: #8b2029;
+  background: #fce9eb;
+  font-size: var(--fonte-legenda);
+}
+
+.triagem-decisao { scroll-margin-top: 76px; }
+.triagem-decisao > .field { max-width: 420px; }
+.btn.btn-avaliacao-tecnica { background: #fff0d9; color: #783b12; border: 1px solid #d89b61; }
+.btn.btn-avaliacao-tecnica:hover:not(:disabled) { background: #ffe3bb; }
+.triagem-fase {
+  display: inline-block;
+  width: fit-content;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: .75rem;
+  font-weight: 700;
+}
+.triagem-fase--pendente { color: #783b12; background: #fff0d9; }
+.triagem-fase--aprovada { color: #184d38; background: #e5f3eb; }
+
+.manutencao-historico-atalho {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-block-end: 12px;
+}
+
+.manutencao-historico-atalho small { color: var(--text-secondary); }
+.manutencao-historico-lateral[hidden] { display: none; }
+
+.nova-solicitacao--manutencao .manutencao-historico-sob-demanda {
+  row-gap: 12px;
+}
+
+.manutencao-historico-sob-demanda > .manutencao-historico-atalho {
+  grid-column: 1 / -1;
+  margin-block-end: 0;
+}
+
+.manutencao-historico-sob-demanda > .manutencao-historico-lateral {
+  grid-row: auto;
+}
+
+.nova-solicitacao--manutencao .manutencao-historico-sob-demanda:not(:has(> .manutencao-historico-lateral:not([hidden]))) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.manutencao-informacoes-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+#manutencao-dados[hidden] { display: none; }
+.manutencao-fotos-dialogo { width: min(62rem, calc(100% - 2rem)); max-height: calc(100% - 2rem); overflow: auto; }
+.manutencao-fotos-dialogo::backdrop { background: rgb(17 32 51 / 48%); }
+.manutencao-fotos-dialogo .civil-foto { width: min(100%, 420px); height: auto; object-fit: contain; }
+.manutencao-fotos-dialogo > .btn { margin-top: 12px; }
+
+.manutencao-medicao-topo { margin-bottom: 16px; }
+.manutencao-medicao-topo > .equipamento-secao { border: 0; box-shadow: none; background: transparent; padding: 0; margin: 0; }
+.manutencao-medicao-topo .medicao-documentos-os {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border, #d6d9dd);
+}
+.manutencao-medicao-topo .medicao-documentos-os h3 { margin: 0; }
+.manutencao-medicao-topo .medicao-documentos-os dl { padding: 0; margin: 0; }
+.manutencao-medicao-topo .medicao-documentos-os dl > div { border: 0; padding: 4px 0; }
+.medicao-resumo-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 8px 18px;
+  margin: 10px 0;
+}
+.medicao-resumo-grade dt { color: var(--text-secondary, #555); font-size: .8125rem; }
+.medicao-resumo-grade dd { margin: 3px 0 0; font-weight: 600; font-size: .875rem; }
+#medicao-resumo-chamado { margin: 0; }
+#medicao-prestador-chamado section p { margin: 8px 0; }
+.medicao-resumo-acao { margin-top: 10px; align-items: center; }
+.medicao-resumo-acao p { margin: 0; font-size: .875rem; }
+
+.manutencao-medicao-topo .medicao-documentos-os summary { cursor: pointer; font-weight: 600; font-size: .875rem; }
+.medicao-relatorio-execucao textarea { width: 100%; }
+.medicao-relatorio-execucao { margin-block: 12px; }
+.medicao-descricao-original { white-space: pre-wrap; }
+
+.medicao-contexto-chamado > .equipamento-secao {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--border, #d6d9dd);
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 12px 0;
+}
+
+.medicao-contexto-chamado .equipamento-dados > div {
+  padding-block: 6px;
+}
+
+.medicao-resumo-acao {
+  border-top: 1px solid var(--border, #d6d9dd);
+  padding-top: 12px;
+}
+
+.manutencao-medicao-topo > .medicao-os-pendente {
+  background: #fff4da;
+  color: #523300;
+  border: 1px solid #d99832;
+  border-left-width: 4px;
+  border-radius: 8px;
+  padding: 12px 16px;
+}
+
+.medicao-os-pendente .os-documento > dt { display: none; }
+.medicao-os-pendente input[type="file"] { max-width: 100%; }
+.medicao-mais-informacoes { margin-block: 12px; }
+.medicao-mais-informacoes > summary { cursor: pointer; font-weight: 600; width: fit-content; }
+.medicao-mais-informacoes > div { margin-top: 10px; }
+
+.medicao-orientacao-execucao {
+  display: block;
+  margin-block: 2px 6px;
+  font-size: .875rem;
+  color: var(--text-secondary, #555);
+}
+
+.os-data-hora { display: flex; flex-wrap: wrap; gap: 12px; justify-content: flex-start; }
+.os-data-hora .field { flex: 0 0 auto; min-width: 0; }
+.os-data-hora input[type="date"] { width: 170px; min-width: 170px; max-width: 170px; box-sizing: border-box; }
+.os-data-hora input[type="time"] { width: 125px; min-width: 125px; max-width: 125px; box-sizing: border-box; }
+
+.os-equipe-data { display: grid; grid-template-columns: minmax(0, 360px) 180px; gap: 16px; align-items: start; }
+.os-equipe-data .field { min-width: 0; }
+@media (max-width: 600px) { .os-equipe-data { grid-template-columns: minmax(0, 1fr); max-width: 360px; gap: 0; } .os-equipe-data .field:last-child { width: 180px; } }
+
+/* OS: descrição original e impressão com frente e verso. */
+.os-descricao-chamado { padding:16px; background:#edf4fc; border-left:4px solid #1c4d7e; border-radius:6px; margin:16px 0; }
+.os-descricao-chamado p { white-space:pre-wrap; margin-bottom:0; }
+.solicitacao-informacoes { border-top:4px solid #1c4d7e; }
+.manutencao-informacoes-topo h3 { color:#18466f; font-size:20px; }
+.os-impressao-preview[open] { display:flex; flex-direction:column; width:min(1100px,94vw); height:92vh; max-width:96vw; max-height:95vh; padding:16px; border:0; border-radius:12px; }
+.os-impressao-preview::backdrop { background:rgba(15,30,45,.65); }
+.os-impressao-acoes { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.os-impressao-acoes strong { margin-right:auto; }
+.os-impressao-preview iframe { flex:1; min-height:0; width:100%; border:1px solid #cbd5e1; }
+.os-impressao-preview p { font-size:13px; }
+
+.chamado-imagens-visiveis { border-top:3px solid #1c4d7e; }
+.chamado-imagens-visiveis .civil-fotos { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; }
+.chamado-imagens-visiveis .civil-foto { width:100%; height:240px; max-width:100%; object-fit:contain; background:#f1f5f9; border:1px solid #d7e0e9; border-radius:8px; }
+@media(max-width:500px) { .chamado-imagens-visiveis .civil-fotos { grid-template-columns:1fr; } }
+
+/* A descrição é um campo das informações, sem cartão Sobre o Problema. */
+.solicitacao-informacoes .manutencao-tipo-evidente { grid-column:1 / -1; padding:14px 16px; background:#eaf2fb; border-left:4px solid #1c4d7e; border-radius:6px; }
+.solicitacao-informacoes .manutencao-tipo-evidente dt { color:#315b82; font-weight:650; }
+.solicitacao-informacoes .manutencao-tipo-evidente dd { color:#163f68; font-size:21px; font-weight:750; }
+.solicitacao-informacoes .manutencao-descricao-integrada { grid-column:1 / -1; padding:14px 16px; border-left:3px solid #5983a9; border-radius:6px; background:#eaf2fb; }
+.solicitacao-informacoes .manutencao-descricao-integrada dd { white-space:pre-wrap; overflow-wrap:anywhere; color:#173e65; font-size:16px; font-weight:600; line-height:1.6; }
+.solicitacao-informacoes .manutencao-solicitante dd { font-weight:700; }
+
+.solicitacao-informacoes dl.equipamento-dados > .manutencao-tipo-evidente { padding:14px 16px; }

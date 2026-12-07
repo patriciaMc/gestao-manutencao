@@ -1,3 +1,5 @@
+import { CronogramaDeMedicao } from '../components/CronogramaDeMedicao';
+import { ContratoConsultaPrestador } from './ContratoConsultaPrestador';
 import './ContratoCadastro.css';
 import { acoesContrato } from './configuracoes/fluxoPrestador';
 import { pode, podeConsultarMedicao } from '../utils/permissoes';
@@ -49,6 +51,8 @@ const VAZIO = {
   numero: '',
   prestadorId: '',
   objeto: '',
+  regraSinapi: 'CONFORME_CONTRATO',
+  orientacaoSinapi: '',
   escopoServicos: [] as string[],
   processoSei: '',
   vigenciaInicio: '',
@@ -171,6 +175,8 @@ export function ContratoFormulario() {
           numero: c.numero,
           prestadorId: c.prestadorId,
           objeto: c.objeto,
+          regraSinapi: c.regraSinapi || 'CONFORME_CONTRATO',
+          orientacaoSinapi: c.orientacaoSinapi || '',
           escopoServicos: c.escopoServicos ?? [],
           processoSei: c.processoSei ?? '',
           vigenciaInicio: c.vigenciaInicio.slice(0, 10),
@@ -354,6 +360,8 @@ export function ContratoFormulario() {
       numero: form.numero,
       prestadorId: form.prestadorId,
       objeto: form.objeto,
+      regraSinapi: form.regraSinapi,
+      orientacaoSinapi: form.orientacaoSinapi.trim() || null,
       escopoServicos: form.escopoServicos,
       ...(form.processoSei.trim() !== inicial.processoSei && { processoSei: form.processoSei.trim() || null }),
       vigenciaInicio: form.vigenciaInicio,
@@ -423,26 +431,29 @@ export function ContratoFormulario() {
       disabled={enviando || (saldoGlobal && !coberturaCivilDisponivel)}>{rotulo}</button>
   ));
 
+  if (usuario?.perfil === 'TERCEIRIZADA' && contrato) return <ContratoConsultaPrestador contrato={contrato} voltar={voltar}/>;
+
   return (
     <section className="gestao-page equipamento-pagina novo-equipamento contrato-pagina" aria-labelledby="contrato-titulo">
       <div className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
           <div>
-            <h2 id="contrato-titulo">{editando ? `Contrato ${contrato?.numero ?? ''}`.trim() : modalidade === 'CIVIL' ? 'Novo contrato civil' : modalidade === 'EQUIPAMENTO' ? 'Novo contrato de equipamentos' : 'Novo contrato'}</h2>
+            <h2 id="contrato-titulo">{editando ? `Contrato ${contrato?.numero ?? ''}`.trim() : modalidade === 'CIVIL' ? 'Novo Contrato Civil' : modalidade === 'EQUIPAMENTO' ? 'Novo Contrato de Equipamentos' : 'Novo Contrato'}</h2>
             {(prestadorDoContrato?.nome ?? contrato?.prestador.nome) &&
               <strong>{prestadorDoContrato?.nome ?? contrato?.prestador.nome}</strong>}
           </div>
         </div>
         <div className="novo-equipamento-acoes">
           {contrato && pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') && (
-            <Link className="btn contrato-financeiro-destaque" to={`/contratos/${contrato.id}/financeiro`}>Empenhos e aditivos</Link>
+            <Link className="btn contrato-financeiro-destaque" to={`/contratos/${contrato.id}/financeiro`}>Empenhos e Aditivos</Link>
           )}
           {contrato && podeConsultarMedicao(usuario) && (['CIVIL', 'EQUIPAMENTO'] as const)
             .filter((tipo) => contrato.itens.some((item) => item.modalidade === tipo))
             .map((tipo) => <Link key={tipo} className="btn btn-outline"
               to={`/medicao/${tipo === 'CIVIL' ? 'civil' : 'equipamentos'}?contratoId=${contrato.id}`}>
-              {tipo === 'CIVIL' ? 'Medição civil' : 'Medição de equipamentos'}
+              {tipo === 'CIVIL' ? 'Medição Civil' : 'Medição de Equipamentos'}
             </Link>)}
+          {contrato && <a className="btn btn-outline" href="#cronograma-medicao">Cronograma de medição</a>}
           {editando && podeExcluir && contrato && (
             <button type="button" className="btn btn-outline" disabled={enviando} onClick={excluir}>
               Excluir
@@ -469,13 +480,13 @@ export function ContratoFormulario() {
 
       {podeGerenciar && !bloqueado && (
         <section className="equipamento-secao contrato-atalhos" aria-labelledby="cadastros-contrato">
-          <h3 id="cadastros-contrato">Cadastros vinculados ao contrato</h3>
+          <h3 id="cadastros-contrato">Cadastros Vinculados ao Contrato</h3>
           <div className="inventario-lista-acoes prestador-acoes-civil">
             {saldoGlobal ? (
-              <a className="btn btn-outline" href={areaGlobal === 'EQUIPAMENTO' && !temCoberturaCivil ? '#ct-categorias' : '#ct-cobertura-civil'}>{areaGlobal === 'EQUIPAMENTO' && !temCoberturaCivil ? 'Valor global do contrato' : 'Categorias de atendimento'}</a>
+              <a className="btn btn-outline" href={areaGlobal === 'EQUIPAMENTO' && !temCoberturaCivil ? '#ct-categorias' : '#ct-cobertura-civil'}>{areaGlobal === 'EQUIPAMENTO' && !temCoberturaCivil ? 'Valor Global do Contrato' : 'Categorias de Atendimento'}</a>
             ) : <>
-              <a className="btn btn-outline" href="#ct-itens-titulo">Cadastrar itens do contrato</a>
-              <a className="btn btn-outline" href="#ct-categorias">Cadastrar categorias</a>
+              <a className="btn btn-outline" href="#ct-itens-titulo">Cadastrar Itens do Contrato</a>
+              <a className="btn btn-outline" href="#ct-categorias">Cadastrar Categorias</a>
             </>}
             {!saldoGlobal && botoesDePrecos}
           </div>
@@ -485,10 +496,10 @@ export function ContratoFormulario() {
 
       <form id="form-contrato" onSubmit={aoEnviar}>
         <section className="equipamento-secao">
-          <h3>Dados do contrato</h3>
+          <h3>Dados do Contrato</h3>
           <div className="novo-equipamento-grade">
             <div className="field">
-              <label htmlFor="ct-numero">Número do contrato</label>
+              <label htmlFor="ct-numero">Número do Contrato</label>
               <input
                 id="ct-numero"
                 placeholder="Ex.: CONT-2026-001"
@@ -504,7 +515,7 @@ export function ContratoFormulario() {
                 onChange={(e) => setForm({ ...form, processoSei: e.target.value })} />
             </div>}
             <div className="field">
-              <label htmlFor="ct-prestador">Prestador de serviço</label>
+              <label htmlFor="ct-prestador">Prestador de Serviço</label>
               <select
                 id="ct-prestador"
                 value={form.prestadorId}
@@ -537,7 +548,7 @@ export function ContratoFormulario() {
             </div>
             {editando && <label className="checkbox-linha">
               <input type="checkbox" checked={form.ativo} disabled={bloqueado}
-                onChange={(e) => setForm({ ...form, ativo: e.target.checked })} /> Contrato habilitado para uso
+                onChange={(e) => setForm({ ...form, ativo: e.target.checked })} /> Contrato Habilitado para Uso
             </label>}
             <div className="field novo-equipamento-largura-total">
               <label htmlFor="ct-objeto">Descrição</label>
@@ -552,7 +563,7 @@ export function ContratoFormulario() {
               />
             </div>
             <div className="field">
-              <label htmlFor="ct-inicio">Início da vigência</label>
+              <label htmlFor="ct-inicio">Início da Vigência</label>
               <input
                 id="ct-inicio"
                 type="date"
@@ -563,7 +574,7 @@ export function ContratoFormulario() {
               />
             </div>
             <div className="field">
-              <label htmlFor="ct-fim">Término da vigência</label>
+              <label htmlFor="ct-fim">Término da Vigência</label>
               <input
                 id="ct-fim"
                 type="date"
@@ -577,7 +588,11 @@ export function ContratoFormulario() {
         </section>
 
         <section className="equipamento-secao" aria-labelledby="ct-objeto-titulo">
-          <h3 id="ct-objeto-titulo">Objeto do contrato</h3>
+          <h3 id="ct-objeto-titulo">Objeto do Contrato</h3>
+          <label className="field">Regra SINAPI do Contrato<select disabled={bloqueado} value={form.regraSinapi} onChange={e=>setForm({...form,regraSinapi:e.target.value})}>
+            <option value="CONFORME_CONTRATO">Conferir Conforme o Contrato</option><option value="COMPOSICOES">Somente Composições</option><option value="ITENS_SEPARADOS">Somente Itens Separados</option>
+          </select></label><label className="field">Cláusula e Orientação para a Medição<textarea disabled={bloqueado} maxLength={2000} value={form.orientacaoSinapi} onChange={e=>setForm({...form,orientacaoSinapi:e.target.value})}/></label>
+          <p>Transcreva a regra aplicável do contrato. Não cobre novamente materiais ou mão de obra já incluídos na composição.</p>
           <div className="actions-row">
             {ESCOPO_SERVICOS.map(([id, rotulo]) => <label className="checkbox-linha" key={id}>
               <input type="checkbox" disabled={bloqueado} checked={form.escopoServicos.includes(id)}
@@ -589,40 +604,40 @@ export function ContratoFormulario() {
         </section>
 
         <section className="equipamento-secao" aria-labelledby="ct-itens-titulo">
-          <h3 id="ct-itens-titulo">{saldoGlobal ? 'Valor global e referências de preço' : 'Categorias e itens do contrato'}</h3>
+          <h3 id="ct-itens-titulo">{saldoGlobal ? 'Valor Global e Referências de Preço' : 'Categorias e Itens do Contrato'}</h3>
           <div id="ct-categorias" className="novo-equipamento-grade">
-            <label className="field">Como o valor está definido no contrato?
+            <label className="field">Como o Valor Está Definido no Contrato?
               <select value={saldoGlobal ? 'GLOBAL' : 'POR_ITEM'} disabled={bloqueado}
                 onChange={(e) => alterarFormaDoValor(e.target.value === 'GLOBAL')}>
-                <option value="POR_ITEM">Valor por item</option>
-                <option value="GLOBAL">Valor global do contrato</option>
+                <option value="POR_ITEM">Valor por Item</option>
+                <option value="GLOBAL">Valor Global do Contrato</option>
               </select>
             </label>
-            {saldoGlobal && <label className="field">Valor global do contrato (R$)
+            {saldoGlobal && <label className="field">Valor Global do Contrato (R$)
               <input type="number" step="0.01" min="0" max="999999999999.99"
                 value={form.valorGlobal} onChange={(e) => setForm({ ...form, valorGlobal: e.target.value })}
                 disabled={bloqueado} required />
             </label>}
           </div>
           {saldoGlobal && !predialCivilGlobal && !modalidade && modalidadesNosItens.length <= 1 && !temCategoriaDefinida &&
-            <label className="field">Área do contrato
+            <label className="field">Área do Contrato
               <select value={modalidadeDoContrato ?? ''} disabled={bloqueado}
                 onChange={(e) => {
                   const area = e.target.value as ItemForm['modalidade'];
                   setForm({ ...form, itens: form.itens.map((item) => ({ ...item, modalidade: area })) });
                 }}>
-                <option value="">Selecione a área</option>
+                <option value="">Selecione a Área</option>
                 <option value="CIVIL">Civil</option>
                 <option value="EQUIPAMENTO">Equipamentos</option>
               </select>
             </label>}
           {saldoGlobal && (areaGlobal !== 'EQUIPAMENTO' || temCoberturaCivil) && (
             <section id="ct-cobertura-civil" className="precos-bloco" aria-labelledby="ct-cobertura-civil-titulo">
-              <h4 id="ct-cobertura-civil-titulo">Categorias de atendimento civil</h4>
+              <h4 id="ct-cobertura-civil-titulo">Categorias de Atendimento Civil</h4>
               <p className="dado-apoio">Selecione as categorias cobertas por este contrato. Todas compartilham o valor global.</p>
               {podeGerenciar && !categorias && !catalogosFalha && <p role="status">Carregando categorias…</p>}
               <details open>
-                <summary>{form.itens.filter((item) => item.modalidade === 'CIVIL' && (item.categoriaId || item.categoriaManual)).length} categorias vinculadas · Consultar categorias</summary>
+                <summary>{form.itens.filter((item) => item.modalidade === 'CIVIL' && (item.categoriaId || item.categoriaManual)).length} Categorias Vinculadas · Consultar Categorias</summary>
                 <div className="prestador-categorias-grade">
                   {(categorias?.CIVIL ?? []).map((categoria) => {
                     const vinculadas = form.itens.filter((item) => item.modalidade === 'CIVIL' && item.categoriaId === categoria.id);
@@ -642,7 +657,7 @@ export function ContratoFormulario() {
           )}
           {saldoGlobal && areaGlobal === 'EQUIPAMENTO' && (
             <section className="precos-bloco" aria-labelledby="ct-cobertura-equipamentos-titulo">
-              <h4 id="ct-cobertura-equipamentos-titulo">Categorias de atendimento de equipamentos</h4>
+              <h4 id="ct-cobertura-equipamentos-titulo">Categorias de Atendimento de Equipamentos</h4>
               {podeGerenciar && !categorias && !catalogosFalha && <p role="status">Carregando categorias…</p>}
               <div className="prestador-categorias-grade">
                 {(categorias?.EQUIPAMENTO ?? []).map((categoria) => {
@@ -673,7 +688,7 @@ export function ContratoFormulario() {
             </div>
           )}
           {(precisaConfigurarCobertura || (predialCivilGlobal && !coberturaCivilDisponivel)) && (
-            <p>Selecione as categorias neste contrato ou revise a cobertura padrão na <Link to={`/contratos/prestadores/${encodeURIComponent(form.prestadorId)}${areaGlobal ? `?modalidade=${areaGlobal}` : ''}`}>ficha do prestador</Link>.</p>
+            <p>Selecione as categorias neste contrato ou revise a cobertura padrão na <Link to={`/contratos/prestadores/${encodeURIComponent(form.prestadorId)}${areaGlobal ? `?modalidade=${areaGlobal}` : ''}`}>Ficha do Prestador</Link>.</p>
           )}
           {!saldoGlobal && <>
           <div
@@ -691,12 +706,12 @@ export function ContratoFormulario() {
             )}
             {form.itens.map((item, i) => (
               <div key={i} className="itens-linha" role="group" aria-label={`Item ${i + 1}`}>
-                {!item.id && !item.somenteCobertura && !somenteLeitura && <label className="field" style={{ gridColumn: '1 / -1' }}>Origem dos dados do item
+                {!item.id && !item.somenteCobertura && !somenteLeitura && <label className="field" style={{ gridColumn: '1 / -1' }}>Origem dos Dados do Item
                   <select value={item.manual ? 'MANUAL' : 'CATALOGO'} disabled={bloqueado}
                     onChange={(e) => editarItem(i, { manual: e.target.value === 'MANUAL', servicoId: '', nomeServicoManual: '',
                       categoriaId: '', categoriaManual: '', tipoEquipamentoId: '', tipoEquipamentoManual: '' })}>
-                    <option value="MANUAL">Preencher conforme o contrato</option>
-                    <option value="CATALOGO">Usar cadastros de Configurações</option>
+                    <option value="MANUAL">Preencher Conforme o Contrato</option>
+                    <option value="CATALOGO">Usar Cadastros de Configurações</option>
                   </select>
                 </label>}
                 <div className="itens-celula" data-rotulo="Tipo de serviço">
@@ -774,12 +789,12 @@ export function ContratoFormulario() {
                   {!saldoGlobal && <label className="field">Modalidade
                     <select value={item.modalidade ?? ''} required={Boolean(modalidade || prestadorInicial) || item.somenteCobertura} disabled={bloqueado || Boolean(modalidade)}
                       onChange={(e) => editarItem(i, { modalidade: e.target.value as ItemForm['modalidade'], categoriaId: '', categoriaManual: '', nomeCategoria: undefined, tipoEquipamentoId: '', tipoEquipamentoManual: '', nomeTipo: undefined, preventiva: undefined, corretiva: undefined, forneceMateriais: undefined })}>
-                      <option value="">Sem classificação</option>
+                      <option value="">Sem Classificação</option>
                       <option value="CIVIL">Civil</option>
                       <option value="EQUIPAMENTO">Equipamentos</option>
                     </select>
                   </label>}
-                  {item.modalidade && <label className="field">Categoria do item
+                  {item.modalidade && <label className="field">Categoria do Item
                     {item.manual ? <input value={item.categoriaManual ?? ''} disabled={bloqueado}
                       onChange={(e) => editarItem(i, { categoriaManual: e.target.value })} required minLength={2} maxLength={160} />
                     : <select value={item.categoriaId ?? ''} required disabled={bloqueado}
@@ -790,21 +805,21 @@ export function ContratoFormulario() {
                       {categorias?.[item.modalidade].map((categoria) => <option key={categoria.id} value={categoria.id}>{categoria.nome}</option>)}
                     </select>}
                   </label>}
-                  {item.modalidade === 'EQUIPAMENTO' && item.manual && <label className="field">Tipo de equipamento
+                  {item.modalidade === 'EQUIPAMENTO' && item.manual && <label className="field">Tipo de Equipamento
                     <input value={item.tipoEquipamentoManual ?? ''} disabled={bloqueado}
                       onChange={(e) => editarItem(i, { tipoEquipamentoManual: e.target.value })} minLength={2} maxLength={160} />
                   </label>}
-                  {item.modalidade === 'EQUIPAMENTO' && !item.manual && item.categoriaId && <label className="field">Tipo de equipamento
+                  {item.modalidade === 'EQUIPAMENTO' && !item.manual && item.categoriaId && <label className="field">Tipo de Equipamento
                     <select value={item.tipoEquipamentoId ?? ''} disabled={bloqueado}
                       onChange={(e) => editarItem(i, { tipoEquipamentoId: e.target.value })}>
-                      <option value="">Toda a categoria</option>
+                      <option value="">Toda a Categoria</option>
                       {item.tipoEquipamentoId && !categorias?.EQUIPAMENTO.find((c) => c.id === item.categoriaId)?.tipos?.some((t) => t.id === item.tipoEquipamentoId) &&
                         <option value={item.tipoEquipamentoId}>{item.nomeTipo ?? 'Tipo vinculado'}</option>}
                       {categorias?.EQUIPAMENTO.find((c) => c.id === item.categoriaId)?.tipos?.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
                     </select>
                   </label>}
                   {item.modalidade && <fieldset disabled={bloqueado}>
-                    <legend>Cobertura do item</legend>
+                    <legend>Cobertura do Item</legend>
                     {([['preventiva', 'Preventiva'], ['corretiva', 'Corretiva'],
                       ['forneceMateriais', 'Fornecimento de insumos']] as
                       Array<['preventiva' | 'corretiva' | 'forneceMateriais', string]>).map(([campo, nome]) => (
@@ -821,7 +836,7 @@ export function ContratoFormulario() {
           </div>
           {!somenteLeitura && <div className="inventario-lista-acoes">
             <button type="button" className="btn btn-outline itens-adicionar" disabled={bloqueado} onClick={adicionarItem}>
-              + Adicionar item
+              + Adicionar Item
             </button>
           </div>}
           </>}
@@ -831,6 +846,7 @@ export function ContratoFormulario() {
           </p>
         </section>
       </form>
+      {contrato && <CronogramaDeMedicao key={contrato.id} contratoId={contrato.id} podeEditar={podeGerenciar} />}
     </section>
   );
 }
