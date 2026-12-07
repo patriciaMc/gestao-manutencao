@@ -79,12 +79,14 @@ describe('Cadastro de usuário: permissões do operador', () => {
     abrir('/configuracoes/usuarios/novo');
     const perfil = await screen.findByLabelText('Perfil de Acesso');
     await waitFor(() => expect(perfil).toBeEnabled());
-    expect(screen.queryByText('Permissões do Operador')).not.toBeInTheDocument();
+    expect(screen.queryByText('Módulos e Funções')).not.toBeInTheDocument();
     await userEvent.selectOptions(perfil, 'GALPAO');
-    expect(screen.queryByText('Permissões do Operador')).not.toBeInTheDocument();
+    expect(screen.queryByText('Módulos e Funções')).not.toBeInTheDocument();
     await userEvent.selectOptions(perfil, 'OPERADOR');
-    expect(screen.getByText('Permissões do Operador')).toBeInTheDocument();
-    const manutencoes = screen.getByRole('group', { name: 'Solicitações - Manutenções' });
+    expect(screen.getByText('Módulos e Funções')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Consultar chamados' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Manutenção' }));
+    const manutencoes = screen.getByRole('region', { name: 'Funções de Manutenção' });
     for (const rotulo of [
       'Consultar chamados',
       'Escrever chamados',
@@ -97,10 +99,16 @@ describe('Cadastro de usuário: permissões do operador', () => {
     ]) {
       expect(within(manutencoes).getByRole('checkbox', { name: rotulo })).not.toBeChecked();
     }
-    expect(screen.getByRole('checkbox', { name: 'Gerenciar contratos' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Gerenciar atas' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Gerenciar estoque' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Visualizar relatórios' })).toBeInTheDocument();
+    for (const [modulo, funcao] of [
+      ['Contratos', 'Gerenciar contratos'],
+      ['Atas', 'Gerenciar atas'],
+      ['Estoque', 'Gerenciar estoque'],
+      ['Relatórios', 'Visualizar relatórios'],
+    ]) {
+      expect(screen.queryByRole('checkbox', { name: funcao })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('checkbox', { name: modulo }));
+      expect(screen.getByRole('checkbox', { name: funcao })).not.toBeChecked();
+    }
   });
 
   it('aplica um modelo interno editável e oferece apoio e coordenação para a unidade', async () => {
@@ -109,17 +117,22 @@ describe('Cadastro de usuário: permissões do operador', () => {
     const perfil = await screen.findByLabelText('Perfil de Acesso');
     await waitFor(() => expect(perfil).toBeEnabled());
     await userEvent.selectOptions(perfil, 'TECNICO');
+    expect(screen.getByText('0 permissões selecionadas')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar Sugestões de Técnico' }));
     const avaliar = screen.getByRole('checkbox', { name: 'Realizar avaliação técnica' });
     expect(avaliar).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Administrar usuários e permissões' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Usuários' })).not.toBeChecked();
     await userEvent.click(avaliar);
     expect(avaliar).not.toBeChecked();
+    await userEvent.selectOptions(perfil, 'GESTOR');
+    expect(screen.getByRole('checkbox', { name: 'Registrar vistorias' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Conferir medições' })).not.toBeChecked();
     await userEvent.selectOptions(perfil, 'UNIDADE');
     const atribuicao = screen.getByLabelText('Atribuição na unidade');
     await userEvent.selectOptions(atribuicao, 'COORDENACAO');
     expect(atribuicao).toHaveValue('COORDENACAO');
     expect(within(atribuicao).getByRole('option', { name: 'Apoio' })).toBeInTheDocument();
-    expect(screen.queryByText('Permissões do Operador')).not.toBeInTheDocument();
+    expect(screen.queryByText('Módulos e Funções')).not.toBeInTheDocument();
   });
 
   it('cadastra o perfil SAP com os dados de identificação e acesso à fila de aprovação', async () => {
@@ -128,6 +141,7 @@ describe('Cadastro de usuário: permissões do operador', () => {
     const perfil = await screen.findByLabelText('Perfil de Acesso');
     await waitFor(() => expect(perfil).toBeEnabled());
     await userEvent.selectOptions(perfil, 'SAP');
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar Sugestões de SAP' }));
     await userEvent.type(screen.getByLabelText('E-mail'), 'sap@exemplo.org');
     await userEvent.type(screen.getByLabelText('Matrícula'), '00027');
     await userEvent.type(screen.getByLabelText('IP fixo'), '192.0.2.20');
@@ -149,7 +163,12 @@ describe('Cadastro de usuário: permissões do operador', () => {
     await waitFor(() => expect(email).toBeEnabled());
     await userEvent.type(email, 'nova@joinville.sc.gov.br');
     await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), 'OPERADOR');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Manutenção' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Triar chamados' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Relatórios' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Visualizar relatórios' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Relatórios' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Atas' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Gerenciar atas' }));
     expect(screen.getByText('2 permissões selecionadas')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Salvar|Cadastrar|Criar/ }));
@@ -168,7 +187,7 @@ describe('Cadastro de usuário: permissões do operador', () => {
     abrir('/configuracoes/usuarios/u9');
     const caixa = await screen.findByRole('checkbox', { name: 'Gerenciar estoque' });
     expect(caixa).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Gerenciar atas' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Atas' })).not.toBeChecked();
   });
 });
 

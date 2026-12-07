@@ -9,9 +9,11 @@ import { semAlteracoes } from '../../utils/form';
 import { ROTULO_PERFIL } from '../../utils/format';
 import { GRUPOS_PERMISSOES, ROTULO_TIPO_CONTA } from '../../utils/permissoes';
 
-const IDS_PERMISSOES: string[] = GRUPOS_PERMISSOES.flatMap((g) => g.permissoes.map((p) => p.id));
-
 import type { UsuarioLista } from './Usuarios';
+
+type Modulo = (typeof GRUPOS_PERMISSOES)[number];
+type NomeModulo = Modulo['grupo'];
+const IDS_PERMISSOES: string[] = GRUPOS_PERMISSOES.flatMap((g) => g.permissoes.map((p) => p.id));
 
 const MODELOS_INTERNOS = {
   SAP: ['USUARIOS_ADMINISTRAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR',
@@ -24,17 +26,17 @@ const MODELOS_INTERNOS = {
 } satisfies Record<string, string[]>;
 const MODULOS_MANUTENCAO = [
   { grupo: 'Chamados', ids: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER'] },
-  { grupo: 'Triagem e cronogramas', ids: ['MANUTENCAO_TRIAR'] },
-  { grupo: 'Avaliação técnica e vistorias', ids: ['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'] },
-  { grupo: 'Medição e gestão', ids: ['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR'] },
+  { grupo: 'Triagem e Cronogramas', ids: ['MANUTENCAO_TRIAR'] },
+  { grupo: 'Avaliação Técnica e Vistorias', ids: ['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'] },
+  { grupo: 'Medição e Gestão', ids: ['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR'] },
 ];
 const [MANUTENCAO, ...OUTROS_MODULOS] = GRUPOS_PERMISSOES;
 
 const FUNCOES_MANUTENCAO = [
   { nome: 'Triagem', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR'] },
-  { nome: 'Avaliação técnica', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'] },
-  { nome: 'Preparar medição', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR'] },
-  { nome: 'Conferir medição', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_CONFERIR'] },
+  { nome: 'Avaliação Técnica', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'] },
+  { nome: 'Preparar Medição', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR'] },
+  { nome: 'Conferir Medição', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_CONFERIR'] },
 ];
 
 const VAZIO = { ipFixo: '', numeroUsuarioPrefeitura: '', setorId: '', funcao: '', usuarioSei: '', senha: '', nome: '', email: '', matricula: '', perfil: '', tipoConta: '' as TipoConta | '', unidadeId: '', prestadorId: '', ativo: true, usuarioTeste: false, permissoes: [] as string[] };
@@ -48,6 +50,7 @@ export function UsuarioFormulario() {
   const [erro, setErro] = useMensagemTemporaria(8000);
   const [inicial, setInicial] = useState(VAZIO);
   const [form, setForm] = useState(VAZIO);
+  const [modulosAbertos, setModulosAbertos] = useState<NomeModulo[]>([]);
   const [usuario, setUsuario] = useState<UsuarioLista | null>(null);
   const [naoEncontrado, setNaoEncontrado] = useState(false);
 
@@ -92,6 +95,7 @@ export function UsuarioFormulario() {
     };
     setUsuario(encontrado);
     setInicial(valores);
+    setModulosAbertos([]);
     setForm(valores);
   }, [dados, editando, id]);
 
@@ -167,34 +171,61 @@ export function UsuarioFormulario() {
 
   const bloqueado = carregando || Boolean(falha) || naoEncontrado;
 
-  function alternarPermissao(id: string, marcada: boolean) {
-    setForm((atual) => ({
+  function moduloSelecionado(modulo: Modulo) {
+    return modulosAbertos.includes(modulo.grupo) ||
+      modulo.permissoes.some(({ id }) => form.permissoes.includes(id));
+  }
+
+  function alternarModulo(modulo: Modulo, marcado: boolean) {
+    setModulosAbertos(atual => marcado ? [...atual, modulo.grupo] : atual.filter(grupo => grupo !== modulo.grupo));
+    if (!marcado) {
+      setForm(atual => ({
+        ...atual,
+        permissoes: atual.permissoes.filter(id => !modulo.permissoes.some(permissao => permissao.id === id)),
+      }));
+    }
+  }
+
+  function alternarPermissao(modulo: NomeModulo, id: string, marcada: boolean) {
+    // Mantém as funções visíveis quando a última permissão do módulo é desmarcada.
+    setModulosAbertos(atual => atual.includes(modulo) ? atual : [...atual, modulo]);
+    setForm(atual => ({
       ...atual,
-      // Sempre na ordem do catálogo, para marcar e desmarcar não contar como alteração
-      permissoes: IDS_PERMISSOES.filter((p) => (p === id ? marcada : atual.permissoes.includes(p))),
+      permissoes: IDS_PERMISSOES.filter(p => p === id ? marcada : atual.permissoes.includes(p)),
+    }));
+  }
+
+  function adicionarPermissoes(ids: string[]) {
+    setForm(atual => ({
+      ...atual,
+      permissoes: IDS_PERMISSOES.filter(p => ids.includes(p) || atual.permissoes.includes(p)),
     }));
   }
 
   const contaSelecionada = form.perfil === 'OPERADOR' && form.tipoConta ? form.tipoConta : form.perfil;
+  const modeloSelecionado = Object.hasOwn(MODELOS_INTERNOS, contaSelecionada)
+    ? MODELOS_INTERNOS[contaSelecionada as keyof typeof MODELOS_INTERNOS]
+    : null;
 
   function selecionarConta(valor: string) {
     const modelo = Object.hasOwn(MODELOS_INTERNOS, valor) ? valor as keyof typeof MODELOS_INTERNOS : null;
     const perfil = modelo ? 'OPERADOR' : valor;
+    if (perfil !== form.perfil) setModulosAbertos([]);
     setForm(atual => ({
       ...atual, perfil, tipoConta: modelo ?? '',
       unidadeId: perfil === atual.perfil ? atual.unidadeId : '',
       setorId: perfil === atual.perfil ? atual.setorId : '',
-      permissoes: modelo ? [...MODELOS_INTERNOS[modelo]] : perfil === atual.perfil ? atual.permissoes : [],
+      permissoes: perfil === atual.perfil ? atual.permissoes : [],
     }));
   }
 
-  function linhaPermissoes(grupo: string, permissoes: ReadonlyArray<{ id: string; rotulo: string }>) {
+  function linhaPermissoes(modulo: NomeModulo, grupo: string, permissoes: ReadonlyArray<{ id: string; rotulo: string }>) {
     return <div key={grupo} className="permissoes-grupo" role="group" aria-label={grupo}>
       <strong className="permissoes-grupo-nome">{grupo}</strong>
       <div className="permissoes-opcoes">
         {permissoes.map(({ id, rotulo }) => <label key={id} className="permissoes-opcao">
           <input type="checkbox" checked={form.permissoes.includes(id)}
-            onChange={e => alternarPermissao(id, e.target.checked)} disabled={bloqueado} />
+            onChange={e => alternarPermissao(modulo, id, e.target.checked)} disabled={bloqueado} />
           {rotulo}
         </label>)}
       </div>
@@ -408,27 +439,46 @@ export function UsuarioFormulario() {
       {form.perfil === 'OPERADOR' && (
         <section className="equipamento-secao permissoes-secao" aria-labelledby="usuario-permissoes-titulo">
           <div className="permissoes-cabecalho">
-            <h3 id="usuario-permissoes-titulo">Permissões do Operador</h3>
+            <h3 id="usuario-permissoes-titulo">Módulos e Funções</h3>
             <span className="permissoes-contagem" role="status">
               {form.permissoes.length === 1 ? '1 permissão selecionada' : `${form.permissoes.length} permissões selecionadas`}
             </span>
           </div>
           <p className="permissoes-apoio">
-            Adicione as permissões de uma função ou selecione permissões individuais.
+            Selecione os módulos e marque as funções que o usuário poderá executar.
+            Ao desmarcar um módulo, suas funções são removidas da seleção.
           </p>
-          <div className="inventario-lista-acoes" role="group" aria-label="Funções de manutenção">
-            {FUNCOES_MANUTENCAO.map(({ nome, permissoes }) => (
-              <button key={nome} type="button" className="btn btn-outline" disabled={bloqueado || permissoes.every((p) => form.permissoes.includes(p))}
-                onClick={() => setForm((atual) => ({ ...atual, permissoes: [...new Set([...atual.permissoes, ...permissoes])] }))}>
-                {nome}
-              </button>
-            ))}
-          </div>
-          <div role="group" aria-label="Solicitações - Manutenções">
+          {modeloSelecionado && <div className="actions-row permissoes-atalhos">
+            <button type="button" className="btn btn-outline"
+              disabled={bloqueado || modeloSelecionado.every(p => form.permissoes.includes(p))}
+              onClick={() => adicionarPermissoes(modeloSelecionado)}>
+              Adicionar Sugestões de {ROTULO_TIPO_CONTA[form.tipoConta as keyof typeof MODELOS_INTERNOS]}
+            </button>
+          </div>}
+          <fieldset className="permissoes-modulos" disabled={bloqueado}>
+            <legend>Módulos Disponíveis</legend>
+            {GRUPOS_PERMISSOES.map(modulo => <label key={modulo.grupo} className="permissoes-opcao permissoes-modulo">
+              <input type="checkbox" checked={moduloSelecionado(modulo)}
+                onChange={e => alternarModulo(modulo, e.target.checked)} />
+              {modulo.grupo === 'Manutenções' ? 'Manutenção' : modulo.grupo}
+            </label>)}
+          </fieldset>
+          {moduloSelecionado(MANUTENCAO) && <section className="permissoes-funcoes" aria-label="Funções de Manutenção">
+            <h4>Manutenção</h4>
+            <div className="actions-row permissoes-atalhos" role="group" aria-label="Atalhos de Manutenção">
+              {FUNCOES_MANUTENCAO.map(({ nome, permissoes }) => (
+                <button key={nome} type="button" className="btn btn-outline"
+                  disabled={bloqueado || permissoes.every(p => form.permissoes.includes(p))}
+                  onClick={() => adicionarPermissoes(permissoes)}>
+                  {nome}
+                </button>
+              ))}
+            </div>
             {MODULOS_MANUTENCAO.map(({ grupo, ids }) =>
-              linhaPermissoes(grupo, MANUTENCAO.permissoes.filter(p => ids.includes(p.id))))}
-          </div>
-          {OUTROS_MODULOS.map(({ grupo, permissoes }) => linhaPermissoes(grupo, permissoes))}
+              linhaPermissoes(MANUTENCAO.grupo, grupo, MANUTENCAO.permissoes.filter(p => ids.includes(p.id))))}
+          </section>}
+          {OUTROS_MODULOS.filter(moduloSelecionado).map(({ grupo, permissoes }) =>
+            linhaPermissoes(grupo, grupo, permissoes))}
         </section>
       )}
     </PaginaCadastro>

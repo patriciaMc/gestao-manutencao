@@ -1257,6 +1257,26 @@ a.trajetoria-numero:focus-visible { outline: 2px solid #005bd3; outline-offset: 
 .permissoes-cabecalho h3 { margin: 0; }
 .permissoes-contagem { color: var(--text-secondary); font-size: var(--fonte-secundaria); white-space: nowrap; }
 .permissoes-secao > .permissoes-apoio { margin: 0 0 16px; color: var(--text-secondary); font-size: var(--fonte-secundaria); line-height: 1.5; }
+.permissoes-modulos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.permissoes-modulos legend { padding: 0 4px; font-weight: 600; }
+.novo-equipamento .permissoes-modulo {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.novo-equipamento .permissoes-modulo:has(input:checked) { border-color: var(--primary); }
+.permissoes-funcoes h4 { margin: 0 0 8px; }
+.permissoes-atalhos { margin-bottom: 12px; flex-wrap: wrap; }
 .permissoes-grupo {
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);
@@ -1265,7 +1285,7 @@ a.trajetoria-numero:focus-visible { outline: 2px solid #005bd3; outline-offset: 
   border-top: 1px solid var(--border);
 }
 .permissoes-grupo-nome { color: var(--text-secondary); font-size: var(--fonte-legenda); line-height: 20px; }
-.permissoes-opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 24px; }
+.permissoes-opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 8px 24px; }
 .novo-equipamento .permissoes-opcao {
   display: flex;
   align-items: center;
