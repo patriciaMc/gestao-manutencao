@@ -481,7 +481,17 @@ Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNP
 
 O menu **Administração** reúne **Atas**, **Contratos**, **Monitoramento**, **Relatórios** e **Conferência para Pagamento**, com visibilidade definida pelas permissões de cada função. Os atalhos por setor também ficam disponíveis em Manutenção.
 
-Em **Conferência para Pagamento**, selecione **Manutenção Civil** ou **Equipamentos**. Use **Conferir Medições** para localizar o chamado e abrir sua medição. A fiscalização continua responsável pela aprovação e certificação, conforme suas permissões. Em **Planilhas para o SEI**, selecione o recorte e copie a tabela de medições conferidas ou o rateio na aba **Certificação Fiscal**. O botão **Copiar Tabela para o SEI** prepara a tabela formatada para colagem. **Copiar para Planilha** e **Baixar CSV** oferecem outras formas de extração.
+Em **Configurações → Usuários → Perfil de Acesso**, o grupo Administração oferece três perfis com escopo por setor.
+
+| Perfil | Funções do setor |
+| --- | --- |
+| Administrativo de Patrimônio | Atas patrimoniais, monitoramento dessas atas e relatórios de Patrimônio |
+| Administrativo de Manutenção Civil | Atas, consulta de contratos e do financeiro, monitoramento, relatórios e conferência para pagamento de Civil |
+| Administrativo de Equipamentos | Atas, consulta de contratos e do financeiro, monitoramento, relatórios e conferência para pagamento de Equipamentos |
+
+A API aplica o setor da conta às consultas, cadastros de atas, alterações de acompanhamento e relatórios. As atas patrimoniais usam a classificação Patrimônio do cadastro de atas. Contratos mistos de Civil e Equipamentos e lançamentos do financeiro oficial ficam na Administração Geral. O perfil Administrativo existente continua disponível. Alterações de perfil passam a valer no próximo login.
+
+Em **Conferência para Pagamento**, a conta geral pode alternar entre **Manutenção Civil** e **Equipamentos**. Os perfis setoriais abrem sua modalidade diretamente. Use **Conferir Medições** para localizar o chamado e abrir sua medição. A fiscalização continua responsável pela aprovação e certificação, conforme suas permissões. Em **Planilhas para o SEI**, selecione o recorte e copie a tabela de medições conferidas ou o rateio na aba **Certificação Fiscal**. O botão **Copiar Tabela para o SEI** prepara a tabela formatada para colagem. **Copiar para Planilha** e **Baixar CSV** oferecem outras formas de extração.
 
 O atalho usa as permissões de consulta e gestão de medição já aplicadas aos fluxos de Civil e Equipamentos. A publicação no SEI e o processamento do pagamento seguem os procedimentos institucionais.
 

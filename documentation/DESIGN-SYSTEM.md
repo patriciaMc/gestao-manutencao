@@ -17,6 +17,8 @@ Os rótulos longos do menu lateral quebram dentro da própria linha, com a altur
 
 O menu de cada prestador mostra apenas sua modalidade de Manutenção. Civil reúne Orçamentos, Medição e Códigos SINAPI Mais Usados. Equipamentos reúne Orçamentos, Medição e Catálogo de Peças. Ambos têm acessos a Chamados, Contratos e Perfil da Empresa.
 
+O menu Administração dos perfis setoriais inclui o nome do setor e aponta para os atalhos correspondentes. Atas, monitoramento, relatórios e conferência para pagamento recuperam o setor da conta. Seletores de outras modalidades aparecem na Administração Geral.
+
 Em **Padronização por Unidade**, apresente o padrão do Patrimônio, a quantidade da PBA e o inventário lado a lado. Mostre a cobertura dos setores antes da tabela e sinalize os totais parciais. **Editar Padronização** aparece para quem define os limites patrimoniais. Na aba **Itens da PBA por Setor**, mostre a planta de referência, o estado da conferência e a ação para preencher cada setor. A busca usa o catálogo e a seleção se mantém ao seguir para o próximo setor pendente. A referência do manual fica disponível na própria conferência e na consulta por ambiente.
 
 No menu **Manutenção**, a opção **Triagem** de cada modalidade filtra os chamados que aguardam decisão ou retornaram da avaliação técnica. Na abertura e no detalhe, o histórico de chamados da mesma unidade e categoria fica à esquerda do conteúdo no desktop e acima dele em telas estreitas. Os destaques operacionais ordenam a fila sem mudar a prioridade registrada no chamado.
