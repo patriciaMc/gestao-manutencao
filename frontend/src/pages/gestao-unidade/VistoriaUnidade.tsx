@@ -66,7 +66,7 @@ function Documento({ unidade, layouts, relatorio, contexto, selecao }: { unidade
   const fichasCivis = [
     { id: unidade.id, nome: 'Visão Geral da Unidade', itens: dadosPreenchidos('UNIDADE', infra?.fichaCivil?.unidade) },
     ...edificacoes.map(e => ({ ...e, itens: dadosPreenchidos('EDIFICACAO', infra?.fichaCivil?.edificacoes?.[e.id]) })),
-    ...unidade.setores.map(s => ({ ...s, itens: dadosPreenchidos('AMBIENTE', infra?.fichaCivil?.ambientes?.[s.id]) })),
+    ...selecao.ambientes.map(s => ({ ...s, itens: dadosPreenchidos('AMBIENTE', infra?.fichaCivil?.ambientes?.[s.id]) })),
   ].filter(ficha => ficha.itens.length);
   const emissao = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'America/Sao_Paulo' }).format(new Date());
   const legenda = <p className="legenda">C · Conforme ·  NC · Não Conforme ·  NA · Não se Aplica ·  NV · Não Verificado</p>;
