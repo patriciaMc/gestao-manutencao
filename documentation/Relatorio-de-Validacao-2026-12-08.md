@@ -32,6 +32,21 @@ Foram consultadas quatro planilhas de medição em PDF, duas certificações fis
 | Certificar e preparar dados para o CM | Certificação Fiscal, conferir o rateio e abrir Gestão de Medição para copiar ou exportar em CSV |
 | Analisar consumo | Gestão de Medição, Consumo e Recorrência, escolher unidade, setor, categoria, item do contrato ou problema e consultar as competências |
 
+## Simulação de Medição e Cópia para o SEI
+
+Os cenários fictícios reúnem seis chamados de Civil, frota e placas, que somam R$ 1.965,00, e dois chamados de equipamentos médicos, que somam R$ 680,00. As competências são outubro e novembro de 2026. Os valores servem exclusivamente para exercitar as telas.
+
+| Verificação complementar | Resultado observado |
+|---|---|
+| Acúmulo por contrato e competência | Os filtros mostram os chamados conferidos. O chamado reemitido preserva a emissão anterior no histórico e contribui uma única vez para o total. |
+| Preço licitado em vigor | A frota mantém R$ 450,00 em outubro e usa R$ 495,00 em novembro. O CSV inclui código, unidade, quantidade, valor e vigência. |
+| Certificação de placas | R$ 397,50 divididos em R$ 238,50 e R$ 159,00, com empenho, dotação, fonte e referência da certificação. |
+| Cópia formatada e texto tabulado | Colagem conferida em um editor de teste do Chrome com tabela HTML, títulos, valores e cabeçalhos. Testes de interface cobrem a alternativa em texto e a exibição segura de campos que contenham caracteres HTML. A compatibilidade com o editor institucional do SEI permanece para homologação. |
+| Compatibilidade e isolamento | Desktop de 1440 px e celular de 390 e 320 px. A ativação conserva os dados existentes no navegador e pode ser aberta novamente sem duplicar os chamados. |
+| Suítes completas | 750 testes de backend e 56 de integração com PostgreSQL passaram. No frontend, 315 testes passaram e ocorreram as mesmas 92 falhas da linha de base. Os cinco testes de Gestão de Medição passaram e o frontend compilou. |
+
+Esta entrega usa o modelo atual de dados e dispensa migração própria. Os cenários no Firebase são carregados no navegador. O CSV detalhado serve para conferência e transcrição ao CM até que o formato institucional seja conhecido. [Guia do Desenvolvedor](Guia-do-Desenvolvedor.md#reproduzir-a-simulação-de-medições) · [Estrutura e dicionário do banco de dados](wiki/Banco-de-Dados.md)
+
 ## Pendências de Homologação
 
 | Pendente | Critério de encerramento |

@@ -41,6 +41,14 @@ O site de teste usa Hosting e dados de demonstração no navegador, em armazenam
 
 A montagem do pacote usa [preparar.py](../deploy/firebase/preparar.py) com o build Vite, pasta de recursos da demonstração e identificador do commit. Os arquivos do catálogo fictício, os scripts auxiliares e a referência SINAPI usados pelo empacotador precisam estar disponíveis na pasta de recursos indicada. Confira sua proveniência e registre seus hashes ao preparar o próximo pacote. O [roteiro de empacotamento](../deploy/firebase/README.md) lista o que é necessário.
 
+### Reproduzir a Simulação de Medições
+
+1. Entre no Firebase com o perfil de operação da demonstração. Abra a simulação de [Civil, Frota e Placas](https://sgp-teste-60487.web.app/gestao-medicoes/civil?simulacao=medicoes) ou de [Equipamentos Médicos](https://sgp-teste-60487.web.app/gestao-medicoes/equipamentos?simulacao=medicoes).
+2. Selecione um contrato e a competência. Na visão **Por Chamado**, abra o número e consulte **Medição do Serviço**. No cenário de Civil, o contrato `SIM-SINAPI-SC` tem uma emissão substituída em novembro. O item `SIM-FROTA-01` custa R$ 450,00 em outubro e R$ 495,00 após o reajuste em novembro.
+3. Use **Copiar Tabela para o SEI** para treinar a colagem em um editor de teste. A visão **Consumo e Recorrência** copia as linhas com quantidades, preços e referências. A aba **Certificação Fiscal** copia uma linha por empenho. **Copiar para Planilha** prepara texto tabulado e **Baixar CSV para o CM** prepara um arquivo para conferência e transcrição.
+4. A rota autenticada de demonstração ativa [medicoes-demo.js](../deploy/firebase/medicoes-demo.js) com o parâmetro `simulacao=medicoes`. O adaptador usa IDs próprios e conserva os registros já existentes no armazenamento local. Os exemplos da simulação representam registros já conferidos. Para exercitar a etapa de anexos obrigatórios e aprovação, use o fluxo regular de conferência com um chamado de teste.
+5. Para rastrear o fluxo no servidor, consulte a seção de medição no [dicionário do banco](wiki/Banco-de-Dados.md) e as rotas listadas no mapa deste guia. Esta entrega usa o esquema de medição existente. A montagem da tabela HTML ocorre em `GestaoMedicoes.tsx`, com texto tabulado como alternativa de compatibilidade.
+
 ## Cadastro e Conferência de uma Medição
 
 1. Cadastre ou confirme a razão social, CNPJ e vínculo da conta do prestador. Crie o contrato, registre o processo e defina a cobertura do serviço e os períodos de medição.
