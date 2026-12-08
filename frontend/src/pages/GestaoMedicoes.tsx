@@ -18,6 +18,7 @@ export type RegistroMedicao = {
   setor?: string | null; categoria?: string | null; itemContrato?: string | null; descricaoProblema?: string;
   linhas?: LinhaMedicao[];
   certificacao?: Certificacao | null;
+  simulacao?: boolean;
 };
 
 type Linha = { id: string; rotulo: string; centavos: number; chamado?: RegistroMedicao };
@@ -29,6 +30,25 @@ const moeda = (centavos: number) => formatarMoeda(centavos / 100);
 function celulaPlanilha(valor: string) {
   const texto = valor.replace(/[\t\r\n]+/g, ' ');
   return /^\s*[=+\-@]/.test(texto) ? "'" + texto : texto;
+}
+
+function tabelaParaColar([cabecalho, ...linhas]: string[][]) {
+  const tabela = document.createElement('table');
+  tabela.style.borderCollapse = 'collapse';
+  const inserir = (tr: HTMLTableRowElement, valores: string[], titulo = false) => {
+    for (const valor of valores) {
+      const celula = document.createElement(titulo ? 'th' : 'td');
+      if (titulo) celula.scope = 'col';
+      celula.textContent = valor;
+      celula.style.border = '1px solid #a0a0a0';
+      celula.style.padding = '4px 6px';
+      tr.append(celula);
+    }
+  };
+  inserir(tabela.createTHead().insertRow(), cabecalho, true);
+  const corpo = tabela.createTBody();
+  for (const linha of linhas) inserir(corpo.insertRow(), linha);
+  return tabela.outerHTML;
 }
 
 export function GestaoMedicoes({ modalidade }: { modalidade: TipoManutencao }) {
@@ -50,6 +70,7 @@ export function GestaoMedicoes({ modalidade }: { modalidade: TipoManutencao }) {
   const [mensagem, setMensagem] = useState('');
   const [erro, setErro] = useState('');
   const registros = dados ?? [];
+  const temSimulacao = registros.some(registro => registro.simulacao);
   const prestadores = new Map(registros.flatMap(({ contrato: c }) => c ? [[c.prestadorId, c.prestador.nome]] as const : []));
   const contratos = new Map(registros.flatMap(({ contrato: c }) => c && (!prestador || c.prestadorId === prestador) ? [[c.id, c]] as const : []));
   const base = registros.filter(r => (!prestador || r.contrato?.prestadorId === prestador) && (!contrato || r.contrato?.id === contrato));
@@ -158,9 +179,43 @@ export function GestaoMedicoes({ modalidade }: { modalidade: TipoManutencao }) {
     setMensagem('');
     try {
       await navigator.clipboard.writeText(linhasDaVisao().map(l => l.map(celulaPlanilha).join('\t')).join('\n'));
-      setMensagem('Dados copiados. Cole na planilha do Google Sheets.');
+      setMensagem('Dados copiados. Cole na planilha de destino.');
     } catch {
       setErro('A área de transferência está indisponível. Use Baixar CSV.');
+    }
+  }
+
+  async function copiarParaSei() {
+    setErro('');
+    setMensagem('');
+    const temFicticios = selecao.some(registro => registro.simulacao);
+    const colunas = ['Contrato', 'Processo SEI', 'Medição', 'Competência', 'Chamado', 'Unidade', 'Setor', 'Categoria', 'Valor Aprovado (R$)', 'Conferência'];
+    const valores = selecao.map(r => [
+      r.contrato?.numero ?? '', r.contrato?.processoSei ?? '', r.medicao?.numero ?? '', competenciaMedida(r),
+      codigoManutencao(r.numero), r.unidade.nome, r.setor ?? '', r.categoria ?? '', br(r.centavos),
+      r.medicao?.parcial ? 'Lote parcial' : 'Concluída',
+    ]);
+    const linhas = fiscal ? [colunasFiscais, ...linhasFiscais] : analise ? linhasDetalhadas() : [colunas, ...valores];
+    const titulo = temFicticios ? 'Simulação · Dados Fictícios' : '';
+    const texto = (titulo ? [[titulo], ...linhas] : linhas).map(linha => linha.map(celulaPlanilha).join('\t')).join('\n');
+    const html = (titulo ? '<p><strong>Simulação · Dados Fictícios</strong></p>' : '') + tabelaParaColar(linhas);
+    try {
+      if (typeof ClipboardItem === 'function' && navigator.clipboard?.write) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([texto], { type: 'text/plain' }),
+          })]);
+          setMensagem('Tabela copiada com formatação. Cole no editor do SEI.');
+          return;
+        } catch {
+          // Ainda é possível copiar os dados para uma planilha quando o navegador bloqueia HTML.
+        }
+      }
+      await navigator.clipboard.writeText(texto);
+      setMensagem('Dados copiados em texto. Cole em uma planilha para manter as colunas.');
+    } catch {
+      setErro('Não foi possível copiar. Use Baixar CSV.');
     }
   }
 
@@ -171,9 +226,11 @@ export function GestaoMedicoes({ modalidade }: { modalidade: TipoManutencao }) {
         <Link to={`/medicao/${rotaConferencia}${contrato ? `?contratoId=${encodeURIComponent(contrato)}` : ''}`} className="btn btn-outline">Conferir Medições</Link>
         <button type="button" className="btn btn-outline" disabled={!podeExportar} onClick={() => void copiar()}>Copiar para Planilha</button>
         <button type="button" className="btn btn-outline" disabled={!podeExportar} onClick={() => baixar()}>Baixar CSV</button>
-        <button type="button" className="btn btn-primary" disabled={!podeExportar} onClick={() => baixar(true)}>Exportar Dados para o CM</button>
+        <button type="button" className="btn btn-outline" disabled={!podeExportar} onClick={() => baixar(true)}>Baixar CSV para o CM</button>
+        <button type="button" className="btn btn-primary" disabled={!podeExportar} onClick={() => void copiarParaSei()}>Copiar Tabela para o SEI</button>
       </div>
     </header>
+    {temSimulacao && <p className="gestao-medicoes-aviso">Simulação com dados fictícios. Use a tabela para testar a cópia e o acompanhamento.</p>}
     <section className="equipamento-secao gestao-medicoes-filtros" aria-label="Filtros de medições">
       <label className="field">Prestador<select value={prestador} onChange={e => { setPrestador(e.target.value); setContrato(''); setMedicao(''); setUnidade(''); setCategoria(''); }}>
         <option value="">Todos os Prestadores</option>

@@ -25,11 +25,11 @@ recursos = (
 )
 for recurso in recursos:
     copy2(args.recursos_demo / recurso, destino / recurso)
-for adaptador in ('patrimonio-demo.js', 'demonstracao.js', 'atualizacoes.html'):
+for adaptador in ('patrimonio-demo.js', 'medicoes-demo.js', 'demonstracao.js', 'atualizacoes.html'):
     copy2(aqui / adaptador, destino / adaptador)
 
 scripts = ('financeiro-demo.js', 'inventario-ficticio.js', 'csv-parse-sync.js', 'importar-inventario-demo.js',
-           'orcamentos-validacao.js', 'patrimonio-demo.js', 'demonstracao.js')
+           'orcamentos-validacao.js', 'patrimonio-demo.js', 'medicoes-demo.js', 'demonstracao.js')
 tags = ['    <link rel="stylesheet" href="/demonstracao.css">']
 for nome in scripts:
     digest = sha256((destino / nome).read_bytes()).hexdigest()[:12]

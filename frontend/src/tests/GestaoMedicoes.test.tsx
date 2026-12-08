@@ -109,3 +109,68 @@ it('baixa CSV para o SEI com uma única contribuição por valor aprovado', asyn
     vi.unstubAllGlobals();
   }
 });
+
+it('copia uma tabela HTML com o rateio fiscal e identifica os registros simulados', async () => {
+  const contrato = {
+    id: 'sim-placas', numero: '<img src=x>', processoSei: 'SIM-PLACAS',
+    prestadorId: 'p1', prestador: { nome: 'Prestador de Teste' },
+  };
+  mockFetch({ '/manutencoes/gestao-medicoes?tipo=CIVIL': { body: [{
+    id: 'placas', numero: 20, titulo: 'Placas de identificação', centavos: 10000, simulacao: true, contrato,
+    conferidoMedicaoEm: '2026-11-19T12:00:00Z', unidade: { id: 'u1', nome: 'Unidade de Teste' },
+    medicao: { id: 'm1', numero: '2', periodo: { id: 'p1', competencia: '2026-11' } },
+    certificacao: {
+      tipoDocumentoFiscal: 'Nota Fiscal', documentoFiscal: 'NF-SIM', dataEmissao: '2026-11-18', referenciaSei: 'CERT-SIM',
+      empenhos: [
+        { notaEmpenho: 'SIM-1', dotacao: 'D1', fonte: 'F1', centavos: 6000 },
+        { notaEmpenho: 'SIM-2', dotacao: 'D2', fonte: 'F2', centavos: 4000 },
+      ],
+    },
+  }] } });
+  class ItemAreaTransferencia {
+    constructor(readonly formatos: Record<string, Blob>) {}
+  }
+  const write = vi.fn<(itens: ItemAreaTransferencia[]) => Promise<void>>().mockResolvedValue(undefined);
+  vi.stubGlobal('ClipboardItem', ItemAreaTransferencia);
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { write } });
+  try {
+    render(<MemoryRouter><GestaoMedicoes modalidade="CIVIL" /></MemoryRouter>);
+    await screen.findByText(/Simulação com dados fictícios/);
+    fireEvent.click(screen.getByRole('button', { name: 'Certificação Fiscal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar Tabela para o SEI' }));
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+    const formatos = write.mock.calls[0][0][0].formatos;
+    expect(Object.keys(formatos)).toEqual(['text/html', 'text/plain']);
+    const html = await new Promise<string>((resolve, reject) => {
+      const leitor = new FileReader();
+      leitor.onload = () => resolve(String(leitor.result));
+      leitor.onerror = () => reject(leitor.error);
+      leitor.readAsText(formatos['text/html']);
+    });
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    expect(doc.querySelector('p')?.textContent).toBe('Simulação · Dados Fictícios');
+    expect(doc.querySelectorAll('thead th')).toHaveLength(15);
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect([...doc.querySelectorAll('tbody tr td:last-child')].map(td => td.textContent)).toEqual(['60,00', '40,00']);
+    expect(doc.querySelector('img')).toBeNull();
+    expect(doc.querySelector('tbody tr td:nth-child(2)')?.textContent).toBe('<img src=x>');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('usa texto tabulado quando o navegador recusa a tabela formatada', async () => {
+  const write = vi.fn().mockRejectedValue(new Error('Formato não permitido'));
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('ClipboardItem', class {});
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { write, writeText } });
+  try {
+    await abrirVisaoPorChamado();
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar Tabela para o SEI' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0][0]).toContain('AUD212-EQP\tSEI-FICTICIO-212-EQP');
+    expect(writeText.mock.calls[0][0].split('\n')).toHaveLength(5);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

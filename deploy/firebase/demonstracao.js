@@ -430,6 +430,35 @@
   function salvar(chamados) {
     localStorage.setItem(chave, JSON.stringify(chamados));
   }
+  function ativarSimulacaoMedicoes() {
+    const estado = 'simulacao-medicoes-v1';
+    if (carregarInventario(estado, false) || !window.criarSimulacaoMedicoes) return;
+    const anteriores = carregar();
+    const contratos = contratosCadastrados();
+    const empresaFicticia = (id, nome) => ({ id, nome, cnpj: null, manutencaoPredial: true, categoriasCivisIds: [] });
+    const empresas = {
+      civil: prestadoresModelo[0], equipamentos: prestadoresModelo[1],
+      frota: empresaFicticia('prestador-sim-frota', 'Oficina do Vale (Fictícia)'),
+      placas: empresaFicticia('prestador-sim-placas', 'Sinaliza Norte (Fictícia)'),
+    };
+    const cenario = window.criarSimulacaoMedicoes({
+      unidades: unidadesIniciais, categorias, campos, contratoBase: contratoDemo, empresas,
+      ultimoNumero: Math.max(0, ...anteriores.map(chamado => chamado.numero)),
+    });
+    const anexar = (lista, novos) => [...lista, ...novos.filter(novo => !lista.some(item => item.id === novo.id))];
+    salvarInventario('contratos', anexar(contratos, cenario.contratos));
+    salvarInventario('prestadores', anexar(prestadoresCadastrados(), Object.values(empresas)));
+    for (const [chave, dados] of [
+      ...cenario.licitados.map(([id, itens]) => ['precos-licitados-' + id, itens]),
+      ...cenario.tabelas.map(([id, tabelas]) => ['tabelas-preco-' + id, tabelas]),
+    ]) salvarInventario(chave, anexar(carregarInventario(chave, []), dados));
+    for (const registro of cenario.emissoes) {
+      const chave = 'medicoes-prestador-demo-20261207-' + registro.prestadorId;
+      salvarInventario(chave, anexar(carregarInventario(chave, []), [registro]));
+    }
+    salvar(anexar(anteriores, cenario.chamados));
+    salvarInventario(estado, true);
+  }
   const json = (dados, status = 200) => new Response(JSON.stringify(dados), {
     status, headers: { 'Content-Type': 'application/json' },
   });
@@ -972,18 +1001,21 @@
           !['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR'].some(p => permissoes.includes(p))) {
         return erro('Acesso restrito.', 403);
       }
-      return json(carregar().filter(m => m.tipo === url.searchParams.get('tipo') && m.conferidoMedicaoEm).flatMap(m => {
+      if (new URLSearchParams(location.search).get('simulacao') === 'medicoes') ativarSimulacaoMedicoes();
+      const chamados = carregar();
+      const aprovados = new Set(chamados.filter(m => m.conferidoMedicaoEm).map(m => m.id));
+      return json(chamados.filter(m => m.tipo === url.searchParams.get('tipo') && aprovados.has(m.id)).map(m => {
         const registro = carregarInventario('medicoes-prestador-demo-20261207-' + m.contrato?.prestadorId, []).find(r => vinculaMedicao(r, m.id));
         const linhas = registro?.documento.chamados.find(c => c.id === m.id)?.linhas;
         const centavos = m.valorMedicaoAprovado != null ? Math.round(Number(m.valorMedicaoAprovado) * 100) : linhas ? linhas.reduce((soma, l) => soma + Math.round(l.total * 100), 0)
           : m.custoFinal == null ? null : Math.round(Number(m.custoFinal) * 100);
-        return [{ id: m.id, numero: m.numero, titulo: m.titulo, unidade: m.unidade, linhas,
+        return { id: m.id, numero: m.numero, titulo: m.titulo, unidade: m.unidade, linhas, simulacao: m.simulacaoMedicoes,
           contrato: m.contrato, conferidoMedicaoEm: m.conferidoMedicaoEm, centavos,
           descricaoProblema: m.descricaoProblema, setor: m.localAfetado || m.equipamento?.setor?.nome,
           categoria: m.categoriaCivil?.nome || m.equipamento?.tipoEquipamento?.categoria?.nome,
           itemContrato: m.contratoItem?.servico?.nome, certificacao: m.certificacaoMedicao,
-          medicao: registro ? { id: registro.id, numero: registro.documento.numero,
-            parcial: registro.documento.chamados.some(c => vinculaMedicao(registro, c.id) && !carregar().find(m => m.id === c.id)?.conferidoMedicaoEm) } : null }];
+          medicao: registro ? { id: registro.id, numero: registro.documento.numero, periodo: registro.documento.periodo,
+            parcial: registro.documento.chamados.some(c => vinculaMedicao(registro, c.id) && !aprovados.has(c.id)) } : null };
       }));
     }
     const enviarCopiaMedicao = /^\/manutencoes\/([^/]+)\/conferencia-medicao\/enviar-copia$/.exec(rota);
@@ -1014,7 +1046,7 @@
       const osAssinada = chamado.ordemServico?.documentos?.find(doc => doc.tipo === 'OS_ASSINADA' && !doc.recusadoEm);
       const relatorioExecucao = chamado.ordemServico?.relatorioExecucao;
       const historico = registros.flatMap(r => r.id === registro?.id ? [] : r.documento.chamados.filter(c => c.id === chamado.id)
-        .map(c => ({ id: r.id, numero: r.documento.numero, emitidaEm: r.documento.emitidaEm, linhas: c.linhas })));
+        .map(c => ({ id: r.id, numero: r.documento.numero, emitidaEm: r.documento.emitidaEm, emissao: r.documento.emissao, linhas: c.linhas })));
       return json({ documento: registro?.documento ?? null, medicaoId: registro?.id, historico,
         temPdfAssinado: Boolean(registro?.temPdfAssinado), certificacao: chamado.certificacaoMedicao ?? null,
         osAssinada, relatorioExecucao, revisaoDocumentos: osAssinada && relatorioExecucao?.trim() ? osAssinada.id + ':' + relatorioExecucao : undefined });
@@ -3452,7 +3484,7 @@
     try { painel.open = localStorage.getItem('sgp-aviso-demo-recolhido') !== 'sim'; } catch { painel.open = true; }
     painel.addEventListener('toggle',()=>{try {localStorage.setItem('sgp-aviso-demo-recolhido',painel.open?'nao':'sim')} catch { /* Preferência não disponível neste navegador. */ }});
     painel.className = 'sgp-previa';
-    painel.innerHTML = '<summary title="Mostrar ou ocultar os dados da demonstração">Demonstração · dados fictícios</summary><span>Operador <code>demo@exemplo.org</code> · Unidade <code>unidade@exemplo.org</code> · Prestador <code>prestador@exemplo.org</code></span><span>Galpão CIAD/Branet <code>galpao-ciad@exemplo.org</code> · Galpão Guanabara <code>galpao-guanabara@exemplo.org</code></span><span>Triagem <code>triagem-patrimonio@example.invalid</code> · <code>triagem-civil@example.invalid</code> · <code>triagem-equipamentos@example.invalid</code></span><span>Prestadores <code>prestador-civil@example.invalid</code> · <code>prestador-equipamentos@example.invalid</code></span><span>Administrativo <code>administrativo@example.invalid</code></span><span>Senha <code>triagem-demonstracao</code></span><span><a href="/atualizacoes.html">Acompanhamento das entregas</a></span>';
+    painel.innerHTML = '<summary title="Mostrar ou ocultar os dados da demonstração">Demonstração · dados fictícios</summary><span>Operador <code>demo@exemplo.org</code> · Unidade <code>unidade@exemplo.org</code> · Prestador <code>prestador@exemplo.org</code></span><span>Galpão CIAD/Branet <code>galpao-ciad@exemplo.org</code> · Galpão Guanabara <code>galpao-guanabara@exemplo.org</code></span><span>Triagem <code>triagem-patrimonio@example.invalid</code> · <code>triagem-civil@example.invalid</code> · <code>triagem-equipamentos@example.invalid</code></span><span>Prestadores <code>prestador-civil@example.invalid</code> · <code>prestador-equipamentos@example.invalid</code></span><span>Administrativo <code>administrativo@example.invalid</code></span><span>Senha <code>triagem-demonstracao</code></span><span><a href="/gestao-medicoes/civil?simulacao=medicoes">Simular Medições de Civil</a> · <a href="/gestao-medicoes/equipamentos?simulacao=medicoes">Simular Medições de Equipamentos</a></span><span><a href="/atualizacoes.html">Acompanhamento das entregas</a></span>';
     document.body.prepend(painel);
   });
 })();
