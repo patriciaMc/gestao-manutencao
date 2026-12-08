@@ -500,7 +500,7 @@ Civil usa o prazo e a tolerância existentes. Em Equipamentos, a triagem ou a fi
 
 ## Administração e Conferência para Pagamento
 
-O menu **Administração** reúne **Atas**, **Contratos**, **Monitoramento**, **Relatórios** e **Conferência para Pagamento**, com visibilidade definida pelas permissões de cada função. Os atalhos por setor também ficam disponíveis em Manutenção.
+Em **Manutenção → Civil → Administração** e **Manutenção → Equipamentos → Administração**, ficam **Atas**, **Contratos**, **Monitoramento**, **Relatórios** e **Conferência para Pagamento**. Em **Patrimônio → Administração**, ficam **Atas**, **Monitoramento** de atas patrimoniais e **Relatórios**. Cada atalho respeita a função da conta e abre o recorte do módulo.
 
 Em **Configurações → Usuários → Perfil de Acesso**, o grupo Administração oferece três perfis com escopo por setor.
 
@@ -518,7 +518,7 @@ O atalho usa as permissões de consulta e gestão de medição já aplicadas aos
 
 ## Gestão de Contratos e Atas
 
-Em **Manutenção → Civil** e **Manutenção → Equipamentos**, o grupo **Contratos e Atas** oferece quatro opções para a equipe interna. O menu mostra as funções liberadas para a conta. Os links da página preservam a modalidade escolhida na navegação. As atas patrimoniais podem ser abertas em **Patrimônio → Atas**.
+Em **Manutenção → Civil** e **Manutenção → Equipamentos**, o grupo **Administração** oferece os atalhos da equipe interna para instrumentos e relatórios. O menu mostra as funções liberadas para a conta. Os links da página preservam a modalidade escolhida na navegação. As atas patrimoniais podem ser abertas em **Patrimônio → Administração → Atas**.
 
 | Opção | Função e acesso |
 |---|---|
@@ -529,7 +529,7 @@ Em **Manutenção → Civil** e **Manutenção → Equipamentos**, o grupo **Con
 
 ## Monitoramento de Contratos e Atas
 
-1. Abra **Manutenção → Civil** ou **Equipamentos → Contratos e Atas → Monitoramento**. O sistema filtra contratos pela cobertura dos itens e atas pela modalidade cadastrada. A ficha também oferece o atalho **Monitoramento**.
+1. Abra **Manutenção → Civil** ou **Equipamentos → Administração → Monitoramento**. O sistema filtra contratos pela cobertura dos itens e atas pela modalidade cadastrada. A ficha também oferece o atalho **Monitoramento**.
 2. Localize o contrato ou a ata pelo número, fornecedor ou processo SEI. Se o instrumento ainda não estiver cadastrado, crie a ficha correspondente e depois abra o monitoramento.
 3. Selecione **Importar Planilha de Monitoramento** e escolha o arquivo XLSX do administrativo. Confira a vigência indicada no arquivo e confirme se corresponde à ficha aberta.
 4. Revise a prévia nas abas **Itens de Contrato** ou **Itens da Ata**, **Itens de Empenho**, **Notas Fiscais** e **Certificação**. Cada aba permite inserir, editar, remover linhas e baixar CSV. Use **Observações Administrativas** para registrar justificativas e divergências.
