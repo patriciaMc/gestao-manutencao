@@ -41,7 +41,7 @@ details.task{border:1px solid var(--line);border-radius:7px;margin:7px 0}summary
 <main class="wrap">
 <section class="panel" id="agora" aria-labelledby="agora-titulo">
   <div class="schedule-head"><h2 id="agora-titulo">Andamento</h2><button type="button" class="print-button" id="imprimir">Imprimir painel</button></div>
-  <p id="resumo-atual" class="notice">As quatro pendências da medição foram corrigidas e validadas na cópia local <code>030009a</code>. A revisão do layout percorreu 21 telas em desktop e celular, com ajustes na estrutura comum e na Medição. A publicação continua pendente. <a href="#correcoes-e-layout">Consultar resultados por módulo</a>.</p>
+  <p id="resumo-atual" class="notice">A entrega de 8 de dezembro reúne os fluxos de perfis, Patrimônio, Projetos, Manutenção, Contratos e Medição. A versão da demonstração é identificada no Firebase Hosting. <a href="#entrega-2026-12-08">Consultar a entrega</a>.</p>
   <div class="stats" aria-label="Resumo das microfases">
     <div class="stat"><strong id="n-feito">26</strong>Concluídas</div>
     <div class="stat"><strong id="n-andamento">0</strong>Em andamento</div>
@@ -53,6 +53,68 @@ details.task{border:1px solid var(--line);border-radius:7px;margin:7px 0}summary
 
 <section class="panel" id="evidencias" aria-labelledby="evidencias-titulo">
   <h2 id="evidencias-titulo">Evidências e decisões</h2>
+  <div id="entrega-2026-12-08">
+    <h3>8 de dezembro de 2026 · Entrega Consolidada</h3>
+    <p>O código, as migrações, os testes e os requisitos desta entrega ficam na branch <code>integracao-inventario</code>. A demonstração no Firebase Hosting usa dados fictícios e armazena as alterações no navegador. Veja o resumo dos módulos e a verificação de publicação. <a href="entrega-2026-12-08.md">Registro da entrega</a> · <a href="https://sgp-teste-60487.web.app/atualizacoes.html">Atualizações da demonstração</a></p>
+    <p>Os builds passaram. Na suíte completa, o backend teve 743 testes aprovados e 5 falhas. O frontend teve 306 testes aprovados, 97 falhas e 2 erros de execução. As validações dirigidas de perfis, PBA e Padronização passaram, incluindo migração em banco descartável e simulação de cadastro em desktop e celular.</p>
+  </div>
+  <div id="padronizacao-pba-08">
+    <h3>8 de dezembro de 2026 · Padronização Patrimonial e PBA por Setor</h3>
+    <p>A permissão Definir Padronização Patrimonial habilita a edição dos limites por unidade. Projetos e PBA reúne o cadastro da planta, a busca no catálogo, os tipos de item do inventário e o preenchimento das quantidades por setor. A conferência permite avançar para o próximo setor e marcar em lote as salas que não constam na planta. <a href="wiki/Requisitos-Funcionais.md#gestão-de-patrimônio">Fluxo e permissões</a></p>
+    <p>A migração <code>20261208200000_padronizacao_patrimonial</code> preserva os quantitativos aprovados e copia os mínimos existentes. O PostgreSQL descartável confirmou a atualização de dados anteriores, as permissões e a consolidação dos setores da PBA atual. A demonstração foi conferida com dois perfis em desktop e celular. <a href="#entrega-2026-12-08">Entrega consolidada</a>. <a href="evidencias/padronizacao-pba/projetos-desktop.png">Preenchimento da PBA</a> · <a href="evidencias/padronizacao-pba/projetos-celular.png">Preenchimento no celular</a> · <a href="evidencias/padronizacao-pba/patrimonio-desktop.png">Comparação do Patrimônio</a></p>
+  </div>
+  <div id="perfis-personalizados-08">
+    <h3>8 de dezembro de 2026 · Perfis Personalizados</h3>
+    <p>Configurações, em Usuários, reúne os dados da conta e as permissões por categoria. As funções marcadas podem ser salvas como um modelo reutilizável. Aplicar um modelo preenche a seleção da conta em edição, que pode ser ajustada antes de salvar. <a href="wiki/Requisitos-Funcionais.md#perfis-personalizados">Fluxo e regras</a></p>
+    <p>A migração <code>20261208190000_modelos_permissoes</code> foi aplicada em PostgreSQL descartável. Os testes confirmaram a validação, a restrição administrativa, a auditoria e a preservação dos acessos das contas quando um modelo é atualizado. O formulário foi conferido em seis larguras no Chromium. <a href="#entrega-2026-12-08">Entrega consolidada</a>. <a href="evidencias/perfis-personalizados/desktop.png">Cadastro no desktop</a></p>
+    <p>A revisão dos testes do cadastro passou. A execução ampliada ainda apresenta cinco falhas anteriores em Contratos, Triagem e cadastro de Unidades.</p>
+  </div>
+  <div id="nomenclatura-abertura-sei-08">
+    <h3>8 de dezembro de 2026 · Nomenclatura e Abertura de Solicitações</h3>
+    <p>A abertura patrimonial reúne Tipo de Solicitação e Unidade Solicitante. Os demais campos aparecem quando o tipo é escolhido. Os rótulos foram revisados em Patrimônio, Manutenção, Gestão das Unidades, Orçamentos, Medição, Relatórios e Configurações. <a href="DESIGN-SYSTEM.md#fundamentos">Padrão de interface</a></p>
+    <p>O cartão Comunicar Pedido de Alteração de Layout no SEI abre um formulário com a unidade, o número do processo existente e a descrição do pedido. <a href="evidencias/nomenclatura-abertura/patrimonio-desktop.png">Abertura patrimonial</a> · <a href="evidencias/nomenclatura-abertura/comunicado-sei-celular.png">Comunicado no celular</a></p>
+    <p>Verificação local em desktop e celular. <a href="#entrega-2026-12-08">Entrega consolidada</a>.</p>
+  </div>
+  <div id="prioridades-patrimoniais-unidade-08">
+    <h3>8 de dezembro de 2026 · Prioridades dos Chamados da Unidade</h3>
+    <p>O perfil Unidade pode filtrar solicitações de Patrimônio pelos cartões P1, P2, P3 e Sem Cadastramento. A lista e o detalhe mostram a prioridade. As contagens usam os pedidos da unidade vinculada, como origem ou destino. A fila de triagem permanece com a equipe de Patrimônio. <a href="wiki/Requisitos-Funcionais.md#triagem-patrimonial">Regra de acesso</a></p>
+    <p>Verificação em desktop e celular e em PostgreSQL descartável. <a href="#entrega-2026-12-08">Entrega consolidada</a>.</p>
+  </div>
+  <div id="abertura-tecnica-e-triagem-08">
+    <h3>8 de dezembro de 2026 · Abertura em Nome da Unidade</h3>
+    <p>O modelo Técnico passa a abrir chamados de Civil e Equipamentos. As triagens dos três setores ganharam o atalho Abrir Chamado. O sistema registra a unidade selecionada e quem fez a abertura. <a href="wiki/Requisitos-Funcionais.md#modelos-de-triagem-e-de-prestador">Perfis e abertura de chamados</a></p>
+    <p>A seleção da unidade e os atalhos foram conferidos no navegador, em desktop e celular. A migração de permissões foi testada em PostgreSQL descartável, inclusive com reaplicação. <a href="#entrega-2026-12-08">Entrega consolidada</a>.</p>
+  </div>
+  <div id="monitoramento-contratos-atas-08">
+    <h3>8 de dezembro de 2026 · Monitoramento de Contratos e Atas</h3>
+    <p>O Administrativo ganhou uma área de acompanhamento com itens, empenhos, notas e certificação. A importação das abas visíveis do modelo XLSX apresenta uma prévia, conserva resultados da planilha para conferência e salva novas versões sem alterar o financeiro oficial. <a href="wiki/Requisitos-Funcionais.md#monitoramento-de-contratos-e-atas">Fluxo e permissões</a></p>
+    <p>Migração <code>20261208170000_monitoramento_instrumentos</code> testada em PostgreSQL descartável com gravações concorrentes, autoria, permissões e proteção dos saldos oficiais. A conferência no navegador usou os dois modelos de planilha recebidos. As capturas usam a conta fictícia do Administrativo. <a href="evidencias/monitoramento-contratual/desktop.png">Contrato no desktop</a> · <a href="evidencias/monitoramento-contratual/celular.png">Ata no celular</a></p>
+    <p>A auditoria de dependências apontou dois alertas preexistentes no React Router. <a href="#entrega-2026-12-08">Entrega consolidada</a>.</p>
+  </div>
+  <div id="modelos-triagem-prestadores-08">
+    <h3>8 de dezembro de 2026 · Modelos de Triagem e de Prestador</h3>
+    <p>O cadastro aplica permissões iniciais aos modelos de Triagem Patrimonial, Triagem Civil e Triagem de Equipamentos. Civil e Equipamentos compartilham as permissões de chamados e recebem conversas dos respectivos setores.</p>
+    <p>Os modelos Prestador Civil e Prestador de Equipamentos validam o vínculo com a empresa pela atuação cadastrada. A demonstração contém duas empresas fictícias, cada uma com contrato e chamado próprios, e cinco contas de exemplo. <a href="wiki/Requisitos-Funcionais.md#modelos-de-triagem-e-de-prestador">Regras do cadastro</a></p>
+    <p>A verificação local cobriu a seleção da empresa em desktop e celular, o login das cinco contas e a visibilidade dos contratos e chamados de cada prestador fictício.</p>
+  </div>
+  <div id="perfil-galpao-08">
+    <h3>8 de dezembro de 2026 · Perfil Galpão</h3>
+    <p>O cadastro segue o perfil Galpão do sistema original, com vínculo a uma unidade ativa. A migração acrescenta Galpão CIAD/Branet e Galpão Guanabara quando ausentes. A demonstração inclui uma conta fictícia para cada galpão. <a href="https://github.com/victor-moy/gestao-patrimonio/blob/eb6ef205c4702f61dd6984c7a9f47dc58407923f/backend/prisma/seed.ts">Cadastro de referência do Victor</a></p>
+    <p>O Estoque e as movimentações mostram o galpão da conta. A verificação local cobriu o seletor de usuários, o isolamento do estoque e a importação no navegador em desktop e celular. A migração foi testada em PostgreSQL e pode ser reaplicada sem criar cadastros duplicados. <a href="evidencias/galpoes/ciad-desktop.png">CIAD/Branet no desktop</a> · <a href="evidencias/galpoes/guanabara-celular.png">Guanabara no celular</a></p>
+  </div>
+  <div id="catalogo-patrimonial-08">
+    <h3>8 de dezembro de 2026 · Nomenclatura patrimonial</h3>
+    <p>O levantamento foi convertido em 354 nomes técnicos, agrupados em 19 famílias. Outras 24 descrições ficaram para identificação. A referência contém os nomes, as variantes e as contagens, sem tombamentos, números de série ou localização dos bens.</p>
+    <p>O cadastro de nomes fica restrito aos perfis Gestor, Gestor de Patrimônio e Desenvolvedor. O cadastro manual, a entrega e as importações passam a usar o catálogo. Os vínculos existentes que divergem da referência ficam para conferência. <a href="wiki/Requisitos-Funcionais.md#nomenclatura-do-catálogo-patrimonial">Regras da nomenclatura</a></p>
+    <p>A migração e a validação passaram em PostgreSQL descartável. Os testes cobriram permissões, duplicatas, aplicação repetida da referência e importação. A tela foi conferida no navegador em 1.440 e 390 px. A carga no ambiente publicado está pendente. <a href="evidencias/catalogo-patrimonial/desktop.png">Catálogo no desktop</a> · <a href="evidencias/catalogo-patrimonial/celular.png">Catálogo no celular</a></p>
+  </div>
+  <div id="medicao-contratual-08">
+    <h3>8 de dezembro de 2026 · Medição por contrato e certificação</h3>
+    <p>A configuração por contrato prevê SINAPI de Santa Catarina com vigência anual, orçamentos, catálogo e itens licitados com histórico de preços. O valor aprovado continua vinculado à emissão conferida. A análise cruza valores e quantidades das medições com os dados cadastrados nos chamados.</p>
+    <p>A conferência registra documento fiscal e rateio por empenho. A Gestão de Medição exporta CSV ou copia os dados para publicação manual no CM. <a href="wiki/Requisitos-Funcionais.md#medição-por-contrato-e-certificação-fiscal">Regras da medição por contrato</a></p>
+    <p>Validação local com dados fictícios. Os builds passaram, assim como 167 testes de backend e 27 de interface. As telas foram verificadas a 1.440 e 390 pixels. O lançamento das tabelas oficiais depende da implantação com dados reais. <a href="evidencias/medicao-contratual/consumo-desktop.png">Simulação de consumo</a> · <a href="evidencias/medicao-contratual/contrato-celular.png">Configuração no celular</a> · <a href="evidencias/medicao-contratual/certificacao-desktop.png">Simulação da certificação</a></p>
+    <p>A auditoria das dependências de produção apontou dois avisos de severidade alta nas versões existentes de React Router e React Router DOM. Esta entrega não altera dependências.</p>
+  </div>
   <!-- INICIO INVENTARIO 1.1 -->
   <div id="inventario-11">
     <h3>1.1 · Identificar a versão local</h3>

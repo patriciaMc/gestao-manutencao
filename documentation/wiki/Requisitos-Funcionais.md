@@ -23,13 +23,13 @@ Patrimônio e Manutenção usam o mesmo cadastro de unidades e setores. Os setor
 
 ## Gestão de Patrimônio
 
-Em **Patrimônio › Inventário › Padronização**, **Comparar com o Inventário** apresenta por tipo de item os quantitativos da unidade selecionada. Em **Gestão de Informações das Unidades › Projetos**, a equipe autorizada anexa a PBA com referência de aprovação e registra o mínimo e a quantidade aprovada. O sistema conta bens ativos ou em manutenção na unidade e empréstimos recebidos. A situação é falta abaixo do mínimo, sobra acima do aprovado e dentro do previsto entre os dois valores. Itens sem padrão cadastrado são sinalizados à parte. **Referência da Proposta** permite consultar as sugestões de 2026 para UBSF por ambiente ou nome do item sem selecionar unidade. A ficha oferece um atalho para a unidade atual.
+Em **Patrimônio → Inventário → Padronização**, a permissão **Definir Padronização Patrimonial** permite à equipe de Patrimônio e aos gestores autorizados definir o mínimo e, quando aplicável, o máximo por tipo de item da unidade. A equipe pode começar pelos tipos já registrados na planta ou buscar no catálogo. Os limites podem ser cadastrados antes do recebimento da PBA. **Gerenciar Inventário** permite consultar a comparação. Os mínimos da tabela anterior são preservados na migração e os valores anteriormente aprovados continuam vinculados ao respectivo documento.
 
-Na ficha de **Gestão de Informações das Unidades**, Patrimônio cadastra os setores do levantamento. A aba **Projetos** reúne Quantitativos da PBA, PBAs da Unidade, Alterações de Layout e Placas e Manuais. A unidade selecionada acompanha a navegação entre a ficha e Projetos. A fila de conferência mostra as unidades ativas, a presença da PBA e o número de setores conferidos e abre a mesma ficha. Projetos anexa a PBA com a referência de aprovação pela Vigilância Sanitária e registra em cada setor o nome oficial e os itens da planta, escolhidos do catálogo. Os bens continuam vinculados ao mesmo setor após a mudança de nome.
+Em **Gestão de Informações das Unidades → Projetos → Itens da PBA por Setor**, o perfil **Projetos e PBA** aplica a permissão de Projetos. Essa permissão também pode ser marcada nas contas da Manutenção. A equipe anexa a PBA aprovada, seleciona o setor do levantamento, informa o nome oficial e registra as quantidades da planta. A opção **Trazer Itens do Inventário do Setor** recupera os tipos cadastrados e deixa as quantidades em branco para preenchimento conforme o documento. **Salvar e Conferir Próximo** leva ao próximo setor pendente. Se a planta confirmar que uma sala não prevê bens, a equipe registra isso na conferência. Para setores que não constam no documento, a equipe pode marcá-los em lote como fora da PBA atual. A marcação preserva o cadastro das salas e os bens vinculados.
 
-Em **Conferência da PBA por Setor**, o relatório na tela e em CSV mostra a quantidade da planta, a quantidade no inventário e a sugestão do manual. Projetos relaciona o ambiente e os itens do manual aos itens do catálogo quando os nomes correspondem. Sugestões sem vínculo e bens sem setor aparecem identificados. Os quantitativos aprovados por unidade e os quantitativos registrados por setor ficam disponíveis em suas respectivas consultas.
+A **Comparação com o Inventário** mostra os limites patrimoniais, a quantidade da planta e os bens em guarda. A soma da planta usa os setores da PBA aprovada mais recente. Enquanto houver setores pendentes, o total recebe a indicação **Parcial** e segue disponível para consulta. O excedente unitário em relação à PBA é calculado com a conferência concluída. A comparação por setor já permite sinalizar excedentes para cada setor conferido na planta atual. O inventário conta bens ativos ou em manutenção e empréstimos recebidos. A **Referência da Proposta** continua disponível para consulta por ambiente e item.
 
-Na **Padronização**, a visão **Conferência e Excedentes** mostra os setores conferidos por Projetos e os que ainda aguardam conferência. Nela, o excedente é a soma das diferenças positivas por item e setor, calculadas sobre o quantitativo registrado na PBA de um setor conferido. Itens sem quantitativo aprovado e bens sem setor vinculado ficam fora dessa soma. As sugestões do manual aparecem como referência.
+Os CSVs de conferência identificam a unidade, o setor, a referência da PBA, a quantidade da planta, a guarda no inventário, as sugestões do manual e os setores fora da planta. A atualização de uma planta começa uma nova conferência.
 
 Após a conferência, a edição comum não altera o nome oficial. Para registrar novo nome, Projetos vincula um chamado civil de Confecção de Placas da própria unidade e do mesmo setor, com o nome solicitado e foto, informa o processo SEI e declara ter conferido a aprovação da Vigilância Sanitária. A ação fica no histórico de auditoria. A Unidade recebe a orientação de pedir adequação de placa e consultar Manutenção. O formulário registra se houve mudança de layout e se a placa está desatualizada. Fotos são obrigatórias na abertura de chamados civis e de equipamentos, com exceção de ocorrências civis de entupimento. Anexar a arte da placa não cumpre a exigência de foto.
 
@@ -129,11 +129,13 @@ A abertura de Ampliação, Substituição, Recolha ou Empréstimo exige ambiente
 
 **Patrimônio → Solicitações → Triagem** fica disponível a operadores com a permissão de gerenciar solicitações. A fila mostra pendências de aprovação, ordenadas por prioridade, com busca por número, título, unidade, distrito, endereço e tombamento. Os chamados antigos ou automáticos sem dados de impacto aparecem como **Sem classificação**. Na aprovação de Ampliação ou Substituição, a classificação automática também define a prioridade de estoque. Para pedidos legados nesses dois fluxos, a prioridade continua sendo informada na aprovação.
 
+Em **Patrimônio → Solicitações → Solicitações da Unidade**, o perfil Unidade pode filtrar as solicitações pelos cartões **P1**, **P2**, **P3** e **Sem Classificação**. As contagens incluem as solicitações visíveis em que a unidade vinculada é a origem ou o destino. A prioridade aparece na lista e no detalhe. A triagem e suas decisões continuam sob responsabilidade da equipe de Patrimônio.
+
 ### Processo SEI e inclusão patrimonial em alteração de layout
 
 Informe o número do processo SEI nos novos pedidos manuais de Ampliação, Substituição ou Empréstimo. Em Ampliação ou Substituição, é possível vincular uma alteração da própria unidade cadastrada em Projetos ou Cronogramas. Se o cadastro já tem SEI, o formulário propõe o número e a API verifica a correspondência.
 
-Ao aprovar, o Patrimônio confere o inventário, os pedidos aprovados ainda aguardando incorporação e a quantidade solicitada. O limite de referência é o quantitativo aprovado na PBA. Se o item vinculado a uma alteração de layout não estiver previsto ou se a inclusão exceder esse limite, o responsável autoriza a exceção e informa a justificativa. Sem padrão cadastrado, o sistema também pede autorização explícita. O histórico registra autor, processo, alteração de layout, quantidade, versão da PBA quando disponível e justificativa. A autorização vale para o pedido e o envio continua no fluxo patrimonial. A PBA permanece com os valores aprovados.
+Ao aprovar, o Patrimônio confere o inventário, os pedidos aprovados ainda aguardando incorporação e a quantidade solicitada. O limite de referência é o quantitativo aprovado na PBA consolidada. Durante a conferência parcial, a inclusão segue pelo fluxo de exceção. Se o item vinculado a uma alteração de layout não estiver previsto ou se a inclusão exceder esse limite, o responsável autoriza a exceção e informa a justificativa. Sem padrão cadastrado, o sistema também pede autorização explícita. O histórico registra autor, processo, alteração de layout, quantidade, versão da PBA quando disponível e justificativa. A autorização vale para o pedido e o envio continua no fluxo patrimonial. A PBA permanece com os valores aprovados.
 
 
 ## Controle de Atas
@@ -311,11 +313,11 @@ O cadastro do tipo de equipamento permite marcar a necessidade de ponto de dreno
 
 Em Manutenção › Gestão das unidades, a equipe com permissão de triagem ou configurações seleciona uma unidade e acessa a mesma ficha de infraestrutura, PBA e laudos. O abastecimento registra o tipo de reservatório, a quantidade e a capacidade em litros de cada caixa-d’água ou cisterna. Capacidades cadastradas no formato antigo aparecem como caixas individuais.
 
-Os formulários da ficha abrem em consulta. Operadores com permissão de Triagem de Manutenção ou Gerenciamento de Configurações podem editar e salvar os dados e anexar PBA ou laudos. O perfil Unidade consulta sua própria ficha e os documentos disponíveis.
+Os formulários da ficha abrem em consulta. Operadores com permissão de Triagem de Manutenção ou Gerenciamento de Configurações podem editar e salvar os dados de gestão e os laudos. A permissão de Projetos cuida dos anexos da PBA. O perfil Unidade consulta sua própria ficha e os documentos disponíveis.
 
 ### Consulta dos documentos da medição
 
-O setor com MANUTENCAO_CONSULTAR e permissão de medição, fiscalização ou contratos acessa os documentos da medição vinculada ao chamado. A conferência exibe OS assinada, PDF original da medição, PDF gerado de conferência, CSV e relatório de execução, sem históricos de chamados. A consulta e o download são autenticados; Unidade, Galpão e Terceirizada não recebem acesso por essas rotas internas. O PDF original é entregue sem regeneração, preservando os bytes do arquivo anexado. Não há validação criptográfica automática da assinatura: a situação anexado indica somente o recebimento. O CSV é um arquivo de dados para conferência.
+O setor com MANUTENCAO_CONSULTAR e permissão de medição, fiscalização ou contratos acessa os documentos da medição vinculada ao chamado. A conferência exibe OS assinada, PDF original da medição, PDF gerado de conferência, CSV, relatório de execução e histórico de emissões do chamado. A consulta e o download são autenticados; Unidade, Galpão e Terceirizada não recebem acesso por essas rotas internas. O PDF original é entregue sem regeneração, preservando os bytes do arquivo anexado. Não há validação criptográfica automática da assinatura: a situação anexado indica somente o recebimento. O CSV é um arquivo de dados para conferência.
 
 ### Conferência final da medição
 
@@ -332,6 +334,23 @@ O setor com MANUTENCAO_CONSULTAR e permissão de medição, fiscalização ou co
 | Exportação para o SEI | Usar **Gestão de Medição › Por chamado** para copiar ou baixar CSV. Cada valor liberado entra uma vez, com chamado, unidade, contrato, processo SEI quando cadastrado e identificador da versão. A tela pode exibir subtotais. Lotes com chamados pendentes ou a conciliar devem ser identificados como parciais. [Testes de CSV e cópia](../auditoria-sgp.html#validacao-37) |
 
 A aprovação apresenta a revisão do relatório e o PDF da OS que a fiscalização vai conferir. Se algum deles mudar, a API rejeita a decisão e a tela oferece a atualização da conferência. Em Equipamentos, as duas confirmações de retorno são consolidadas na mesma transação, e o PDF da OS identifica o patrimônio e aponta o QR para o chamado. A exportação marca como parcial o lote com chamado a conciliar. Essas correções foram testadas localmente no commit `030009a`. A publicação e a colagem direta no Google Sheets seguem pendentes. [Validação das correções](../auditoria-sgp.html#correcoes-e-layout)
+
+### Medição por contrato e certificação fiscal
+
+Em **Contratos → Configurar Medição**, a administração escolhe a origem dos preços por contrato. A configuração se aplica aos chamados do prestador vinculado e mantém o fluxo existente até que a administração escolha outro regime.
+
+| Forma de medição | Cadastro e aplicação |
+| --- | --- |
+| SINAPI e orçamentos | Civil usa as referências do contrato e os orçamentos cadastrados. Equipamentos usa o catálogo vinculado ao contrato. |
+| Referência anual do SINAPI de Santa Catarina | Cadastre a referência de SC com competência e validade definidas no contrato. O preço usa a vigência na data de execução. A atualização anual depende da importação pela administração. |
+| Itens e preços da licitação | Cadastre ou importe código, descrição, unidade, quantidade, valor unitário, início da vigência e referência do documento no SEI. Registre reajuste ou renovação como nova vigência do mesmo código. O prestador encontra a versão aplicável ao atendimento e informa a quantidade para cálculo automático. |
+| Orçamentos aprovados ou catálogo de equipamentos | Civil consulta os orçamentos cadastrados para o contrato. Equipamentos consulta as peças e serviços de seu catálogo contratual. |
+
+O chamado conserva as emissões anteriores e os valores gravados. O saldo financeiro usa a medição aprovada. A data de execução usa a saída registrada na OS e, quando indisponível, a data de execução ou retorno registrada.
+
+Em **Gestão de Medição → Consumo e Recorrência**, os filtros de prestador, contrato, medição, competência, unidade e categoria alimentam a análise dos chamados conferidos. Há visões de setor, problema e cobertura do contrato, série por competência e saldo quantitativo dos itens licitados já medidos. O saldo quantitativo reflete a última vigência identificada nas medições do recorte e o acumulado do contrato até a competência exibida.
+
+Após a conferência, **Dados da Certificação Fiscal** registra o tipo, número e data do documento fiscal, a referência no SEI e a distribuição do valor aprovado por nota de empenho, dotação e fonte. O sistema registra as mudanças em auditoria. A exportação por chamado contém uma linha por valor aprovado, a detalhada contém uma linha por item medido e a certificação contém uma linha por empenho informado. Os dados podem ser baixados em CSV ou copiados para planilha. A publicação no CM permanece manual até existir um modelo de integração conhecido.
 
 ### Conferência da OS por QR Code (04/12/2026)
 
@@ -404,3 +423,61 @@ Validação: builds frontend/backend, três testes da apresentação e snapshot,
 - A gestão de unidades sinaliza a existência de ficha de gestão e permite abrir cada cadastro, com inclusão de novas unidades para o perfil autorizado.
 - O cadastro de tabelas de preços no contrato usa importação de planilha. A categoria, quando informada, vem da linha importada.
 - Na fila do prestador, o número do chamado elegível abre a preparação da medição. Chamados com medição aprovada ficam disponíveis pelo histórico. O prestador pode refazer medições elegíveis preservando o histórico de emissões. A exclusão de uma medição ou de seu PDF assinado pelo prestador é bloqueada.
+
+## Nomenclatura do Catálogo Patrimonial
+
+Em **Configurações → Catálogo Patrimonial → Padrão de Nomenclatura**, o gestor pode pesquisar a referência, filtrar por família e conferir as variantes encontradas. A referência contém 354 nomes técnicos em 19 famílias, preparados a partir das 28.498 linhas com descrição do levantamento. As 24 descrições ambíguas ficam em **Para Conferir**. O levantamento serve de referência para os nomes e não cria registros de bens, vínculos com unidades ou quantitativos da PBA.
+
+**Aplicar Padrão ao Catálogo** cadastra famílias e itens ausentes e acrescenta variantes de busca aos tipos que coincidem com o nome e a família oficiais. Se houver conflito com um cadastro existente, o sistema indica o vínculo para conferência. A operação preserva o código, o histórico, o estoque e os vínculos anteriores. Os novos tipos da referência começam sem habilitação para manutenção. A equipe pode configurar essa habilitação conforme a cobertura contratual.
+
+Gestor, Gestor de Patrimônio e Desenvolvedor podem criar, alterar ou excluir nomes, categorias, códigos e variantes. A API confere o tipo de conta ativo e rejeita nomes e variantes duplicados, mesmo com diferenças de maiúsculas, acentos, espaços e pontuação. As variantes ajudam a encontrar o tipo, e as opções de seleção exibem o nome oficial.
+
+O cadastro manual, a entrega pelo Branet e as importações usam os tipos existentes. O CSV original do ePública continua recebendo as colunas anteriores, e o nome externo pode ser registrado como nomenclatura do ePública. O cadastro em lote aceita o código do tipo ou um nome técnico ou variante que identifique um único tipo. O relatório consolidado do Branet exige códigos já cadastrados e atualiza os saldos.
+
+## Perfil Galpão
+
+Em **Configurações → Usuários**, selecione **Galpão** e vincule a conta a uma unidade ativa do tipo Galpão. **Galpão CIAD/Branet** e **Galpão Guanabara** usam esse mesmo perfil, conforme o cadastro original. A conta abre o estoque vinculado e registra entradas, saídas e importações nesse galpão. Na saída, a unidade de destino pode ser escolhida. O administrador com permissão de estoque pode selecionar entre os galpões.
+
+## Perfis Personalizados
+
+Em **Configurações → Usuários**, abra um usuário interno ou escolha **Operador** em **Novo Usuário**. Em **Permissões de Acesso**, expanda as categorias e marque as funções necessárias. Cada categoria indica quantas funções estão marcadas. **Marcar Categoria** e **Limpar Categoria** atuam apenas sobre a categoria aberta.
+
+Use **Salvar como Modelo** para cadastrar a seleção com um nome reutilizável. Em outro usuário, escolha o nome e clique em **Aplicar Modelo** para preencher as permissões da conta. Ajuste a seleção antes de clicar em **Salvar**. Para atualizar um modelo, selecione-o, marque a nova combinação de permissões e clique em **Atualizar com a Seleção**.
+
+O modelo passa a valer quando é aplicado novamente. Cada conta guarda as permissões confirmadas no cadastro. Unidade de Atendimento, Galpão e Prestador de Serviço usam os acessos definidos pelo tipo e pelo vínculo da conta. Mudanças nas permissões da conta seguem o ciclo de sessão existente.
+
+O servidor valida as permissões pelo catálogo e confirma o direito de administrar usuários no cadastro ativo. Criação e atualização dos modelos registram a autoria e os dados antes e depois na auditoria.
+
+## Modelos de Triagem e de Prestador
+
+Em **Configurações → Usuários**, o seletor de perfil agrupa **Triagem Patrimonial**, **Triagem Civil** e **Triagem de Equipamentos**. Selecionar um desses modelos aplica as permissões iniciais. O administrador pode ajustar as permissões antes de salvar.
+
+| Modelo | Permissões iniciais |
+| --- | --- |
+| Triagem Patrimonial | Gerenciar solicitações patrimoniais |
+| Triagem Civil | Consultar, abrir e triar chamados de manutenção e receber conversas de Civil |
+| Triagem de Equipamentos | Consultar, abrir e triar chamados de manutenção e receber conversas de Equipamentos |
+
+Civil e Equipamentos compartilham as permissões de chamados de manutenção. A distinção entre os dois modelos de triagem direciona o recebimento das conversas.
+
+Técnicos e responsáveis pela triagem podem abrir chamados em nome de uma unidade cadastrada. Use **Abrir Chamado** no menu de Civil, Equipamentos ou Patrimônio, conforme as permissões do perfil. As filas de triagem também oferecem esse atalho. Selecione a **Unidade Solicitante**. Na abertura pelo inventário, o sistema identifica a unidade pelo equipamento selecionado. O chamado registra a unidade atendida e o usuário autenticado que o abriu.
+
+O modelo Técnico inclui a permissão de abertura em Civil e Equipamentos. A migração concede essa permissão a técnicos e triadores de manutenção já cadastrados. Para atualizar a sessão depois da migração, o usuário deve fazer login novamente.
+
+**Prestador Civil** e **Prestador de Equipamentos** são modelos de contas externas. No cadastro de usuários, a lista mostra empresas compatíveis com a modalidade indicada pelas categorias, pela atuação predial ou pelos itens de contrato. A API confere a compatibilidade ao criar a conta ou alterar o vínculo. O acesso aos chamados e contratos segue o vínculo com a empresa. O cadastro de usuários na ficha da empresa também aceita os dois modelos.
+
+Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNPJs ilustrativos, e-mails de exemplo, contratos e chamados fictícios próprios. As contas de teste estão disponíveis em **Entrar Como** e no painel da demonstração.
+
+## Monitoramento de Contratos e Atas
+
+1. Abra **Monitoramento de Contratos e Atas** no menu lateral ou **Monitoramento** na ficha do instrumento.
+2. Localize o contrato ou a ata pelo número, fornecedor ou processo SEI. Se o instrumento ainda não estiver cadastrado, crie a ficha correspondente e depois abra o monitoramento.
+3. Selecione **Importar Planilha de Monitoramento** e escolha o arquivo XLSX do administrativo. Confira a vigência indicada no arquivo e confirme se corresponde à ficha aberta.
+4. Revise a prévia nas abas **Itens de Contrato** ou **Itens da Ata**, **Itens de Empenho**, **Notas Fiscais** e **Certificação**. Cada aba permite inserir, editar, remover linhas e baixar CSV. Use **Observações Administrativas** para registrar justificativas e divergências.
+5. Confirme a importação. Cada gravação tem uma versão própria. O seletor de versões permite consultar a data, o autor e os registros anteriores.
+
+O importador usa as quatro abas visíveis do modelo. Ele aproveita o último resultado salvo de células com fórmula e recalcula valores que têm dados suficientes. Os valores divergentes da planilha permanecem visíveis ao lado do cálculo. Notas são vinculadas por número de empenho e item e passam por conferência quando o vínculo está ausente ou é ambíguo. Valores de montagem, reparos e peças são somados por linha da certificação quando discriminados. Anotações e conferências auxiliares identificadas nas abas de notas e certificação são preservadas nas observações. Salve a planilha no Excel com as fórmulas calculadas antes de importar.
+
+O acompanhamento é administrativo. A importação preserva o valor e o saldo oficiais do contrato ou da ata e o histórico de movimentos, chamados e certificações emitidas. As abas auxiliares ocultas de cálculo e rateio continuam na planilha de origem. O sistema guarda os registros lidos e o nome de origem em cada versão. O arquivo Excel pode permanecer no local oficial de guarda. Limites de 5 MB por arquivo XLSX e 500 linhas úteis por aba.
+
+O modelo **Administrativo** oferece a permissão **Acompanhar e Migrar Planilhas de Contratos e Atas**. Para contas existentes, atribua essa permissão em **Configurações → Usuários**. Gestores de Contratos e fiscais podem editar o monitoramento de contratos, responsáveis por Atas podem editar o monitoramento de atas e perfis com consulta financeira podem consultar o monitoramento dos contratos. A página é interna. Na demonstração, use **Entrar Como → Administrativo · Teste**.

@@ -13,11 +13,11 @@ Este documento registra a direção visual e as decisões de UX da plataforma. A
 
 No menu **Patrimônio**, agrupe a navegação em **Inventário**, **Solicitações** e **Cadastros**. A linha inteira abre ou recolhe o grupo. Os links filhos usam recuo e divisória leves, e o item da página atual ganha destaque. **Estoque**, **Atas** e **Relatórios** têm acesso direto conforme as permissões da conta. A ação de importar CSV do e-Pública fica na lista de equipamentos.
 
-Em **Padronização por Unidade**, apresente **Comparar com o Inventário** e **Referência da Proposta** como visões distintas. A comparação começa com a escolha da unidade e apresenta o mínimo, o aprovado na PBA e a contagem do inventário por tipo de item. A consulta de sugestões começa com a escolha de um ambiente ou a busca pelo nome do item. Na ficha de Gestão das Unidades, o atalho de Padronização abre a unidade atual para os perfis autorizados.
+Em **Padronização por Unidade**, apresente o padrão do Patrimônio, a quantidade da PBA e o inventário lado a lado. Mostre a cobertura dos setores antes da tabela e sinalize os totais parciais. **Editar Padronização** aparece para quem define os limites patrimoniais. Na aba **Itens da PBA por Setor**, mostre a planta de referência, o estado da conferência e a ação para preencher cada setor. A busca usa o catálogo e a seleção se mantém ao seguir para o próximo setor pendente. A referência do manual fica disponível na própria conferência e na consulta por ambiente.
 
 No menu **Manutenção**, a opção **Triagem** de cada modalidade filtra os chamados que aguardam decisão ou retornaram da avaliação técnica. Na abertura e no detalhe, o histórico de chamados da mesma unidade e categoria fica à esquerda do conteúdo no desktop e acima dele em telas estreitas. Os destaques operacionais ordenam a fila sem mudar a prioridade registrada no chamado.
 
-Civil e Equipamentos usam a mesma ordem de grupos no menu lateral: **Chamados**, **Planejamento**, **Orçamentos e Medição** e **Contratos e Relatórios**. Mostre apenas os grupos com destinos disponíveis para a conta. Identifique o link ativo e abra seu grupo ao entrar na página. O cadastro de usuários organiza os modelos internos por setor e mantém as permissões individualmente editáveis em **Módulos e Funções**.
+Civil e Equipamentos usam a mesma ordem de grupos no menu lateral: **Chamados**, **Planejamento**, **Orçamentos e Medição** e **Contratos e Relatórios**. Mostre apenas os grupos com destinos disponíveis para a conta. Identifique o link ativo e abra seu grupo ao entrar na página.
 
 O **Caderno de Vistoria** é uma ação da equipe interna com acesso à gestão da unidade ou ao cronograma. Para o perfil **Unidade**, a ficha **Minha Unidade** e os detalhes dos chamados oferecem consulta aos dados conforme as permissões da conta.
 
@@ -43,6 +43,7 @@ Tokens globais em `frontend/src/styles.css`; padrões das telas autenticadas em 
 - Tipografia: pilha nativa do sistema, sem fonte externa. A escala em rem fica nos tokens `--fonte-*` de `styles.css`. Texto principal e campos usam 16 px. Rótulos, filtros, botões e texto secundário usam 14 px. Datas, selos e legendas compactas usam 12 px. Títulos de seção usam 18 ou 20 px e títulos de página, 24 px. Indicadores em destaque usam 32 ou 40 px.
 - **Nomes de interface:** títulos de tela e seção, menus, botões e rótulos usam inicial maiúscula nas palavras principais. Artigos, preposições e conjunções no meio do nome ficam em minúsculas, incluindo `da`, `de`, `do`, `em`, `para`, `com`, `e` e `ou`. Exemplos: **Novo Tipo de Item**, **Dados da Unidade**, **Classificação de Impacto** e **Salvar e Continuar**.
 - Use o mesmo nome no cabeçalho, no menu e nos nomes acessíveis. Em **Solicitar Perfil de Acesso**, a preposição **de** fica em minúscula. Preserve o texto cadastrado por usuários, como títulos de chamados e nomes de unidades.
+- Use **Solicitação** no fluxo de Patrimônio e **Chamado** no fluxo de Manutenção. Em Patrimônio, use **Recolhimento** no tipo de solicitação e em suas etapas, e **Sem Classificação** para solicitações sem prioridade registrada.
 - Mensagens de ajuda, instruções e mensagens de erro seguem a capitalização de uma frase. Preserve siglas e nomes próprios. Escreva o rótulo no componente para que a interface e os leitores de tela usem o mesmo texto.
 
 ## Padrão único de formulário e componentes
@@ -72,6 +73,8 @@ Onde está cada coisa: campos, rótulos, foco (grafite, em todo o sistema), bot�
 
 - Use as cores e os espaçamentos dos componentes existentes. Reserve cores de situação para mensagens que também tenham um rótulo.
 - Em formulários largos, limite a largura de leitura, alinhe campos relacionados e mantenha a ordem de preenchimento no celular. Concentrar quantidade, data ou código em uma coluna compacta deixa espaço para descrições e seleção de itens.
+- Na abertura patrimonial, mostre **Tipo de Solicitação** e **Unidade Solicitante** primeiro. Após a escolha, mostre o título e os campos aplicáveis. Na conta Unidade, apresente a unidade vinculada em um campo de consulta. Posicione **Ajuda**, **Cancelar** e **Enviar Solicitação** juntos no cabeçalho.
+- Em Manutenção Civil, use **Comunicar Pedido de Alteração de Layout no SEI** tanto no cartão de entrada quanto no título do formulário. O campo **Número do Processo SEI** identifica o pedido já registrado. A ação **Enviar Comunicado** encaminha o aviso à Manutenção.
 - Abra a tela real em desktop e celular. Confira preenchimento, rótulos, foco por teclado, mensagens de validação e largura da página com um e com vários registros.
 
 ## Estrutura de uma página
@@ -89,6 +92,8 @@ Cada módulo agrupa seus relatórios em uma opção no menu lateral. Na página,
 ### Configurações
 
 Configurações é uma página própria com navegação própria: ao abrir, o menu lateral é **substituído** por Usuários, Unidades, Categorias de itens, Tipos de itens e Atendimento, e um **X** no canto superior direito da página (acima das ações) fecha e volta ao Início. Só o Administrador acessa. Não há modal de configurações.
+
+No cadastro e na edição de usuários, reúna **Dados do Usuário** e **Permissões de Acesso** no mesmo formulário. Mostre os dois painéis lado a lado no desktop e em sequência no celular. Use categorias recolhíveis, contagem de funções marcadas e caixas de seleção individuais. Aplique, salve e atualize modelos reutilizáveis no próprio painel de permissões.
 
 ## Cores de status
 
