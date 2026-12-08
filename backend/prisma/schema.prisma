@@ -1487,6 +1487,7 @@ model ProgramacaoManutencao {
   equipamentoInstalacao   Equipamento?      @relation(fields: [equipamentoInstalacaoId], references: [id], onDelete: SetNull)
   pbaFormato     String?                  @map("pba_formato")
   pbaArquivo     Bytes?                   @map("pba_arquivo")
+  cicloReservatorios Json?               @map("ciclo_reservatorios")
   dataPrevista   DateTime                 @map("data_prevista") @db.Date
   concluidaEm    DateTime?                @map("concluida_em")
   canceladaEm    DateTime?                @map("cancelada_em")

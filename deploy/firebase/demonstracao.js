@@ -1952,6 +1952,17 @@
       salvarInventario('cronograma-feriados', { ...carregarInventario('cronograma-feriados', {}), [ano]: salvas });
       return json(salvas);
     }
+    const tituloReservatorios = 'Limpeza de Reservatórios de Água';
+    const programacaoReservatoriosValida = item => item.titulo === tituloReservatorios && item.tipo === 'PREVENTIVA'
+      && item.modalidade === 'CIVIL' && item.chamadoPreventiva && !item.canceladaEm;
+    const turnoReservatorios = { MANHA: 'manhã', TARDE: 'tarde', INTEGRAL: 'dia inteiro' };
+    const lerCicloReservatorios = item => {
+      if (item.cicloReservatorios) return item.cicloReservatorios;
+      const turno = /^Agendamento: \d{2}\/\d{2}\/\d{4} \((manhã|tarde|dia inteiro)\)/m.exec(item.observacoes ?? '')?.[1];
+      return { periodo: Object.keys(turnoReservatorios).find(k => turnoReservatorios[k] === turno) };
+    };
+    const ordemReservatorios = (a, b) => b.dataPrevista.localeCompare(a.dataPrevista) || (b.criadoEm ?? '').localeCompare(a.criadoEm ?? '')
+      || b.id.localeCompare(a.id);
     if (rota === '/programacoes-manutencao/reservatorios/proximas' && metodo === 'GET') {
       const permissoes = atual.permissoes;
       if (atual.perfil !== 'OPERADOR' || !permissoes.includes('MANUTENCAO_TRIAR') || !permissoes.includes('MANUTENCAO_AVALIAR') ||
@@ -1960,7 +1971,7 @@
       const unidadesAtuais = new Map(carregarInventario('unidades', unidadesIniciais).map((unidade) => [unidade.id, unidade]));
       const ultimas = new Map();
       for (const item of carregarInventario('programacoes', [])) {
-        if (item.titulo !== 'Limpeza de Reservatórios de Água' || !item.chamadoPreventiva) continue;
+        if (!programacaoReservatoriosValida(item)) continue;
         const unidade = unidadesAtuais.get(item.unidade.id);
         if (!unidade?.ativo || (ultimas.get(unidade.id)?.dataPrevista ?? '') >= item.dataPrevista) continue;
         const ficha = fichas[unidade.id]?.dadosGestao;
@@ -2197,6 +2208,22 @@
         salvarInventario('programacoes', [...programacoes, ...novos]);
         return json(registros, 201);
       }
+      if (rota === '/programacoes-manutencao/reservatorios/ciclos' && metodo === 'GET') {
+        const unidadesAtivas = new Set(carregarInventario('unidades', unidadesIniciais).filter(u => u.ativo).map(u => u.id));
+        const ciclos = new Map();
+        for (const item of programacoes.filter(programacaoReservatoriosValida).sort(ordemReservatorios)) {
+          if (!unidadesAtivas.has(item.unidade.id)) continue;
+          const dados = lerCicloReservatorios(item);
+          const resumo = { data: item.dataPrevista.slice(0, 10), periodo: dados.periodo, chamado: item.chamadoPreventiva };
+          const ciclo = ciclos.get(item.unidade.id);
+          if (!ciclo) {
+            ciclos.set(item.unidade.id, { unidadeId: item.unidade.id, atual: resumo, anterior: dados.anterior ?? null });
+          } else if (resumo.data < ciclo.atual.data && (!ciclo.anterior || resumo.data > ciclo.anterior.data)) {
+            ciclo.anterior = resumo;
+          }
+        }
+        return json([...ciclos.values()]);
+      }
       if (rota === '/programacoes-manutencao/reservatorios/lote' && metodo === 'POST') {
         const { itens } = corpo();
         const unidadesDoLote = new Map(carregarInventario('unidades', unidadesIniciais).map((unidade) => [unidade.id, unidade]));
@@ -2206,7 +2233,7 @@
         const chamados = carregar();
         const mensagens = carregarInventario('mensagens', {});
         const gerados = [];
-        const titulo = 'Limpeza de Reservatórios de Água';
+        const titulo = tituloReservatorios;
         const autor = { id: atual.id, nome: atual.nome, perfil: atual.perfil };
         let numero = Math.max(0, ...chamados.map(m => m.numero));
         const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -2214,28 +2241,34 @@
         const fichas = carregarInventario('gestao-unidades', {});
         for (const item of itens) {
           const unidade = unidadesDoLote.get(item.unidadeId);
-          const periodo = { MANHA: 'manhã', TARDE: 'tarde', INTEGRAL: 'dia inteiro' }[item.periodo];
-          if (!unidade?.ativo || !periodo || !/^\d{4}-\d{2}-\d{2}$/.test(item.data) || item.data < hoje) return erro('Confira a unidade, data e período.', 422);
+          const periodo = turnoReservatorios[item.periodo];
+          if (!unidade?.ativo || !periodo || !/^\d{4}-\d{2}-\d{2}$/.test(item.data)) return erro('Confira a unidade, data e período.', 422);
+          const agendamentos = programacoes.filter(p => p.unidade.id === unidade.id && programacaoReservatoriosValida(p)).sort(ordemReservatorios);
+          const existente = agendamentos.find(p => p.dataPrevista.slice(0, 10) === item.data);
+          const prestador = prestadorDoCronograma(item.prestadorId);
+          if (item.prestadorId && !prestador) return erro('Confira o prestador selecionado.', 422);
+          const prestadoresPrevistos = prestador ? [prestador.nome] : [];
+          if (existente) {
+            const anterior = lerCicloReservatorios(existente);
+            if (anterior.periodo && anterior.periodo !== item.periodo || prestador && !existente.prestadoresPrevistos?.includes(prestador.nome)) {
+              return erro(`Já existe um chamado para ${unidade.nome} nessa data. Confira o período e o prestador cadastrados.`, 409);
+            }
+            gerados.push({ unidadeId: unidade.id, ...existente.chamadoPreventiva });
+            continue;
+          }
           const feriados = calendario[item.data.slice(0, 4)];
-          if (!feriados?.length || feriados.includes(item.data)) return erro('Confira o calendário de feriados de ' + unidade.nome + '.', 422);
+          if (!feriados?.length || item.data < hoje || feriados.includes(item.data)) return erro('Confira o calendário de feriados de ' + unidade.nome + '.', 422);
           const ficha = fichas[unidade.id]?.dadosGestao;
           const regras = ficha?.regrasPorCronograma?.RESERVATORIOS ?? ficha?.regrasCronograma;
           const data = new Date(item.data + 'T00:00:00Z');
           if (!Number.isFinite(+data) || data.toISOString().slice(0, 10) !== item.data || !regras ||
             (regras.dias.length && !regras.dias.includes(data.getUTCDay())) ||
             (regras.periodo !== 'LIVRE' && regras.periodo !== item.periodo)) return erro('Confira as regras de ' + unidade.nome + '.', 422);
-          const prestador = prestadorDoCronograma(item.prestadorId);
-          if (item.prestadorId && !prestador) return erro('Confira o prestador selecionado.', 422);
-          const prestadoresPrevistos = prestador ? [prestador.nome] : [];
-          const existente = programacoes.find(p => p.unidade.id === unidade.id && p.titulo === titulo &&
-            p.dataPrevista.slice(0, 10) === item.data && p.chamadoPreventiva);
-          if (existente) {
-            if (prestador && !existente.prestadoresPrevistos?.includes(prestador.nome)) {
-              return erro(`Já existe um agendamento com outro prestador ou sem prestador para ${unidade.nome}.`, 409);
-            }
-            gerados.push({ unidadeId: unidade.id, ...existente.chamadoPreventiva });
-            continue;
-          }
+          const agendamentoAtual = agendamentos[0];
+          if (agendamentoAtual && agendamentoAtual.dataPrevista.slice(0, 10) >= item.data) return erro('Escolha uma data posterior ao agendamento atual.', 409);
+          const anterior = agendamentoAtual ? lerCicloReservatorios(agendamentoAtual).anterior : item.anterior;
+          if (anterior && (!/^\d{4}-\d{2}-\d{2}$/.test(anterior.data) || anterior.data >= item.data ||
+              (anterior.periodo && !Object.hasOwn(turnoReservatorios, anterior.periodo)))) return erro('Confira o agendamento anterior.', 422);
           const id = crypto.randomUUID();
           const programacaoId = crypto.randomUUID();
           const criadoEm = new Date().toISOString();
@@ -2250,7 +2283,9 @@
               '. Chamado MAN-' + String(numero).padStart(4, '0') + '. Pedimos que a coordenação ou o apoio confirme ciência nesta conversa.' }];
           const vinculo = { id, numero };
           programacoes.push({ id: programacaoId, titulo, unidade, tipo: 'PREVENTIVA', modalidade: 'CIVIL', dataPrevista: item.data,
-            concluidaEm: null, chamadoPreventiva: vinculo, prestadoresPrevistos, observacoes: 'GLPI anterior: ' + item.glpi });
+            concluidaEm: null, criadoEm, chamadoPreventiva: vinculo, prestadoresPrevistos,
+            cicloReservatorios: { periodo: item.periodo, anterior },
+            observacoes: [item.glpi && 'GLPI anterior: ' + item.glpi, chamado.descricaoProblema].filter(Boolean).join('\n') });
           gerados.push({ unidadeId: unidade.id, ...vinculo });
         }
         salvar(chamados);

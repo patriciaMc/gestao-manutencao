@@ -12,6 +12,10 @@ import { validarBody } from '../../middlewares/validate';
 import { registrarAuditoria } from '../../services/auditoria.service';
 import { regrasDoCronograma, tipoCronogramaSchema } from '../unidades/gestao-unidade.schema';
 import { calendarioCronogramas, prefixoFeriados } from './feriados';
+import {
+  camposCiclosReservatorios, filtroCiclosReservatorios, lerCicloReservatorios, ordemCiclosReservatorios,
+  periodoReservatorios, periodosReservatorios, registroAnteriorReservatorios, tituloReservatorios,
+} from './reservatorios';
 
 export const programacoesRouter = Router();
 programacoesRouter.use(autenticar);
@@ -48,7 +52,7 @@ programacoesRouter.get('/reservatorios/proximas', permitirCom('MANUTENCAO_TRIAR'
   permitirCom(['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR']), async (_req, res) => {
     const [itens, feriados] = await Promise.all([
       prisma.programacaoManutencao.findMany({
-        where: { titulo: 'Limpeza de Reservatórios de Água', chamadoPreventivaId: { not: null }, unidade: { ativo: true } },
+        where: { ...filtroCiclosReservatorios, unidade: { ativo: true } },
         orderBy: [{ dataPrevista: 'desc' }, { id: 'desc' }], distinct: ['unidadeId'],
         select: { unidade: { select: { id: true, nome: true, dadosGestao: true } }, dataPrevista: true },
       }),
@@ -61,6 +65,26 @@ programacoesRouter.get('/reservatorios/proximas', permitirCom('MANUTENCAO_TRIAR'
   });
 
 programacoesRouter.use(permitirCom('MANUTENCAO_TRIAR'));
+
+programacoesRouter.get('/reservatorios/ciclos', async (_req, res) => {
+  const registros = await prisma.programacaoManutencao.findMany({
+    where: { ...filtroCiclosReservatorios, unidade: { ativo: true } },
+    orderBy: [...ordemCiclosReservatorios], select: camposCiclosReservatorios,
+  });
+  type Resumo = { data: string; periodo: ReturnType<typeof lerCicloReservatorios>['periodo']; chamado: typeof registros[number]['chamadoPreventiva'] };
+  const ciclos = new Map<string, { unidadeId: string; atual: Resumo; anterior: Resumo | NonNullable<ReturnType<typeof lerCicloReservatorios>['anterior']> | null }>();
+  for (const registro of registros) {
+    const ciclo = lerCicloReservatorios(registro);
+    const resumo: Resumo = { data: registro.dataPrevista.toISOString().slice(0, 10), periodo: ciclo.periodo, chamado: registro.chamadoPreventiva };
+    const unidade = ciclos.get(registro.unidadeId);
+    if (!unidade) {
+      ciclos.set(registro.unidadeId, { unidadeId: registro.unidadeId, atual: resumo, anterior: ciclo.anterior ?? null });
+    } else if (resumo.data < unidade.atual.data && (!unidade.anterior || resumo.data > unidade.anterior.data)) {
+      unidade.anterior = resumo;
+    }
+  }
+  res.json([...ciclos.values()]);
+});
 
 const tipoSchema = z.enum(['PREVENTIVA', 'ALTERACAO_LAYOUT']);
 const modalidadeSchema = z.enum(['CIVIL', 'EQUIPAMENTO']);
@@ -274,10 +298,10 @@ programacoesRouter.post('/', pbaUpload.single('pba'), (req, _res, next) => {
   res.status(201).json(item);
 });
 
-const tituloReservatorios = 'Limpeza de Reservatórios de Água';
 const loteReservatorios = z.object({
   itens: z.array(z.object({
-    unidadeId: z.string().uuid(), data: z.iso.date(), periodo: z.enum(['MANHA', 'TARDE', 'INTEGRAL']),
+    unidadeId: z.string().uuid(), data: z.iso.date(), periodo: periodoReservatorios,
+    anterior: registroAnteriorReservatorios.optional(),
     prestadorId: z.string().uuid().optional(), glpi: z.string().trim().max(80), anotacao: z.string().trim().max(2000),
   })).min(1).max(100),
 });
@@ -293,27 +317,39 @@ programacoesRouter.post('/reservatorios/lote', validarBody(loteReservatorios), a
       const unidade = await tx.unidade.findFirst({ where: { id: item.unidadeId, ativo: true }, select: { id: true, nome: true, dadosGestao: true } });
       if (!unidade) throw new AppError('Há uma unidade indisponível no lote.', 422);
       const dataPrevista = new Date(`${item.data}T00:00:00Z`);
+      const existente = await tx.programacaoManutencao.findFirst({
+        where: { ...filtroCiclosReservatorios, unidadeId: unidade.id, dataPrevista },
+        select: { ...camposCiclosReservatorios, prestadoresPrevistos: true },
+      });
+      const prestadoresPrevistos = await nomesDosPrestadores(tx, item.prestadorId ? [item.prestadorId] : []);
+      if (existente?.chamadoPreventiva) {
+        const { periodo } = lerCicloReservatorios(existente);
+        if ((periodo && periodo !== item.periodo) || (item.prestadorId && !existente.prestadoresPrevistos.includes(prestadoresPrevistos[0]))) {
+          throw new AppError(`Já existe um chamado para ${unidade.nome} nessa data. Confira o período e o prestador cadastrados.`, 409);
+        }
+        gerados.push({ unidadeId: unidade.id, id: existente.chamadoPreventiva.id, numero: existente.chamadoPreventiva.numero });
+        continue;
+      }
       const [, mes, dia] = item.data.split('-');
       const ano = calendario[item.data.slice(0, 4)];
       const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-      if (!ano || item.data < hoje || ano.includes(item.data)) throw new AppError(`Confira a data de ${unidade.nome}: feriado, data passada ou ano sem calendário.`, 422);
+      if (!ano?.length || item.data < hoje || ano.includes(item.data)) throw new AppError(`Confira a data de ${unidade.nome}: feriado, data passada ou ano sem calendário.`, 422);
       const regras = regrasDoCronograma(unidade.dadosGestao, 'RESERVATORIOS');
       if (!regras.success || (regras.data.dias.length && !regras.data.dias.includes(dataPrevista.getUTCDay())) ||
         (regras.data.periodo !== 'LIVRE' && regras.data.periodo !== item.periodo)) throw new AppError(`Confira as regras de ${unidade.nome}.`, 422);
-      const prestadoresPrevistos = await nomesDosPrestadores(tx, item.prestadorId ? [item.prestadorId] : []);
-      const existente = await tx.programacaoManutencao.findFirst({
-        where: { unidadeId: unidade.id, titulo: tituloReservatorios, dataPrevista, chamadoPreventivaId: { not: null } },
-        select: { prestadoresPrevistos: true, chamadoPreventiva: { select: { id: true, numero: true } } },
+      const atual = await tx.programacaoManutencao.findFirst({
+        where: { ...filtroCiclosReservatorios, unidadeId: unidade.id },
+        orderBy: [...ordemCiclosReservatorios], select: camposCiclosReservatorios,
       });
-      if (existente?.chamadoPreventiva) {
-        if (item.prestadorId && !existente.prestadoresPrevistos.includes(prestadoresPrevistos[0])) {
-          throw new AppError(`Já existe um agendamento com outro prestador ou sem prestador para ${unidade.nome}.`, 409);
-        }
-        gerados.push({ unidadeId: unidade.id, ...existente.chamadoPreventiva });
-        continue;
+      if (atual && atual.dataPrevista >= dataPrevista) {
+        throw new AppError(`Escolha uma data posterior ao agendamento atual de ${unidade.nome}.`, 409);
       }
+      if (!atual && item.anterior && item.anterior.data >= item.data) {
+        throw new AppError(`A data anterior deve preceder o agendamento de ${unidade.nome}.`, 422);
+      }
+      const anterior = atual ? lerCicloReservatorios(atual).anterior : item.anterior;
       const autorId = req.usuario!.sub;
-      const periodo = { MANHA: 'manhã', TARDE: 'tarde', INTEGRAL: 'dia inteiro' }[item.periodo];
+      const periodo = periodosReservatorios[item.periodo];
       const agendamento = `${dia}/${mes}/${item.data.slice(0, 4)} (${periodo})`;
       const descricao = [`Agendamento: ${agendamento}`, regras.data.abastecimento && 'Requer abastecimento de água.', prestadoresPrevistos.length && `Prestador previsto: ${prestadoresPrevistos[0]}`, item.anotacao].filter(Boolean).join('\n');
       const chamado = await tx.manutencao.create({
@@ -322,11 +358,13 @@ programacoesRouter.post('/reservatorios/lote', validarBody(loteReservatorios), a
       });
       await tx.programacaoManutencao.create({ data: {
         tipo: 'PREVENTIVA', modalidade: 'CIVIL', unidadeId: unidade.id, titulo: tituloReservatorios, criadoPorId: autorId,
-        dataPrevista, prestadoresPrevistos, chamadoPreventivaId: chamado.id, observacoes: [item.glpi && `GLPI anterior: ${item.glpi}`, descricao].filter(Boolean).join('\n'),
+        dataPrevista, prestadoresPrevistos, chamadoPreventivaId: chamado.id,
+        cicloReservatorios: { periodo: item.periodo, ...(anterior && { anterior }) }, observacoes: [item.glpi && `GLPI anterior: ${item.glpi}`, descricao].filter(Boolean).join('\n'),
       } });
       await tx.mensagemChat.create({ data: { manutencaoId: chamado.id, autorId,
         texto: `Prezada equipe da unidade ${unidade.nome}, a limpeza de reservatórios está agendada para ${agendamento}. Chamado MAN-${String(chamado.numero).padStart(4, '0')}. Pedimos que a coordenação ou o apoio confirme ciência respondendo nesta conversa.` } });
-      await registrarAuditoria({ usuarioId: autorId, acao: 'GERAR_CHAMADO_RESERVATORIOS', entidade: 'manutencao', entidadeId: chamado.id }, tx);
+      await registrarAuditoria({ usuarioId: autorId, acao: 'GERAR_CHAMADO_RESERVATORIOS', entidade: 'manutencao', entidadeId: chamado.id,
+        dadosDepois: { data: item.data, periodo: item.periodo, anterior, unidadeId: unidade.id } }, tx);
       gerados.push({ unidadeId: unidade.id, ...chamado });
     }
     return gerados;

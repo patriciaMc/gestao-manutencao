@@ -87,7 +87,7 @@
 
 .grade-reservatorios table {
   width: 100%;
-  min-width: 51rem;
+  min-width: 68rem;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -141,39 +141,40 @@
   background: #475569;
 }
 
-.grade-reservatorios-tabela thead tr:first-child th:nth-child(3) {
-  background: #126050;
-}
-
-.grade-reservatorios-tabela thead tr:nth-child(2) th:nth-child(-n+2) {
+.grade-reservatorios-tabela thead tr:nth-child(2) th {
   background: #e2e8f0;
 }
 
-.grade-reservatorios-tabela thead tr:nth-child(2) th:nth-child(n+3) {
+.grade-reservatorios-tabela thead tr:first-child .grade-atual {
+  background: #254e73;
+}
+
+.grade-reservatorios-tabela thead tr:first-child .grade-proximo {
+  background: #126050;
+}
+
+.grade-reservatorios-tabela thead tr:nth-child(2) .grade-atual,
+.grade-reservatorios-tabela tbody .grade-atual {
+  background: #eaf2fa;
+  color: #1c405f;
+}
+
+.grade-reservatorios-tabela thead tr:nth-child(2) .grade-proximo {
   background: #cfeae2;
   color: #123d33;
 }
 
-.grade-reservatorios-tabela tbody td:nth-child(4),
-.grade-reservatorios-tabela tbody td:nth-child(5) {
+.grade-reservatorios-tabela tbody .grade-proximo {
   background: #edf8f4;
-  font-weight: 600;
 }
 
-.grade-reservatorios-tabela tbody tr:nth-child(even) td:nth-child(4),
-.grade-reservatorios-tabela tbody tr:nth-child(even) td:nth-child(5) {
+.grade-reservatorios-tabela tbody tr:nth-child(even) .grade-proximo {
   background: #e2f2ec;
 }
 
-.grade-reservatorios-tabela thead tr:first-child th:nth-child(3),
-.grade-reservatorios-tabela thead tr:nth-child(2) th:nth-child(3),
-.grade-reservatorios-tabela tbody td:nth-child(4) {
-  border-inline-start: 3px solid #408274;
-}
-
-.grade-reservatorios-tabela tbody td:nth-child(4) input,
-.grade-reservatorios-tabela tbody td:nth-child(5) input {
-  font-weight: inherit;
+.grade-reservatorios-tabela tbody .grade-atual,
+.grade-reservatorios-tabela tbody .grade-proximo input {
+  font-weight: 600;
 }
 
 .grade-reservatorios-tabela tbody td:first-child {

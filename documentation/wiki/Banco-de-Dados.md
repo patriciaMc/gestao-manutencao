@@ -117,9 +117,11 @@ A coluna «Chave no Prisma» usa os nomes do schema. O mapeamento `@map` no camp
 | `CotacaoOrcamento` | `cotacao_orcamento` | `id` | Cotações do fluxo de orçamento prévio |
 | `RelatoProblema` | `relato_problema` | `id` | Ocorrências registradas no atendimento |
 | `AnotacaoTecnica` | `anotacao_tecnica` | `id` | Notas, autoria e compartilhamento |
-| `ProgramacaoManutencao` | `programacao_manutencao` | `id` | Agenda, preventiva e alteração de layout |
+| `ProgramacaoManutencao` | `programacao_manutencao` | `id` | Agenda, preventiva, limpeza de reservatórios e alteração de layout |
 | `PedidoAcesso` | `pedido_acesso` | `id` | Solicitação de conta e decisão da administração |
 | `PesquisaOrcamento` | `pesquisa_orcamento` | `id` | Pesquisa com três propostas e publicação do preço |
+
+Em limpeza de reservatórios, cada chamado de um ciclo aponta para seu registro de programação. A coluna `data_prevista` guarda a data programada e `ciclo_reservatorios` guarda o turno e, quando importada no primeiro ciclo, a referência da limpeza anterior. A grade consulta as programações por unidade e exclui as canceladas ao identificar o ciclo atual. Nos registros antigos, o turno pode ser recuperado das observações padronizadas.
 
 ## Consultas de Diagnóstico
 
