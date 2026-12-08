@@ -21,7 +21,7 @@ Patrimônio e Manutenção usam o mesmo cadastro de unidades e setores. Os setor
 
 ## Gestão de Patrimônio
 
-Em **Inventário › Importar Patrimônio**, quem tem `INVENTARIO_GERENCIAR` pode baixar um modelo CSV e conferir uma planilha CSV ou TSV antes de gravar. Cada linha representa um bem. A confirmação cadastra os bens novos e reutiliza ou cadastra as unidades, setores, famílias e tipos na mesma transação. A família é a categoria do catálogo. O grupo do tipo pode ser equipamento ou periférico. Tombamentos já cadastrados aparecem na conferência e são ignorados. A importação original do e-Pública continua disponível no Galpão.
+Em **Patrimônio › Inventário › Importar em Lote**, quem tem `INVENTARIO_GERENCIAR` pode baixar um modelo CSV e conferir uma planilha CSV ou TSV antes de gravar. Cada linha representa um bem. A confirmação cadastra os bens novos e reutiliza ou cadastra as unidades, setores, famílias e tipos na mesma transação. A família é a categoria do catálogo. O grupo do tipo pode ser equipamento ou periférico. Tombamentos já cadastrados aparecem na conferência e são ignorados. A importação original do e-Pública fica na lista de equipamentos e está disponível ao Galpão e aos operadores autorizados.
 
 | ID | Requisito |
 |---|---|
@@ -113,7 +113,7 @@ A abertura de Ampliação, Substituição, Recolha ou Empréstimo exige ambiente
 | P2 | Redução da capacidade de atendimento ou finalidade Inauguração/Reforma | Próxima rota logística, 5–7 dias úteis |
 | P3 | Demais casos | Fila ordinária agrupada por distrito, com unidade e endereço para organizar a rota |
 
-**Patrimônio → Solicitações patrimoniais → Triagem** fica disponível a operadores com a permissão de gerenciar solicitações. A fila mostra pendências de aprovação, ordenadas por prioridade, com busca por número, título, unidade, distrito, endereço e tombamento. Os chamados antigos ou automáticos sem dados de impacto aparecem como **Sem classificação**. Na aprovação de Ampliação ou Substituição, a classificação automática também define a prioridade de estoque. Para pedidos legados nesses dois fluxos, a prioridade continua sendo informada na aprovação.
+**Patrimônio → Solicitações → Triagem** fica disponível a operadores com a permissão de gerenciar solicitações. A fila mostra pendências de aprovação, ordenadas por prioridade, com busca por número, título, unidade, distrito, endereço e tombamento. Os chamados antigos ou automáticos sem dados de impacto aparecem como **Sem classificação**. Na aprovação de Ampliação ou Substituição, a classificação automática também define a prioridade de estoque. Para pedidos legados nesses dois fluxos, a prioridade continua sendo informada na aprovação.
 
 ### Processo SEI e inclusão patrimonial em alteração de layout
 

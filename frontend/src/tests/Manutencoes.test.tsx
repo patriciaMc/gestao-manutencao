@@ -402,7 +402,9 @@ describe('Manutenções', () => {
       expect(screen.getByText('2 solicitações')).toBeInTheDocument();
       const menu = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
       expect(menu.queryByRole('link', { name: 'Manutenções' })).not.toBeInTheDocument();
-      expect(within(menu.getByRole('group', { name: 'Patrimônio' })).getByRole('link', { name: 'Solicitações Patrimoniais' })).toHaveAttribute('href', '/solicitacoes?modulo=patrimonio');
+      const patrimonio = within(menu.getByRole('group', { name: 'Patrimônio' }));
+      await userEvent.click(patrimonio.getByRole('button', { name: 'Solicitações' }));
+      expect(patrimonio.getByRole('link', { name: 'Buscar Chamados' })).toHaveAttribute('href', '/solicitacoes?modulo=patrimonio#buscar-chamados');
     });
 
     it('o tipo Manutenção consulta só as manutenções, e um status de solicitação não consulta o lado das manutenções', async () => {
@@ -439,7 +441,7 @@ describe('Manutenções', () => {
       expect(itens).toEqual(['Todas', 'Manutenção']);
       const menu = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
       expect(within(menu.getByRole('group', { name: 'Manutenção' })).getByRole('link', { name: 'Civil' })).toBeInTheDocument();
-      expect(menu.queryByRole('link', { name: 'Solicitações Patrimoniais' })).not.toBeInTheDocument();
+      expect(menu.queryByRole('button', { name: /^Solicitações$/ })).not.toBeInTheDocument();
       expect(menu.queryByRole('link', { name: 'Manutenções' })).not.toBeInTheDocument();
     });
 

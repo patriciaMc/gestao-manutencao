@@ -40,16 +40,6 @@ it('combina os filtros visíveis da página e limpa o tipo de item ao trocar de 
   });
   render(<App />);
   await screen.findByRole('option', { name: 'Climatização' });
-  expect(screen.getByRole('link', { name: 'Novo Equipamento' })).toHaveAttribute('href', '/inventario/novo');
-  expect(screen.getByRole('link', { name: 'Cadastrar unidade' })).toHaveAttribute('href', '/configuracoes/unidades/nova');
-  expect(screen.getByRole('link', { name: 'Cadastrar categoria' })).toHaveAttribute('href', '/configuracoes/itens/categorias/nova');
-  expect(screen.getByRole('link', { name: 'Cadastrar tipo de item' })).toHaveAttribute('href', '/configuracoes/itens/tipos/novo');
-  const acoes = within(screen.getByRole('group', { name: 'Ações do inventário' }));
-  expect(acoes.getByRole('link', { name: 'Abrir lista de equipamentos' })).toHaveAttribute('href', '#tabela-equipamentos');
-  const abrirArquivo = vi.spyOn(document.getElementById('inventario-arquivo-csv')!, 'click');
-  await userEvent.click(acoes.getByRole('button', { name: 'Importar arquivo CSV' }));
-  expect(abrirArquivo).toHaveBeenCalledOnce();
-  abrirArquivo.mockRestore();
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por unidade' }), 'u');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por categoria' }), 'c');
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por tipo de item' }), 't');
@@ -94,6 +84,41 @@ it('mostra a lista e os filtros sem consultar o painel para o perfil Unidade', a
   expect(screen.getByRole('combobox', { name: 'Filtrar por categoria' })).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'Inventário em Números' })).not.toBeInTheDocument();
   expect(chamadas.some(({ url }) => url.includes('/equipamentos/painel'))).toBe(false);
+});
+
+it('agrupa os atalhos do Patrimônio e destaca a página atual', async () => {
+  const { App } = await import('../App');
+  localStorage.setItem('sgp_token', 'token-teste');
+  window.history.replaceState(null, '', '/inventario');
+  mockFetch({
+    '/auth/me': { body: { id: 'op', nome: 'Operador', perfil: 'OPERADOR',
+      permissoes: ['CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'SOLICITACOES_GERENCIAR', 'ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR'] } },
+    '/equipamentos/painel': { body: resumo },
+    '/equipamentos': { body: [] },
+    '/unidades': { body: [] },
+    '/categorias': { body: [] },
+  });
+
+  render(<App />);
+  const patrimonio = within(await screen.findByRole('group', { name: 'Patrimônio' }));
+  const inventario = within(patrimonio.getByRole('group', { name: 'Inventário' }));
+  expect(inventario.getByRole('link', { name: 'Equipamentos' })).toHaveAttribute('aria-current', 'page');
+  expect(inventario.getByRole('link', { name: 'Importar em Lote' })).toHaveAttribute('href', '/inventario/importar');
+  expect(inventario.queryByRole('link', { name: 'Unidades' })).not.toBeInTheDocument();
+
+  const cadastros = patrimonio.getByRole('button', { name: 'Cadastros' });
+  expect(cadastros).toHaveAttribute('aria-expanded', 'false');
+  cadastros.focus();
+  await userEvent.keyboard('{Enter}');
+  const atalhos = within(patrimonio.getByRole('group', { name: 'Cadastros' }));
+  expect(atalhos.getByRole('link', { name: 'Unidades' })).toHaveAttribute('href', '/configuracoes/unidades');
+  expect(atalhos.getByRole('link', { name: 'Catálogo Patrimonial' })).toHaveAttribute('href', '/configuracoes/itens');
+
+  await userEvent.click(patrimonio.getByRole('button', { name: 'Solicitações' }));
+  expect(patrimonio.getByRole('link', { name: 'Triagem' })).toHaveAttribute('href', '/solicitacoes/triagem');
+  expect(patrimonio.getByRole('link', { name: 'Atas' })).toHaveAttribute('href', '/atas');
+  expect(patrimonio.getByRole('link', { name: 'Relatórios' })).toHaveAttribute('href', '/relatorios/inventario');
+  localStorage.clear();
 });
 
 it('importa o CSV do e-Pública pela lista do Inventário com a permissão correspondente', async () => {

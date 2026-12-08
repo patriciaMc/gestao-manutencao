@@ -28,6 +28,7 @@ import {
   IconeInicio,
   IconeInventario,
   IconeLogout,
+  IconeRelatorios,
   IconeMenu,
   IconeUnidades,
   IconeUsuarios,
@@ -40,8 +41,6 @@ interface TabDef {
   perfis: string[];
   // O Operador só vê o item com pelo menos uma destas permissões
   permissoes?: Permissao[];
-  // Submenus exibidos sob o item enquanto a seção está aberta
-  sub?: Array<{ para: string; rotulo: string }>;
 }
 
 // Abas conforme o header do frame "Gestor" do Figma (6 abas; Atas é
@@ -100,6 +99,27 @@ function AlternarOpcoes({ id, nome, aberto, alternar }: { id: string; nome: stri
     aria-label={`${aberto ? 'Recolher' : 'Expandir'} opções de ${nome}`} onClick={alternar}>
     <IconeChevron />
   </button>;
+}
+
+function GrupoPatrimonio({ id, nome, icone, aberto, ativo, alternar, children }: {
+  id: string;
+  nome: string;
+  icone: ReactNode;
+  aberto: boolean;
+  ativo?: boolean;
+  alternar: () => void;
+  children: ReactNode;
+}) {
+  return <div>
+    <button type="button" className={`sidebar-sublink sidebar-sublink--com-icone sidebar-patrimonio-toggle${ativo ? ' sidebar-patrimonio-secao-atual' : ''}`}
+      id={`${id}-titulo`} aria-expanded={aberto} aria-controls={id} onClick={alternar}>
+      {icone}<span>{nome}</span><IconeChevron />
+    </button>
+    <div id={id} className="sidebar-grupo-opcoes sidebar-patrimonio-itens" role="group"
+      aria-labelledby={`${id}-titulo`} hidden={!aberto}>
+      {children}
+    </div>
+  </div>;
 }
 
 export function Layout() {
@@ -318,17 +338,20 @@ export function Layout() {
               usuario.perfil === 'UNIDADE' || usuario.perfil === 'TERCEIRIZADA');
             if (!itens.length && !veFilas) return null;
             const busca = new URLSearchParams(location.search);
-            const contratosAbertos = grupoAberto('contratos', location.pathname.startsWith('/contratos') || submenusVisitados.includes('sidebar-opcoes-contratos'));
             const podeAbrirPatrimonial = usuario.perfil === 'UNIDADE' || pode(usuario, 'SOLICITACOES_GERENCIAR', 'MANUTENCAO_ESCREVER');
             const podeListarPatrimoniais = usuario.perfil !== 'OPERADOR' || pode(usuario, 'SOLICITACOES_GERENCIAR');
             const rotaAberturaPatrimonial = '/solicitacoes/nova?modulo=patrimonio';
             const abrindoPatrimonial = location.pathname === '/solicitacoes/nova' &&
               (busca.get('modulo') === 'patrimonio' || busca.get('origem') === 'patrimonio');
             const triagemPatrimonialAtiva = location.pathname === '/solicitacoes/triagem';
-            const solicitacoesAbertas = grupoAberto('sidebar-solicitacoes-patrimoniais', triagemPatrimonialAtiva || busca.get('modulo') === 'patrimonio' || abrindoPatrimonial || submenusVisitados.includes('sidebar-solicitacoes-patrimoniais'));
-            const inventarioComSubmenu = usuario.perfil !== 'UNIDADE';
-            const inventarioAberto = grupoAberto('sidebar-inventario', location.pathname.startsWith('/inventario') || submenusVisitados.includes('sidebar-inventario'));
             const listaSolicitacoes = location.pathname.replace(/\/$/, '') === '/solicitacoes';
+            const listaPatrimonialAtiva = listaSolicitacoes && busca.get('modulo') === 'patrimonio';
+            const solicitacoesAtivas = listaPatrimonialAtiva || abrindoPatrimonial ||
+              (location.pathname.startsWith('/solicitacoes/') && location.pathname !== '/solicitacoes/nova');
+            const solicitacoesAbertas = grupoAberto('sidebar-solicitacoes-patrimoniais', solicitacoesAtivas);
+            const inventarioAtivo = location.pathname.startsWith('/inventario');
+            const inventarioAberto = grupoAberto('sidebar-inventario', inventarioAtivo);
+            const cadastrosAbertos = grupoAberto('sidebar-cadastros-patrimonio', false);
             const moduloId = modulo.nome === 'Patrimônio' ? 'sidebar-opcoes-patrimonio' : 'sidebar-opcoes-manutencao';
             const moduloAberto = grupoAberto(moduloId, true);
             return <div key={modulo.nome} className="sidebar-modulo" role="group" aria-label={modulo.nome}>
@@ -442,95 +465,65 @@ export function Layout() {
                 </div>
               )}
               {modulo.nome === 'Patrimônio' && (
-                <div className="sidebar-submenu" role="group" aria-label="Opções de Patrimônio">
-                  {itens.map((tab) => tab.para === '/solicitacoes' ? (
-                    <Fragment key={tab.para}>
-                      <div className="sidebar-grupo-cabecalho">
-                        <Link to={podeListarPatrimoniais ? '/solicitacoes?modulo=patrimonio' : rotaAberturaPatrimonial}
-                          onClick={fecharSidebar} className={`sidebar-sublink sidebar-sublink--com-icone${listaSolicitacoes && busca.get('modulo') === 'patrimonio' ? ' active' : ''}`}>
-                          {tab.icone} {capitalizarPalavras(tab.rotulo)}
-                        </Link>
-                        <AlternarOpcoes id="sidebar-solicitacoes-patrimoniais" nome="Solicitações Patrimoniais"
-                          aberto={solicitacoesAbertas} alternar={() => alternarGrupo('sidebar-solicitacoes-patrimoniais', solicitacoesAbertas)} />
-                      </div>
-                      <div id="sidebar-solicitacoes-patrimoniais" className="sidebar-grupo-opcoes"
-                        role="group" aria-label="Ações de solicitações patrimoniais" hidden={!solicitacoesAbertas}>
-                        {podeAbrirPatrimonial && <Link to={rotaAberturaPatrimonial} onClick={fecharSidebar}
-                          aria-current={abrindoPatrimonial ? 'page' : undefined}
-                          className={`sidebar-sublink sidebar-triagem${abrindoPatrimonial ? ' active' : ''}`}>Abrir Chamado</Link>}
-                        {pode(usuario, 'SOLICITACOES_GERENCIAR') && <Link to="/solicitacoes/triagem" onClick={fecharSidebar}
-                          aria-current={triagemPatrimonialAtiva ? 'page' : undefined}
-                          className={`sidebar-sublink sidebar-triagem${triagemPatrimonialAtiva ? ' active' : ''}`}>Triagem</Link>}
-                        {podeListarPatrimoniais && <Link to="/solicitacoes?modulo=patrimonio#buscar-chamados" onClick={fecharSidebar}
-                          aria-label={usuario.perfil === 'UNIDADE' ? 'Chamados patrimoniais da unidade' : 'Buscar chamados do patrimônio'}
-                          className="sidebar-sublink sidebar-triagem">{usuario.perfil === 'UNIDADE' ? 'Chamados da Unidade' : 'Buscar Chamados'}</Link>}
-                      </div>
-                    </Fragment>
-                  ) : tab.para === '/atas' ? (
-                    <Link key={tab.para} to="/atas" onClick={fecharSidebar}
-                      className={`sidebar-sublink sidebar-sublink--com-icone${location.pathname.startsWith('/atas') && !busca.has('modalidade') ? ' active' : ''}`}>
-                      {tab.icone} Atas
-                    </Link>
+                <div className="sidebar-submenu sidebar-patrimonio" role="group" aria-label="Opções de Patrimônio">
+                  {itens.filter(tab => tab.para === '/inventario').map(tab => usuario.perfil === 'UNIDADE' ? (
+                    <NavLink key={tab.para} to={tab.para} onClick={fecharSidebar} className="sidebar-sublink sidebar-sublink--com-icone">
+                      {tab.icone} Inventário
+                    </NavLink>
                   ) : (
-                    <Fragment key={tab.para}>
-                      <div className={tab.para === '/contratos' || tab.sub || (tab.para === '/inventario' && inventarioComSubmenu) ? 'sidebar-grupo-cabecalho' : undefined}>
-                      <NavLink to={tab.para} end={Boolean(tab.sub)} onClick={fecharSidebar}
-                        className={({ isActive }) => `sidebar-sublink sidebar-sublink--com-icone${isActive ? ' active' : ''}`}>
-                        {tab.icone} {capitalizarPalavras(tab.rotulo)}
+                    <GrupoPatrimonio key={tab.para} id="sidebar-inventario" nome="Inventário" icone={tab.icone}
+                      aberto={inventarioAberto} ativo={inventarioAtivo}
+                      alternar={() => alternarGrupo('sidebar-inventario', inventarioAberto)}>
+                      <NavLink to="/inventario#tabela-equipamentos" end onClick={fecharSidebar} className="sidebar-sublink">
+                        Equipamentos
                       </NavLink>
-                      {tab.para === '/inventario' && inventarioComSubmenu && <AlternarOpcoes id="sidebar-inventario" nome="Inventário"
-                        aberto={inventarioAberto} alternar={() => alternarGrupo('sidebar-inventario', inventarioAberto)} />}
-                      {tab.para === '/contratos' && <AlternarOpcoes id="sidebar-opcoes-contratos" nome="Contratos"
-                        aberto={contratosAbertos} alternar={() => alternarGrupo('contratos', contratosAbertos)} />}
-                      </div>
-                      {tab.para === '/contratos' && (
-                        <div id="sidebar-opcoes-contratos" className="sidebar-grupo-opcoes"
-                          role="group" aria-label="Modalidades de contrato" hidden={!contratosAbertos}>
-                          {([['CIVIL', 'Contratos Civil'], ['EQUIPAMENTO', 'Contratos de Equipamentos']] as const).map(([modalidade, rotulo]) => {
-                            const ativo = location.pathname.startsWith('/contratos') && busca.get('modalidade') === modalidade;
-                            return <Link key={modalidade} to={`/contratos?modalidade=${modalidade}`} onClick={fecharSidebar}
-                              className={`sidebar-sublink sidebar-sublink--com-icone${ativo ? ' active' : ''}`} aria-current={ativo ? 'page' : undefined}>
-                              {modalidade === 'CIVIL' ? <IconeUnidades /> : <IconeInventario />} {rotulo}
-                            </Link>;
-                          })}
-                        </div>
-                      )}
-                      {tab.para === '/inventario' && inventarioComSubmenu && (
-                        <div id="sidebar-inventario" className="sidebar-grupo-opcoes" role="group" aria-label="Ações do inventário" hidden={!inventarioAberto}>
-                          {usuario.perfil === 'OPERADOR' &&
-                            <Link to="/inventario#tabela-equipamentos" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Lista de Equipamentos</Link>}
-                          {pode(usuario, 'INVENTARIO_GERENCIAR') && (
-                            <NavLink to="/inventario/padronizacao" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Padronização por Unidade</NavLink>
-                          )}
-                          {pode(usuario, 'CONFIGURACOES_GERENCIAR') && <>
-                            <Link to="/configuracoes/unidades/nova" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Cadastrar Unidade</Link>
-                            <Link to="/configuracoes/itens" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Catálogo Patrimonial</Link>
-                          </>}
-                          {(usuario.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR')) && <>
-                            {pode(usuario, 'INVENTARIO_GERENCIAR') ? (
-                              <NavLink to="/inventario/importar" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Importar Cadastro em Lote</NavLink>
-                            ) : (<button type="button" className="sidebar-sublink sidebar-triagem" aria-label="Importar arquivo CSV" onClick={() => {
-                              document.getElementById('inventario-arquivo-csv')?.click();
-                              fecharSidebar();
-                            }} disabled={!/^\/inventario\/?$/.test(location.pathname)}>Importar CSV EPública</button>)}
-                            <Link to="/inventario/novo" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Novo Equipamento</Link>
-                          </>}
-                        </div>
-                      )}
-                      {tab.sub && location.pathname.startsWith(tab.para) && (
-                        <div className="sidebar-submenu" role="group" aria-label={`Submenus de ${tab.rotulo}`}>
-                          {tab.sub.map((item) => (
-                            <NavLink key={item.para} to={item.para} onClick={fecharSidebar}
-                              className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`}>{capitalizarPalavras(item.rotulo)}</NavLink>
-                          ))}
-                        </div>
-                      )}
-                    </Fragment>
+                      {(usuario.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR')) &&
+                        <NavLink to="/inventario/novo" end onClick={fecharSidebar} className="sidebar-sublink">Novo Equipamento</NavLink>}
+                      {pode(usuario, 'INVENTARIO_GERENCIAR') && <>
+                        <NavLink to="/inventario/padronizacao" end onClick={fecharSidebar} className="sidebar-sublink">Padronização</NavLink>
+                        <NavLink to="/inventario/importar" end onClick={fecharSidebar} className="sidebar-sublink">Importar em Lote</NavLink>
+                      </>}
+                    </GrupoPatrimonio>
                   ))}
-                  {usuario.perfil !== 'UNIDADE' && pode(usuario, 'RELATORIOS_VISUALIZAR') && (
+                  {itens.filter(tab => tab.para === '/solicitacoes').map(tab => (
+                    <GrupoPatrimonio key={tab.para} id="sidebar-solicitacoes-patrimoniais" nome="Solicitações" icone={tab.icone}
+                      aberto={solicitacoesAbertas} ativo={solicitacoesAtivas}
+                      alternar={() => alternarGrupo('sidebar-solicitacoes-patrimoniais', solicitacoesAbertas)}>
+                      {podeAbrirPatrimonial && <Link to={rotaAberturaPatrimonial} onClick={fecharSidebar}
+                        aria-current={abrindoPatrimonial ? 'page' : undefined}
+                        className={`sidebar-sublink${abrindoPatrimonial ? ' active' : ''}`}>Abrir Chamado</Link>}
+                      {pode(usuario, 'SOLICITACOES_GERENCIAR') &&
+                        <NavLink to="/solicitacoes/triagem" end onClick={fecharSidebar} className="sidebar-sublink">Triagem</NavLink>}
+                      {podeListarPatrimoniais && <Link to="/solicitacoes?modulo=patrimonio#buscar-chamados" onClick={fecharSidebar}
+                        aria-current={listaPatrimonialAtiva ? 'page' : undefined}
+                        className={`sidebar-sublink${listaPatrimonialAtiva ? ' active' : ''}`}>
+                        {usuario.perfil === 'UNIDADE' ? 'Chamados da Unidade' : 'Buscar Chamados'}
+                      </Link>}
+                    </GrupoPatrimonio>
+                  ))}
+                  {pode(usuario, 'CONFIGURACOES_GERENCIAR') &&
+                    <GrupoPatrimonio id="sidebar-cadastros-patrimonio" nome="Cadastros" icone={<IconeConfiguracoes />}
+                      aberto={cadastrosAbertos} alternar={() => alternarGrupo('sidebar-cadastros-patrimonio', cadastrosAbertos)}>
+                      <Link to="/configuracoes/unidades" onClick={fecharSidebar} className="sidebar-sublink">Unidades</Link>
+                      <Link to="/configuracoes/itens" onClick={fecharSidebar} className="sidebar-sublink">Catálogo Patrimonial</Link>
+                    </GrupoPatrimonio>}
+                  {itens.filter(tab => tab.para === '/estoque').map(tab => (
+                    <NavLink key={tab.para} to={tab.para} onClick={fecharSidebar} className="sidebar-sublink sidebar-sublink--com-icone">
+                      {tab.icone} Estoque
+                    </NavLink>
+                  ))}
+                  {pode(usuario, 'ATAS_GERENCIAR') && (
+                    <Link to="/atas" onClick={fecharSidebar}
+                      aria-current={location.pathname.startsWith('/atas') && !busca.has('modalidade') ? 'page' : undefined}
+                      className={`sidebar-sublink sidebar-sublink--com-icone${location.pathname.startsWith('/atas') && !busca.has('modalidade') ? ' active' : ''}`}>
+                      <IconeAtas /> Atas
+                    </Link>
+                  )}
+                  {pode(usuario, 'RELATORIOS_VISUALIZAR') && (
                     <Link to="/relatorios/inventario" onClick={fecharSidebar}
+                      aria-current={ehRelatorioPatrimonial(location.pathname.split('/relatorios/')[1]) ? 'page' : undefined}
                       className={`sidebar-sublink sidebar-sublink--com-icone${ehRelatorioPatrimonial(location.pathname.split('/relatorios/')[1]) ? ' active' : ''}`}>
-                      <IconeInventario /> Relatórios
+                      <IconeRelatorios /> Relatórios
                     </Link>
                   )}
                 </div>
