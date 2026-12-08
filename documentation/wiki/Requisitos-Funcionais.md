@@ -464,7 +464,16 @@ Técnicos e responsáveis pela triagem podem abrir chamados em nome de uma unida
 
 O modelo Técnico inclui a permissão de abertura em Civil e Equipamentos. A migração concede essa permissão a técnicos e triadores de manutenção já cadastrados. Para atualizar a sessão depois da migração, o usuário deve fazer login novamente.
 
-**Prestador Civil** e **Prestador de Equipamentos** são modelos de contas externas. No cadastro de usuários, a lista mostra empresas compatíveis com a modalidade indicada pelas categorias, pela atuação predial ou pelos itens de contrato. A API confere a compatibilidade ao criar a conta ou alterar o vínculo. O acesso aos chamados e contratos segue o vínculo com a empresa. O cadastro de usuários na ficha da empresa também aceita os dois modelos.
+**Prestador Civil** e **Prestador de Equipamentos** são perfis externos. Em **Configurações → Usuários**, escolha o perfil e vincule a empresa cadastrada. A API verifica a compatibilidade pela atuação predial, pelas categorias ou pelos itens de contrato. A ficha da empresa também permite usar os dois perfis.
+
+| Perfil | Funções da modalidade |
+| --- | --- |
+| Prestador Civil | Orçamentos civis, códigos SINAPI mais usados e medição civil conforme a fonte de preços do contrato |
+| Prestador de Equipamentos | Orçamentos de equipamentos, catálogo de peças por contrato e medição de equipamentos |
+
+Ambos consultam seus chamados, registram a execução e os documentos da OS conforme o fluxo, acompanham conversas e consultam seus contratos. A API combina a empresa vinculada e a modalidade do perfil, inclusive para chamados, contratos, medições, avisos e arquivos. Quando um contrato abrange as duas modalidades, cada perfil consulta os itens do seu setor. O financeiro consolidado fica disponível à gestão. Sessões diretas desses perfis não usam **Entrar como**.
+
+As contas antigas com o perfil genérico **Terceirizada** continuam usando o vínculo da empresa. Para limitar uma conta antiga à sua modalidade, atribua o perfil específico e oriente o usuário a entrar novamente.
 
 Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNPJs ilustrativos, e-mails de exemplo, contratos e chamados fictícios próprios. As contas de teste estão disponíveis em **Entrar Como** e no painel da demonstração.
 
