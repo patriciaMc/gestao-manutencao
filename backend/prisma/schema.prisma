@@ -867,6 +867,7 @@ model PrestadorServico {
   creaMedicao String? @map("crea_medicao")
   logoMedicao String? @map("logo_medicao")
   medicoes MedicaoPrestador[]
+  codigosSinapiFavoritos CodigoSinapiFavorito[]
 
   contratos Contrato[]
   atas      Ata[]
@@ -947,11 +948,26 @@ model Contrato {
   manutencoes Manutencao[]
 
   tabelasPreco TabelaPrecoContrato[]
+  codigosSinapiFavoritos CodigoSinapiFavorito[]
   movimentos ContratoMovimento[]
   periodosMedicao PeriodoMedicao[]
 
   @@index([prestadorId])
   @@map("contrato")
+}
+
+model CodigoSinapiFavorito {
+  prestadorId String @map("prestador_id")
+  prestador PrestadorServico @relation(fields: [prestadorId], references: [id], onDelete: Cascade)
+  contratoId String @map("contrato_id")
+  contrato Contrato @relation(fields: [contratoId], references: [id], onDelete: Cascade)
+  codigo String @db.VarChar(20)
+  descricao String
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  @@id([prestadorId, contratoId, codigo])
+  @@index([contratoId])
+  @@map("codigo_sinapi_favorito")
 }
 
 model PeriodoMedicao {

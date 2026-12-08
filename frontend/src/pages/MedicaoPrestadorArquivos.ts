@@ -10,7 +10,7 @@ export type LinhaMedicao = {
 };
 export type ChamadoMedicao = {
   cronogramaConfigurado?: boolean; periodo?: PeriodoMedicao | null;
-  regraSinapi?: string; orientacaoSinapi?: string | null;
+  regraSinapi?: string; orientacaoSinapi?: string | null; contratoId?: string;
   id: string; numero: number; titulo: string | null; medido?: boolean; osExecutada?: boolean; osAssinada?: boolean; contrato: string; unidade: string; local: string | null;
   os: number | null; relatorioExecucao?: string | null; encerradoEm: string | null; aprovada?: boolean; linhas: LinhaMedicao[];
 };

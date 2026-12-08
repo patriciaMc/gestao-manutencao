@@ -127,10 +127,22 @@
 @media (max-width: 800px) { .medicao-emitida-dados { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 480px) { .medicao-emitida-dados { grid-template-columns: 1fr; } .medicao-emitida-cabecalho > .actions-row { width: 100%; } }
 
-.sinapi-mais-usados { margin:16px 0; border-top:1px solid var(--border); padding-top:16px; }
-.sinapi-mais-usados ul { list-style:none; padding:0; display:grid; gap:8px; }
-.sinapi-mais-usados li { display:flex; gap:8px; align-items:flex-start; }
-.sinapi-mais-usados li button:first-child { flex:1; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+.medicao-sinapi-contrato { max-width: 24rem; }
+.medicao-sinapi-busca { max-width: 36rem; }
+.sinapi-mais-usados { margin: 16px 0; border-top: 1px solid var(--border); padding-top: 16px; }
+.sinapi-mais-usados-conteudo { margin-top: 12px; }
+.sinapi-mais-usados-conteudo > small { display: block; margin-top: 8px; color: var(--text-secondary); }
+.sinapi-mais-usados ul { list-style: none; padding: 0; }
+.sinapi-mais-usados li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.sinapi-mais-usados li > span { flex: 1 1 15rem; min-width: 0; overflow-wrap: anywhere; }
 .medicao-regra-contrato { padding:14px; background:#fff8e8; border:1px solid #ead6a9; border-left:4px solid #bf861c; border-radius:8px; margin:12px 0; }
 .medicao-regra-contrato .checkbox-linha { align-items:flex-start; }
 

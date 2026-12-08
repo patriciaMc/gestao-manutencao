@@ -75,6 +75,9 @@ const ROTAS_TERCEIRIZADA: Array<[string, RegExp]> = [
   ['PATCH', new RegExp(`^/medicao-prestador/chamado/${ID}/relatorio$`)],
   ['POST', new RegExp(`^/medicao-prestador/chamado/${ID}/precificar$`)],
   ['GET', /^\/sinapi$/],
+  ['GET', /^\/sinapi\/favoritos$/],
+  ['PUT', /^\/sinapi\/favoritos$/],
+  ['DELETE', /^\/sinapi\/favoritos$/],
   // Home: pendências/riscos e atualizações in-app
   ['GET', /^\/dashboard\/alertas$/],
   ['GET', /^\/avisos$/],

@@ -55,7 +55,7 @@ function planilha(item: ChamadoParaMedicao) {
   const periodos = item.contrato?.periodosMedicao ?? [];
   const periodo = periodoDoChamado(item, periodos);
   return {
-    id: item.id, tipo: item.tipo, numero: item.numero, titulo: item.titulo, aprovada: Boolean(item.conferidoMedicaoEm), medido: Boolean(item.medicaoPrestador), osExecutada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.executadaEm), osAssinada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.documentos.length), contrato: item.contrato?.numero ?? '',
+    id: item.id, tipo: item.tipo, numero: item.numero, titulo: item.titulo, aprovada: Boolean(item.conferidoMedicaoEm), medido: Boolean(item.medicaoPrestador), osExecutada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.executadaEm), osAssinada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.documentos.length), contrato: item.contrato?.numero ?? '', contratoId: item.contrato?.id,
     cronogramaConfigurado: periodos.length > 0, periodo,
     regraSinapi: item.contrato?.regraSinapi, orientacaoSinapi: item.contrato?.orientacaoSinapi, unidade: item.unidade.nome, local: item.localAfetado, os: item.ordemServico?.numero ?? null,
     relatorioExecucao: item.ordemServico?.relatorioExecucao ?? item.ordemServico?.observacaoExecucao ?? null,

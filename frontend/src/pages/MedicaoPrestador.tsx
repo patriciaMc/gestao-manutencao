@@ -1,5 +1,6 @@
 import { intervaloMedicao, mesMedicao, type ReferenciaMedicao } from '../utils/periodosMedicao';
 import { CatalogoEquipamentos, rotaCatalogoEquipamentos, type DadosCatalogoEquipamentos } from './CatalogoEquipamentos';
+import { CadastroSinapiMaisUsados } from './CadastroSinapiMaisUsados';
 import { SinapiMaisUsados } from '../components/SinapiMaisUsados';
 import { chaveMaisUsados, salvarMaisUsados } from '../utils/sinapiMaisUsados';
 import { NumeroChamado } from '../components/NumeroChamado';
@@ -31,6 +32,7 @@ export function MedicaoPrestador() {
   const refazerId = params.get('refazer') === '1' ? params.get('chamado') : null;
   const prepararId = params.get('preparar');
   if (usuario?.perfil !== 'TERCEIRIZADA') return <Navigate to="/" replace />;
+  if (params.get('modalidade') !== 'EQUIPAMENTO' && params.get('codigosSinapi') === '1') return <CadastroSinapiMaisUsados />;
   if (params.get('modalidade') === 'EQUIPAMENTO' && params.has('catalogo')) return <main className="gestao-page medicao-prestador-pagina">
     <header className="page-header"><h2>Medição de Equipamentos</h2><Link className="btn btn-outline" to="/medicao/prestador?modalidade=EQUIPAMENTO">Voltar à medição</Link></header>
     <CatalogoEquipamentos />
@@ -202,7 +204,6 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
     return id ? [id] : [];
   });
   const { usuario } = useAuth();
-  const [versaoMaisUsados, setVersaoMaisUsados] = useState(0);
   const [buscaCodigo, setBuscaCodigo] = useState('');
   const [item, setItem] = useState<ItemSinapi>();
   const [catalogo, setCatalogo] = useState<ItemSinapi[]>([]);
@@ -277,6 +278,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
   }, [refazer, dados, rascunho, ultimo]);
   const assinaturaPendente = (osAssinada ?? dados?.chamados.find(c => c.id === chamadoId)?.osAssinada) === false;
   const contrato = escolhidos[0]?.contrato;
+  const contratoId = escolhidos[0]?.contratoId;
   const periodo = escolhidos[0]?.periodo;
   const usaCronograma = escolhidos.some(chamado => chamado.cronogramaConfigurado);
   const semPeriodo = usaCronograma && (!periodo || escolhidos.some(chamado => chamado.periodo?.id !== periodo.id));
@@ -318,7 +320,11 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
       } : { ...atual!, quantidade: qtd, total: Math.round(qtd * atual!.unitario * 100) / 100 };
       setRascunho(editando === undefined ? [...linhas, linha] : linhas.map((anterior, indice) => indice === editando ? linha : anterior));
       if (!equipamento && item && item.tabelaPreco?.origem !== 'ORCAMENTO') {
-        try { salvarMaisUsados(chaveMaisUsados(usuario?.prestadorId || usuario?.id || 'sem-sessao', contrato || ''), item, true); setVersaoMaisUsados(v => v + 1); } catch { setMensagem('Item Adicionado. Não Foi Possível Salvar o Atalho Neste Navegador.'); }
+        const prestador = usuario?.prestadorId || usuario?.id;
+        if (prestador && contrato) {
+          try { salvarMaisUsados(chaveMaisUsados(prestador, contrato), item, true); }
+          catch { setMensagem('Item adicionado. Não foi possível salvar o atalho neste navegador.'); }
+        }
       }
       limparItem();
     } catch (falha) {
@@ -411,6 +417,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
       <div><h2 id="medicao-prestador">{historicoChamado ? 'Histórico de Medições do Chamado' : equipamento ? 'Medição de Equipamentos' : 'Medição do Prestador'}</h2>{historico && <><NumeroChamado codigo={codigoManutencao(historico.chamado.numero)} /><p>{[historico.chamado.titulo, historico.chamado.unidade].filter(Boolean).join(' · ')}</p></>}</div>
       {!historicoChamado && <div className="actions-row">
         {equipamento && <Link className="btn btn-outline" to="/medicao/prestador?modalidade=EQUIPAMENTO&catalogo=1">Catálogo de Peças</Link>}
+        {!equipamento && <Link className="btn btn-outline" to="/medicao/prestador?codigosSinapi=1">Cadastrar Códigos SINAPI Mais Usados</Link>}
         <Link className="btn btn-outline" to={`${rotaMedicao}${emitidas ? '' : `${equipamento ? '&' : '?'}emitidas=1`}`}>{emitidas ? 'Voltar à Fila' : 'Histórico de Medições'}</Link>
       </div>}
       {historicoChamado && <div className="actions-row">
@@ -520,7 +527,13 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
             {editando !== undefined && <button type="button" className="btn btn-outline" onClick={limparItem}>Cancelar Edição</button>}
           </div>
         </div>}
-        {chamadoId && !equipamento && <SinapiMaisUsados chamadoId={chamadoId} contrato={contrato || ''} item={item} versao={versaoMaisUsados} selecionar={selecionado=>{setItem(selecionado);setBuscaCodigo(rotuloSinapi(selecionado));setBuscaAlterada(true);}} />}
+        {chamadoId && !equipamento && contratoId && contrato && <SinapiMaisUsados chamadoId={chamadoId}
+          contratoId={contratoId} contrato={contrato} item={item} selecionar={selecionado => {
+            setItem(selecionado);
+            setBuscaCodigo(rotuloSinapi(selecionado));
+            setBuscaAlterada(true);
+            document.getElementById('medicao-quantidade')?.focus();
+          }} />}
         <div className="medicao-prestador-tabela"><table>
           <thead><tr>{[...(chamadoId ? [] : ['Chamado', 'Localização']), 'Origem', 'Código', 'Qtd.', 'Descrição', 'Valor de Tabela', 'Valor Aplicado', 'Total'].map((texto) => <th key={texto} scope="col">{texto}</th>)}</tr></thead>
           <tbody>{linhasEscolhidas.flatMap((item) => item.linhas.map((linha, i) => <tr key={`${item.id}-${i}`}>
