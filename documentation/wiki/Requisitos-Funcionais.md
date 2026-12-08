@@ -470,7 +470,7 @@ Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNP
 
 ## Gestão de Contratos e Atas
 
-**Contratos e Atas** reúne quatro opções para a equipe interna. A entrada pelo menu abre a primeira opção liberada para o perfil.
+Em **Manutenção → Civil** e **Manutenção → Equipamentos**, o grupo **Contratos e Atas** oferece quatro opções para a equipe interna. O menu mostra as funções liberadas para a conta. Os links da página preservam a modalidade escolhida na navegação. As atas patrimoniais podem ser abertas em **Patrimônio → Atas**.
 
 | Opção | Função e acesso |
 |---|---|
@@ -481,7 +481,7 @@ Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNP
 
 ## Monitoramento de Contratos e Atas
 
-1. Abra **Contratos e Atas → Monitoramento** no menu ou **Monitoramento** na ficha do instrumento.
+1. Abra **Manutenção → Civil** ou **Equipamentos → Contratos e Atas → Monitoramento**. O sistema filtra contratos pela cobertura dos itens e atas pela modalidade cadastrada. A ficha também oferece o atalho **Monitoramento**.
 2. Localize o contrato ou a ata pelo número, fornecedor ou processo SEI. Se o instrumento ainda não estiver cadastrado, crie a ficha correspondente e depois abra o monitoramento.
 3. Selecione **Importar Planilha de Monitoramento** e escolha o arquivo XLSX do administrativo. Confira a vigência indicada no arquivo e confirme se corresponde à ficha aberta.
 4. Revise a prévia nas abas **Itens de Contrato** ou **Itens da Ata**, **Itens de Empenho**, **Notas Fiscais** e **Certificação**. Cada aba permite inserir, editar, remover linhas e baixar CSV. Use **Observações Administrativas** para registrar justificativas e divergências.
@@ -491,4 +491,4 @@ O importador usa as quatro abas visíveis do modelo. Ele aproveita o último res
 
 O acompanhamento é administrativo. A importação preserva o valor e o saldo oficiais do contrato ou da ata e o histórico de movimentos, chamados e certificações emitidas. As abas auxiliares ocultas de cálculo e rateio continuam na planilha de origem. O sistema guarda os registros lidos e o nome de origem em cada versão. O arquivo Excel pode permanecer no local oficial de guarda. Limites de 5 MB por arquivo XLSX e 500 linhas úteis por aba.
 
-O modelo **Administrativo** oferece a permissão **Acompanhar e Migrar Planilhas de Contratos e Atas**. Para contas existentes, atribua essa permissão em **Configurações → Usuários**. Gestores de Contratos e fiscais podem editar o monitoramento de contratos, responsáveis por Atas podem editar o monitoramento de atas e perfis com consulta financeira podem consultar o monitoramento dos contratos. A página é interna. Na demonstração, use **Entrar Como → Administrativo · Teste**.
+Os modelos **Administrativo** e **Gestor do Setor de Manutenção** oferecem **Acompanhar e Migrar Planilhas de Contratos e Atas**. Em **Configurações → Usuários → Permissões de Acesso**, essa função fica no grupo **Monitoramento** e **Visualizar Relatórios** fica em **Relatórios**. Para contas existentes, aplique as funções conforme a atribuição de cada pessoa. Gestores de Contratos e fiscais podem editar o monitoramento de contratos, responsáveis por Atas podem editar o monitoramento de atas e perfis com consulta financeira podem consultar o monitoramento dos contratos. A página é interna. Na demonstração, use **Entrar Como → Gestor do Setor de Manutenção · Teste** ou **Administrativo · Teste**. O gestor de teste tem os dois módulos de manutenção. O filtro de modalidade organiza a consulta e os direitos continuam sendo definidos pelas funções da conta.
