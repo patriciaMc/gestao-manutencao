@@ -1,3 +1,4 @@
+import { acessosOperacao } from './operacao/acesso';
 import { NumeroChamado } from '../components/NumeroChamado';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -94,6 +95,9 @@ export function EquipamentoDetalhe() {
           </div>
           <div className="equipamento-tombamento-linha">
             <span className="equipamento-tombamento">Tombamento {equipamento.tombamento}</span>
+            {acessosOperacao(usuario).historico && <Link className="btn btn-outline" to={`/historico-do-bem/${equipamento.id}`}>
+              Histórico e Comunicação do Bem
+            </Link>}
             <QrCodeEquipamento
               key={equipamento.id}
               equipamentoId={equipamento.id}

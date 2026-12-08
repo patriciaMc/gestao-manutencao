@@ -348,6 +348,9 @@ export interface Manutencao {
   linhasRelatorio?: LinhaRelatorio[];
   descricaoProblema: string;
   prioridadeCivil?: PrioridadeCivil | null;
+  infraestruturaBemId?: string | null;
+  tombamentoReferencia?: string | null;
+  slaEquipamentoVenceEm?: string | null;
   slaCivilIniciadoEm?: string | null;
   slaCivilVenceEm?: string | null;
   // Só os chamados antigos têm justificativa; a abertura atual não pede mais

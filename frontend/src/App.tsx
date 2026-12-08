@@ -1,3 +1,7 @@
+import { HistoricoBem } from './pages/operacao/HistoricoBem';
+import { Planejador } from './pages/operacao/Planejador';
+import { GestaoBens } from './pages/operacao/GestaoBens';
+import { MonitoramentoSla } from './pages/operacao/MonitoramentoSla';
 import { Projetos } from './pages/projetos/Projetos';
 import { Orcamentos } from './pages/orcamentos/Orcamentos';
 import { AdministrarPedidosAcesso, SolicitarPerfil } from './pages/PedidosAcesso';
@@ -226,6 +230,12 @@ function RotasProtegidas() {
           <Route path="/reportar-bug" element={<ReportarBug />} />
           <Route path="/configuracoes/relatos" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><Relatos /></Restrita>} />
           <Route path="/configuracoes/relatos/:id" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><RelatoDetalhe /></Restrita>} />
+          <Route path="/historico-do-bem/:id?" element={<HistoricoBem />} />
+          <Route path="/planejador" element={<Planejador />} />
+          <Route path="/patrimonio/depreciacao" element={<GestaoBens modulo="depreciacao" />} />
+          <Route path="/patrimonio/emendas" element={<GestaoBens modulo="emendas" />} />
+          <Route path="/sla/civil" element={<MonitoramentoSla tipo="CIVIL" />} />
+          <Route path="/sla/equipamentos" element={<MonitoramentoSla tipo="EQUIPAMENTO" />} />
           <Route path="/conversas" element={<Conversas />} />
           <Route path="/conversas/:contexto/:id" element={<ConversaPagina />} />
           <Route element={<ContratosLayout />}>

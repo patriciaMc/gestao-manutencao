@@ -1,5 +1,7 @@
 import { Router } from 'express';
 import { setorAdministrativo } from '../../lib/escopo-administrativo';
+import type { Prisma } from '@prisma/client';
+import { podeComunicacaoInterna, TIPO_AVISO_INTERSETORIAL } from '../../lib/comunicacao-interna';
 import { modalidadePrestador } from '../../lib/escopo-prestador';
 import { autenticar, type AuthPayload } from '../../middlewares/auth';
 import * as service from '../../services/avisos.service';
@@ -8,15 +10,17 @@ export const avisosRouter = Router();
 
 avisosRouter.use(autenticar);
 
-function escopo(usuario: AuthPayload) {
+function escopo(usuario: AuthPayload): Prisma.AvisoUsuarioWhereInput | undefined {
+  const privacidade = podeComunicacaoInterna(usuario) ? {} : { tipo: { not: TIPO_AVISO_INTERSETORIAL } };
   const setor = setorAdministrativo(usuario);
-  if (setor) return setor === 'PATRIMONIO' ? { manutencaoId: null } : {
+  if (setor) return setor === 'PATRIMONIO' ? { ...privacidade, manutencaoId: null } : {
+    ...privacidade,
     solicitacaoId: null, OR: [{ manutencaoId: null }, { manutencao: { tipo: setor } }],
   };
   const tipo = modalidadePrestador(usuario);
-  return tipo ? { solicitacaoId: null, OR: [
+  return tipo ? { ...privacidade, solicitacaoId: null, OR: [
     { manutencaoId: null }, { manutencao: { tipo, contrato: { prestadorId: usuario.prestadorId ?? '' } } },
-  ] } : undefined;
+  ] } : privacidade;
 }
 
 avisosRouter.get('/', async (req, res) => {

@@ -1,3 +1,4 @@
+import { acessosOperacao } from './operacao/acesso';
 import { useEmitirVistoria } from './gestao-unidade/VistoriaUnidade';
 import { ResumoAberturaChamado } from '../components/ResumoAberturaChamado';
 import { ConferirExecucaoOS } from '../components/ConferirExecucaoOS';
@@ -500,6 +501,8 @@ function ConteudoManutencao({
             to={`/programacoes/${tipoVistoria === 'ALTERACAO_LAYOUT' ? 'layout' : 'preventivas'}?modalidade=${m.tipo}&programacaoId=${m.programacoesPreventivas[0].id}`}>
             Ver no Cronograma
           </Link>}
+          {acessosOperacao(usuario).historico && (m.infraestruturaBemId || m.equipamento?.id) &&
+            <Link className="btn btn-outline" to={`/historico-do-bem/${m.infraestruturaBemId || m.equipamento?.id}`}>Histórico e Comunicação do Bem</Link>}
           {!mostrarMedicaoNoTopo && linkFotos}
           <Link className={ehTerceirizada ? 'btn btn-primary' : 'btn btn-outline'} to={caminhoConversa('manutencao', m.id, ehTerceirizada)}>
             {ehTerceirizada ? <><IconeConversas /> Falar com o setor da manutenção</> : 'Conversar'}

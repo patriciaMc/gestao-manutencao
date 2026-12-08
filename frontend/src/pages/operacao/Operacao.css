@@ -1,0 +1,32 @@
+.operacao-page { width: 100%; max-width: 88rem; min-width: 0; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1rem; }
+.operacao-page .page-header { margin-block-end: 0; gap: .75rem; }
+.operacao-page .equipamento-secao { min-width: 0; margin: 0; }
+.operacao-page h3 { margin: 0 0 .85rem; }
+.operacao-page .field { min-width: 0; display: grid; gap: .35rem; }
+.operacao-page .field input, .operacao-page .field select, .operacao-page .field textarea { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+.operacao-form { display: grid; gap: .8rem; }
+.operacao-filtros { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); align-items: end; }
+.operacao-grade { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); align-items: start; }
+.operacao-lista { display: grid; list-style: none; margin: 0; padding: 0; }
+.operacao-lista > li { display: grid; gap: .25rem; min-width: 0; padding-block: .8rem; border-bottom: 1px solid var(--border, #dce1e6); overflow-wrap: anywhere; }
+.operacao-lista > li:last-child { border-bottom: 0; }
+.operacao-lista p, .operacao-lista small { margin: 0; }
+.operacao-recado { white-space: pre-wrap; }
+.operacao-alerta { display: grid; padding: .8rem 1rem; gap: .35rem; border: 1px solid #d4aa54; background: #fff7e5; border-radius: .5rem; color: #543700; }
+.operacao-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .6rem; }
+.operacao-kpis button { text-align: start; display: grid; gap: .35rem; padding: .75rem; justify-items: start; }
+.operacao-kpis button strong { font-size: 1.4rem; }
+.operacao-kpis button[aria-pressed=true] { background: #e9f2fc; border-color: #234d78; color: #173c60; }
+.operacao-kpis button[data-alerta=vencido] { border-inline-start: 3px solid #a72c35; }
+.operacao-kpis button[data-alerta=atencao] { border-inline-start: 3px solid #b98024; }
+.operacao-tabela { overflow: auto; max-width: 100%; }
+.operacao-tabela table { width: 100%; }
+.operacao-tabela td, .operacao-tabela th { padding: .65rem; vertical-align: top; }
+.operacao-tabela td small { display: block; }
+.operacao-linha { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
+.operacao-tarefa { padding: .7rem; border: 1px solid var(--border, #dce1e6); border-radius: .5rem; }
+.operacao-tarefa p { white-space: pre-wrap; }
+@media (max-width: 42rem) {
+  .operacao-page { gap: .75rem; }
+  .operacao-tabela td, .operacao-tabela th { padding: .45rem; }
+}

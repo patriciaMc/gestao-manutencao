@@ -168,6 +168,8 @@ export async function reencaminharParaManutencao(usuario: AuthPayload, id: strin
       data: {
         tipo: dados.tipo,
         equipamentoId,
+        infraestruturaBemId: dados.tipo === 'CIVIL' ? origem.infraestruturaBemId ?? origem.equipamentoId : null,
+        tombamentoReferencia: origem.tombamentoReferencia,
         unidadeId: origem.unidadeId,
         solicitanteId: origem.solicitanteId,
         titulo: dados.titulo?.trim() || origem.titulo,
@@ -226,6 +228,8 @@ export async function contestarComSubchamado(usuario: AuthPayload, id: string, m
     const criado = await tx.manutencao.create({
       data: {
         tipo: 'CIVIL',
+        infraestruturaBemId: origem.infraestruturaBemId,
+        tombamentoReferencia: origem.tombamentoReferencia,
         unidadeId: origem.unidadeId,
         solicitanteId: origem.solicitanteId,
         titulo: origem.titulo,

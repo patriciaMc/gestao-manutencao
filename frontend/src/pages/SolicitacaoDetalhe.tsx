@@ -1,3 +1,4 @@
+import { acessosOperacao } from './operacao/acesso';
 import { AMBIENTES_PATRIMONIAIS, IMPACTOS_PATRIMONIAIS, FINALIDADES_PATRIMONIAIS } from '../utils/triagemPatrimonial';
 import { PrioridadePatrimonial } from '../components/PrioridadesPatrimoniais';
 import { pode } from '../utils/permissoes';
@@ -271,6 +272,7 @@ function ConteudoSolicitacao({
           <div className="equipamento-titulo-linha">
             <h2 id="solicitacao-titulo">{tituloSolicitacao(s)}</h2>
             <span className="req-numero req-numero--titulo" aria-label={`Número ${codigoSolicitacao(s.numero)}`}>{codigoSolicitacao(s.numero)}</span>
+            {acessosOperacao(usuario).historico && s.equipamento?.id && <Link className="btn btn-outline" to={`/historico-do-bem/${s.equipamento.id}`}>Histórico e Comunicação do Bem</Link>}
             <StatusPill valor={statusAtual.valor}>{statusAtual.texto}</StatusPill>
           </div>
         </div>

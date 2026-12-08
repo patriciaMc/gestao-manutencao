@@ -1,6 +1,10 @@
 import { pedidosAcessoRouter } from './modules/acesso/pedidos-acesso.routes';
 import express from 'express';
 import 'express-async-errors';
+import { bensIntegradosRouter } from './modules/operacao/bens-integrados.routes';
+import { gestaoBensRouter } from './modules/operacao/gestao-bens.routes';
+import { planejadorRouter } from './modules/operacao/planejador.routes';
+import { monitoramentoSlaRouter } from './modules/operacao/monitoramento-sla.routes';
 import { orcamentosRouter } from './modules/orcamentos/orcamentos.routes';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -93,6 +97,10 @@ export function criarApp() {
   app.use('/projetos', projetosRouter);
   app.use('/categorias', categoriasRouter);
   app.use('/equipamentos', equipamentosRouter);
+  app.use('/bens-integrados', bensIntegradosRouter);
+  app.use('/gestao-bens', gestaoBensRouter);
+  app.use('/planejador', planejadorRouter);
+  app.use('/monitoramento-sla', monitoramentoSlaRouter);
   app.use('/manutencoes', manutencoesRouter);
   app.use('/medicao-prestador', medicaoPrestadorRouter);
   app.use('/orcamentos', orcamentosRouter);

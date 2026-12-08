@@ -31,6 +31,7 @@ export function NovoEquipamento() {
   const [carregandoOpcoes, setCarregandoOpcoes] = useState(true);
   const [falhaOpcoes, setFalhaOpcoes] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [emendaParlamentar, setEmendaParlamentar] = useState(false);
   const [erro, setErro] = useMensagemTemporaria(8000);
   useAlertaNativo(erro, () => setErro(null));
   const [form, setForm] = useState(inicial);
@@ -87,6 +88,7 @@ export function NovoEquipamento() {
     try {
       await api.post<Equipamento>('/equipamentos', {
         ...form,
+        ...(emendaParlamentar && { emendaParlamentar }),
         setorId: form.setorId || undefined,
         nomenclaturaEpublica: form.nomenclaturaEpublica.trim() || undefined,
         dataAquisicao: form.dataAquisicao || null,
@@ -170,6 +172,7 @@ export function NovoEquipamento() {
                     inputMode="decimal" value={form.valorAquisicao} disabled={bloqueado}
                     onChange={(e) => setForm({ ...form, valorAquisicao: e.target.value })} />
                 </div>
+                <label><input type="checkbox" checked={emendaParlamentar} onChange={e => setEmendaParlamentar(e.target.checked)} /> Bem de Emenda Parlamentar</label>
               </div>
             </section>
           </div>

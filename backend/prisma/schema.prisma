@@ -258,6 +258,8 @@ model Usuario {
   anotacoesTecnicas      AnotacaoTecnica[]
   programacoesManutencao ProgramacaoManutencao[]
   problemasCriados       ManutencaoProblema[]  @relation("ProblemaCriadoPor")
+  recadosInternos        RecadoBem[]
+  tarefasPessoais        TarefaPessoal[]
 
   @@index([prestadorId])
   @@index([setorId])
@@ -554,6 +556,9 @@ model Equipamento {
   atualizadoEm           DateTime          @updatedAt @map("atualizado_em")
 
   instalacoesLayout ProgramacaoManutencao[]
+  chamadosInfraestrutura Manutencao[] @relation("InfraestruturaDeBem")
+  recadosInternos RecadoBem[]
+  controle ControleBem?
   movimentacoes Movimentacao[]
   manutencoes   Manutencao[]
   solicitacoes  Solicitacao[]
@@ -590,6 +595,10 @@ model Manutencao {
   // Número sequencial legível para referenciar a manutenção (MAN-0001)
   numero                       Int                  @unique @default(autoincrement())
   tipo                         TipoManutencao       @default(EQUIPAMENTO)
+  infraestruturaBemId String? @map("infraestrutura_bem_id")
+  infraestruturaBem Equipamento? @relation("InfraestruturaDeBem", fields: [infraestruturaBemId], references: [id], onDelete: Restrict)
+  tombamentoReferencia String? @map("tombamento_referencia")
+  slaEquipamentoVenceEm DateTime? @map("sla_equipamento_vence_em")
   // Nulo na manutenção civil; Restrict preserva o histórico se o equipamento for excluído
   equipamentoId                String?              @map("equipamento_id")
   equipamento                  Equipamento?         @relation(fields: [equipamentoId], references: [id], onDelete: Restrict)
@@ -703,6 +712,9 @@ model Manutencao {
   // Baixas geradas a partir deste atendimento (substituição automática)
   solicitacoesGeradas Solicitacao[]              @relation("SolicitacaoDaManutencao")
 
+  @@index([infraestruturaBemId])
+  @@index([equipamentoId])
+  @@index([tombamentoReferencia])
   @@index([contratoItemId])
   @@index([chamadoOriginalId])
   @@index([casoId])
@@ -814,6 +826,7 @@ model Solicitacao {
   id                        String             @id @default(uuid())
   // Número sequencial legível para referenciar a solicitação (SOL-0001)
   numero                    Int                @unique @default(autoincrement())
+  tombamentoReferencia     String? @map("tombamento_referencia")
   tipo                      TipoSolicitacao
   status                    StatusSolicitacao  @default(PENDENTE_APROVACAO)
   unidadeOrigemId           String             @map("unidade_origem_id")
@@ -890,6 +903,8 @@ model Solicitacao {
   leituras     LeituraConversa[]
   avisos       AvisoUsuario[]
 
+  @@index([equipamentoId])
+  @@index([tombamentoReferencia])
   @@index([manutencaoOrigemId])
   @@index([layoutProjetoId])
   @@index([programacaoLayoutId])
@@ -1542,4 +1557,68 @@ model PesquisaOrcamento {
   @@index([prestadorId, status])
   @@index([manutencaoId])
   @@map("pesquisa_orcamento")
+}
+
+enum AreaRecadoBem {
+  PATRIMONIO
+  CIVIL
+  EQUIPAMENTO
+  TODOS
+}
+
+enum AssuntoRecadoBem {
+  ACOMPANHAMENTO
+  INFRAESTRUTURA
+  AVALIAR_BAIXA
+}
+
+model RecadoBem {
+  id String @id @default(uuid())
+  equipamentoId String @map("equipamento_id")
+  equipamento Equipamento @relation(fields: [equipamentoId], references: [id], onDelete: Restrict)
+  tombamento String
+  autorId String @map("autor_id")
+  autor Usuario @relation(fields: [autorId], references: [id], onDelete: Restrict)
+  destino AreaRecadoBem
+  assunto AssuntoRecadoBem
+  texto String @db.VarChar(3000)
+  criadoEm DateTime @default(now()) @map("criado_em")
+
+  @@index([equipamentoId, criadoEm])
+  @@map("recado_bem")
+}
+
+model ControleBem {
+  equipamentoId String @id @map("equipamento_id")
+  equipamento Equipamento @relation(fields: [equipamentoId], references: [id], onDelete: Cascade)
+  vidaUtilMeses Int? @map("vida_util_meses")
+  valorResidual Decimal? @map("valor_residual") @db.Decimal(12, 2)
+  inicioDepreciacao DateTime? @map("inicio_depreciacao") @db.Date
+  numeroEmenda String? @map("numero_emenda") @db.VarChar(80)
+  autorEmenda String? @map("autor_emenda") @db.VarChar(160)
+  processoSeiEmenda String? @map("processo_sei_emenda") @db.VarChar(80)
+
+  @@index([numeroEmenda])
+  @@map("controle_bem")
+}
+
+enum EstadoTarefaPessoal {
+  A_FAZER
+  EM_ANDAMENTO
+  CONCLUIDA
+}
+
+model TarefaPessoal {
+  id String @id @default(uuid())
+  usuarioId String @map("usuario_id")
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  titulo String @db.VarChar(150)
+  descricao String? @db.VarChar(1200)
+  prazo DateTime? @db.Date
+  estado EstadoTarefaPessoal @default(A_FAZER)
+  criadoEm DateTime @default(now()) @map("criado_em")
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  @@index([usuarioId, estado, prazo])
+  @@map("tarefa_pessoal")
 }

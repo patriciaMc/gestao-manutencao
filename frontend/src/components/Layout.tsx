@@ -1,3 +1,4 @@
+import { acessosOperacao } from '../pages/operacao/acesso';
 import { NumeroChamado } from './NumeroChamado';
 import { capitalizarPalavras } from '../utils/format';
 import { setorDaAdministracao } from '../utils/perfisAdministrativos';
@@ -177,6 +178,7 @@ export function Layout() {
 
   if (!usuario) return null;
 
+  const operacao = acessosOperacao(usuario);
   const setorTriagem = setorDaTriagem(usuario);
   const setorPrestador = setorDoPrestador(usuario);
   const setorAdministracao = setorDaAdministracao(usuario);
@@ -209,6 +211,14 @@ export function Layout() {
   const tituloGestao =
     location.pathname === '/'
       ? 'Início'
+      : location.pathname.startsWith('/historico-do-bem')
+      ? 'Histórico e Comunicação dos Bens'
+      : location.pathname === '/planejador'
+      ? 'Meu Planejador'
+      : location.pathname.startsWith('/sla/')
+      ? 'Monitoramento de SLA'
+      : location.pathname.startsWith('/patrimonio/')
+      ? 'Gestão Patrimonial'
       : location.pathname.startsWith('/inventario')
       ? 'Inventário'
       : location.pathname.startsWith('/solicitacoes') || location.pathname.startsWith('/manutencoes')
@@ -364,6 +374,12 @@ export function Layout() {
             <NavLink key={tab.para} to={tab.para} end onClick={fecharSidebar}
               className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone}<span className="sidebar-rotulo">{capitalizarPalavras(tab.rotulo)}</span></NavLink>
           ))}
+          {usuario.perfil !== 'SEM_ACESSO' && !impersonando && <NavLink to="/planejador" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
+            <IconeAtas /><span className="sidebar-rotulo">Meu Planejador</span>
+          </NavLink>}
+          {operacao.historico && <NavLink to="/historico-do-bem" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
+            <IconeInventario /><span className="sidebar-rotulo">Histórico e Comunicação dos Bens</span>
+          </NavLink>}
           {usuario.perfil === 'TERCEIRIZADA' && <NavLink to="/perfil-empresa" onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /><span className="sidebar-rotulo">Perfil da Empresa</span>
@@ -472,6 +488,8 @@ export function Layout() {
                         { exibir: veChamados, para: `/solicitacoes?modulo=${chave}#buscar-chamados`,
                           rotulo: usuario.perfil === 'UNIDADE' ? 'Chamados da Unidade' : 'Buscar Chamados', ativo: buscaAtiva,
                           acessivel: chave === 'civil' ? 'Buscar chamados civis' : 'Buscar chamados de equipamentos' },
+                        { exibir: chave === 'civil' ? operacao.civil : operacao.equipamentos,
+                          para: `/sla/${chave}`, rotulo: 'Monitoramento de SLA', ativo: location.pathname === `/sla/${chave}` },
                         { exibir: podeTriar, para: `/solicitacoes?tipo=${fila}`, rotulo: 'Triagem', ativo: triagemAtiva && !devolutivasAtivas },
                         { exibir: podeTriar, para: `/solicitacoes?tipo=${fila}&status=DEVOLUTIVAS`, rotulo: 'Devolutivas', ativo: devolutivasAtivas },
                       ] },
@@ -537,6 +555,10 @@ export function Layout() {
                   })}
                 </div>
               )}
+              {modulo.nome === 'Patrimônio' && operacao.gestaoBens && <div className="sidebar-submenu">
+                <NavLink className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`} to="/patrimonio/depreciacao" onClick={fecharSidebar}>Depreciação</NavLink>
+                <NavLink className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`} to="/patrimonio/emendas" onClick={fecharSidebar}>Emendas Parlamentares</NavLink>
+              </div>}
               {modulo.nome === 'Patrimônio' && (
                 <div className="sidebar-submenu sidebar-patrimonio" role="group" aria-label="Opções de Patrimônio">
                   {itens.filter(tab => tab.para === '/inventario').map(tab => usuario.perfil === 'UNIDADE' ? (

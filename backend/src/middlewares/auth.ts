@@ -51,6 +51,10 @@ const ROTAS_TERCEIRIZADA: Array<[string, RegExp]> = [
   ['GET', /^\/orcamentos$/],
   ['POST', /^\/orcamentos$/],
   ['GET', new RegExp(`^/orcamentos/${ID}/arquivo/[0-2]$`)],
+  ['GET', /^\/planejador$/],
+  ['POST', /^\/planejador$/],
+  ['PATCH', new RegExp(`^/planejador/${ID}$`)],
+  ['DELETE', new RegExp(`^/planejador/${ID}$`)],
   ['GET', /^\/auth\/me$/],
   // "Entrar como" vale para qualquer perfil, inclusive para voltar à conta original
   ['GET', /^\/auth\/impersonaveis$/],

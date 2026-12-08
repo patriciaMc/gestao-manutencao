@@ -764,6 +764,13 @@
     const autorizacao = new Headers(opcoes.headers).get('Authorization');
     const atual = autorizacao?.startsWith('Bearer ') ? perfis.get(autorizacao.slice(7)) : null;
     if (!atual) return erro('Sessão expirada.', 401);
+    if (/^\/(planejador|bens-integrados|gestao-bens|monitoramento-sla)(?:\/|$)/.test(rota)) {
+      return window.sgpOperacaoDemo.atender({
+        rota, metodo, url, opcoes, atual, perfis, carregar: carregarInventario, salvar: salvarInventario,
+        carregarChamados: carregar, salvarChamados: salvar, bensIniciais, unidadesIniciais, categoriasIniciais: categorias,
+        solicitacoesIniciais: [solicitacaoChatDemo], guardarFoto: pbaLocal, camposChamado: campos, json, erro,
+      });
+    }
     const setorTriagem = atual.perfil === 'OPERADOR' ? {
       TRIAGEM_CIVIL: 'CIVIL', TRIAGEM_EQUIPAMENTOS: 'EQUIPAMENTO', TRIAGEM_PATRIMONIO: 'PATRIMONIO',
     }[atual.tipoConta] : null;
@@ -2046,6 +2053,7 @@
     }
     if (metodo === 'POST' && rota.startsWith('/auth/impersonar/')) {
       const destino = [...perfis].find(([, u]) => rota.endsWith('/' + u.id));
+      if (destino?.[1].perfil === 'OPERADOR' && atual.perfil !== 'OPERADOR') return erro('Acesso restrito à equipe interna.', 403);
       return destino ? json({ usuario: destino[1], token: destino[0] }) : erro('Perfil de teste não encontrado.', 404);
     }
     const preventivaAtiva = (unidadeId) => carregarInventario('programacoes', []).find((item) =>
@@ -2587,8 +2595,9 @@
     const rotaAviso = rota.match(/^\/avisos(?:\/([^/]+))?(?:\/ler)?$/);
     if (rotaAviso) {
       const avisos = carregarInventario('avisos-chat', {})[atual.id] ?? [];
-      const avisoVisivel = aviso => !modalidadePrestador || (!aviso.solicitacaoId &&
-        (!aviso.manutencaoId || carregar().some(m => m.id === aviso.manutencaoId && doPrestador(m))));
+      const avisoVisivel = aviso => (aviso.tipo !== window.sgpOperacaoDemo.TIPO || window.sgpOperacaoDemo.areas(atual).length > 0)
+        && (!modalidadePrestador || (!aviso.solicitacaoId &&
+        (!aviso.manutencaoId || carregar().some(m => m.id === aviso.manutencaoId && doPrestador(m)))));
       if (metodo === 'GET') {
         const disponiveis = avisos.filter(avisoVisivel);
         const pendentes = disponiveis.filter((aviso) => !aviso.lidaEm);

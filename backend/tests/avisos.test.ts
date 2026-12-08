@@ -35,11 +35,11 @@ describe('Avisos in-app (Home)', () => {
     expect(res.body.itens).toHaveLength(1);
     expect(prismaMock.avisoUsuario.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { usuarioId: 'u-1', lidaEm: null },
+        where: { usuarioId: 'u-1', lidaEm: null, tipo: { not: 'COMUNICACAO_INTERSETORIAL' } },
       }),
     );
     expect(prismaMock.avisoUsuario.count).toHaveBeenCalledWith({
-      where: { usuarioId: 'u-1', lidaEm: null },
+      where: { usuarioId: 'u-1', lidaEm: null, tipo: { not: 'COMUNICACAO_INTERSETORIAL' } },
     });
   });
 
