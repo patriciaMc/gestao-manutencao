@@ -32,6 +32,7 @@ import {
 import { EsqueletoTabela } from '../components/Esqueletos';
 import { useCarga } from '../hooks/useCarga';
 import { useAlertaNativo } from '../hooks/useAlertaNativo';
+import { PainelSlaChamados } from './PainelSlaChamados';
 
 // Pseudo-status calculados por statusExibido() que não existem como valor
 // de status no banco — precisam de opção própria no filtro (senão o usuário
@@ -531,7 +532,7 @@ export function Solicitacoes() {
       aria-labelledby="solicitacoes-titulo"
     >
       <div className="page-header inventario-cabecalho">
-        <div>
+        <div className="solicitacoes-titulo">
           <h2 id="solicitacoes-titulo">{naTriagem ? (tipoTriagem === 'CIVIL' ? 'Triagem Civil' : 'Triagem de Equipamentos') : patrimonial ? 'Solicitações Patrimoniais' : modalidadeModulo === 'CIVIL'
             ? 'Manutenção Civil' : modalidadeModulo === 'EQUIPAMENTO' ? 'Manutenção de Equipamentos' : 'Solicitações'}</h2>
         </div>
@@ -551,43 +552,31 @@ export function Solicitacoes() {
         {pode(usuario, 'RELATORIOS_VISUALIZAR') && <Link to={caminhoRelatorio} className="btn btn-outline">Relatórios</Link>}
       </div>
 
-      {modalidadeAtual && !buscandoChamados && <section className="equipamento-secao chamados-painel" aria-labelledby="chamados-painel-sla">
-        <div className="page-header">
-          <h3 id="chamados-painel-sla">{modalidadeAtual === 'CIVIL' ? 'Painel de SLA Civil' : 'Painel de SLA de Equipamentos'}</h3>
-          <ExportarRelatorio titulo={modalidadeAtual === 'CIVIL' ? 'Chamados civis' : 'Chamados de equipamentos'}
+      {modalidadeAtual && !buscandoChamados && <PainelSlaChamados
+        civil={modalidadeAtual === 'CIVIL'}
+        situacoes={situacoes.filter(({ id }) => id !== 'vencidos')
+          .map(({ id, nome, inclui }) => ({ id, nome, total: selecaoBase.filter(inclui).length }))}
+        prazos={Object.entries(opcoesSla)
+          .filter(([id]) => modalidadeAtual === 'CIVIL' ? id !== 'sem_prazo' : id === 'sem_prazo')
+          .map(([id, nome]) => ({ id, nome, total: selecaoBase.filter((linha) => situacaoSla(linha) === id).length }))}
+        situacaoAtiva={filtroSituacao}
+        prazoAtivo={filtroSla}
+        carregando={carregando}
+        indisponivel={Boolean(falhaCarregamento)}
+        selecionarSituacao={(id) => { setFiltroSla(''); setFiltroSituacao(id); }}
+        selecionarPrazo={(id) => { setFiltroSituacao(''); setFiltroSla((atual) => atual === id ? '' : id); }}
+        exportacao={<ExportarRelatorio titulo={modalidadeAtual === 'CIVIL' ? 'Chamados civis' : 'Chamados de equipamentos'}
             nome={modalidadeAtual === 'CIVIL' ? 'chamados-civis' : 'chamados-equipamentos'}
             colunas={['Chamado', 'Título', 'Unidade', 'Categoria', 'Tipo de serviço', 'Prestador', 'Status', 'SLA', 'Prazo', 'Data de abertura']}
+            destacarPdf
             desabilitado={carregando || falhaCarregamento || !solicitacoesExibidas.length}
             obterLinhas={() => solicitacoesExibidas.map((linha) => {
               const sla = situacaoSla(linha);
               return [linha.numero, linha.titulo, linha.unidade, linha.categoria, linha.servico, linha.prestador?.nome ?? null,
                 linha.statusTexto, sla ? opcoesSla[sla] : null, linha.prazoCivil ? new Date(linha.prazoCivil).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : null,
                 formatarData(linha.criadoEm)];
-            })} />
-        </div>
-        {modalidadeAtual === 'EQUIPAMENTO' && <p className="dado-apoio">Os chamados de equipamentos ainda não têm prazo de SLA configurado.</p>}
-        <div className="chamados-cards-sla">
-          {situacoes.filter(({ id }) => id !== 'vencidos').map(({ id, nome, inclui }) =>
-            <button key={id} type="button" className="chamados-card-sla"
-              disabled={carregando || falhaCarregamento}
-              aria-pressed={!filtroSla && filtroSituacao === id}
-              onClick={() => { setFiltroSla(''); setFiltroSituacao(id); }}>
-              <span>{nome}</span><strong>{selecaoBase.filter(inclui).length}</strong>
-            </button>)}
-          {Object.entries(opcoesSla).filter(([id]) => modalidadeAtual === 'EQUIPAMENTO' || id !== 'sem_prazo')
-            .map(([id, nome]) => {
-              const disponivel = modalidadeAtual === 'CIVIL' || id === 'sem_prazo';
-              return <button key={id} type="button" className={`chamados-card-sla chamados-card-sla--${id}`}
-                disabled={!disponivel || carregando || falhaCarregamento}
-                aria-pressed={filtroSla === id}
-                onClick={() => { setFiltroSituacao(''); setFiltroSla((atual) => atual === id ? '' : id); }}>
-                <span>{nome}</span>
-                <strong>{disponivel ? selecaoBase.filter((linha) => situacaoSla(linha) === id).length
-                  : <span aria-label="Sem prazo configurado">—</span>}</strong>
-              </button>;
-            })}
-        </div>
-      </section>}
+            })} />}
+      />}
 
       <div className="gestao-lista inventario-lista">
         <div className="inventario-controles" ref={controles}>
@@ -731,7 +720,7 @@ export function Solicitacoes() {
                   <div className="field">
                     <label htmlFor="chamados-sla">{modalidadeAtual === 'EQUIPAMENTO' ? 'SLA de Equipamentos' : 'SLA Civil'}</label>
                     <select id="chamados-sla" value={filtroSla} onChange={(e) => setFiltroSla(e.target.value)}>
-                      <option value="">Qualquer Situação de SLA</option>
+                      <option value="">Todos os Prazos</option>
                       {modalidadeAtual !== 'EQUIPAMENTO' && <option value="critico">Crítico · 2 H</option>}
                       {Object.entries(opcoesSla).filter(([id]) => !modalidadeAtual ||
                         (modalidadeAtual === 'CIVIL' ? id !== 'sem_prazo' : id === 'sem_prazo'))

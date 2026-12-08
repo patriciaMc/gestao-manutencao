@@ -6,15 +6,12 @@
   border-bottom: 1px solid var(--border, #d6d9dd);
 }
 .medicao-filtros .field {
-  display: grid;
-  gap: 6px;
   min-width: 0;
   margin: 0;
 }
-.medicao-filtros select {
+.page .pagina-transicao .medicao-filtros .field select {
   width: 100%;
   min-width: 0;
-  max-width: none;
 }
 .medicao-numero {
   display: block;

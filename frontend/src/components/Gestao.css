@@ -31,16 +31,18 @@
   margin-left: auto;
 }
 .gestao-page .page-header {
-  align-items: flex-start;
-  margin-bottom: 20px;
-  gap: 24px;
+  align-items: center;
+  margin-bottom: var(--espaco-secao);
+  gap: 10px 16px;
 }
+.gestao-page .page-header > * { min-width: 0; }
 .gestao-page .page-header h2 {
   color: var(--text);
   font-size: var(--fonte-titulo);
   font-weight: 700;
   letter-spacing: -.45px;
-  line-height: 1.12;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .gestao-page button:focus-visible,
 .gestao-tabela-scroll:focus-visible {
@@ -195,9 +197,6 @@
   .inventario-importar svg { width: 17px; height: 17px; }
 }
 @media (max-width: 540px) {
-  .app-shell--gestao .page {
-    padding: 24px 14px 90px;
-  }
   .app-topbar-wordmark strong { display: none; }
   .topbar-actions { gap: 6px; }
   .gestao-page .page-header h2 {

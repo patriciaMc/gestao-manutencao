@@ -71,7 +71,7 @@ function imprimir(janela: Window, titulo: string, [cabecalho, ...registros]: Lin
   janela.print();
 }
 
-export function ExportarRelatorio({ titulo, nome, colunas, obterLinhas, desabilitado, usarCsv = false, identificacao = [], somentePdf = false, rotuloPdf = 'Emitir PDF' }: {
+export function ExportarRelatorio({ titulo, nome, colunas, obterLinhas, desabilitado, usarCsv = false, identificacao = [], somentePdf = false, rotuloPdf = 'Emitir PDF', destacarPdf = false }: {
   titulo: string;
   nome: string;
   colunas: string[];
@@ -81,6 +81,7 @@ export function ExportarRelatorio({ titulo, nome, colunas, obterLinhas, desabili
   identificacao?: string[];
   somentePdf?: boolean;
   rotuloPdf?: string;
+  destacarPdf?: boolean;
 }) {
   const [exportando, setExportando] = useState(false);
   const [erro, setErro] = useState('');
@@ -110,9 +111,12 @@ export function ExportarRelatorio({ titulo, nome, colunas, obterLinhas, desabili
     }
   }
 
+  const pdf = <button className="btn btn-primary" type="button" disabled={desabilitado || exportando} onClick={() => void exportar('pdf')}>{rotuloPdf}</button>;
+  const planilha = !somentePdf && <button className={`btn ${destacarPdf ? 'btn-outline' : 'btn-primary'}`} type="button"
+    disabled={desabilitado || exportando} onClick={() => void exportar('excel')}>{usarCsv ? 'Exportar CSV' : 'Exportar para Excel'}</button>;
+
   return <div className="inventario-lista-acoes relatorio-exportacao">
-    <button className="btn btn-primary" type="button" disabled={desabilitado || exportando} onClick={() => void exportar('pdf')}>{rotuloPdf}</button>
-    {!somentePdf && <button className="btn btn-primary" type="button" disabled={desabilitado || exportando} onClick={() => void exportar('excel')}>{usarCsv ? 'Exportar CSV' : 'Exportar para Excel'}</button>}
+    {destacarPdf ? <>{planilha}{pdf}</> : <>{pdf}{planilha}</>}
     {erro && <span role="alert">{erro}</span>}
   </div>;
 }

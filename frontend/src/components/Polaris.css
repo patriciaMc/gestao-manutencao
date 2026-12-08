@@ -24,11 +24,8 @@
 .app-shell--gestao .page {
   max-width: none !important;
   width: 100%;
-  margin-left: 0;
-  margin-right: 0;
-  box-sizing: border-box;
-  padding-left: clamp(20px, 3vw, 48px);
-  padding-right: clamp(20px, 3vw, 48px);
+  margin: 0;
+  padding: 20px var(--espaco-pagina) 48px;
 }
 
 .app-shell--gestao .sidebar-nav {
@@ -134,13 +131,6 @@
   color: #616161;
 }
 
-.app-shell--gestao .page {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 16px 12px 48px;
-}
-
 .inventario-page .page-header.inventario-cabecalho {
   align-items: flex-start;
   margin-bottom: 20px;
@@ -151,9 +141,9 @@
 .inventario-lista {
   /* Sem corte: os menus da barra (visualização e filtros) podem passar da altura da lista */
   overflow: visible;
-  border: 1px solid #e3e3e3;
-  border-radius: 12px;
-  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
   box-shadow: var(--shadow);
 }
 
@@ -185,10 +175,7 @@
   transition: border-color .15s ease, box-shadow .15s ease;
 }
 
-.inventario-consulta:focus-within {
-  border-color: #005bd3;
-  box-shadow: 0 0 0 2px #005bd3;
-}
+.inventario-consulta:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
 .inventario-visualizacao {
   position: relative;
@@ -495,7 +482,7 @@
   .app-shell--gestao .topbar-user .user-meta .email { color: #f1f1f1; }
   .app-shell--gestao .topbar-user .user-meta .role,
 .app-shell--gestao .topbar-user .user-button .chevron { color: #a7a7a7; }
-  .app-shell--gestao .page { padding: 24px 20px 80px; }
+  .app-shell--gestao .page { padding-bottom: 80px; }
   .inventario-importar {
     width: auto;
     padding-inline: 12px !important;
@@ -560,9 +547,9 @@
 .nova-solicitacao .form-secao,
 .nova-solicitacao .form-secao:last-of-type {
   margin: 0;
-  padding: 20px;
+  padding: var(--espaco-painel);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
@@ -683,9 +670,9 @@
 }
 
 .equipamento-secao {
-  padding: 20px;
+  padding: var(--espaco-painel);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: var(--shadow);
 }

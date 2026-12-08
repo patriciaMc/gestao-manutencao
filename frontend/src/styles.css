@@ -35,6 +35,9 @@
   --purple-bg: #ede9fe;
   --purple-text: #5b21b6;
   --radius: 12px;
+  --espaco-pagina: clamp(14px, 1.4vw, 24px);
+  --espaco-painel: clamp(14px, 1.5vw, 20px);
+  --espaco-secao: clamp(14px, 1.5vw, 20px);
   --shadow: 0 1px 0 rgba(0, 0, 0, .05), 0 1px 3px rgba(0, 0, 0, .08);
 }
 
@@ -458,7 +461,7 @@ a.btn-primary:hover {
 }
 
 .card-pad {
-  padding: 20px;
+  padding: var(--espaco-painel);
 }
 
 .card h3 {

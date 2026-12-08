@@ -8,9 +8,9 @@ const me = {
   '/auth/me': {
     body: {
       id: '1',
-      nome: 'Rodrigo',
-      email: 'ubs.centro@joinville.sc.gov.br',
-      matricula: '10003',
+      nome: 'Operador de Teste',
+      email: 'unidade@example.org',
+      matricula: 'TESTE-01',
       perfil: 'UNIDADE',
       unidadeId: 'u1',
       unidadeNome: 'UBS Centro',
@@ -182,7 +182,7 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
             unidadeDestino: null,
             equipamento: null,
             tipoEquipamento: { id: 't1', nome: 'Autoclave Vertical', codigo: 'AUT-1' },
-            criadoPor: { nome: 'Ana' },
+            criadoPor: { nome: 'Solicitante de Teste' },
           },
         ],
       },
@@ -224,7 +224,7 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
             equipamento: { id: 'e1', tombamento: '12348/2023', descricao: 'Autoclave Vertical 21L' },
             tipoEquipamento: null,
             ata: null,
-            criadoPor: { nome: 'Carlos Eduardo' },
+            criadoPor: { nome: 'Solicitante Fictício' },
           },
         ],
       },
@@ -461,7 +461,7 @@ it('mostra o histórico da solicitação com ação, autor e data, e avisa se n�
   abrirLista({
     '/solicitacoes/s1/historico': {
       body: [
-        { id: 'abertura', acao: 'ABRIR_SOLICITACAO', criadoEm: '2026-10-01T13:00:00.000Z', usuario: 'Rodrigo' },
+        { id: 'abertura', acao: 'ABRIR_SOLICITACAO', criadoEm: '2026-10-01T13:00:00.000Z', usuario: 'Operador de Teste' },
         { id: 'l1', acao: 'APROVAR_SOLICITACAO', criadoEm: '2026-10-02T12:30:00.000Z', usuario: 'Samuel' },
         { id: 'l2', acao: 'CONFIRMAR_RECEBIMENTO_ITEM', criadoEm: '2026-10-03T12:30:00.000Z', usuario: null, recebimentoOk: false },
       ],
@@ -478,7 +478,7 @@ it('mostra o histórico da solicitação com ação, autor e data, e avisa se n�
   await userEvent.click(alternar);
   expect(within(secao).getByRole('button', { name: 'Recolher histórico' })).toHaveAttribute('aria-expanded', 'true');
   expect(within(secao).getByText('Solicitação aberta')).toBeInTheDocument();
-  expect(within(secao).getByText(/Rodrigo ·/)).toBeInTheDocument();
+  expect(within(secao).getByText(/Operador de Teste ·/)).toBeInTheDocument();
   expect(within(secao).getByText('Solicitação aprovada')).toBeInTheDocument();
   expect(within(secao).getByText(/Samuel ·/)).toBeInTheDocument();
   expect(within(secao).getByText('Recebimento confirmado com divergência')).toBeInTheDocument();
@@ -608,7 +608,8 @@ it('filtra os chamados pelo card de SLA vencido na lista civil', async () => {
   const painel = await screen.findByRole('region', { name: 'Painel de SLA Civil' });
   const tabela = await screen.findByRole('table', { name: 'Solicitações da seleção atual' });
   await within(tabela).findByText('Chamado no prazo');
-  await userEvent.click(within(painel).getByRole('button', { name: /^Vencido/ }));
+  const prazos = within(painel).getByRole('region', { name: 'Prazos de Atendimento' });
+  await userEvent.click(within(prazos).getByRole('button', { name: /^Vencido/ }));
   expect(within(tabela).getByText('Chamado vencido')).toBeVisible();
   expect(within(tabela).queryByText('Chamado no prazo')).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Buscar Chamados' })).not.toBeInTheDocument();
@@ -619,7 +620,7 @@ it('filtra os chamados pelo card de SLA vencido na lista civil', async () => {
   expect(screen.getByRole('region', { name: 'Painel de SLA Civil' })).toBeVisible();
 });
 
-it('mostra os mesmos indicadores em equipamentos sem inventar prazos de SLA', async () => {
+it('mostra apenas os indicadores disponíveis no painel de equipamentos', async () => {
   localStorage.setItem('sgp_token', 'token-teste');
   window.history.replaceState(null, '', '/solicitacoes?modulo=equipamentos');
   mockFetch({
@@ -634,8 +635,9 @@ it('mostra os mesmos indicadores em equipamentos sem inventar prazos de SLA', as
   const semPrazo = within(painel).getByRole('button', { name: /^Sem SLA definido/ });
   await waitFor(() => expect(semPrazo).toBeEnabled());
   expect(semPrazo).toHaveTextContent('1');
-  expect(within(painel).getByRole('button', { name: /^Vencido/ })).toBeDisabled();
-  expect(within(painel).getByRole('button', { name: /^No prazo/ })).toBeDisabled();
+  expect(within(painel).getByText('Os chamados de equipamentos ainda não têm prazo de SLA configurado.')).toBeVisible();
+  expect(within(painel).queryByRole('button', { name: /^Vencido/ })).not.toBeInTheDocument();
+  expect(within(painel).queryByRole('button', { name: /^No prazo/ })).not.toBeInTheDocument();
   expect(within(painel).getByRole('button', { name: 'Emitir PDF' })).toBeEnabled();
   await userEvent.click(semPrazo);
   expect(semPrazo).toHaveAttribute('aria-pressed', 'true');

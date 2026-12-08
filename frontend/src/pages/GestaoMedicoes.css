@@ -6,8 +6,8 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 16px;
 }
-.gestao-medicoes-filtros .field { display: grid; gap: 6px; min-width: 0; margin: 0; }
-.gestao-medicoes-filtros select { width: 100%; min-width: 0; }
+.gestao-medicoes-filtros .field { min-width: 0; margin: 0; }
+.page .pagina-transicao .gestao-medicoes-filtros .field select { width: 100%; min-width: 0; }
 .gestao-medicoes-totais > div {
   padding: 16px 20px;
   border: 1px solid #b9cfe4;
