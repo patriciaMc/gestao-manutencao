@@ -234,9 +234,9 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
         <p className="unidade-identificacao"><strong>{unidade.nome}</strong> · {ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</p>
       </div>
       }
-      <div className="unidade-acao-vistoria">
-        <EmitirVistoria rota={rota} contexto={minha ? "Minha Unidade" : "Gestão das Unidades"} />
-      </div>
+      {podeEditar && <div className="unidade-acao-vistoria">
+        <EmitirVistoria rota={rota} contexto="Gestão das Unidades" />
+      </div>}
     </header>
     {mensagem && <p role="status">{mensagem}</p>}
     {erro && <p role="alert" className="error-banner">{erro}</p>}

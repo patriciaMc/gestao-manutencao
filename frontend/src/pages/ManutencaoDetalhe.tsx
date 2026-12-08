@@ -173,7 +173,7 @@ function ConteudoManutencao({
   const programacaoVistoria = m.programacoesPreventivas?.[0];
   const tipoVistoria = programacaoVistoria?.tipo ?? 'PREVENTIVA';
   const podeEmitirCaderno = (Boolean(programacaoVistoria) || m.tipo === 'CIVIL') &&
-    (pode(usuario, 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR') || Boolean(programacaoVistoria && ehUnidadeDona));
+    pode(usuario, 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR');
   const caderno = useEmitirVistoria(
     podeEmitirCaderno ? `/unidades/${encodeURIComponent(m.unidade.id)}/gestao` : '',
     [codigoManutencao(m.numero), m.titulo].filter(Boolean).join(' · '),
