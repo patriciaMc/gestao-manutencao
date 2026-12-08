@@ -1,3 +1,4 @@
+export const NOME_CHAT = 'Papo de Serviço';
 import type { ConversaResumo } from '../types';
 import { codigoManutencao, codigoSolicitacao, ROTULO_TIPO_SOLICITACAO } from './format';
 

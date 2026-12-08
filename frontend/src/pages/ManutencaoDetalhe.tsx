@@ -4,7 +4,6 @@ import { ResumoAberturaChamado } from '../components/ResumoAberturaChamado';
 import { ConferirExecucaoOS } from '../components/ConferirExecucaoOS';
 import { NumeroChamado } from '../components/NumeroChamado';
 import { ConferenciaMedicao, emConferenciaMedicao } from '../components/ConferenciaMedicao';
-import { IconeConversas } from '../components/icons';
 import { contratoDaTriagem, PrestadorTriagem } from '../components/PrestadorTriagem';
 import { limiteComToleranciaCivil } from '../utils/slaCivil';
 import { contratosParaChamado } from '../utils/coberturaContratual';
@@ -505,11 +504,11 @@ function ConteudoManutencao({
             <Link className="btn btn-outline" to={`/historico-do-bem/${m.infraestruturaBemId || m.equipamento?.id}`}>Histórico e Comunicação do Bem</Link>}
           {!mostrarMedicaoNoTopo && linkFotos}
           <Link className={ehTerceirizada ? 'btn btn-primary' : 'btn btn-outline'} to={caminhoConversa('manutencao', m.id, ehTerceirizada)}>
-            {ehTerceirizada ? <><IconeConversas /> Falar com o setor da manutenção</> : 'Conversar'}
+            {ehTerceirizada ? 'Falar com a Manutenção' : 'Conversar'}
           </Link>
           {m.contrato && usuario?.perfil === 'OPERADOR' && pode(usuario, 'MANUTENCAO_CONSULTAR') &&
             (podeTriar || podeFiscalizar || pode(usuario, civil ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER')) &&
-            <Link className="btn btn-outline" to={caminhoConversa('manutencao', m.id, true)}><IconeConversas /> Falar com o Prestador</Link>}
+            <Link className="btn btn-outline" to={caminhoConversa('manutencao', m.id, true)}>Falar com o Prestador</Link>}
           {emTriagem && <a className="btn btn-primary" href="#triagem-decisao"
             onClick={() => { if (acao === 'negar') fechar(); }}>Ir para Decisão da Triagem</a>}
           {imprimirDireto && <button type="button"

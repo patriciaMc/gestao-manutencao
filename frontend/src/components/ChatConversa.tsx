@@ -19,11 +19,12 @@ interface ChatConversaProps {
   caminho: string;
   // Prefixo dos ids (único por tela)
   id: string;
+  atalhos?: boolean;
 }
 
 // Conversa dentro de uma solicitação ou manutenção. As mensagens são imutáveis e a
 // lista se atualiza sozinha enquanto a aba está visível (sem conexão persistente).
-export function ChatConversa({ caminho, id }: ChatConversaProps) {
+export function ChatConversa({ caminho, id, atalhos }: ChatConversaProps) {
   const { usuario } = useAuth();
   const [mensagens, setMensagens] = useState<MensagemChat[] | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
@@ -245,6 +246,13 @@ export function ChatConversa({ caminho, id }: ChatConversaProps) {
 
       {!podeEnviar && mensagens && <p className="chat-estado" role="status">Aguarde uma mensagem do setor da manutenção para responder.</p>}
       {podeEnviar && <form className="chat-formulario" onSubmit={enviar}>
+        {atalhos && !texto && <div className="papo-atalhos" aria-label="Rascunhos de mensagem">
+          {['Aviso sobre o chamado', 'Dúvida sobre o atendimento', 'Pedido de atualização'].map(assunto =>
+            <button key={assunto} className="btn btn-outline" type="button" onClick={() => {
+              setTexto(assunto + '\n');
+              campo.current?.focus();
+            }}>{assunto}</button>)}
+        </div>}
         <label className="gestao-sr-only" htmlFor={`${id}-texto`}>Mensagem</label>
         <div className="chat-entrada">
           <textarea

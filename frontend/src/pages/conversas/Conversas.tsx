@@ -2,13 +2,14 @@ import { NumeroChamado } from '../../components/NumeroChamado';
 import { useAuth } from '../../auth/AuthContext';
 import { type FormEvent, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { IconePapoDeServico } from '../../components/icons';
 import { ChatConversa } from '../../components/ChatConversa';
 import { ContagemNaoLidas } from '../../components/ContagemNaoLidas';
 import { api } from '../../api/client';
 import { useCarga } from '../../hooks/useCarga';
 import { useConversas } from '../../hooks/useConversas';
 import type { ConversaResumo } from '../../types';
-import { caminhoConversa, caminhoMensagens, caminhoOrigem, codigoConversa, tituloConversa, type ContextoConversa } from '../../utils/conversas';
+import { NOME_CHAT, caminhoConversa, caminhoMensagens, caminhoOrigem, codigoConversa, tituloConversa, type ContextoConversa } from '../../utils/conversas';
 import { formatarDataHora } from '../../utils/format';
 import './Conversas.css';
 
@@ -39,6 +40,7 @@ export function ListaConversas({ conversas, erro, aoTentar }: { conversas: Conve
           <Link to={caminhoConversa(c.contexto, c.id, c.canalPrestador)}>
             <strong className="conversa-titulo">
               <span className="conversa-titulo-texto">{tituloConversa(c)}</span>
+              {c.canalPrestador && <span className="papo-etiqueta">Prestador</span>}
             </strong>
             <span className="conversa-previa">
               {c.ultimoAutor}: {c.ultimoTexto}
@@ -60,9 +62,10 @@ interface ChamadoEncontrado {
   numero: number;
   titulo: string | null;
   setor: string;
+  canalPrestador?: boolean;
 }
 
-function BuscarChamado() {
+function BuscarChamado({ prestador }: { prestador: boolean }) {
   const [numero, setNumero] = useState('');
   const [resultados, setResultados] = useState<ChamadoEncontrado[] | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -89,7 +92,7 @@ function BuscarChamado() {
     <form onSubmit={buscar}>
       <div className="field">
         <label htmlFor="conversa-numero-chamado">Número do Chamado</label>
-        <input id="conversa-numero-chamado" placeholder="Ex.: MAN-0001 ou SOL-0001" value={numero}
+        <input id="conversa-numero-chamado" placeholder={prestador ? 'Ex.: MAN-0001' : 'Ex.: MAN-0001 ou SOL-0001'} value={numero}
           required maxLength={24} disabled={buscando} onChange={(evento) => {
             setNumero(evento.target.value);
             setResultados(null);
@@ -105,10 +108,17 @@ function BuscarChamado() {
     {resultados && resultados.length > 0 && <ul className="conversa-lista">
       {resultados.map((item) => <li key={`${item.contexto}-${item.id}`}>
         <NumeroChamado codigo={codigoConversa(item)} para={caminhoOrigem(item.contexto, item.id)} />
-        <Link to={caminhoConversa(item.contexto, item.id)}>
-          <strong>Abrir Conversa{item.titulo && ` · ${item.titulo}`}</strong>
-          <span>Setor responsável · {item.setor}</span>
-        </Link>
+        <div className="papo-resultado">
+          <strong>{item.titulo || item.setor}</strong>
+          <div className="actions-row">
+            {!prestador && <Link className="btn btn-outline" to={caminhoConversa(item.contexto, item.id)}>
+              {item.canalPrestador ? 'Falar com a Unidade' : 'Abrir Conversa'}
+            </Link>}
+            {item.canalPrestador && <Link className="btn btn-primary" to={caminhoConversa(item.contexto, item.id, true)}>
+              {prestador ? 'Falar com a Manutenção' : 'Falar com o Prestador'}
+            </Link>}
+          </div>
+        </div>
       </li>)}
     </ul>}
   </section>;
@@ -121,10 +131,10 @@ export function Conversas() {
     <section className="gestao-page conversas-page" aria-labelledby="conversas-titulo">
       <div className="page-header">
         <div>
-          <h2 id="conversas-titulo">Conversas</h2>
+          <h2 id="conversas-titulo" className="papo-marca"><IconePapoDeServico />{NOME_CHAT}</h2>
         </div>
       </div>
-      {usuario?.perfil !== 'TERCEIRIZADA' && <BuscarChamado />}
+      <BuscarChamado prestador={usuario?.perfil === 'TERCEIRIZADA'} />
       {/* Celular: o menu lateral fica fechado, então a lista é o ponto de partida no corpo da página */}
       <div className="conversa-superficie conversa-indice-celular">
         <ListaConversas conversas={conversas} erro={erro} aoTentar={recarregar} />
@@ -173,17 +183,21 @@ function ConversaAberta({ contexto, id, canalPrestador }: { contexto: ContextoCo
   const setor = resumo?.setor ?? (contexto === 'solicitacao' ? 'Patrimônio'
     : registro?.tipo === 'CIVIL' ? 'Manutenção Civil'
       : registro?.tipo === 'EQUIPAMENTO' ? 'Manutenção de Equipamentos' : 'Manutenção');
-  const origem = contexto === 'solicitacao' ? 'Ver solicitação' : 'Ver manutenção';
+  const origem = contexto === 'solicitacao' ? 'Ver Solicitação' : 'Ver Manutenção';
 
   return (
     <section className="gestao-page conversa-pagina" aria-labelledby="conversa-titulo">
+      <div className="papo-barra">
+        <Link className="papo-marca" to="/conversas"><IconePapoDeServico />{NOME_CHAT}</Link>
+        {canalPrestador && <span className="papo-etiqueta">Setor e Prestador</span>}
+      </div>
       <header className="conversa-cabecalho">
         <div className="conversa-assunto">
           <h2 id="conversa-titulo">{numero !== undefined ? <NumeroChamado codigo={codigo} para={id ? caminhoOrigem(contexto, id) : undefined} /> : codigo}</h2>
           {assunto && <p>{assunto}</p>}
           <dl className="conversa-partes">
             {unidade && <div><dt>Unidade Solicitante</dt><dd>{unidade}</dd></div>}
-            <div><dt>{canalPrestador ? 'Conversa com a Manutenção' : 'Setor Responsável'}</dt><dd>{setor}</dd></div>
+            <div><dt>{canalPrestador ? 'Setor de Manutenção' : 'Setor Responsável'}</dt><dd>{setor}</dd></div>
           </dl>
         </div>
         <div className="inventario-lista-acoes">
@@ -193,7 +207,7 @@ function ConversaAberta({ contexto, id, canalPrestador }: { contexto: ContextoCo
         </div>
       </header>
       <div className="conversa-superficie conversa-superficie--chat">
-        <ChatConversa id="conversa-dedicada" caminho={caminhoMensagens(contexto, id, canalPrestador)} />
+        <ChatConversa atalhos={canalPrestador} id="conversa-dedicada" caminho={caminhoMensagens(contexto, id, canalPrestador)} />
       </div>
     </section>
   );

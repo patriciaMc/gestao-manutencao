@@ -82,7 +82,7 @@ function chaveMensagens(contexto: ContextoChat, id: string, prestadorId?: string
 }
 
 export async function buscarChamados(usuario: AuthPayload, busca: string) {
-  const out: Array<{ id: string; numero: number; titulo: string | null; contexto: ContextoChat; setor: string }> = [];
+  const out: Array<{ id: string; numero: number; titulo: string | null; contexto: ContextoChat; setor: string; canalPrestador?: boolean }> = [];
   const numeroSol = numeroDaBusca(busca, 'SOL');
   const numeroMan = numeroDaBusca(busca, 'MAN');
   if ((!numeroSol || numeroSol < 1) && (!numeroMan || numeroMan < 1)) {
@@ -109,11 +109,12 @@ export async function buscarChamados(usuario: AuthPayload, busca: string) {
             (usuario.permissoes.includes('MANUTENCAO_CONSULTAR') ||
               usuario.permissoes.includes(tipo === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER'))) },
         }),
-      }, select: { id: true, numero: true, titulo: true, tipo: true },
+      }, select: { id: true, numero: true, titulo: true, tipo: true, contratoId: true },
     }) : null,
   ]);
   if (sol) out.push({ ...sol, contexto: 'solicitacao', setor: 'Patrimônio' });
   if (man) out.push({ id: man.id, numero: man.numero, titulo: man.titulo, contexto: 'manutencao',
+    ...(man.contratoId && (usuario.perfil === Perfil.TERCEIRIZADA || podeConversarComPrestador(usuario, man.tipo)) && { canalPrestador: true }),
     setor: man.tipo === 'CIVIL' ? 'Manutenção Civil' : 'Manutenção de Equipamentos' });
   return out;
 }

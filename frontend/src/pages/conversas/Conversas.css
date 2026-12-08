@@ -146,3 +146,71 @@
   .conversa-cabecalho, .chat-lista { padding: 12px; }
   .chat-mensagem { max-width: 94%; }
 }
+
+/* Janela do Papo de Serviço, com barra de título e área de mensagens em tons de azul. */
+.papo-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-acoes);
+}
+.papo-marca svg { width: 23px; height: 23px; flex: none; }
+.papo-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-acoes);
+  padding: 10px var(--espaco-painel);
+  border: 1px solid var(--botao-azul-hover);
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(#30628f, var(--botao-azul-hover));
+  color: white;
+  font-weight: 650;
+}
+.papo-barra .papo-marca { color: inherit; text-decoration: none; }
+.papo-barra a:focus-visible { outline-color: white; }
+.papo-etiqueta {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid #bbd3f3;
+  border-radius: 5px;
+  background: var(--botao-fundo-suave);
+  color: var(--botao-texto);
+  font-size: var(--fonte-legenda);
+  font-weight: 650;
+}
+.conversa-assunto { min-width: 0; overflow-wrap: anywhere; }
+.conversa-pagina .conversa-cabecalho {
+  margin-bottom: 0;
+  border-top: 0;
+  border-radius: 0;
+}
+.conversa-pagina .conversa-superficie--chat {
+  border-top: 0;
+  border-radius: 0 0 12px 12px;
+  background: linear-gradient(145deg, #f4f8fd, #e9f1fa);
+}
+.conversa-pagina .chat-mensagem { box-shadow: 0 1px 2px #173d6514; }
+.conversa-pagina .chat-enviar { background: var(--botao-azul); }
+.conversa-pagina .chat-enviar:disabled { background: #dce4ee; }
+.papo-atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  padding-bottom: 4px;
+}
+.chat-formulario .papo-atalhos .btn { min-height: 28px; font-size: var(--fonte-legenda); }
+.papo-resultado {
+  display: grid;
+  gap: var(--espaco-acoes);
+  padding: 0 16px 12px;
+  overflow-wrap: anywhere;
+}
+.conversa-lista .papo-resultado .btn { display: inline-flex; padding: 6px 12px; }
+.conversa-lista .papo-resultado .btn-primary { color: white; }
+.conversa-lista .papo-resultado .btn-primary:hover { background: var(--botao-azul-hover); }
+@media (max-width: 600px) {
+  .conversa-pagina { min-height: 460px; }
+  .conversa-titulo { flex-wrap: wrap; }
+}

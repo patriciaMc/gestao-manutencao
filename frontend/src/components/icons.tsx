@@ -167,6 +167,13 @@ export const IconeConversas = () => (
   </Icone>
 );
 
+export const IconePapoDeServico = () => (
+  <Icone>
+    <path d="M4 4h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H8l-4 3v-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM21 9v8a2 2 0 0 1-2 2h-3" />
+    <path d="M6 9.5h.01m4 0h.01m4 0h.01" />
+  </Icone>
+);
+
 export const IconeAtas = () => (
   <Icone>
     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />

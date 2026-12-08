@@ -394,3 +394,13 @@ it('a unidade não acessa mensagens reservadas entre manutenção e prestador', 
     where: { manutencaoId: ID, prestadorId: null },
   }));
 });
+
+it('identifica o canal do prestador na busca da triagem de um chamado vinculado', async () => {
+  prismaMock.manutencao.findFirst.mockResolvedValue({
+    id: ID, numero: 1, tipo: 'CIVIL', titulo: 'Vazamento', contratoId: 'contrato-1',
+  } as never);
+  const res = await request(app).get('/conversas/buscar-chamado').query({ numero: 'MAN-0001' })
+    .set(auth('OPERADOR', { permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR'], tipoConta: 'TRIAGEM_CIVIL' }));
+  expect(res.status).toBe(200);
+  expect(res.body).toMatchObject([{ id: ID, contexto: 'manutencao', canalPrestador: true }]);
+});

@@ -15,7 +15,7 @@ import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useConversas, useNaoLidas } from '../hooks/useConversas';
-import { caminhoOrigem, caminhoConversa, codigoConversa, tituloConversa } from '../utils/conversas';
+import { NOME_CHAT, caminhoOrigem, caminhoConversa, codigoConversa, tituloConversa } from '../utils/conversas';
 import { EntrarComoMenu } from './EntrarComoMenu';
 import { ContagemNaoLidas } from './ContagemNaoLidas';
 import { LogoSistema } from './LogoSistema';
@@ -30,6 +30,7 @@ import {
   IconeConfiguracoes,
   IconeContratos,
   IconeConversas,
+  IconePapoDeServico,
   IconeSino,
   IconeEstoque,
   IconeFechar,
@@ -606,7 +607,7 @@ export function Layout() {
               onClick={fecharSidebar}
               className={({ isActive }) => `sidebar-link sidebar-conversas${isActive ? ' active' : ''}`}
             >
-              <IconeConversas /><span className="sidebar-rotulo">Conversas</span>
+              <IconePapoDeServico /><span className="sidebar-rotulo">{NOME_CHAT}</span>
               {naoLidas > 0 && <ContagemNaoLidas total={naoLidas} />}
             </NavLink>
             {secoesConfiguracoes.length > 0 && (
@@ -650,8 +651,8 @@ export function Layout() {
           <div className="topbar-actions">
             {usuario.perfil !== 'SEM_ACESSO' && (
               <NavLink to="/conversas" onClick={fecharSidebar} className="topbar-conversas"
-                aria-label={naoLidas ? `Abrir conversas, ${naoLidas} mensagens não lidas` : 'Abrir conversas'}>
-                <IconeConversas /><span className="topbar-conversas-rotulo">Conversas</span>
+                aria-label={naoLidas ? `Abrir ${NOME_CHAT}, ${naoLidas} mensagens não lidas` : `Abrir ${NOME_CHAT}`}>
+                <IconePapoDeServico /><span className="topbar-conversas-rotulo">{NOME_CHAT}</span>
                 {naoLidas > 0 && <ContagemNaoLidas total={naoLidas} />}
               </NavLink>
             )}

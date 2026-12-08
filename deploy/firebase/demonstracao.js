@@ -2699,7 +2699,12 @@
         if (!busca || !Number(busca[2])) return erro('Informe um número de chamado, como MAN-0001 ou SOL-0001.', 422);
         return json(chamados.filter((m) => m.numero === Number(busca[2]) &&
           (!busca[1] || busca[1].toUpperCase() === (m.contexto === 'solicitacao' ? 'SOL' : 'MAN')))
-          .map(({ id, numero, titulo, setor, contexto }) => ({ id, numero, titulo, setor, contexto })));
+          .map((chamado) => {
+            const { id, numero, titulo, setor, contexto } = chamado;
+            const canalPrestador = contexto === 'manutencao' && chavePrestador(chamado)
+              && (atual.perfil === 'TERCEIRIZADA' || podeFalarComPrestador(chamado));
+            return { id, numero, titulo, setor, contexto, ...(canalPrestador && { canalPrestador: true }) };
+          }));
       }
       const conversas = carregarInventario('mensagens', {
         'exemplo-1': [{
