@@ -74,7 +74,7 @@ export function GestaoUnidadesManutencao() {
     </section>
     {!id && <>
       {pode(usuario, 'CONFIGURACOES_GERENCIAR') && <section className="equipamento-secao" aria-labelledby="sci-importacao-geral">
-        <h3 id="sci-importacao-geral">Importação de Segurança Contra Incêndio</h3>
+        <h3 id="sci-importacao-geral">Importação de Segurança contra Incêndio</h3>
         <p className="unidade-texto-secundario">Importe os registros SCI de várias unidades cadastradas de uma só vez, sem selecionar uma unidade.</p>
         <ImportacaoSCI aoImportar={unidades.recarregar} />
       </section>}

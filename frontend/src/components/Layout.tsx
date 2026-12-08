@@ -179,11 +179,11 @@ export function Layout() {
         : location.pathname.startsWith('/medicao/')
           ? (location.pathname === '/medicao/civil' ? 'Medição Civil' : 'Medição de Equipamentos')
         : location.pathname.startsWith('/programacoes')
-          ? 'Preventivas e layout'
+          ? 'Preventivas e Layout'
         : location.pathname.startsWith('/manutencao/unidades')
-          ? 'Gestão das unidades'
+          ? 'Gestão das Unidades'
         : location.pathname === '/minha-unidade'
-          ? 'Minha unidade'
+          ? 'Minha Unidade'
         : location.pathname.startsWith('/estoque')
           ? 'Estoque'
         : location.pathname.startsWith('/atas')
@@ -197,11 +197,11 @@ export function Layout() {
         : location.pathname.startsWith('/conversas')
           ? 'Conversas'
         : location.pathname === '/solicitar-perfil'
-          ? 'Solicitar perfil de acesso'
+          ? 'Solicitar Perfil de Acesso'
         : location.pathname === '/perfil-empresa'
-          ? 'Perfil da empresa'
+          ? 'Perfil da Empresa'
         : location.pathname.startsWith('/reportar-bug')
-          ? 'Reportar bug'
+          ? 'Reportar Bug'
         : null;
 
   const fecharSidebar = () => setSidebarAberta(false);

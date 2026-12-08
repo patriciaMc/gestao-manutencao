@@ -57,7 +57,7 @@ export function CatalogoEquipamentos() {
   }
 
   return <section className="equipamento-secao">
-    <h3>Catálogo de peças por contrato</h3>
+    <h3>Catálogo de Peças por Contrato</h3>
     <label className="field medicao-item-busca">Contrato
       <select value={contratoId} disabled={ocupado} onChange={e => { setContratoId(e.target.value); setErro(''); setMensagem(''); }}>
         <option value="">Selecione o contrato</option>

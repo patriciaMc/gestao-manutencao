@@ -12,7 +12,7 @@ function entrarComo(perfil: string, caminho = '/manutencoes') {
       body: {
         id: '1',
         nome: 'Usuário Teste',
-        email: 'teste@joinville.sc.gov.br',
+        email: 'conta-teste-1@example.org',
         matricula: '10001',
         perfil,
         unidadeId: perfil === 'UNIDADE' ? 'u1' : null,
@@ -94,7 +94,7 @@ describe('Manutenções', () => {
     expect(await within(lateral).findByRole('link', { name: 'MAN-0005 · Revisão anterior' })).toHaveAttribute('href', '/manutencoes/anterior');
     expect(within(lateral).getByText('1 de 1 na mesma categoria')).toBeInTheDocument();
 
-    const historico = await screen.findByRole('region', { name: 'Histórico do chamado' });
+    const historico = await screen.findByRole('region', { name: 'Histórico do Chamado' });
     expect(within(historico).getByText('Manutenção solicitada')).not.toBeVisible();
     await userEvent.click(within(historico).getByRole('button', { name: 'Expandir histórico' }));
     expect(within(historico).getByText('Manutenção solicitada')).toBeVisible();
@@ -663,7 +663,7 @@ describe('Manutenções', () => {
     it('quem não tem MANUTENCAO_TRIAR não vê Bloquear', async () => {
       mockFetch({
         '/auth/me': {
-          body: { id: '1', nome: 'Op', email: 'o@j.gov', matricula: '1', perfil: 'OPERADOR', permissoes: ['MANUTENCAO_CONSULTAR'] },
+          body: { id: '1', nome: 'Op', email: 'conta-teste-2@example.org', matricula: '1', perfil: 'OPERADOR', permissoes: ['MANUTENCAO_CONSULTAR'] },
         },
         '/manutencoes/m1/historico': { body: [] },
         '/manutencoes/m1': { body: manutencao },
@@ -721,7 +721,7 @@ it('arquiva uma anotação técnica sem sair do histórico do chamado', async ()
   });
   render(<App />);
   await userEvent.click(await screen.findByRole('button', { name: 'Expandir histórico' }));
-  const historico = screen.getByRole('region', { name: 'Histórico do chamado' });
+  const historico = screen.getByRole('region', { name: 'Histórico do Chamado' });
   await userEvent.click(await within(historico).findByRole('button', { name: 'Arquivar no Histórico do Chamado' }));
   expect(await within(historico).findByText('Anotação técnica arquivada · acesso restrito')).toBeVisible();
   expect(within(historico).getByText(nota.texto)).toBeVisible();

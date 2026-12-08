@@ -38,7 +38,7 @@ export function Relatos() {
   return (
     <ListaCadastro
       id="relatos"
-      titulo="Bugs reportados"
+      titulo="Bugs Reportados"
       nomes={{
         singular: 'bug',
         plural: 'bugs',

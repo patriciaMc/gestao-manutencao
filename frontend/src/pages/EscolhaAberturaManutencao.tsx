@@ -29,7 +29,7 @@ export function EscolhaAberturaManutencao({ civil, parametros, podeProgramar, pe
     </header>
     {localizarEquipamento ? <LocalizarEquipamentoChamado key={atendimento.id} atendimento={atendimento} parametros={parametros} /> : (
     <section className="equipamento-secao">
-      <h3>{!civil && atendimento ? `${atendimento.nome} · Qual é o equipamento?` : 'Qual Atendimento Você Precisa Abrir?'}</h3>
+      <h3>{!civil && atendimento ? `${atendimento.nome} · Qual É o Equipamento?` : 'Qual Atendimento Você Precisa Abrir?'}</h3>
       <div className="cronograma-tipos-grid abertura-manutencao-opcoes">
         {civil ? <>
           {ATENDIMENTOS_CIVIS.filter(({ id }) => !perfilUnidade || id === 'CORRETIVA').map(({ id, nome, ajuda }) => <Link key={id} className="cronograma-tipo-card" to={destino(id)}><strong>{nome}</strong><span>{ajuda}</span></Link>)}

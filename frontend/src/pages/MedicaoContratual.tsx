@@ -51,10 +51,10 @@ export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }
 
   return <ListaCadastro
     id="medicao-contratual"
-    titulo={civil ? 'Medição civil' : 'Medição de equipamentos'}
+    titulo={civil ? 'Medição Civil' : 'Medição de Equipamentos'}
     nomes={{ singular: 'chamado', plural: 'chamados', nenhum: civil && !prestadorId && prestadores.size > 0 ? 'Selecione o prestador para ver os chamados.' : unidadeId || situacao ? 'Nenhum chamado corresponde aos filtros.' : 'Nenhum chamado disponível para conferência', nenhumEncontrado: 'Nenhum chamado encontrado' }}
     acoes={<>
-      <ExportarRelatorio titulo={civil ? 'Fila de medição civil' : 'Fila de medição de equipamentos'}
+      <ExportarRelatorio titulo={civil ? 'Fila de Medição Civil' : 'Fila de Medição de Equipamentos'}
         nome={`fila-medicao-${modulo}`} usarCsv desabilitado={!lista.length || carregando || Boolean(falha)}
         colunas={['Chamado', 'Descrição', 'Unidade', 'Contrato', 'Prestador', 'Custo final (R$)', 'Situação']}
         obterLinhas={() => lista.map((chamado) => [

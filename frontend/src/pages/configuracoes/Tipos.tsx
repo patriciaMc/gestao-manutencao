@@ -25,7 +25,7 @@ export function Tipos() {
   return (
     <ListaCadastro
       id="tipos"
-      titulo="Tipos de itens"
+      titulo="Tipos de Itens"
       nomes={{
         singular: 'tipo',
         plural: 'tipos',

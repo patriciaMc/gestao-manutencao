@@ -4,17 +4,17 @@ export type OpcaoRelatorio = 'visao-geral' | 'inventario' | 'manutencoes' | 'man
 export const SUBMENUS_RELATORIOS: Array<{ valor: OpcaoRelatorio; rotulo: string }> = [
   {
     valor: 'visao-geral',
-    rotulo: 'Visão geral',
+    rotulo: 'Visão Geral',
   },
-  { valor: 'quantitativos', rotulo: 'Relatórios quantitativos' },
-  { valor: 'qualitativos', rotulo: 'Relatórios qualitativos' },
-  { valor: 'manutencoes', rotulo: 'Todas as manutenções' },
-  { valor: 'inventario', rotulo: 'Dashboard de patrimônio' },
+  { valor: 'quantitativos', rotulo: 'Relatórios Quantitativos' },
+  { valor: 'qualitativos', rotulo: 'Relatórios Qualitativos' },
+  { valor: 'manutencoes', rotulo: 'Todas as Manutenções' },
+  { valor: 'inventario', rotulo: 'Dashboard de Patrimônio' },
   { valor: 'emprestimos', rotulo: 'Empréstimos' },
-  { valor: 'cessoes', rotulo: 'Cessões de uso' },
-  { valor: 'manutencao-civil', rotulo: 'Dashboard de manutenção civil' },
+  { valor: 'cessoes', rotulo: 'Cessões de Uso' },
+  { valor: 'manutencao-civil', rotulo: 'Dashboard de Manutenção Civil' },
   { valor: 'ampliacao', rotulo: 'Ampliação' },
-  { valor: 'manutencao-equipamentos', rotulo: 'Dashboard de equipamentos' },
+  { valor: 'manutencao-equipamentos', rotulo: 'Dashboard de Equipamentos' },
 ];
 
 export const RELATORIOS_PATRIMONIAIS = ['visao-geral', 'ampliacao', 'emprestimos', 'cessoes', 'manutencoes'] as const;

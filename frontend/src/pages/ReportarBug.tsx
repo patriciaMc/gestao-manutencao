@@ -59,7 +59,7 @@ export function ReportarBug() {
   return (
     <PaginaCadastro
       id="relato"
-      titulo="Reportar bug"
+      titulo="Reportar Bug"
       formId="form-relato"
       rotuloSalvar="Enviar"
       onCancelar={() => void navigate(tela)}

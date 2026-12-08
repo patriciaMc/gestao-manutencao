@@ -7,7 +7,7 @@ import { PaginaCadastro } from '../components/PaginaCadastro';
 import { useCarga } from '../hooks/useCarga';
 import { formatarDataHora } from '../utils/format';
 
-const ROTULOS = { unidade: 'Unidade', empresa: 'Empresa prestadora', contrato: 'Número do contrato', galpao: 'Galpão' };
+const ROTULOS = { unidade: 'Unidade', empresa: 'Empresa Prestadora', contrato: 'Número do Contrato', galpao: 'Galpão' };
 type Campo = keyof typeof ROTULOS;
 type Catalogo = { area: string; funcoes: Array<{ id: string; nome: string; campos: Campo[] }> };
 const SITUACOES = { PENDENTE: 'Pendente', ATENDIDA: 'Atendida', RECUSADA: 'Recusada' };
@@ -62,10 +62,10 @@ export function SolicitarPerfil() {
     }
   }
 
-  return <PaginaCadastro id="solicitar-perfil" titulo="Solicitar perfil de acesso" formId="pedido-acesso-form"
+  return <PaginaCadastro id="solicitar-perfil" titulo="Solicitar Perfil de Acesso" formId="pedido-acesso-form"
     onCancelar={() => navegar('/')} desabilitarSalvar={!funcao || justificativa.trim().length < 5 || campos.some((chave) => !vinculos[chave]?.trim())}
     enviando={enviando} erro={erro} aoExibirErro={() => setErro(null)} carregando={carregando} falha={falha}
-    rotuloSalvar="Enviar solicitação" onEnviar={(evento) => void enviar(evento)}
+    rotuloSalvar="Enviar Solicitação" onEnviar={(evento) => void enviar(evento)}
     acoesExtras={falha && <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar Novamente</button>}
     aposFormulario={dados && <section className="equipamento-secao pedido-acesso-historico" aria-labelledby="pedido-acesso-historico-titulo">
       <h3 id="pedido-acesso-historico-titulo">Minhas Solicitações</h3>

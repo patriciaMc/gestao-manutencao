@@ -42,12 +42,12 @@ export function OrcamentosEquipamentos() {
   }
 
   return <main className="gestao-page medicao-prestador-pagina">
-    <header className="page-header"><h2>Orçamentos de equipamentos</h2></header>
+    <header className="page-header"><h2>Orçamentos de Equipamentos</h2></header>
     <section className="equipamento-secao">
       {(erro || falha) && <p role="alert">{erro || falha}</p>}
       {mensagem && <p role="status">{mensagem}</p>}
       {chamado ? <form key={chamado.id} onSubmit={enviar}>
-        <h3>Orçamento próprio · {codigoManutencao(chamado.numero)}</h3>
+        <h3>Orçamento Próprio · {codigoManutencao(chamado.numero)}</h3>
         <p>{chamado.titulo} · {chamado.unidade.nome} · Contrato {chamado.contrato?.numero}</p>
         <label className="field">Serviços e peças
           <textarea required maxLength={4000} rows={4} value={descricao} onChange={e => setDescricao(e.target.value)}

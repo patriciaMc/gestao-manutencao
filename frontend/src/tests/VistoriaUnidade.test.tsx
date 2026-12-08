@@ -75,7 +75,7 @@ it('pré-seleciona ambientes do layout e imprime as categorias e documentos esco
     fireEvent.click(screen.getByRole('button', { name: 'Gerar caderno' }));
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     const html = write.mock.calls[0][0];
-    expect(html).toContain('Conferência documental · Alteração de layout');
+    expect(html).toContain('Conferência Documental · Alteração de layout');
     expect(html).toContain('Processo SEI SEI-42');
     expect(html).toContain('<h2>Recepção</h2>');
     expect(html).toContain('<td>Fissuras</td>');

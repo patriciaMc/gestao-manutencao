@@ -12,7 +12,7 @@ export function ServicosContrato() {
   return (
     <ListaCadastro
       id="servicos-contrato"
-      titulo="Tipos de serviço"
+      titulo="Tipos de Serviço"
       nomes={{
         singular: 'tipo de serviço',
         plural: 'tipos de serviço',

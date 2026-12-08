@@ -76,7 +76,7 @@ export function PrestadorFormulario() {
   return (
     <PaginaCadastro
       id="prestador"
-      titulo={c.editando ? (c.item?.nome ?? 'Prestadores de serviço') : 'Novo prestador de serviço'}
+      titulo={c.editando ? (c.item?.nome ?? 'Prestadores de Serviço') : 'Novo Prestador de Serviço'}
       formId="form-prestador"
       onCancelar={c.voltar}
       onEnviar={c.aoEnviar}

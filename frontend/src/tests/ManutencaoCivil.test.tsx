@@ -12,7 +12,7 @@ function entrarComo(perfil: string, caminho: string) {
       body: {
         id: '1',
         nome: 'Usuário Teste',
-        email: 'teste@joinville.sc.gov.br',
+        email: 'conta-teste-1@example.org',
         matricula: '10001',
         perfil,
         unidadeId: perfil === 'UNIDADE' ? 'u1' : null,
@@ -1693,7 +1693,7 @@ it('na conferência do setor destaca documentos e execução sem históricos ou 
   expect(screen.getByRole('button', { name: 'Baixar CSV da medição' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Baixar PDF de conferência' })).toBeVisible();
   expect(screen.getByText('Registro substituído e testado no consultório.')).toBeVisible();
-  expect(screen.queryByText('Histórico do chamado')).not.toBeInTheDocument();
+  expect(screen.queryByText('Histórico do Chamado')).not.toBeInTheDocument();
   expect(screen.queryByText(/Histórico de chamados da unidade na mesma categoria/)).not.toBeInTheDocument();
   expect(chamadas.some(c=>/\/historico(?:-triagem)?(?:\?|$)/.test(c.url))).toBe(false);
 });

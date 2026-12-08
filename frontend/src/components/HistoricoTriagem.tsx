@@ -23,7 +23,7 @@ export function HistoricoTriagem({ caminho, unidade, categoria, comoBotao = fals
     Boolean(caminho) && (aberto || !comoBotao),
     'Não foi possível carregar os chamados relacionados.',
   );
-  const titulo = (categoria || dados?.mesmaCategoria) ? 'Histórico de chamados da unidade na mesma categoria' : 'Histórico de chamados da unidade';
+  const titulo = (categoria || dados?.mesmaCategoria) ? 'Histórico de Chamados da Unidade na Mesma Categoria' : 'Histórico de Chamados da Unidade';
   return (
     <>
       {comoBotao && <div className="manutencao-historico-atalho">

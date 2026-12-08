@@ -134,7 +134,7 @@ function ListaAvaliacaoTecnica({ visao, modalidade }: { visao: Visao; modalidade
     {carregando && <p role="status">Carregando chamados…</p>}
     {erro && <p role="alert">{erro} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar Novamente</button></p>}
     {!carregando && !erro && dados && <>
-      {visao === 'agenda' && <h3 className="planejamento-subtitulo">{filtros.situacao === 'realizadas' ? 'Visitas Realizadas' : 'Chamados Que Precisam de Visita'}</h3>}
+      {visao === 'agenda' && <h3 className="planejamento-subtitulo">{filtros.situacao === 'realizadas' ? 'Visitas Realizadas' : 'Chamados que Precisam de Visita'}</h3>}
       {dados.itens.length === 0 && <p>Nenhum chamado para os filtros selecionados.</p>}
       <div className="planejamento-lista">{dados.itens.map((chamado) => {
         const situacao = statusManutencaoExibido(chamado);

@@ -44,7 +44,7 @@ export function RelatoDetalhe() {
   return (
     <PaginaCadastro
       id="relato-detalhe"
-      titulo="Bug reportado"
+      titulo="Bug Reportado"
       formId="form-relato-detalhe"
       onCancelar={() => void navigate('/configuracoes/relatos')}
       onEnviar={aoEnviar}

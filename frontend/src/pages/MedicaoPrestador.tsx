@@ -32,7 +32,7 @@ export function MedicaoPrestador() {
   const prepararId = params.get('preparar');
   if (usuario?.perfil !== 'TERCEIRIZADA') return <Navigate to="/" replace />;
   if (params.get('modalidade') === 'EQUIPAMENTO' && params.has('catalogo')) return <main className="gestao-page medicao-prestador-pagina">
-    <header className="page-header"><h2>Medição de equipamentos</h2><Link className="btn btn-outline" to="/medicao/prestador?modalidade=EQUIPAMENTO">Voltar à medição</Link></header>
+    <header className="page-header"><h2>Medição de Equipamentos</h2><Link className="btn btn-outline" to="/medicao/prestador?modalidade=EQUIPAMENTO">Voltar à medição</Link></header>
     <CatalogoEquipamentos />
   </main>;
   return <FilaMedicaoPrestador key={key} equipamento={params.get('modalidade') === 'EQUIPAMENTO'} chamadoId={refazerId ?? prepararId ?? undefined} refazer={Boolean(refazerId)} />;
@@ -408,7 +408,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
 
   return <section className={`gestao-page ${!chamadoId ? 'medicao-prestador-pagina' : ''}`} aria-labelledby="medicao-prestador">
     {!chamadoId && <header className="page-header">
-      <div><h2 id="medicao-prestador">{historicoChamado ? 'Histórico de Medições do Chamado' : equipamento ? 'Medição de equipamentos' : 'Medição do Prestador'}</h2>{historico && <><NumeroChamado codigo={codigoManutencao(historico.chamado.numero)} /><p>{[historico.chamado.titulo, historico.chamado.unidade].filter(Boolean).join(' · ')}</p></>}</div>
+      <div><h2 id="medicao-prestador">{historicoChamado ? 'Histórico de Medições do Chamado' : equipamento ? 'Medição de Equipamentos' : 'Medição do Prestador'}</h2>{historico && <><NumeroChamado codigo={codigoManutencao(historico.chamado.numero)} /><p>{[historico.chamado.titulo, historico.chamado.unidade].filter(Boolean).join(' · ')}</p></>}</div>
       {!historicoChamado && <div className="actions-row">
         {equipamento && <Link className="btn btn-outline" to="/medicao/prestador?modalidade=EQUIPAMENTO&catalogo=1">Catálogo de Peças</Link>}
         <Link className="btn btn-outline" to={`${rotaMedicao}${emitidas ? '' : `${equipamento ? '&' : '?'}emitidas=1`}`}>{emitidas ? 'Voltar à Fila' : 'Histórico de Medições'}</Link>
@@ -433,7 +433,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
       item.osExecutada !== false && item.osAssinada !== false && item.linhas.length > 0) && <p role="status">O chamado selecionado já foi medido ou está indisponível para medição.</p>}
     {chamadoId && dados && !escolhidos.length && !ultimo && <p role="status">Chamado indisponível para medição ou já medido.</p>}
     {!chamadoId && !historicoChamado && dados && <section className="equipamento-secao" aria-labelledby="medicao-executados">
-      <h3 id="medicao-executados">{novaMedicao ? 'Escolher Chamado' : emitidas ? 'Chamados com medição emitida' : 'Buscar Chamados'}</h3>
+      <h3 id="medicao-executados">{novaMedicao ? 'Escolher Chamado' : emitidas ? 'Chamados com Medição Emitida' : 'Buscar Chamados'}</h3>
       <form className="medicao-busca-numero" role="search" onSubmit={(evento) => {
         evento.preventDefault();
         setBusca(buscaDigitada.trim());
@@ -544,7 +544,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
       </fieldset>
     </form>}
     {historicoChamado && dados && <section className="equipamento-secao" aria-labelledby="medicao-resultados">
-      <div className="medicao-lista-cabecalho"><h3 id="medicao-resultados">Emissões deste chamado</h3>
+      <div className="medicao-lista-cabecalho"><h3 id="medicao-resultados">Emissões deste Chamado</h3>
         {historico && <span className="cadastro-sub">{historico.medicoes.length} {historico.medicoes.length === 1 ? 'medição' : 'medições'}</span>}
       </div>
       {!historico && <p role="status">Nenhuma medição emitida para este chamado.</p>}

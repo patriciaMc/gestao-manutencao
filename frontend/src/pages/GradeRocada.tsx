@@ -11,7 +11,7 @@ export const TITULO_ROCADA = 'Roçada e áreas externas';
 export const TITULO_CALHAS = 'Calhas e drenagem';
 const grades = {
   ROÇADA: { titulo: TITULO_ROCADA, cabecalho: 'Roçada e Áreas Externas', planilha: 'Planilha de Roçada', rota: 'rocada', medida: 'm²' },
-  CALHAS: { titulo: TITULO_CALHAS, cabecalho: TITULO_CALHAS, planilha: 'Planilha de Calhas e Drenagem', rota: 'calhas', medida: 'm' },
+  CALHAS: { titulo: TITULO_CALHAS, cabecalho: 'Calhas e Drenagem', planilha: 'Planilha de Calhas e Drenagem', rota: 'calhas', medida: 'm' },
 } as const;
 const periodos = { MANHA: periodosCronograma.MANHA, TARDE: periodosCronograma.TARDE, INTEGRAL: periodosCronograma.INTEGRAL };
 type Periodo = keyof typeof periodos;

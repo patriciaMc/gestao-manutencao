@@ -30,10 +30,10 @@ const ITENS_NO_RANKING = 5;
 
 // Relatório 7 — Manutenções: situação, custo, prazo, prestadores e itens que mais geram manutenção.
 export function RelatorioManutencoes({ modalidade, visao }: { modalidade?: 'CIVIL' | 'EQUIPAMENTO'; visao?: 'QUANTITATIVO' | 'QUALITATIVO' }) {
-  const titulo = visao === 'QUANTITATIVO' ? 'Relatórios quantitativos'
-    : visao === 'QUALITATIVO' ? 'Relatórios qualitativos'
-    : modalidade === 'CIVIL' ? 'Relatório de manutenção civil'
-    : modalidade === 'EQUIPAMENTO' ? 'Relatório de manutenção de equipamentos' : 'Relatório de manutenções';
+  const titulo = visao === 'QUANTITATIVO' ? 'Relatórios Quantitativos'
+    : visao === 'QUALITATIVO' ? 'Relatórios Qualitativos'
+    : modalidade === 'CIVIL' ? 'Relatório de Manutenção Civil'
+    : modalidade === 'EQUIPAMENTO' ? 'Relatório de Manutenção de Equipamentos' : 'Relatório de Manutenções';
   const [dados, setDados] = useState<RelatorioManutencoes | null>(null);
   const { unidades, categorias, erro: erroOpcoes } = useOpcoesFiltro();
   const [prestadores, setPrestadores] = useState<PrestadorServico[]>([]);
@@ -225,7 +225,7 @@ export function RelatorioManutencoes({ modalidade, visao }: { modalidade?: 'CIVI
 
       <div className="rel-gastos-grid" aria-label="Gastos por unidade e categoria">
         <div className="card card-pad rel-grafico-cartao">
-          <div className="rel-cabecalho"><h3>Unidades Que Mais Gastaram</h3><p>Ranking pelo custo final ou orçamento</p></div>
+          <div className="rel-cabecalho"><h3>Unidades que Mais Gastaram</h3><p>Ranking pelo custo final ou orçamento</p></div>
           {gastosUnidade.length ? <ol className="rel-itens-lista">
             {gastosUnidade.map((g) => <li key={g.nome}>
               <div className="rel-itens-linha"><span className="rel-itens-nome">{g.nome}</span><span className="rel-itens-qtd">{formatarMoeda(g.total)}</span></div>

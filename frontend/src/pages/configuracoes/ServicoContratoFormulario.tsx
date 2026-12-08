@@ -18,7 +18,7 @@ export function ServicoContratoFormulario() {
   return (
     <PaginaCadastro
       id="servico-contrato"
-      titulo={c.editando ? (c.item?.nome ?? 'Tipos de serviço') : 'Novo tipo de serviço'}
+      titulo={c.editando ? (c.item?.nome ?? 'Tipos de Serviço') : 'Novo Tipo de Serviço'}
       formId="form-servico-contrato"
       onCancelar={c.voltar}
       onEnviar={c.aoEnviar}

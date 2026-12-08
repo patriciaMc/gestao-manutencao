@@ -104,7 +104,7 @@ export function ConferenciaMedicao({ m, children, aoConferir }: { m: Manutencao;
       </div>
     </div> : !carregando && !falha && <p role="status">O prestador ainda não emitiu uma medição para este chamado.</p>}
     <section className="conferencia-relatorio">
-      <h3>Descrição do chamado</h3>
+      <h3>Descrição do Chamado</h3>
       <p className="conferencia-descricao">{m.descricaoProblema || 'Descrição não informada.'}</p>
       <div className="conferencia-titulo-execucao conferencia-cabecalho-relatorio">
         <h3>Relatório de Execução do Serviço</h3>
@@ -113,7 +113,7 @@ export function ConferenciaMedicao({ m, children, aoConferir }: { m: Manutencao;
       <p>{relatorio || 'Relatório de execução ainda não preenchido.'}</p>
     </section>
     {chamadoMedido && chamadoMedido.linhas.length > 0 && <section className="conferencia-itens-internos">
-      <h3>Itens lançados pelo prestador</h3>
+      <h3>Itens Lançados pelo Prestador</h3>
       <p className="cadastro-sub">Dados registrados no sistema por {documento?.emitidoPor || documento?.empresa.nome} para conferência do relatório de execução.</p>
       <div className="medicao-prestador-tabela"><table>
         <thead><tr>{['Origem', 'Código', 'Descrição', 'Quantidade', 'Valor unitário aplicado', 'Total'].map(coluna =>

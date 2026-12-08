@@ -94,7 +94,7 @@ export function CategoriaFormulario() {
   return (
     <PaginaCadastro
       id="categoria"
-      titulo={editando ? (categoria?.nome ?? 'Categorias de equipamentos') : emChamados ? 'Nova categoria de equipamentos' : 'Nova categoria de itens'}
+      titulo={editando ? (categoria?.nome ?? 'Categorias de Equipamentos') : emChamados ? 'Nova Categoria de Equipamentos' : 'Nova Categoria de Itens'}
       formId="form-categoria"
       onCancelar={voltar}
       onEnviar={aoEnviar}

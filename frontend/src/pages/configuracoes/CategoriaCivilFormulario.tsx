@@ -124,7 +124,7 @@ export function CategoriaCivilFormulario() {
   return (
     <PaginaCadastro
       id="categoria-civil"
-      titulo={editando ? (categoria?.nome ?? 'Tipo') : 'Nova categoria'}
+      titulo={editando ? (categoria?.nome ?? 'Tipo') : 'Nova Categoria'}
       formId="form-categoria-civil"
       onCancelar={voltar}
       onEnviar={aoEnviar}

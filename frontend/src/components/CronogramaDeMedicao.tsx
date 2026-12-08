@@ -53,7 +53,7 @@ export function CronogramaDeMedicao({ contratoId, podeEditar = false }: { contra
 
   return <section className="equipamento-secao cronograma-medicao" id="cronograma-medicao" aria-labelledby="titulo-cronograma-medicao">
     <div className="cronograma-medicao-topo">
-      <h3 id="titulo-cronograma-medicao">Cronograma de medição</h3>
+      <h3 id="titulo-cronograma-medicao">Cronograma de Medição</h3>
       <div className="actions-row">
         <label className="field">Ano de referência
           <select value={ano} onChange={e => setAno(e.target.value)}>

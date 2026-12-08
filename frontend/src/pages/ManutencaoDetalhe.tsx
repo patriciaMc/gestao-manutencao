@@ -539,7 +539,7 @@ function ConteudoManutencao({
       )}
       {ultimaConferencia && !painelConferenciaOS && !new URLSearchParams(search).has('conferirOS') && (
         <section className="equipamento-secao">
-          <h3>Última resposta sobre a execução</h3>
+          <h3>Última Resposta sobre a Execução</h3>
           <p className="historico-anotacao-texto">{ultimaConferencia.textoConfirmacao}</p>
           <time dateTime={ultimaConferencia.criadoEm}>{formatarDataHora(ultimaConferencia.criadoEm)}</time>
         </section>
@@ -880,7 +880,7 @@ function ConteudoManutencao({
           {!conferenciaMedicao && <TrajetoriaCaso manutencaoId={m.id} status={m.status} />}
         </div>
 
-        {!conferenciaMedicao && <HistoricoRecolhivel id="historico-manutencao" titulo="Histórico do chamado"
+        {!conferenciaMedicao && <HistoricoRecolhivel id="historico-manutencao" titulo="Histórico do Chamado"
           complemento={podeVistoriar && <AnotacoesChamado chamadoId={m.id} aoAtualizar={onAtualizado} />}>
           {falhaHistorico && !historico ? (
             <div className="equipamento-historico-vazio" role="status">

@@ -30,7 +30,7 @@ export function SegurancaIncendio({rota,inicial,podeEditar}:{rota:string;inicial
   const [alterado,setAlterado]=useState(false);
   function editar(id:string, campos:Partial<Edificacao>){setAlterado(true);setLista(a=>a.map(x=>x.id===id?{...x,...campos}:x))}
   async function salvar(e:FormEvent){e.preventDefault();if(!podeEditar || !editando || salvando)return;if(lista.some(ed=>!ed.nome.trim()||DOCUMENTOS.some(([k])=>ed[k].existencia==='NAO_APLICAVEL'&&!ed[k].observacoes.trim()))){setMensagem('Informe o nome de todas as edificações e as justificativas de não aplicabilidade.');return;}setSalvando(true);setMensagem('');try{await api.patch(rota,{edificacoes:lista});setUltimaListaSalva(lista);setEditando(false);setAlterado(false);setMensagem('Segurança contra incêndio: dados salvos.')}catch(err){setMensagem(err instanceof Error?err.message:'Falha ao salvar.')}finally{setSalvando(false)}}
-  return <details className="equipamento-secao unidade-detalhe sci-painel"><summary><h3>Segurança Contra Incêndio</h3></summary>
+  return <details className="equipamento-secao unidade-detalhe sci-painel"><summary><h3>Segurança contra Incêndio</h3></summary>
     {alterado&&<p className="unidade-texto-secundario">Existem alterações SCI ainda não salvas.</p>}
     <form onSubmit={salvar} noValidate>
     <p>Cadastre cada prédio ou bloco separadamente. Os dados da planilha são organizados em três partes: documentos e prazos, sistemas/equipamentos de prevenção e histórico de Bombeiros. A unidade e o endereço continuam sendo os dados cadastrais da unidade.</p>

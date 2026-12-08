@@ -26,7 +26,7 @@ export function Categorias() {
   return (
     <ListaCadastro
       id="categorias"
-      titulo={emChamados ? 'Chamados de equipamentos' : 'Categorias de itens'}
+      titulo={emChamados ? 'Chamados de Equipamentos' : 'Categorias de Itens'}
       nomes={{
         singular: 'categoria',
         plural: 'categorias',

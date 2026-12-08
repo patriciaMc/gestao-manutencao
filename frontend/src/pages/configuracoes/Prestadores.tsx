@@ -13,7 +13,7 @@ export function Prestadores() {
   return (
     <ListaCadastro
       id="prestadores"
-      titulo="Prestadores de serviço"
+      titulo="Prestadores de Serviço"
       nomes={{
         singular: 'prestador',
         plural: 'prestadores',

@@ -220,7 +220,7 @@ function GerarChamadosEmLote({ itens, aoAtualizar }: { itens: Programacao[]; aoA
 interface Resultado { itens: Programacao[]; total: number; porPagina: number }
 
 export const caminhoCronograma = (tipo: TipoProgramacao) => `/programacoes/${tipo === 'PREVENTIVA' ? 'preventivas' : 'layout'}`;
-const titulo = (tipo: TipoProgramacao) => tipo === 'PREVENTIVA' ? 'Cronograma de Preventivas' : 'Cronograma de alterações de layout';
+const titulo = (tipo: TipoProgramacao) => tipo === 'PREVENTIVA' ? 'Cronograma de Preventivas' : 'Cronograma de Alterações de Layout';
 const formatarDia = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 const tituloHidrantes = 'Inspeção de Hidrantes e Teste Hidrostático';
 export const TIPOS_CRONOGRAMA = [
@@ -836,7 +836,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
     {unidades.dados && <GradeLimpezaReservatorios unidades={unidades.dados} />}
   </section>;
   return <section className="gestao-page" aria-labelledby="titulo-programacao">
-    <header className="page-header"><h2 id="titulo-programacao">{servicoCronograma?.[1] ?? (tipo === 'PREVENTIVA' ? (preventivaEquipamentos ? tituloPreventivaEquipamentos : 'Nova preventiva') : 'Nova alteração de layout')}</h2>
+    <header className="page-header"><h2 id="titulo-programacao">{servicoCronograma?.[1] ?? (tipo === 'PREVENTIVA' ? (preventivaEquipamentos ? tituloPreventivaEquipamentos : 'Nova Preventiva') : 'Nova Alteração de Layout')}</h2>
       <div className="cronograma-cabecalho-acoes">
         {(servicoCronograma || grupoEquipamento) && <Link className="btn btn-outline" to={caminhoCronograma(tipo) + '?' + new URLSearchParams({
           modalidade: form.modalidade,

@@ -450,7 +450,7 @@ export function UsuarioFormulario() {
             </dl>}
           </section>}
       {form.tipoConta === 'SAP' && <section className="equipamento-secao">
-        <h3>Cadastro e aprovação de acesso</h3>
+        <h3>Cadastro e Aprovação de Acesso</h3>
         <div className="actions-row">
           <Link className="btn btn-outline" to="/configuracoes/usuarios/pedidos-acesso">Solicitações de perfil</Link>
           <Link className="btn btn-outline" to="/contratos/prestadores">Empresas prestadoras</Link>

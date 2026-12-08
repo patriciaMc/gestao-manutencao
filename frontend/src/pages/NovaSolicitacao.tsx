@@ -706,8 +706,8 @@ function FormularioNovaSolicitacao() {
       <div className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
           <h2 id="nova-solicitacao-titulo">
-            {(comunicadoLayout ? COMUNICADO_LAYOUT.nome : undefined) ?? infraestrutura?.nome ?? patrimonial?.nome ?? (tipo === 'MANUTENCAO_CIVIL' ? 'Abrir chamado civil'
-              : tipo === 'MANUTENCAO' ? 'Abrir chamado de equipamentos' : 'Nova solicitação')}
+            {(comunicadoLayout ? COMUNICADO_LAYOUT.nome : undefined) ?? infraestrutura?.nome ?? patrimonial?.nome ?? (tipo === 'MANUTENCAO_CIVIL' ? 'Abrir Chamado Civil'
+              : tipo === 'MANUTENCAO' ? 'Abrir Chamado de Equipamentos' : 'Nova Solicitação')}
           </h2>
         </div>
         <div className="nova-solicitacao-acoes">

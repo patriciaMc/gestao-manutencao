@@ -99,8 +99,8 @@ function Documento({ unidade, layouts, relatorio, contexto, selecao }: { unidade
       </> : <p>Relatórios indisponíveis para esta emissão.</p>}
     </section>
     {selecao.documentos.length > 0 && <section className="folha">
-      <h2>Conferência documental · {rotulosTipo[selecao.tipo]}</h2>{legenda}<Grade itens={selecao.documentos} />
-      <h3>Pendências documentais</h3><div className="linhas"><div /><div /><div /></div>
+      <h2>Conferência Documental · {rotulosTipo[selecao.tipo]}</h2>{legenda}<Grade itens={selecao.documentos} />
+      <h3>Pendências Documentais</h3><div className="linhas"><div /><div /><div /></div>
     </section>}
     {selecao.ambientes.map(ambiente => {
       const categoriasDoAmbiente = categorias.filter(c => c.colunas && selecao.categoriasIds.includes(c.id) &&
@@ -113,13 +113,13 @@ function Documento({ unidade, layouts, relatorio, contexto, selecao }: { unidade
             <h3>{c.nome}</h3><Grade itens={c.colunas ?? []} />
           </div>)}
         </div></> : <p>Espaço para observações do ambiente.</p>}
-        <h3>Anotações e providências</h3><div className="linhas"><div /><div /><div /></div>
+        <h3>Anotações e Providências</h3><div className="linhas"><div /><div /><div /></div>
       </section>;
     })}
     {categorias.filter(c => c.itens && selecao.categoriasIds.includes(c.id)).map(c =>
       <section className="folha" key={c.id}><p>Vistoria geral da edificação</p><h2>{c.nome}</h2>
         {legenda}<Grade itens={c.itens ?? []} />
-        <h3>Anotações e providências</h3><div className="linhas"><div /><div /><div /></div>
+        <h3>Anotações e Providências</h3><div className="linhas"><div /><div /><div /></div>
       </section>)}
     <section className="folha contracapa"><h2>Registro da Vistoria</h2>
       <p>Data da vistoria ____________________________________</p><p>Responsável e assinatura ____________________________________</p>
@@ -222,7 +222,7 @@ export function useEmitirVistoria(rota: string, contexto: string, tipoInicial: T
   }
   const precisaAmbientes = categorias.some(c => c.colunas && categoriasIds.includes(c.id));
   const modal = <dialog ref={dialogo} className="equipamento-secao configuracao-caderno" aria-labelledby={tituloId}>
-    <h3 id={tituloId}>Gerar caderno de vistoria</h3>
+    <h3 id={tituloId}>Gerar Caderno de Vistoria</h3>
     <p>{unidade?.nome}</p>
     <label className="field">Tipo de vistoria<select value={tipo} disabled={carregando} onChange={e => {
       const escolhido = e.target.value as TipoVistoria;

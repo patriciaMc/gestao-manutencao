@@ -9,7 +9,7 @@ function usuarioLogado(perfil: string) {
   localStorage.setItem('sgp_token', 'token-teste');
   return {
     '/auth/me': {
-      body: { id: '1', nome: 'Ana Teste', email: 'ana@joinville.sc.gov.br', matricula: '1', perfil, unidadeId: null, unidadeNome: null },
+      body: { id: '1', nome: 'Ana Teste', email: 'conta-teste-1@example.org', matricula: '1', perfil, unidadeId: null, unidadeNome: null },
     },
   };
 }
@@ -44,7 +44,7 @@ describe('Reportar bug — envio', () => {
     window.history.pushState(null, '', '/inventario');
     render(<App />);
     await userEvent.click(await screen.findByRole('button', { name: 'Menu do usuário' }));
-    await userEvent.click(screen.getByRole('link', { name: /Reportar bug/ }));
+    await userEvent.click(screen.getByRole('link', { name: /Reportar Bug/ }));
 
     expect(await screen.findByLabelText('Tela Onde Aconteceu')).toHaveValue('/inventario');
     const enviar = screen.getByRole('button', { name: 'Enviar' });
@@ -100,7 +100,7 @@ describe('Relatos — lista do Administrador', () => {
     status: 'ABERTO',
     criadoEm: '2026-11-12T15:00:00.000Z',
     atualizadoEm: '2026-11-12T15:00:00.000Z',
-    usuario: { id: 'u2', nome: 'Rodrigo Unidade', email: 'rodrigo@joinville.sc.gov.br' },
+    usuario: { id: 'u2', nome: 'Rodrigo Unidade', email: 'conta-teste-2@example.org' },
   };
 
   it('lista os relatos e muda o status', async () => {
@@ -114,7 +114,7 @@ describe('Relatos — lista do Administrador', () => {
     render(<App />);
 
     await userEvent.click(await screen.findByRole('link', { name: /Abrir bug: A tela do estoque/ }));
-    expect(await screen.findByText('Unidade de Atendimento · rodrigo@joinville.sc.gov.br')).toBeInTheDocument();
+    expect(await screen.findByText('Unidade de Atendimento · conta-teste-2@example.org')).toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText('Status'), 'RESOLVIDO');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
