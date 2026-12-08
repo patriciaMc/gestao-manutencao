@@ -1,8 +1,11 @@
 import { Link, useLocation } from 'react-router-dom';
+import { setorDaAdministracao } from '../../utils/perfisAdministrativos';
+import { useAuth } from '../../auth/AuthContext';
 import { IconeRelatorios } from '../../components/icons';
 import { caminhoRelatorio, RELATORIOS_PATRIMONIAIS, SUBMENUS_RELATORIOS, type OpcaoRelatorio } from '../../utils/relatorios';
 
 export function NavegacaoPatrimonio({ atual }: { atual: OpcaoRelatorio }) {
+  const setor = setorDaAdministracao(useAuth().usuario);
   const { search } = useLocation();
   const visao = new URLSearchParams(search).get('visao');
   const dashboard = atual === 'inventario' && visao === 'dashboard';
@@ -11,7 +14,7 @@ export function NavegacaoPatrimonio({ atual }: { atual: OpcaoRelatorio }) {
     { caminho: caminhoRelatorio('inventario'), rotulo: 'Inventário', ativo: atual === 'inventario' && !dashboard && !mapa },
     { caminho: caminhoRelatorio('inventario') + '?visao=dashboard', rotulo: 'Dashboard', ativo: dashboard },
     { caminho: caminhoRelatorio('inventario') + '?visao=mapa', rotulo: 'Mapa', ativo: mapa },
-    ...RELATORIOS_PATRIMONIAIS.map((valor) => ({
+    ...RELATORIOS_PATRIMONIAIS.filter(valor => !setor || valor !== 'manutencoes').map((valor) => ({
       caminho: caminhoRelatorio(valor),
       rotulo: valor === 'manutencoes' ? 'Manutenções' : SUBMENUS_RELATORIOS.find((item) => item.valor === valor)?.rotulo ?? valor,
       ativo: atual === valor,

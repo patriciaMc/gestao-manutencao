@@ -7,6 +7,7 @@ import { StatusPill } from '../../components/StatusPill';
 import { useCarga } from '../../hooks/useCarga';
 import { formatarDataHora } from '../../utils/format';
 import { pode } from '../../utils/permissoes';
+import { setorDaAdministracao } from '../../utils/perfisAdministrativos';
 import { comModalidadeContratual, modalidadeContratual, PERMISSOES_MONITORAR_ATAS, PERMISSOES_MONITORAR_CONTRATOS } from '../../utils/contratosNavegacao';
 import type { TipoManutencao } from '../../types';
 import { ABAS, COLUNAS, COLUNAS_RESUMO, OBRIGATORIO, VAZIO, calcularMonitoramento, centavos, normalizarDecimal, reais,
@@ -29,16 +30,17 @@ function data(valor: string | null) {
 export function MonitoramentoLista() {
   const { usuario } = useAuth();
   const [parametros, setParametros] = useSearchParams();
-  const contratos = pode(usuario, ...PERMISSOES_MONITORAR_CONTRATOS);
+  const setor = setorDaAdministracao(usuario);
+  const contratos = setor?.modulo !== 'patrimonio' && pode(usuario, ...PERMISSOES_MONITORAR_CONTRATOS);
   const atas = pode(usuario, ...PERMISSOES_MONITORAR_ATAS);
   const tipo: TipoInstrumento = atas && (parametros.get('tipo') === 'atas' || !contratos) ? 'atas' : 'contratos';
-  const modalidade = modalidadeContratual(parametros.get('modalidade'));
+  const modalidade = setor ? setor.modalidade : modalidadeContratual(parametros.get('modalidade'));
   const busca = parametros.get('busca') ?? '';
   const pagina = Math.max(1, Number(parametros.get('pagina')) || 1);
   const caminho = comModalidadeContratual(`/monitoramento/${tipo}?busca=${encodeURIComponent(busca)}&pagina=${pagina}`, modalidade);
   const { dados, carregando, falha, recarregar } = useCarga(() => api.get<Lista>(caminho), true,
     'Não foi possível carregar os instrumentos.', caminho);
-  const podeCadastrar = tipo === 'atas' ? pode(usuario, 'ATAS_GERENCIAR') : pode(usuario, 'CONTRATOS_GERENCIAR');
+  const podeCadastrar = tipo === 'atas' ? pode(usuario, 'ATAS_GERENCIAR') : !setor && pode(usuario, 'CONTRATOS_GERENCIAR');
 
   function atualizarLista(pesquisa: string, novaPagina = 1) {
     const novos = new URLSearchParams({ tipo, busca: pesquisa });
@@ -55,7 +57,7 @@ export function MonitoramentoLista() {
 
   const area = modalidade === 'CIVIL' ? ' · Civil' : modalidade === 'EQUIPAMENTO' ? ' · Equipamentos' : '';
   return <section className="gestao-page monitoramento" aria-labelledby="monitoramento-lista">
-    <header className="page-header"><h2 id="monitoramento-lista">Monitoramento de Contratos e Atas{area}</h2>
+    <header className="page-header"><h2 id="monitoramento-lista">{setor?.modulo === 'patrimonio' ? 'Monitoramento de Atas Patrimoniais' : 'Monitoramento de Contratos e Atas' + area}</h2>
       {podeCadastrar && <Link className="btn btn-primary" to={comModalidadeContratual(tipo === 'atas' ? '/atas/nova' : '/contratos/novo', modalidade)}>
         {tipo === 'atas' ? 'Nova Ata' : 'Novo Contrato'}
       </Link>}
@@ -106,11 +108,12 @@ export function MonitoramentoDetalhe() {
   const { tipo: rota, id } = useParams();
   const { usuario } = useAuth();
   const [parametros] = useSearchParams();
-  const modalidade = modalidadeContratual(parametros.get('modalidade'));
+  const setor = setorDaAdministracao(usuario);
+  const modalidade = setor ? setor.modalidade : modalidadeContratual(parametros.get('modalidade'));
   const lista = comModalidadeContratual('/monitoramento', modalidade);
   if (!id || (rota !== 'atas' && rota !== 'contratos')) return <Navigate to={lista} replace />;
   const permissoes = rota === 'atas' ? PERMISSOES_MONITORAR_ATAS : PERMISSOES_MONITORAR_CONTRATOS;
-  if (!pode(usuario, ...permissoes)) return <Navigate to={lista} replace />;
+  if ((rota === 'contratos' && setor?.modulo === 'patrimonio') || !pode(usuario, ...permissoes)) return <Navigate to={lista} replace />;
   return <Detalhe key={rota + id} tipo={rota} id={id} modalidade={modalidade} />;
 }
 

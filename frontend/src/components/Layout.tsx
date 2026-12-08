@@ -1,5 +1,6 @@
 import { NumeroChamado } from './NumeroChamado';
 import { capitalizarPalavras } from '../utils/format';
+import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { setorDoPrestador } from '../utils/perfisPrestador';
 import { setorDaTriagem } from '../utils/perfisTriagem';
 import { ehRelatorioPatrimonial } from '../utils/relatorios';
@@ -178,9 +179,10 @@ export function Layout() {
 
   const setorTriagem = setorDaTriagem(usuario);
   const setorPrestador = setorDoPrestador(usuario);
-  const moduloDaConta = setorTriagem?.modulo ?? setorPrestador?.modulo;
-  const veSolicitacoesPatrimoniais = !setorTriagem || setorTriagem.modulo === 'patrimonio';
-  const tabs = TABS.filter((t) => (t.para !== '/solicitacoes' || veSolicitacoesPatrimoniais) && t.perfis.includes(usuario.perfil) && (!t.permissoes || usuario.perfil !== 'OPERADOR' || pode(usuario, ...t.permissoes)));
+  const setorAdministracao = setorDaAdministracao(usuario);
+  const moduloDaConta = setorTriagem?.modulo ?? setorPrestador?.modulo ?? setorAdministracao?.modulo;
+  const veSolicitacoesPatrimoniais = !moduloDaConta || moduloDaConta === 'patrimonio';
+  const tabs = TABS.filter((t) => (t.para !== '/solicitacoes' || veSolicitacoesPatrimoniais) && (t.para !== '/atas' || !setorAdministracao) && t.perfis.includes(usuario.perfil) && (!t.permissoes || usuario.perfil !== 'OPERADOR' || pode(usuario, ...t.permissoes)));
   const gerenciaCatalogo = podeGerenciarCatalogo(usuario);
   const secoesConfiguracoes = SECOES_CONFIGURACOES
     .filter((item) => pode(usuario, ...item.permissoes) || (item.prefixo === '/configuracoes/itens' && gerenciaCatalogo))
@@ -191,8 +193,9 @@ export function Layout() {
   const modalidadeDaSecao = modalidadeContratualAtiva(location.pathname, location.search);
   const secoesAdministracao = secoesContratuais(usuario);
   const veSecaoContratual = secoesAdministracao.length > 0;
-  const veMedicoesPagamento = podeConsultarMedicao(usuario);
-  const emAdministracao = emMedicoesPagamento || Boolean(secaoContratual && !modalidadeDaSecao) ||
+  const caminhoPagamento = setorAdministracao?.modalidade ? `${ROTA_MEDICOES_PAGAMENTO}?modalidade=${setorAdministracao.modalidade}` : ROTA_MEDICOES_PAGAMENTO;
+  const veMedicoesPagamento = setorAdministracao?.modulo !== 'patrimonio' && podeConsultarMedicao(usuario);
+  const emAdministracao = emMedicoesPagamento || Boolean(secaoContratual && (!modalidadeDaSecao || setorAdministracao)) ||
     location.pathname === '/relatorios/visao-geral';
   const administracaoId = 'sidebar-opcoes-administracao';
   const administracaoAberta = grupoAberto(administracaoId, true);
@@ -377,20 +380,21 @@ export function Layout() {
             <div className="sidebar-modulo" role="group" aria-label="Administração">
               <button className="sidebar-modulo-titulo sidebar-modulo-toggle" type="button" aria-expanded={administracaoAberta}
                 aria-controls={administracaoId} onClick={() => alternarGrupo(administracaoId, administracaoAberta)}>
-                <span className="sidebar-rotulo">Administração</span><IconeChevron />
+                <span className="sidebar-rotulo">Administração{setorAdministracao && ` · ${setorAdministracao.nome}`}</span><IconeChevron />
               </button>
               <div id={administracaoId} className="sidebar-modulo-opcoes" hidden={!administracaoAberta}>
                 <div className="sidebar-submenu">
                   {['atas', 'contratos', 'monitoramento', 'relatorios'].flatMap(id => secoesAdministracao.filter(secao => secao.id === id))
                     .map(secao => {
                       const relatorios = secao.id === 'relatorios';
-                      const ativo = emAdministracao && (relatorios ? location.pathname === '/relatorios/visao-geral' : secao.id === secaoContratual);
-                      return <Link key={secao.id} to={relatorios ? '/relatorios/visao-geral' : secao.para} onClick={fecharSidebar}
+                      const destino = relatorios && !setorAdministracao ? '/relatorios/visao-geral' : secao.para;
+                      const ativo = emAdministracao && (relatorios ? location.pathname === destino : secao.id === secaoContratual);
+                      return <Link key={secao.id} to={destino} onClick={fecharSidebar}
                         className={`sidebar-sublink${ativo ? ' active' : ''}`} aria-current={ativo ? 'page' : undefined}>
                         <span className="sidebar-rotulo">{secao.nome}</span>
                       </Link>;
                     })}
-                  {veMedicoesPagamento && <Link to={ROTA_MEDICOES_PAGAMENTO} onClick={fecharSidebar}
+                  {veMedicoesPagamento && <Link to={caminhoPagamento} onClick={fecharSidebar}
                     className={`sidebar-sublink${emMedicoesPagamento ? ' active' : ''}`}
                     aria-current={emMedicoesPagamento ? 'page' : undefined}>
                     <span className="sidebar-rotulo">{NOME_MEDICOES_PAGAMENTO}</span>
@@ -402,11 +406,11 @@ export function Layout() {
           {[
             { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque', '/atas'] },
             { nome: 'Manutenção', rotas: [] },
-          ].map((modulo) => {
+          ].filter(modulo => modulo.nome !== 'Patrimônio' || !setorAdministracao?.modalidade).map((modulo) => {
             const itens = modulo.rotas.flatMap((rota) => tabs.filter((tab) => tab.para === rota));
             const veChamados = pode(usuario, 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR') ||
               usuario.perfil === 'UNIDADE' || usuario.perfil === 'TERCEIRIZADA';
-            const veManutencao = modulo.nome === 'Manutenção' && setorTriagem?.modulo !== 'patrimonio' && (veChamados || veSecaoContratual);
+            const veManutencao = modulo.nome === 'Manutenção' && moduloDaConta !== 'patrimonio' && (veChamados || (!setorAdministracao && veSecaoContratual));
             if (!itens.length && !veManutencao) return null;
             const busca = new URLSearchParams(location.search);
             const podeAbrirPatrimonial = usuario.perfil === 'UNIDADE' || pode(usuario, 'SOLICITACOES_GERENCIAR', 'MANUTENCAO_ESCREVER');
@@ -449,7 +453,7 @@ export function Layout() {
                     const sufixoEquipamentos = chave === 'civil' ? '' : '?modalidade=EQUIPAMENTO';
                     const ehPrestador = usuario.perfil === 'TERCEIRIZADA';
                     const podeTriar = pode(usuario, 'MANUTENCAO_TRIAR');
-                    const podeMedir = podeConsultarMedicao(usuario);
+                    const podeMedir = !setorAdministracao && podeConsultarMedicao(usuario);
                     const podeConsultarOrcamentos = ehPrestador || pode(usuario, 'MANUTENCAO_CONSULTAR');
                     const medicaoPrestadorAtiva = modalidadePrestador === modalidadeAvaliacao && location.pathname === '/medicao/prestador';
                     const orcamentosAtivos = modalidadePrestador === modalidadeAvaliacao && location.pathname.startsWith('/orcamentos');
@@ -488,7 +492,7 @@ export function Layout() {
                       ] },
                       { id: 'contratos', rotulo: ehPrestador ? 'Contratos' : 'Contratos e Atas', links: ehPrestador ? [
                         { exibir: true, para: `/contratos?modalidade=${modalidadeAvaliacao}`, rotulo: 'Contratos', ativo: contratosAtivos },
-                      ] : secoesContratuais(usuario, modalidadeAvaliacao).map(secao => ({
+                      ] : (setorAdministracao ? [] : secoesContratuais(usuario, modalidadeAvaliacao)).map(secao => ({
                         exibir: true, para: secao.para, rotulo: secao.nome,
                         ativo: secaoContratual === secao.id && modalidadeDaSecao === modalidadeAvaliacao,
                       })) },

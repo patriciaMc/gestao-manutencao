@@ -1,4 +1,5 @@
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router-dom';
+import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { useAuth } from '../auth/AuthContext';
 import { modalidadeContratual, modalidadeContratualAtiva, secaoContratualAtiva, secoesContratuais } from '../utils/contratosNavegacao';
 
@@ -22,6 +23,8 @@ export function ContratosLayout() {
 
 export function FiltroModalidadeContratual({ atas = false }: { atas?: boolean }) {
   const [parametros, definirParametros] = useSearchParams();
+  const { usuario } = useAuth();
+  if (setorDaAdministracao(usuario)) return null;
   const valor = modalidadeContratual(parametros.get('modalidade'));
   return <label className="field">
     Modalidade

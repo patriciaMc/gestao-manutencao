@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { AppError } from '../../errors/AppError';
+import { atasDoSetor, contratosDoSetor, setorAdministrativo } from '../../lib/escopo-administrativo';
+import type { AuthPayload } from '../../middlewares/auth';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -64,13 +66,13 @@ const dias = { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Ame
 export const monitoramentoRouter = Router();
 monitoramentoRouter.use(autenticar);
 
-function buscarInstrumento(tx: Prisma.TransactionClient, id: string, ata: boolean) {
+function buscarInstrumento(tx: Prisma.TransactionClient, id: string, ata: boolean, usuario: AuthPayload) {
   if (ata) return tx.ata.findUnique({
-    where: { id },
+    where: { id, ...(setorAdministrativo(usuario) && { AND: [atasDoSetor(usuario)] }) },
     select: { id: true, numero: true, fornecedor: true, processoSei: true, valorTotal: true, saldo: true, vencimento: true, ativo: true },
   });
   return tx.contrato.findUnique({
-    where: { id },
+    where: { id, ...(setorAdministrativo(usuario) && { AND: [contratosDoSetor(usuario)] }) },
     select: { id: true, numero: true, prestador: { select: { nome: true } }, processoSei: true, objeto: true, valorTotal: true,
       vigenciaInicio: true, vigenciaFim: true, status: true, ativo: true },
   });
@@ -99,6 +101,8 @@ for (const tipo of ['contratos', 'atas'] as const) {
     const entrada = paginacao.safeParse(req.query);
     if (!entrada.success) throw new AppError('Confira a modalidade, a busca e a página do monitoramento.', 422);
     const { busca, pagina, modalidade } = entrada.data;
+    const setor = setorAdministrativo(req.usuario!);
+    if (setor && modalidade && modalidade !== setor) throw new AppError('Selecione a modalidade do seu setor.', 403);
     const textoBusca = { contains: busca, mode: 'insensitive' } as const;
     const filtros = { orderBy: [{ numero: 'asc' as const }, { id: 'asc' as const }], take: porPagina + 1, skip: (pagina - 1) * porPagina };
     const selecao = { id: true, numero: true, processoSei: true, valorTotal: true, ativo: true,
@@ -106,14 +110,14 @@ for (const tipo of ['contratos', 'atas'] as const) {
     const registros = ata
       ? await prisma.ata.findMany({
         ...filtros,
-        where: { modalidade, OR: busca ? [
+        where: { modalidade, ...atasDoSetor(req.usuario!), OR: busca ? [
           { numero: textoBusca }, { processoSei: textoBusca }, { fornecedor: textoBusca }, { descricao: textoBusca },
         ] : undefined },
         select: { ...selecao, fornecedor: true, saldo: true, vencimento: true },
       })
       : await prisma.contrato.findMany({
         ...filtros,
-        where: { itens: modalidade ? { some: { modalidade } } : undefined, OR: busca ? [
+        where: { itens: !setor && modalidade ? { some: { modalidade } } : undefined, ...contratosDoSetor(req.usuario!), OR: busca ? [
           { numero: textoBusca }, { processoSei: textoBusca }, { prestador: { nome: textoBusca } }, { objeto: textoBusca },
         ] : undefined },
         select: { ...selecao, prestador: { select: { nome: true } }, objeto: true, vigenciaInicio: true, vigenciaFim: true, status: true },
@@ -127,7 +131,7 @@ for (const tipo of ['contratos', 'atas'] as const) {
     const { versao } = versaoSolicitada.parse(req.query);
     const chave = ata ? { ataId: id } : { contratoId: id };
     const [instrumento, registro, historico] = await Promise.all([
-      buscarInstrumento(prisma, id, ata),
+      buscarInstrumento(prisma, id, ata, req.usuario!),
       prisma.monitoramentoInstrumento.findFirst({
         where: { ...chave, versao }, orderBy: { versao: 'desc' }, select: { ...metadados, dados: true },
       }),
@@ -157,7 +161,7 @@ for (const tipo of ['contratos', 'atas'] as const) {
       const travados = ata
         ? await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM ata WHERE id = ${id} FOR UPDATE`
         : await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM contrato WHERE id = ${id} FOR UPDATE`;
-      if (!travados.length) throw new AppError('Selecione um contrato ou uma ata cadastrada.', 404);
+      if (!travados.length || (setorAdministrativo(req.usuario!) && !await buscarInstrumento(tx, id, ata, req.usuario!))) throw new AppError('Selecione um contrato ou uma ata cadastrada.', 404);
       const anterior = await tx.monitoramentoInstrumento.findFirst({ where: chave, orderBy: { versao: 'desc' } });
       if (anterior && anterior.arquivo === arquivo && isDeepStrictEqual(anterior.dados, dados)) {
         return { versao: anterior.versao, arquivo: anterior.arquivo, criadoEm: anterior.criadoEm,

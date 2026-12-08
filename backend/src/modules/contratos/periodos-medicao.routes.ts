@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../errors/AppError';
 import { contratoDoPerfilPrestador, modalidadePrestador } from '../../lib/escopo-prestador';
+import { contratosDoSetor } from '../../lib/escopo-administrativo';
 import { prisma } from '../../lib/prisma';
 import { validarBody } from '../../middlewares/validate';
 import { registrarAuditoria } from '../../services/auditoria.service';
@@ -28,7 +29,7 @@ async function travarContrato(tx: Prisma.TransactionClient, contratoId: string) 
 periodosMedicaoRouter.get<{ id: string }>('/', async (req, res) => {
   const usuario = req.usuario!;
   const contrato = await prisma.contrato.findFirst({
-    where: { id: req.params.id, ...(usuario.perfil === Perfil.TERCEIRIZADA && contratoDoPerfilPrestador(usuario)) },
+    where: { id: req.params.id, ...contratosDoSetor(usuario), ...(usuario.perfil === Perfil.TERCEIRIZADA && contratoDoPerfilPrestador(usuario)) },
     select: { periodosMedicao: {
       orderBy: { competencia: 'asc' },
       select: { ...camposPeriodoMedicao, ...(!modalidadePrestador(usuario) && { _count: { select: { emissoes: true } } }) },

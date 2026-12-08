@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { Prisma, Perfil } from '@prisma/client';
 import { z } from 'zod';
 import { contratoDoPerfilPrestador, coberturaContrato, modalidadePrestador } from '../../lib/escopo-prestador';
+import { contratosDoSetor, setorAdministrativo } from '../../lib/escopo-administrativo';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -50,11 +51,15 @@ financeiroContratoRouter.get('/:id/financeiro', autenticar, leitores, async (req
     });
     if (!proprio) throw new AppError('Contrato não encontrado.',404);
   }
+  if (setorAdministrativo(req.usuario!) && !await prisma.contrato.findFirst({
+    where: { id: req.params.id, ...contratosDoSetor(req.usuario!) }, select: { id: true },
+  })) throw new AppError('Contrato não encontrado.', 404);
   const { base, historico, numero } = await carregar(prisma, req.params.id);
   res.json({ ...base, numero, ...resumirFinanceiro(base, historico) });
 });
 
 financeiroContratoRouter.post('/:id/financeiro', autenticar, permitirCom([...editores]), async (req, res) => {
+  if (setorAdministrativo(req.usuario!)) throw new AppError('O financeiro oficial é administrado na área geral.', 403);
   const entrada = movimento.safeParse(req.body);
   if (!entrada.success) throw new AppError('Confira os dados do lançamento financeiro.', 422);
   const dados = entrada.data;
@@ -75,6 +80,7 @@ financeiroContratoRouter.post('/:id/financeiro', autenticar, permitirCom([...edi
 });
 
 financeiroContratoRouter.patch('/:id/financeiro/habilitacao', autenticar, permitirCom([...editores]), async (req, res) => {
+  if (setorAdministrativo(req.usuario!)) throw new AppError('O financeiro oficial é administrado na área geral.', 403);
   const entrada = z.object({ ativo: z.boolean() }).strict().safeParse(req.body);
   if (!entrada.success) throw new AppError('Informe se o contrato está habilitado.', 422);
   const { ativo } = entrada.data;

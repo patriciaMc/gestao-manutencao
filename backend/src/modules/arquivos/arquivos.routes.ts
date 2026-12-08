@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { Perfil } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { exigirModalidadePrestador, modalidadePrestador } from '../../lib/escopo-prestador';
-import { exigirSetorTriagem, setorTriagem } from '../../lib/escopo-triagem';
+import { exigirSetorDoChamado, setorDosChamados } from '../../lib/escopo-triagem';
 import { FOTOS_DIR, LAUDOS_DIR, RELATOS_DIR } from '../../lib/uploads';
 import { autenticar } from '../../middlewares/auth';
 import { AppError } from '../../errors/AppError';
@@ -37,7 +37,7 @@ arquivosRouter.get('/solicitacoes/:arquivo', autenticar, async (req, res) => {
     select: { unidadeOrigemId: true },
   });
   if (exigencias.length) {
-    exigirSetorTriagem(req.usuario!, 'PATRIMONIO');
+    exigirSetorDoChamado(req.usuario!, 'PATRIMONIO');
     const podeConferir = perfil === Perfil.OPERADOR && req.usuario!.permissoes.includes('SOLICITACOES_GERENCIAR');
     const unidadeSolicitante = perfil === Perfil.UNIDADE && exigencias.some((s) => s.unidadeOrigemId === unidadeId);
     if (!podeConferir && !unidadeSolicitante) throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
@@ -48,7 +48,7 @@ arquivosRouter.get('/solicitacoes/:arquivo', autenticar, async (req, res) => {
     select: { unidadeOrigemId: true, unidadeDestinoId: true },
   });
   if (solicitacao) {
-    exigirSetorTriagem(req.usuario!, 'PATRIMONIO');
+    exigirSetorDoChamado(req.usuario!, 'PATRIMONIO');
     // Terceirizada não participa de solicitações (a lista de permissão já barra, mas a regra fica explícita aqui)
     if (perfil === Perfil.TERCEIRIZADA) throw new AppError('Arquivo não encontrado.', 404);
     // Unidade só vê as que envolvem a própria unidade
@@ -65,7 +65,7 @@ arquivosRouter.get('/solicitacoes/:arquivo', autenticar, async (req, res) => {
     select: { tipo: true, unidadeId: true, contrato: { select: { prestadorId: true } } },
   });
   if (manutencoes.length === 0) throw new AppError('Arquivo não encontrado.', 404);
-  const setor = setorTriagem(req.usuario!);
+  const setor = setorDosChamados(req.usuario!);
   const modalidade = modalidadePrestador(req.usuario!);
   if (setor && !manutencoes.some(m => m.tipo === setor)) {
     throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
@@ -91,7 +91,7 @@ arquivosRouter.get('/laudos/:arquivo', autenticar, async (req, res) => {
     select: { manutencao: { select: { tipo: true, contrato: { select: { prestadorId: true } } } } },
   });
   if (cotacao) {
-    exigirSetorTriagem(req.usuario!, cotacao.manutencao.tipo);
+    exigirSetorDoChamado(req.usuario!, cotacao.manutencao.tipo);
     exigirModalidadePrestador(req.usuario!, cotacao.manutencao.tipo);
     if (perfil === Perfil.GALPAO || perfil === Perfil.UNIDADE) throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
     if (perfil === Perfil.TERCEIRIZADA && (!prestadorId || cotacao.manutencao.contrato?.prestadorId !== prestadorId)) {
@@ -105,7 +105,7 @@ arquivosRouter.get('/laudos/:arquivo', autenticar, async (req, res) => {
   });
   if (documento) {
     const chamado = documento.ordemServico.manutencao;
-    exigirSetorTriagem(req.usuario!, chamado.tipo);
+    exigirSetorDoChamado(req.usuario!, chamado.tipo);
     exigirModalidadePrestador(req.usuario!, chamado.tipo);
     if (perfil === Perfil.GALPAO) throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
     if (perfil === Perfil.UNIDADE && chamado.unidadeId !== unidadeId) throw new AppError('Esta manutenção não pertence à sua unidade.', 403);
@@ -119,7 +119,7 @@ arquivosRouter.get('/laudos/:arquivo', autenticar, async (req, res) => {
     select: { tipo: true, unidadeId: true },
   });
   if (!manutencao) throw new AppError('Arquivo não encontrado.', 404);
-  exigirSetorTriagem(req.usuario!, manutencao.tipo);
+  exigirSetorDoChamado(req.usuario!, manutencao.tipo);
   if (perfil === Perfil.UNIDADE && manutencao.unidadeId !== unidadeId) {
     throw new AppError('Esta manutenção não pertence à sua unidade.', 403);
   }

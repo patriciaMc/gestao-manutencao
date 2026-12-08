@@ -1,8 +1,9 @@
 import { matchPath } from 'react-router-dom';
-import type { TipoManutencao } from '../types';
+import { setorDaAdministracao } from './perfisAdministrativos';
+import type { TipoManutencao, Usuario } from '../types';
 import { pode, type Permissao } from './permissoes';
 
-type UsuarioNavegacao = Parameters<typeof pode>[0];
+type UsuarioNavegacao = Pick<Usuario, 'perfil' | 'permissoes' | 'tipoConta'> | null | undefined;
 
 export const PERMISSOES_LISTAR_CONTRATOS = ['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR'] satisfies Permissao[];
 export const PERMISSOES_MONITORAR_CONTRATOS = [
@@ -34,11 +35,14 @@ export function modalidadeContratualAtiva(caminho: string, busca: string) {
 }
 
 export function secoesContratuais(usuario: UsuarioNavegacao, modalidade: TipoManutencao | null = null) {
-  return SECOES.filter(secao => pode(usuario, ...secao.permissoes)).map(secao => ({
+  const setor = setorDaAdministracao(usuario);
+  const modalidadeDaConta = setor ? setor.modalidade : modalidade;
+  return SECOES.filter(secao => (setor?.modulo !== 'patrimonio' || secao.id !== 'contratos') &&
+    pode(usuario, ...secao.permissoes)).map(secao => ({
     ...secao,
     para: secao.id === 'relatorios'
-      ? modalidade === 'EQUIPAMENTO' ? '/relatorios/manutencao-equipamentos' : secao.para
-      : comModalidadeContratual(secao.para, modalidade),
+      ? setor?.relatorio ?? (modalidadeDaConta === 'EQUIPAMENTO' ? '/relatorios/manutencao-equipamentos' : secao.para)
+      : comModalidadeContratual(secao.para, modalidadeDaConta),
   }));
 }
 

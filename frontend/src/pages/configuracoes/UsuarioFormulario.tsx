@@ -25,6 +25,11 @@ type EmpresaParaVinculo = Pick<PrestadorServico, 'id' | 'nome' | 'cnpj' | 'email
   modalidades: Array<(typeof MODELOS_PRESTADOR)[ModeloPrestador]>;
 };
 
+const ADMINISTRACAO_PATRIMONIAL: Permissao[] = ['ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR', 'RELATORIOS_VISUALIZAR'];
+const ADMINISTRACAO_MANUTENCAO: Permissao[] = [
+  ...ADMINISTRACAO_PATRIMONIAL, 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'CONTRATOS_FINANCEIRO_CONSULTAR',
+];
+
 const MODELOS_INTERNOS = {
   SAP: ['USUARIOS_ADMINISTRAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR',
     'CONTRATOS_GERENCIAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'RELATORIOS_VISUALIZAR',
@@ -46,6 +51,9 @@ const MODELOS_INTERNOS = {
     'SOLICITACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'ESTOQUE_GERENCIAR', 'ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR',
   ],
   TRIAGEM_PATRIMONIO: ['SOLICITACOES_GERENCIAR'],
+  ADMINISTRATIVO_PATRIMONIO: ADMINISTRACAO_PATRIMONIAL,
+  ADMINISTRATIVO_CIVIL: ADMINISTRACAO_MANUTENCAO,
+  ADMINISTRATIVO_EQUIPAMENTOS: ADMINISTRACAO_MANUTENCAO,
   ADMINISTRATIVO: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR',
     'CONTRATOS_FINANCEIRO_CONSULTAR', 'RELATORIOS_VISUALIZAR', 'MONITORAMENTO_CONTRATUAL_EDITAR'],
 } satisfies Record<Exclude<TipoConta, 'APOIO' | 'COORDENACAO' | ModeloPrestador>, Permissao[]>;
@@ -56,7 +64,7 @@ const SECOES_MODELOS: { rotulo: string; modelos: ModeloInterno[] }[] = [
   { rotulo: 'Manutenção', modelos: ['TECNICO', 'GESTOR_MANUTENCAO'] },
   { rotulo: 'Projetos', modelos: ['PROJETOS_PBA'] },
   { rotulo: 'Patrimônio', modelos: ['GESTOR_PATRIMONIO'] },
-  { rotulo: 'Administração', modelos: ['ADMINISTRATIVO', 'GESTOR', 'ADMINISTRADOR', 'SAP'] },
+  { rotulo: 'Administração', modelos: ['ADMINISTRATIVO_PATRIMONIO', 'ADMINISTRATIVO_CIVIL', 'ADMINISTRATIVO_EQUIPAMENTOS', 'ADMINISTRATIVO', 'GESTOR', 'ADMINISTRADOR', 'SAP'] },
   { rotulo: 'Desenvolvimento', modelos: ['DESENVOLVEDOR'] },
 ];
 const ORIENTACAO_MODELO: Partial<Record<ModeloInterno, string>> = {
@@ -68,6 +76,9 @@ const ORIENTACAO_MODELO: Partial<Record<ModeloInterno, string>> = {
   GESTOR_PATRIMONIO: 'Gerencia o catálogo patrimonial e acompanha solicitações, inventário, estoque, atas e relatórios.',
   DESENVOLVEDOR: 'Gerencia a nomenclatura no Catálogo Patrimonial. Os demais acessos são definidos abaixo.',
   TRIAGEM_PATRIMONIO: 'Consulta, abre e faz a triagem de solicitações do setor de Patrimônio.',
+  ADMINISTRATIVO_PATRIMONIO: 'Gerencia atas patrimoniais e acompanha seus registros e relatórios.',
+  ADMINISTRATIVO_CIVIL: 'Acompanha contratos, atas, relatórios e planilhas para pagamento da Manutenção Civil.',
+  ADMINISTRATIVO_EQUIPAMENTOS: 'Acompanha contratos, atas, relatórios e planilhas para pagamento de Equipamentos.',
   ADMINISTRATIVO: 'Acompanha contratos e atas, consulta dados financeiros e relatórios e prepara medições.',
 };
 const VAZIO = { ipFixo: '', numeroUsuarioPrefeitura: '', setorId: '', funcao: '', usuarioSei: '', senha: '', nome: '', email: '', matricula: '', perfil: '', tipoConta: '' as TipoConta | '', unidadeId: '', prestadorId: '', ativo: true, usuarioTeste: false, permissoes: [] as string[] };

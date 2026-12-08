@@ -34,6 +34,26 @@ afterEach(() => {
 
 describe('Menu de Manutenção e modelos de acesso', () => {
   it.each([
+    ['ADMINISTRATIVO_PATRIMONIO', 'Patrimônio', '/atas', '/relatorios/visao-geral', ''],
+    ['ADMINISTRATIVO_CIVIL', 'Civil', '/atas?modalidade=CIVIL', '/relatorios/manutencao-civil', '/administracao/medicoes?modalidade=CIVIL'],
+    ['ADMINISTRATIVO_EQUIPAMENTOS', 'Equipamentos', '/atas?modalidade=EQUIPAMENTO', '/relatorios/manutencao-equipamentos', '/administracao/medicoes?modalidade=EQUIPAMENTO'],
+  ] as const)('limita o menu de %s ao setor %s', async (modelo, setor, atas, relatorios, medicao) => {
+    abrir('/', modelo, ['ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR', 'MONITORAMENTO_CONTRATUAL_EDITAR',
+      ...(medicao ? ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR'] : [])]);
+    const menu = within(await screen.findByRole('group', { name: 'Administração' }));
+    expect(menu.getByRole('button', { name: 'Administração · ' + setor })).toBeVisible();
+    expect(menu.getByRole('link', { name: 'Atas' })).toHaveAttribute('href', atas);
+    expect(menu.getByRole('link', { name: 'Relatórios' })).toHaveAttribute('href', relatorios);
+    if (medicao) {
+      expect(menu.getByRole('link', { name: 'Contratos' })).toBeVisible();
+      expect(menu.getByRole('link', { name: 'Conferência para Pagamento' })).toHaveAttribute('href', medicao);
+    } else {
+      expect(menu.queryByRole('link', { name: 'Contratos' })).toBeNull();
+      expect(menu.queryByRole('link', { name: 'Conferência para Pagamento' })).toBeNull();
+    }
+  });
+
+  it.each([
     ['PRESTADOR_CIVIL', 'CIVIL', 'Civil', 'Equipamentos', 'Códigos SINAPI Mais Usados'],
     ['PRESTADOR_EQUIPAMENTOS', 'EQUIPAMENTO', 'Equipamentos', 'Civil', 'Catálogo de Peças'],
   ] as const)('mantém %s nas funções da modalidade da conta', async (tipo, modalidade, setor, outro, ferramenta) => {

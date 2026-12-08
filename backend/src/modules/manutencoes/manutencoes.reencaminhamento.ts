@@ -1,3 +1,4 @@
+import { setorAdministrativo } from '../../lib/escopo-administrativo';
 import { modalidadePrestador } from '../../lib/escopo-prestador';
 import { Prisma, StatusManutencao, TipoManutencao } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
@@ -298,10 +299,13 @@ export async function trajetoria(usuario: AuthPayload, id: string): Promise<Etap
   const raiz = raizDoCaso(atual);
   const terceirizada = usuario.perfil === 'TERCEIRIZADA';
   const modalidade = modalidadePrestador(usuario);
+  const administrativo = setorAdministrativo(usuario);
+  const tipo = modalidade ?? (administrativo === 'PATRIMONIO' ? undefined : administrativo ?? undefined);
   const etapas = await prisma.manutencao.findMany({
     where: {
       OR: [{ id: raiz }, { casoId: raiz }],
-      ...(modalidade && { tipo: modalidade, contrato: { prestadorId: usuario.prestadorId ?? '' } }),
+      ...(tipo && { tipo }),
+      ...(modalidade && { contrato: { prestadorId: usuario.prestadorId ?? '' } }),
       ...(usuario.perfil === 'UNIDADE' ? { unidadeId: usuario.unidadeId ?? '' } : {}),
     },
     orderBy: { criadoEm: 'asc' },
@@ -334,7 +338,7 @@ export async function trajetoria(usuario: AuthPayload, id: string): Promise<Etap
       criadoEm: e.criadoEm,
       dataConclusao: e.dataConclusao,
       motivoReencaminhamento: e.motivoReencaminhamento,
-      reencaminhadoDeId: !modalidade || (e.reencaminhadoDeId && etapasVisiveis.has(e.reencaminhadoDeId)) ? e.reencaminhadoDeId : null,
+      reencaminhadoDeId: !tipo || (e.reencaminhadoDeId && etapasVisiveis.has(e.reencaminhadoDeId)) ? e.reencaminhadoDeId : null,
       atual: e.id === id,
       acessivel: !terceirizada || doMeuPrestador,
       prestador: mostraPrestador ? (e.contrato?.prestador.nome ?? null) : null,

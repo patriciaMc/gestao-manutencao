@@ -1,3 +1,4 @@
+import { exigirSetorAdministrativo } from '../../lib/escopo-administrativo';
 import { Router } from 'express';
 import { AppError } from '../../errors/AppError';
 import { buscarPorId } from '../manutencoes/manutencoes.service';
@@ -14,7 +15,10 @@ import { permitir, permitirCom } from '../../middlewares/rbac';
 // Consulta para quem monta ou aprova o orçamento; o cadastro dos itens ainda é feito por seed/importação.
 export const sinapiRouter = Router();
 
-sinapiRouter.use(autenticar);
+sinapiRouter.use(autenticar, (req, _res, next) => {
+  exigirSetorAdministrativo(req.usuario!, 'CIVIL');
+  next();
+});
 
 const LIMITE = 50;
 const LIMITE_FAVORITOS = 100;

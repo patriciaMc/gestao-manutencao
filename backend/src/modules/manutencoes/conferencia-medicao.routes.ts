@@ -1,3 +1,4 @@
+import { exigirSetorAdministrativo } from '../../lib/escopo-administrativo';
 import { Router } from 'express';
 import { z } from 'zod';
 import { env } from '../../config/env';
@@ -110,6 +111,7 @@ conferenciaMedicaoRouter.get('/gestao-medicoes',
   async (req, res) => {
     const tipo = req.query.tipo;
     if (tipo !== 'CIVIL' && tipo !== 'EQUIPAMENTO') throw new AppError('Informe a modalidade da medição.', 422);
+    exigirSetorAdministrativo(req.usuario!, tipo);
     const chamados = await prisma.manutencao.findMany({
       where: { tipo, conferidoMedicaoEm: { not: null } },
       orderBy: [{ conferidoMedicaoEm: 'desc' }, { numero: 'asc' }],

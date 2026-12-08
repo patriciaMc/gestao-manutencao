@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { setorAdministrativo } from '../../lib/escopo-administrativo';
 import { modalidadePrestador } from '../../lib/escopo-prestador';
 import { autenticar, type AuthPayload } from '../../middlewares/auth';
 import * as service from '../../services/avisos.service';
@@ -8,6 +9,10 @@ export const avisosRouter = Router();
 avisosRouter.use(autenticar);
 
 function escopo(usuario: AuthPayload) {
+  const setor = setorAdministrativo(usuario);
+  if (setor) return setor === 'PATRIMONIO' ? { manutencaoId: null } : {
+    solicitacaoId: null, OR: [{ manutencaoId: null }, { manutencao: { tipo: setor } }],
+  };
   const tipo = modalidadePrestador(usuario);
   return tipo ? { solicitacaoId: null, OR: [
     { manutencaoId: null }, { manutencao: { tipo, contrato: { prestadorId: usuario.prestadorId ?? '' } } },

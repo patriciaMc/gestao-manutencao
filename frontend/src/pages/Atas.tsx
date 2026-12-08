@@ -1,3 +1,4 @@
+import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { pode } from '../utils/permissoes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
@@ -24,10 +25,11 @@ const VISUALIZACOES: Array<{ valor: '' | SituacaoAta; rotulo: string }> = [
 
 export function Atas() {
   const [parametros] = useSearchParams();
-  const valorModalidade = parametros.get('modalidade');
+  const { usuario } = useAuth();
+  const setor = setorDaAdministracao(usuario);
+  const valorModalidade = setor ? setor.modalidade : parametros.get('modalidade');
   const modalidade = valorModalidade === 'CIVIL' || valorModalidade === 'EQUIPAMENTO' ? valorModalidade : null;
   const sufixo = modalidade ? `?modalidade=${modalidade}` : '';
-  const { usuario } = useAuth();
   const permitido = pode(usuario, 'ATAS_GERENCIAR');
   const [atas, setAtas] = useState<Ata[]>([]);
   const [busca, setBusca] = useState('');

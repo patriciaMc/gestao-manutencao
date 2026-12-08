@@ -2,6 +2,7 @@ import { NumeroChamado } from '../components/NumeroChamado';
 import { correspondeAoMapa, MapaCalorChamados, type ChamadoMapa, type SelecaoMapa } from '../components/MapaCalorChamados';
 import { limiteComToleranciaCivil } from '../utils/slaCivil';
 import { pode } from '../utils/permissoes';
+import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { setorDoPrestador } from '../utils/perfisPrestador';
 import { setorDaTriagem } from '../utils/perfisTriagem';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -247,7 +248,7 @@ export function Solicitacoes() {
   const { usuario } = useAuth();
   const [params] = useSearchParams();
   const setor = setorDaTriagem(usuario);
-  const prestador = setorDoPrestador(usuario);
+  const prestador = setorDoPrestador(usuario) ?? setorDaAdministracao(usuario);
   const { hash } = useLocation();
   if (prestador && params.get('modulo') !== prestador.modulo) {
     const busca = new URLSearchParams(params);
@@ -273,7 +274,8 @@ function ListaSolicitacoes() {
   // A terceirizada só tem manutenções; Galpão só solicitações; Administrador e Unidade, as duas
   const veManutencoes = setor?.modulo !== 'patrimonio' && (pode(usuario, 'MANUTENCAO_CONSULTAR') || usuario?.perfil === 'UNIDADE' || usuario?.perfil === 'TERCEIRIZADA');
   const podeTriar = veManutencoes && pode(usuario, 'MANUTENCAO_TRIAR');
-  const veSolicitacoes = usuario?.perfil !== 'TERCEIRIZADA' && (!setor || setor.modulo === 'patrimonio');
+  const administracao = setorDaAdministracao(usuario);
+  const veSolicitacoes = usuario?.perfil !== 'TERCEIRIZADA' && !administracao?.modalidade && (!setor || setor.modulo === 'patrimonio');
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const buscandoChamados = location.hash === '#buscar-chamados';

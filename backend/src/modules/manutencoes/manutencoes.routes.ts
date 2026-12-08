@@ -1,4 +1,4 @@
-import { exigirSetorTriagem, setorTriagem } from '../../lib/escopo-triagem';
+import { exigirSetorDoChamado, setorDosChamados } from '../../lib/escopo-triagem';
 import { limitarFrequencia } from '../../middlewares/rateLimit';
 import { prisma } from '../../lib/prisma';
 import { Router } from 'express';
@@ -29,7 +29,7 @@ import { conferenciaMedicaoRouter, decisaoMedicaoSchema } from './conferencia-me
 export const manutencoesRouter = Router();
 
 manutencoesRouter.use(autenticar, (req, _res, next) => {
-  if (setorTriagem(req.usuario!) === 'PATRIMONIO') return next(new AppError('Esta rota pertence à triagem de manutenção.', 403));
+  if (setorDosChamados(req.usuario!) === 'PATRIMONIO') return next(new AppError('Esta rota pertence à triagem de manutenção.', 403));
   next();
 });
 manutencoesRouter.use(conferenciaMedicaoRouter);
@@ -116,7 +116,7 @@ manutencoesRouter.get('/historico-triagem', permitirCom('MANUTENCAO_ESCREVER', P
 });
 
 manutencoesRouter.get('/contratos-abertura', permitirCom(['MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR']), async (req, res) => {
-  const modalidade = setorTriagem(req.usuario!);
+  const modalidade = setorDosChamados(req.usuario!);
   const cobertura = modalidade === 'CIVIL' || modalidade === 'EQUIPAMENTO' ? { modalidade } : undefined;
   res.json(await prisma.contrato.findMany({
     where: { ativo: true, status: { not: 'EXPIRADO' }, ...(cobertura && { itens: { some: cobertura } }) },
@@ -223,7 +223,7 @@ manutencoesRouter.post(
   '/civil',
   permitirCom('MANUTENCAO_ESCREVER', Perfil.UNIDADE),
   (req, _res, next) => {
-    exigirSetorTriagem(req.usuario!, 'CIVIL');
+    exigirSetorDoChamado(req.usuario!, 'CIVIL');
     next();
   },
   uploadAberturaCivil.fields([{ name: 'fotos', maxCount: MAX_FOTOS_CIVIL }, { name: 'artePlaca', maxCount: 1 }]),
@@ -290,7 +290,7 @@ manutencoesRouter.post(
   '/',
   permitirCom('MANUTENCAO_ESCREVER', Perfil.UNIDADE),
   (req, _res, next) => {
-    exigirSetorTriagem(req.usuario!, 'EQUIPAMENTO');
+    exigirSetorDoChamado(req.usuario!, 'EQUIPAMENTO');
     next();
   },
   uploadFotosCivil.array('fotos', MAX_FOTOS_CIVIL),

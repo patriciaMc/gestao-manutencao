@@ -292,6 +292,14 @@
         'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR',
         'CONTRATOS_GERENCIAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR',
         'RELATORIOS_VISUALIZAR', 'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER'] },
+    ...[
+      ['PATRIMONIO', 'Patrimônio', 'patrimonio'], ['CIVIL', 'Manutenção Civil', 'civil'], ['EQUIPAMENTOS', 'Equipamentos', 'equipamentos'],
+    ].map(([setor, nome, email]) => ({
+      tipoConta: 'ADMINISTRATIVO_' + setor, nome: 'Administrativo de ' + nome,
+      email: 'administrativo-' + email + '@example.invalid', perfil: 'OPERADOR',
+      permissoes: ['ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR', 'RELATORIOS_VISUALIZAR',
+        ...(setor === 'PATRIMONIO' ? [] : ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'CONTRATOS_FINANCEIRO_CONSULTAR'])],
+    })),
     { tipoConta: 'ADMINISTRATIVO', nome: 'Administrativo', email: 'administrativo@example.invalid',
       perfil: 'OPERADOR', permissoes: ['MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_FINANCEIRO_CONSULTAR',
         'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'RELATORIOS_VISUALIZAR'] },
@@ -759,6 +767,17 @@
     const setorTriagem = atual.perfil === 'OPERADOR' ? {
       TRIAGEM_CIVIL: 'CIVIL', TRIAGEM_EQUIPAMENTOS: 'EQUIPAMENTO', TRIAGEM_PATRIMONIO: 'PATRIMONIO',
     }[atual.tipoConta] : null;
+    const setorAdministrativo = atual.perfil === 'OPERADOR' ? {
+      ADMINISTRATIVO_PATRIMONIO: 'PATRIMONIO', ADMINISTRATIVO_CIVIL: 'CIVIL', ADMINISTRATIVO_EQUIPAMENTOS: 'EQUIPAMENTO',
+    }[atual.tipoConta] : null;
+    const setorDaConta = setorTriagem ?? setorAdministrativo;
+    const modalidadeAtaAdministrativa = setorAdministrativo === 'PATRIMONIO' ? null : setorAdministrativo;
+    const ataDoSetor = ata => !setorAdministrativo || (ata.modalidade ?? null) === modalidadeAtaAdministrativa;
+    const contratoTemCobertura = (contrato, tipo) => contrato.itens?.some(i => i.modalidade === tipo)
+      || carregar().some(m => m.contrato?.id === contrato.id && m.tipo === tipo);
+    const contratoDoSetor = contrato => !setorAdministrativo || (setorAdministrativo !== 'PATRIMONIO'
+      && contratoTemCobertura(contrato, setorAdministrativo)
+      && !contratoTemCobertura(contrato, setorAdministrativo === 'CIVIL' ? 'EQUIPAMENTO' : 'CIVIL'));
     const modalidadePrestador = atual.perfil === 'TERCEIRIZADA'
       ? { PRESTADOR_CIVIL: 'CIVIL', PRESTADOR_EQUIPAMENTOS: 'EQUIPAMENTO' }[atual.tipoConta] : null;
     const permiteModalidade = tipo => !modalidadePrestador || modalidadePrestador === tipo;
@@ -768,10 +787,17 @@
     }
     if (modalidadePrestador === 'EQUIPAMENTO' && /^\/(orcamentos|sinapi)(?:\/|$)/.test(rota)) return outraModalidade();
     if (modalidadePrestador === 'CIVIL' && rota === '/medicao-prestador/catalogo/equipamentos') return outraModalidade();
-    const permiteTriagem = setor => !setorTriagem || setorTriagem === setor;
-    const erroSetor = () => erro('Este chamado pertence a outro setor de triagem.', 403);
+    const permiteTriagem = setor => !setorDaConta || setorDaConta === setor;
+    const erroSetor = () => erro('Esta operação pertence a outro setor.', 403);
     if (/^\/solicitacoes(?:\/|$)/.test(rota) && !permiteTriagem('PATRIMONIO')) return erroSetor();
-    if (/^\/manutencoes(?:\/|$)/.test(rota) && setorTriagem === 'PATRIMONIO') return erroSetor();
+    if (/^\/manutencoes(?:\/|$)/.test(rota) && setorDaConta === 'PATRIMONIO') return erroSetor();
+    if (setorAdministrativo) {
+      if (setorAdministrativo !== 'CIVIL' && /^\/(orcamentos|sinapi)(?:\/|$)/.test(rota)) return erroSetor();
+      if (rota === '/manutencoes/gestao-medicoes' && url.searchParams.get('tipo') !== setorAdministrativo) return erroSetor();
+      if (rota.startsWith('/relatorios/') && (setorAdministrativo === 'PATRIMONIO') === (rota === '/relatorios/manutencoes')) return erroSetor();
+      if (/^\/contratos(?:\/|$)/.test(rota) && (setorAdministrativo === 'PATRIMONIO' || metodo !== 'GET'
+        || /\/(precos|configuracao-medicao)(?:\/|$)/.test(rota))) return erroSetor();
+    }
     const rotaMonitoramento = rota.match(/^\/monitoramento\/(contratos|atas)(?:\/([^/]+))?$/);
     if (rotaMonitoramento) {
       const [, tipo, id] = rotaMonitoramento;
@@ -782,7 +808,7 @@
       if (atual.perfil !== 'OPERADOR' || !(metodo === 'GET' ? leitores : editores).some(p => atual.permissoes.includes(p))) {
         return erro('Acesso restrito.', 403);
       }
-      const instrumentos = ata ? atasCadastradas() : contratosCadastrados();
+      const instrumentos = ata ? atasCadastradas().filter(ataDoSetor) : contratosCadastrados().filter(contratoDoSetor);
       const prestadores = new Map(prestadoresCadastrados().map(empresa => [empresa.id, empresa.nome]));
       const historicos = carregarInventario('monitoramento-instrumentos', { [contratoDemo.id]: [acompanhamentoDemo] });
       const resumo = (i) => {
@@ -799,9 +825,10 @@
       if (metodo === 'GET' && !id) {
         const modalidade = url.searchParams.get('modalidade');
         if (modalidade !== null && modalidade !== 'CIVIL' && modalidade !== 'EQUIPAMENTO') return erro('Modalidade inválida.', 422);
+        if (setorAdministrativo && modalidade && modalidade !== setorAdministrativo) return erroSetor();
         const busca = (url.searchParams.get('busca') || '').toLowerCase();
         const inicio = (Math.max(1, Number(url.searchParams.get('pagina')) || 1) - 1) * 20;
-        const registros = instrumentos.filter(i => !modalidade || (ata ? i.modalidade === modalidade
+        const registros = instrumentos.filter(i => setorAdministrativo || !modalidade || (ata ? i.modalidade === modalidade
           : i.itens?.some(item => item.modalidade === modalidade))).map(resumo)
           .filter(i => [i.numero, i.fornecedor, i.processoSei].some(v => v?.toLowerCase().includes(busca)))
           .sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR'));
@@ -901,12 +928,10 @@
     const vinculaMedicao = (medicao, id) => !medicao.substituidaPor &&
       !medicao.chamadosInativos?.includes(id) && medicao.documento.chamados.some((chamado) => chamado.id === id);
     const doPrestador = chamado => Boolean(atual.prestadorId && chamado?.contrato?.prestadorId === atual.prestadorId && permiteModalidade(chamado.tipo));
-    const temCobertura = (contrato, tipo) => contrato.itens?.some(i => i.modalidade === tipo)
-      || carregar().some(m => m.contrato?.id === contrato.id && m.tipo === tipo);
-    const contratoDoPrestador = contrato => atual.prestadorId && contrato.prestadorId === atual.prestadorId
-      && (!modalidadePrestador || temCobertura(contrato, modalidadePrestador));
+      const contratoDoPrestador = contrato => atual.prestadorId && contrato.prestadorId === atual.prestadorId
+      && (!modalidadePrestador || contratoTemCobertura(contrato, modalidadePrestador));
     const contratoMisto = contrato => modalidadePrestador
-      && temCobertura(contrato, modalidadePrestador === 'CIVIL' ? 'EQUIPAMENTO' : 'CIVIL');
+      && contratoTemCobertura(contrato, modalidadePrestador === 'CIVIL' ? 'EQUIPAMENTO' : 'CIVIL');
     function chamadoParaPerfil(chamado) {
       if (atual.perfil !== 'TERCEIRIZADA' || chamado.tipo !== 'CIVIL') return chamado;
       const medicaoPrestadorEmitida = carregarInventario('medicoes-prestador-demo-20261207-' + atual.prestadorId, [])
@@ -1486,7 +1511,8 @@
       const tiposConta = {
         SAP: 'OPERADOR', GESTOR: 'OPERADOR', ADMINISTRADOR: 'OPERADOR', TECNICO: 'OPERADOR', APOIO: 'UNIDADE', COORDENACAO: 'UNIDADE',
         TRIAGEM_CIVIL: 'OPERADOR', TRIAGEM_EQUIPAMENTOS: 'OPERADOR', GESTOR_MANUTENCAO: 'OPERADOR',
-        GESTOR_PATRIMONIO: 'OPERADOR', TRIAGEM_PATRIMONIO: 'OPERADOR', PROJETOS_PBA: 'OPERADOR', ADMINISTRATIVO: 'OPERADOR', DESENVOLVEDOR: 'OPERADOR',
+        GESTOR_PATRIMONIO: 'OPERADOR', TRIAGEM_PATRIMONIO: 'OPERADOR', PROJETOS_PBA: 'OPERADOR', ADMINISTRATIVO: 'OPERADOR',
+        ADMINISTRATIVO_PATRIMONIO: 'OPERADOR', ADMINISTRATIVO_CIVIL: 'OPERADOR', ADMINISTRATIVO_EQUIPAMENTOS: 'OPERADOR', DESENVOLVEDOR: 'OPERADOR',
         PRESTADOR_CIVIL: 'TERCEIRIZADA', PRESTADOR_EQUIPAMENTOS: 'TERCEIRIZADA',
       };
       if (id === 'prestadores-vinculo' && metodo === 'GET') return json(prestadoresCadastrados()
@@ -1588,7 +1614,7 @@
         return json({ itemNome: nome ?? 'Item não encontrado', entregue: 0, pendente: Number(pedidoNoPeriodo), demandaQuantidade: 0, demandaValor: 0 });
       }
 
-      const manutencoes = carregar().filter((m) => noPeriodo(m)
+      const manutencoes = setorAdministrativo === 'PATRIMONIO' ? [] : carregar().filter((m) => noPeriodo(m)
         && (!unidades || unidades.includes(m.unidade.id)) && (!item || m.equipamento?.tipoEquipamento?.id === item));
       if (relatorioPatrimonio === 'ranking-unidades') {
         const ranking = new Map();
@@ -1607,13 +1633,15 @@
         ...['SUBSTITUICAO', 'AMPLIACAO', 'EMPRESTIMO', 'RECOLHA', 'CESSAO_USO'].map((tipo) => ({
           tipo, emAndamento: Number(tipo === 'AMPLIACAO' && exibePedido), concluida: 0, negadaCancelada: 0,
         })),
-        { tipo: 'MANUTENCAO', emAndamento: manutencoes.length - concluida - negadaCancelada, concluida, negadaCancelada },
+        ...(setorAdministrativo === 'PATRIMONIO' ? [] : [{ tipo: 'MANUTENCAO', emAndamento: manutencoes.length - concluida - negadaCancelada, concluida, negadaCancelada }]),
       ]);
     }
     if (metodo === 'GET' && rota === '/relatorios/manutencoes') {
       if (!atual.permissoes.includes('RELATORIOS_VISUALIZAR')) return erro('Acesso restrito.', 403);
       const filtros = url.searchParams;
-      const tipo = filtros.get('tipoManutencao');
+      const tipoSolicitado = filtros.get('tipoManutencao');
+      if (setorAdministrativo && tipoSolicitado && tipoSolicitado !== setorAdministrativo) return erroSetor();
+      const tipo = setorAdministrativo ?? tipoSolicitado;
       const unidadesFiltro = filtros.get('unidadeId')?.split(',');
       const item = filtros.get('tipoEquipamentoId');
       const prestador = filtros.get('prestadorId');
@@ -1862,7 +1890,7 @@
       const podeEditar = atual.permissoes.includes('CONTRATOS_GERENCIAR') || atual.permissoes.includes('MANUTENCAO_FISCALIZAR');
       if (!podeEditar && (metodo !== 'GET' || (atual.perfil !== 'TERCEIRIZADA' && !atual.permissoes.includes('CONTRATOS_FINANCEIRO_CONSULTAR')))) return erro('Acesso restrito.', 403);
       const contrato = contratosCadastrados().find((item) => item.id === rotaFinanceira[1]);
-      if (!contrato) return erro('Contrato não encontrado.', 404);
+      if (!contrato || !contratoDoSetor(contrato)) return erro('Contrato não encontrado.', 404);
       if (atual.perfil === 'TERCEIRIZADA' && (!contratoDoPrestador(contrato) || contratoMisto(contrato))) return erro('Contrato não encontrado.',404);
       const historicos = carregarInventario('movimentos-contrato', { [contratoEmpenhosDemo.id]: movimentosDemo });
       const historico = historicos[contrato.id] ?? [];
@@ -1917,6 +1945,7 @@
             return centavos + Math.round(Number(chamado.custoFinal || chamado.orcamentoValor || 0) * 100);
           }, 0) : 0;
           return { ...item, prestador: prestador ?? item.prestador,
+            itens: setorAdministrativo ? item.itens.filter(i => i.modalidade === setorAdministrativo) : item.itens,
             saldoDisponivelGlobal: item.saldoGlobal ? (Math.round(Number(item.valorTotal) * 100) - comprometido) / 100 : null };
         }
         if (cadastro === 'prestadores') return { ...item, _count: {
@@ -1925,8 +1954,9 @@
         } };
         return { ...item, _count: { itens: contratos.flatMap((c) => c.itens).filter((i) => i.servicoId === item.id).length } };
       };
-      if (metodo === 'GET' && !id) return json(registros.map(completar));
-      const anterior = id && registros.find((item) => item.id === id);
+      const permiteRegistro = cadastro === 'atas' ? ataDoSetor : cadastro === 'contratos' ? contratoDoSetor : () => true;
+      if (metodo === 'GET' && !id) return json(registros.filter(permiteRegistro).map(completar));
+      const anterior = id && registros.find((item) => item.id === id && permiteRegistro(item));
       if (id && !anterior) return erro('Registro não encontrado.', 404);
       if (metodo === 'POST' || metodo === 'PATCH') {
         const dados = JSON.parse(opcoes.body);
@@ -1934,6 +1964,8 @@
         if (novo.numero && registros.some((item) => item.numero === novo.numero && item.id !== id)) return erro('Já existe um registro com este número.', 409);
         if (['atas', 'contratos'].includes(cadastro) && !prestadorDe(novo.prestadorId)) return erro('Selecione um fornecedor cadastrado.', 422);
         if (cadastro === 'atas') {
+          if (setorAdministrativo && dados.modalidade === undefined && !anterior) novo.modalidade = modalidadeAtaAdministrativa;
+          if (!ataDoSetor(novo)) return erroSetor();
           novo.ativo ??= true;
           novo.saldo ??= String(novo.valorTotal);
           if (dados.unidadeEspecificaId !== undefined) {
@@ -3550,7 +3582,7 @@
     }
     painel.addEventListener('toggle',()=>{try {localStorage.setItem('sgp-aviso-demo-recolhido',painel.open?'nao':'sim')} catch { /* Preferência não disponível neste navegador. */ }});
     painel.className = 'sgp-previa';
-    painel.innerHTML = '<summary title="Mostrar ou ocultar os dados da demonstração">Demonstração · dados fictícios</summary><span>Operador <code>demo@exemplo.org</code> · Unidade <code>unidade@exemplo.org</code> · Prestador <code>prestador@exemplo.org</code></span><span>Galpão CIAD/Branet <code>galpao-ciad@exemplo.org</code> · Galpão Guanabara <code>galpao-guanabara@exemplo.org</code></span><span>Triagem <code>triagem-patrimonio@example.invalid</code> · <code>triagem-civil@example.invalid</code> · <code>triagem-equipamentos@example.invalid</code></span><span>Prestadores <code>prestador-civil@example.invalid</code> · <code>prestador-equipamentos@example.invalid</code></span><span>Gestor de Manutenção <code>gestor-manutencao@example.invalid</code></span><span>Administrativo <code>administrativo@example.invalid</code></span><span>Senha <code>triagem-demonstracao</code></span><span><a href="/gestao-medicoes/civil?simulacao=medicoes">Simular Medições de Civil</a> · <a href="/gestao-medicoes/equipamentos?simulacao=medicoes">Simular Medições de Equipamentos</a></span><span><a href="/atualizacoes.html">Acompanhamento das entregas</a></span>';
+    painel.innerHTML = '<summary title="Mostrar ou ocultar os dados da demonstração">Demonstração · dados fictícios</summary><span>Operador <code>demo@exemplo.org</code> · Unidade <code>unidade@exemplo.org</code> · Prestador <code>prestador@exemplo.org</code></span><span>Galpão CIAD/Branet <code>galpao-ciad@exemplo.org</code> · Galpão Guanabara <code>galpao-guanabara@exemplo.org</code></span><span>Triagem <code>triagem-patrimonio@example.invalid</code> · <code>triagem-civil@example.invalid</code> · <code>triagem-equipamentos@example.invalid</code></span><span>Prestadores <code>prestador-civil@example.invalid</code> · <code>prestador-equipamentos@example.invalid</code></span><span>Gestor de Manutenção <code>gestor-manutencao@example.invalid</code></span><span>Administrativo Geral <code>administrativo@example.invalid</code></span><span>Administração por Setor <code>administrativo-patrimonio@example.invalid</code> · <code>administrativo-civil@example.invalid</code> · <code>administrativo-equipamentos@example.invalid</code></span><span>Senha <code>triagem-demonstracao</code></span><span><a href="/gestao-medicoes/civil?simulacao=medicoes">Simular Medições de Civil</a> · <a href="/gestao-medicoes/equipamentos?simulacao=medicoes">Simular Medições de Equipamentos</a></span><span><a href="/atualizacoes.html">Acompanhamento das entregas</a></span>';
     document.body.prepend(painel);
   });
 })();

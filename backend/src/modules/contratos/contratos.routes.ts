@@ -4,6 +4,7 @@ import { medicaoContratoRouter } from './medicao-contrato.routes';
 import { z } from 'zod';
 import { Perfil, Prisma, StatusContrato } from '@prisma/client';
 import { contratoDoPerfilPrestador, modalidadePrestador } from '../../lib/escopo-prestador';
+import { contratosDoSetor, setorAdministrativo } from '../../lib/escopo-administrativo';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -17,7 +18,13 @@ import { comprometidoPorItem, saldoDoItem, totalComprometido } from './saldo';
 // Contratos de manutenção, garantia e serviços (Configurações do Sistema)
 export const contratosRouter = Router();
 
-contratosRouter.use(autenticar);
+contratosRouter.use(autenticar, (req, _res, next) => {
+  const setor = setorAdministrativo(req.usuario!);
+  if (setor && (setor === 'PATRIMONIO' || req.method !== 'GET' || /\/(precos|configuracao-medicao)(?:\/|$)/.test(req.path))) {
+    return next(new AppError('O cadastro contratual é administrado na área geral.', 403));
+  }
+  next();
+});
 // A terceirizada só consulta (GET) os contratos do próprio prestador; criar, editar e excluir é do Administrador
 contratosRouter.use((req, res, next) =>
   req.method === 'GET'
@@ -78,7 +85,7 @@ contratosRouter.get('/', async (req, res) => {
           ...contratoDoPerfilPrestador(req.usuario!),
           ...(busca ? { numero: { contains: busca, mode: 'insensitive' } } : {}),
         }
-      : buscaGestor;
+      : setorAdministrativo(req.usuario!) ? { ...contratosDoSetor(req.usuario!), ...buscaGestor } : buscaGestor;
   const contratos = await prisma.contrato.findMany({
     where,
     orderBy: { numero: 'asc' },

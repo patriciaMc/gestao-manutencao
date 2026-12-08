@@ -97,4 +97,48 @@ rodar('Monitoramento de Contratos e Atas no PostgreSQL', () => {
     expect((await prisma.ata.findUniqueOrThrow({ where: { id: ataId } })).saldo.toString()).toBe('400');
     expect(await prisma.logAuditoria.count({ where: { usuarioId: autorId, acao: 'SALVAR_MONITORAMENTO' } })).toBe(3);
   });
+
+  it('restringe os perfis administrativos a instrumentos, relatórios e medições do setor', async () => {
+    const conta = (setor: string) => auth('OPERADOR', {
+      sub: autorId, tipoConta: 'ADMINISTRATIVO_' + setor,
+      permissoes: ['ATAS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR',
+        'MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'RELATORIOS_VISUALIZAR'],
+    });
+    const civil = conta('CIVIL'), equipamentos = conta('EQUIPAMENTOS'), patrimonio = conta('PATRIMONIO');
+    const equip = await prisma.contrato.findUniqueOrThrow({ where: { numero: 'CTR-TESTE-EQUIP' } });
+    const ataCivil = await api.post('/atas').set(civil).send({
+      numero: 'ATA-TIPO-CIVIL', fornecedor: 'Fornecedor de Teste', descricao: 'Materiais civis',
+      valorTotal: 25, vencimento: '2027-01-01',
+    });
+    expect(ataCivil.status).toBe(201);
+    expect(ataCivil.body.modalidade).toBe('CIVIL');
+    const listar = (rota: string, credencial: typeof civil) => api.get(rota).set(credencial);
+    expect((await listar('/atas', patrimonio)).body).toMatchObject([{ id: ataId, modalidade: null }]);
+    expect((await listar('/atas', equipamentos)).body).toMatchObject([{ modalidade: 'EQUIPAMENTO' }]);
+    expect((await listar('/monitoramento/atas', civil)).body.registros).toMatchObject([{ id: ataCivil.body.id }]);
+    expect((await listar('/monitoramento/atas?modalidade=EQUIPAMENTO', civil)).status).toBe(403);
+    expect((await api.patch('/atas/' + ataCivil.body.id).set(civil).send({ modalidade: 'EQUIPAMENTO' })).status).toBe(403);
+    expect((await api.patch('/atas/' + ataId).set(civil).send({ descricao: 'Outro setor' })).status).toBe(404);
+    expect((await api.put('/monitoramento/atas/' + ataId).set(civil).send(corpo)).status).toBe(404);
+    expect((await api.put('/monitoramento/atas/' + ataCivil.body.id).set(civil).send(corpo)).status).toBe(200);
+    expect((await listar('/contratos', civil)).body).toMatchObject([{ id: contratoId }]);
+    expect((await listar('/contratos', equipamentos)).body).toMatchObject([{ id: equip.id }]);
+    expect((await listar('/contratos', patrimonio)).status).toBe(403);
+    expect((await listar('/contratos/' + equip.id + '/financeiro', civil)).status).toBe(404);
+    expect((await listar('/monitoramento/contratos/' + contratoId, equipamentos)).status).toBe(404);
+    expect((await listar('/manutencoes/gestao-medicoes?tipo=CIVIL', civil)).status).toBe(200);
+    expect((await listar('/manutencoes/gestao-medicoes?tipo=CIVIL', equipamentos)).status).toBe(403);
+    expect((await listar('/relatorios/manutencoes?tipoManutencao=EQUIPAMENTO', civil)).status).toBe(403);
+    expect((await listar('/relatorios/visao-geral', civil)).status).toBe(403);
+    const visao = await listar('/relatorios/visao-geral', patrimonio);
+    expect(visao.status).toBe(200);
+    expect(visao.body).not.toContainEqual(expect.objectContaining({ tipo: 'MANUTENCAO' }));
+
+    await prisma.contratoItem.create({ data: {
+      contrato: { connect: { id: contratoId } }, servico: { create: { nome: 'Serviço de equipamentos do contrato misto' } },
+      valor: '1000', modalidade: 'EQUIPAMENTO',
+    } });
+    expect((await listar('/monitoramento/contratos', civil)).body.registros).toEqual([]);
+    expect((await listar('/monitoramento/contratos/' + contratoId, administrativo())).status).toBe(200);
+  });
 });

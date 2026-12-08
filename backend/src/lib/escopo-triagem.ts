@@ -1,6 +1,7 @@
 import type { TipoManutencao } from '@prisma/client';
 import { AppError } from '../errors/AppError';
 import type { AuthPayload } from '../middlewares/auth';
+import { setorAdministrativo } from './escopo-administrativo';
 
 type Setor = TipoManutencao | 'PATRIMONIO';
 
@@ -14,7 +15,11 @@ export function setorTriagem(usuario: Pick<AuthPayload, 'perfil' | 'tipoConta'>)
   }
 }
 
-export function exigirSetorTriagem(usuario: AuthPayload, setor: Setor) {
-  const escopo = setorTriagem(usuario);
-  if (escopo && setor !== escopo) throw new AppError('Este chamado pertence a outro setor de triagem.', 403);
+export function exigirSetorDoChamado(usuario: AuthPayload, setor: Setor) {
+  const escopo = setorDosChamados(usuario);
+  if (escopo && setor !== escopo) throw new AppError('Este chamado pertence a outro setor.', 403);
+}
+
+export function setorDosChamados(usuario: Pick<AuthPayload, 'perfil' | 'tipoConta'>): Setor | null {
+  return setorTriagem(usuario) ?? setorAdministrativo(usuario);
 }

@@ -1,5 +1,6 @@
+import { setorDaAdministracao } from '../../utils/perfisAdministrativos';
 import { setorDoPrestador } from '../../utils/perfisPrestador';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { OrcamentosEquipamentos } from './OrcamentosEquipamentos';
 import '../MedicaoPrestador.css';
 import { useState, useEffect, useRef, type FormEvent } from 'react';
@@ -18,7 +19,9 @@ const vazio = (): DadosOrcamento => ({ descricao:'',unidade:'UN',quantidade:'1',
 const rotulos: Record<string,string> = {EM_ANALISE:'Enviado para aprovação',APROVADO:'Aprovado',DEVOLVIDO:'Devolvido para correção'};
 export function Orcamentos() {
  const [params] = useSearchParams();
- const setor = setorDoPrestador(useAuth().usuario);
+ const { usuario } = useAuth();
+ const setor = setorDoPrestador(usuario) ?? setorDaAdministracao(usuario);
+ if (setor?.modulo === 'patrimonio') return <Navigate to="/atas" replace />;
  return (setor?.modalidade ?? params.get('modalidade')) === 'EQUIPAMENTO' ? <OrcamentosEquipamentos /> : <OrcamentosCivis />;
 }
 

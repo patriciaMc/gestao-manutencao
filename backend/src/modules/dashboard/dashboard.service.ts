@@ -1,5 +1,6 @@
 import { coberturaContrato, modalidadePrestador } from '../../lib/escopo-prestador';
 import type { TipoManutencao } from '@prisma/client';
+import { atasDoSetor, setorAdministrativo } from '../../lib/escopo-administrativo';
 import { setorTriagem } from '../../lib/escopo-triagem';
 import { Perfil, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
@@ -599,6 +600,18 @@ function ordenarAlertas(lista: AlertaHome[]) {
 
 /** Pendências e riscos da Home, filtrados pelo perfil e escopo do token. */
 export async function alertas(usuario: AuthPayload): Promise<AlertaHome[]> {
+  const administrativo = setorAdministrativo(usuario);
+  if (administrativo) {
+    const avisos: AlertaHome[] = [];
+    if (usuario.permissoes.includes('ATAS_GERENCIAR')) {
+      const limite = new Date(Date.now() + 30 * 86400000);
+      const contagem = await prisma.ata.count({ where: { ...atasDoSetor(usuario), ativo: true, vencimento: { lte: limite } } });
+      const href = administrativo === 'PATRIMONIO' ? '/atas' : `/atas?modalidade=${administrativo}`;
+      const aviso = item('ATA_VENCIMENTO', 'AVISO', `${contagem} ${plural(contagem, 'ata vencida ou a vencer em 30 dias', 'atas vencidas ou a vencer em 30 dias')}`, contagem, href);
+      if (aviso) avisos.push(aviso);
+    }
+    return avisos;
+  }
   const setor = setorTriagem(usuario);
   if (setor) {
     const patrimonio = setor === 'PATRIMONIO';

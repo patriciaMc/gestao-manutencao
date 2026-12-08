@@ -1,3 +1,5 @@
+import { setorAdministrativo } from '../../lib/escopo-administrativo';
+import { AppError } from '../../errors/AppError';
 import { Router } from 'express';
 import { Perfil } from '@prisma/client';
 import { autenticar } from '../../middlewares/auth';
@@ -13,6 +15,7 @@ dashboardRouter.get(
   '/',
   permitirCom('RELATORIOS_VISUALIZAR'),
   async (req, res) => {
+    if (setorAdministrativo(req.usuario!)) throw new AppError('A visão geral pertence à Administração Geral.', 403);
     const dados = await service.indicadores({
       dataInicio: req.query.dataInicio ? new Date(String(req.query.dataInicio)) : undefined,
       dataFim: req.query.dataFim ? new Date(String(req.query.dataFim)) : undefined,

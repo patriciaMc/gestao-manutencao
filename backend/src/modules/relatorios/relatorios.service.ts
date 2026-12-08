@@ -70,7 +70,7 @@ const TIPOS_RANKING: TipoSolicitacao[] = ['SUBSTITUICAO', 'AMPLIACAO', 'EMPRESTI
 // Relatório 1 — Visão Geral de Solicitações: funil por tipo (em andamento /
 // concluída / negada-cancelada), já que os 13 status brutos ficariam
 // ilegíveis num gráfico.
-export async function visaoGeral(filtros: FiltrosPeriodo & { unidadeIds?: string[]; tipoEquipamentoId?: string }) {
+export async function visaoGeral(filtros: FiltrosPeriodo & { unidadeIds?: string[]; tipoEquipamentoId?: string; excluirManutencoes?: boolean }) {
   const where: Prisma.SolicitacaoWhereInput = {
     ...(filtros.unidadeIds?.length ? { unidadeOrigemId: { in: filtros.unidadeIds } } : {}),
     ...filtroItem(filtros.tipoEquipamentoId),
@@ -92,7 +92,7 @@ export async function visaoGeral(filtros: FiltrosPeriodo & { unidadeIds?: string
     else bucket.emAndamento += g._count.id;
   }
   const manutencoes = { emAndamento: 0, concluida: 0, negadaCancelada: 0 };
-  const gruposManutencao = await prisma.manutencao.groupBy({ by: ['status'], where: filtroManutencao(filtros), _count: { id: true } });
+  const gruposManutencao = filtros.excluirManutencoes ? [] : await prisma.manutencao.groupBy({ by: ['status'], where: filtroManutencao(filtros), _count: { id: true } });
   for (const g of gruposManutencao ?? []) {
     if (g.status === 'CONCLUIDA') manutencoes.concluida += g._count.id;
     // Negada e baixada não são sucesso: contam como "canceladas", como as solicitações negadas
@@ -101,14 +101,14 @@ export async function visaoGeral(filtros: FiltrosPeriodo & { unidadeIds?: string
   }
   return [
     ...TODOS_TIPOS.map((tipo) => ({ tipo: tipo as TipoVisaoGeral, ...porTipo.get(tipo)! })),
-    { tipo: 'MANUTENCAO' as TipoVisaoGeral, ...manutencoes },
+    ...(filtros.excluirManutencoes ? [] : [{ tipo: 'MANUTENCAO' as TipoVisaoGeral, ...manutencoes }]),
   ];
 }
 
 // Relatório 2 (mostrado dentro de Visão Geral) — Ranking de Unidades, com os
 // 4 tipos de solicitação mais a manutenção lado a lado por unidade, num gráfico só (feedback do cliente:
 // dinâmico, sem precisar escolher um tipo por vez).
-export async function rankingUnidades(filtros: FiltrosPeriodo & { unidadeIds?: string[]; tipoEquipamentoId?: string }) {
+export async function rankingUnidades(filtros: FiltrosPeriodo & { unidadeIds?: string[]; tipoEquipamentoId?: string; excluirManutencoes?: boolean }) {
   const where: Prisma.SolicitacaoWhereInput = {
     tipo: { in: TIPOS_RANKING },
     ...(filtros.unidadeIds?.length ? { unidadeOrigemId: { in: filtros.unidadeIds } } : {}),
@@ -120,7 +120,7 @@ export async function rankingUnidades(filtros: FiltrosPeriodo & { unidadeIds?: s
     where,
     _count: { id: true },
   });
-  const gruposManutencao = await prisma.manutencao.groupBy({
+  const gruposManutencao = filtros.excluirManutencoes ? [] : await prisma.manutencao.groupBy({
     by: ['unidadeId'],
     where: filtroManutencao(filtros),
     _count: { id: true },

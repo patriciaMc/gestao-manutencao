@@ -1,3 +1,4 @@
+import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { setorDoPrestador } from '../utils/perfisPrestador';
 import { pode, podeConsultarMedicao } from '../utils/permissoes';
 import { useEffect, useMemo, useState } from 'react';
@@ -27,14 +28,15 @@ const VISUALIZACOES = [
 export function Contratos() {
   const { usuario } = useAuth();
   const [parametros] = useSearchParams();
-  const modalidadeDaConta = setorDoPrestador(usuario)?.modalidade;
+  const setor = setorDaAdministracao(usuario);
+  const modalidadeDaConta = setorDoPrestador(usuario)?.modalidade ?? setor?.modalidade;
   const modalidade = modalidadeDaConta ?? modalidadeContratual(parametros.get('modalidade'));
   const ehPrestador = usuario?.perfil === 'TERCEIRIZADA';
   const prestadorId = ehPrestador ? usuario.prestadorId : parametros.get('prestadorId');
   const permitido =
     pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') || usuario?.perfil === 'TERCEIRIZADA';
   // A terceirizada consulta os contratos do próprio prestador, sem cadastrar nem editar
-  const somenteLeitura = usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !pode(usuario, 'CONTRATOS_GERENCIAR'));
+  const somenteLeitura = Boolean(setor) || usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !pode(usuario, 'CONTRATOS_GERENCIAR'));
   const podeConsultarFinanceiro = pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR');
   const [prestadoresAlternados, setPrestadoresAlternados] = useState<string[]>([]);
   const [contratos, setContratos] = useState<Contrato[]>([]);
@@ -62,8 +64,8 @@ export function Contratos() {
   }
 
   useEffect(() => {
-    if (permitido) carregar();
-  }, [permitido]);
+    if (permitido && setor?.modulo !== 'patrimonio') carregar();
+  }, [permitido, setor?.modulo]);
 
 
 
@@ -87,6 +89,7 @@ export function Contratos() {
   }, [busca, filtro, prestadorId, modalidade]);
 
   if (!permitido) return <Navigate to="/" replace />;
+  if (setor?.modulo === 'patrimonio') return <Navigate to="/atas" replace />;
 
   const totalPaginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
   const paginaAtual = Math.min(pagina, totalPaginas);

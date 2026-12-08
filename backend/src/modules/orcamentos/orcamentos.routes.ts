@@ -1,3 +1,4 @@
+import { exigirSetorAdministrativo } from '../../lib/escopo-administrativo';
 import { entradaPublicacaoPreco, publicarPrecoOrcamento } from './publicar-preco';
 import { Router } from 'express';
 import { Perfil, Prisma } from '@prisma/client';
@@ -34,6 +35,11 @@ function escopo(req: import('express').Request): Prisma.PesquisaOrcamentoWhereIn
  }
  return {};
 }
+orcamentosRouter.use((req, _res, next) => {
+  exigirSetorAdministrativo(req.usuario!, 'CIVIL');
+  next();
+});
+
 orcamentosRouter.get('/',async(req,res)=>res.json(await prisma.pesquisaOrcamento.findMany({where:escopo(req),include:incluir,orderBy:{enviadoEm:'desc'},take:200})));
 orcamentosRouter.post('/',permitir(Perfil.TERCEIRIZADA),limitarFrequencia({janelaMs:60000,max:10,chave:req=>req.usuario!.sub}),
  uploadLaudoPdf.array('arquivos',3),assinaturaPdf,async(req,res,next)=>{

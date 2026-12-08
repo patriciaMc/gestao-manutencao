@@ -1,3 +1,4 @@
+import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { comModalidadeContratual } from '../utils/contratosNavegacao';
 import { pode } from '../utils/permissoes';
 import { FormEvent, useEffect, useState } from 'react';
@@ -18,7 +19,8 @@ export function AtaFormulario() {
   const { usuario } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const modalidadeParam = new URLSearchParams(location.search).get('modalidade');
+  const setor = setorDaAdministracao(usuario);
+  const modalidadeParam = setor ? setor.modalidade : new URLSearchParams(location.search).get('modalidade');
   const modalidade = modalidadeParam === 'CIVIL' || modalidadeParam === 'EQUIPAMENTO' ? modalidadeParam : '';
   const lista = modalidade ? `/atas?modalidade=${modalidade}` : '/atas';
   const permitido = pode(usuario, 'ATAS_GERENCIAR');
@@ -157,7 +159,7 @@ export function AtaFormulario() {
             </div>
             <div className="field">
               <label htmlFor="ata-modalidade">Área da Ata</label>
-              <select id="ata-modalidade" value={form.modalidade} disabled={bloqueado}
+              <select id="ata-modalidade" value={form.modalidade} disabled={bloqueado || Boolean(setor)}
                 onChange={(e) => setForm({ ...form, modalidade: e.target.value as typeof form.modalidade })}>
                 <option value="">Patrimônio</option>
                 <option value="CIVIL">Manutenção Civil</option>
