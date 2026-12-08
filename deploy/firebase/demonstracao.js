@@ -430,6 +430,7 @@
   function salvar(chamados) {
     localStorage.setItem(chave, JSON.stringify(chamados));
   }
+  const emSimulacaoMedicoes = () => new URLSearchParams(location.search).get('simulacao') === 'medicoes';
   function ativarSimulacaoMedicoes() {
     const estado = 'simulacao-medicoes-v1';
     if (carregarInventario(estado, false) || !window.criarSimulacaoMedicoes) return;
@@ -1001,7 +1002,7 @@
           !['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR'].some(p => permissoes.includes(p))) {
         return erro('Acesso restrito.', 403);
       }
-      if (new URLSearchParams(location.search).get('simulacao') === 'medicoes') ativarSimulacaoMedicoes();
+      if (emSimulacaoMedicoes()) ativarSimulacaoMedicoes();
       const chamados = carregar();
       const aprovados = new Set(chamados.filter(m => m.conferidoMedicaoEm).map(m => m.id));
       return json(chamados.filter(m => m.tipo === url.searchParams.get('tipo') && aprovados.has(m.id)).map(m => {
@@ -3481,7 +3482,9 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const painel = document.createElement('details');
-    try { painel.open = localStorage.getItem('sgp-aviso-demo-recolhido') !== 'sim'; } catch { painel.open = true; }
+    if (!emSimulacaoMedicoes()) {
+      try { painel.open = localStorage.getItem('sgp-aviso-demo-recolhido') !== 'sim'; } catch { painel.open = true; }
+    }
     painel.addEventListener('toggle',()=>{try {localStorage.setItem('sgp-aviso-demo-recolhido',painel.open?'nao':'sim')} catch { /* Preferência não disponível neste navegador. */ }});
     painel.className = 'sgp-previa';
     painel.innerHTML = '<summary title="Mostrar ou ocultar os dados da demonstração">Demonstração · dados fictícios</summary><span>Operador <code>demo@exemplo.org</code> · Unidade <code>unidade@exemplo.org</code> · Prestador <code>prestador@exemplo.org</code></span><span>Galpão CIAD/Branet <code>galpao-ciad@exemplo.org</code> · Galpão Guanabara <code>galpao-guanabara@exemplo.org</code></span><span>Triagem <code>triagem-patrimonio@example.invalid</code> · <code>triagem-civil@example.invalid</code> · <code>triagem-equipamentos@example.invalid</code></span><span>Prestadores <code>prestador-civil@example.invalid</code> · <code>prestador-equipamentos@example.invalid</code></span><span>Administrativo <code>administrativo@example.invalid</code></span><span>Senha <code>triagem-demonstracao</code></span><span><a href="/gestao-medicoes/civil?simulacao=medicoes">Simular Medições de Civil</a> · <a href="/gestao-medicoes/equipamentos?simulacao=medicoes">Simular Medições de Equipamentos</a></span><span><a href="/atualizacoes.html">Acompanhamento das entregas</a></span>';
