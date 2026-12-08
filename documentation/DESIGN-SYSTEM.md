@@ -48,7 +48,7 @@ Tokens globais em `frontend/src/styles.css`; padrões das telas autenticadas em 
 - Fundo cinza neutro (`--bg`), superfície branca (`--surface`); o sistema tem um único tema, o claro.
 - Ação principal grafite (`#303030`); azul (`#005bd3`, a cor do ícone do sistema) na identidade (ícone, barra de carregamento, avatar) e em links de texto; verde só em estados positivos. O ícone do sistema é um cubo em três tons de azul com cantos arredondados: `frontend/public/favicon.svg` (favicon e `apple-touch-icon.png`) e o componente `LogoSistema`, que usa azuis mais claros para o cabeçalho escuro.
 - Raios de 8–12 px; sombras excepcionais; bordas finas.
-- As margens da página e o espaçamento de seções e painéis usam `--espaco-pagina`, `--espaco-secao` e `--espaco-painel`. As grades se ajustam à largura disponível. As ações do cabeçalho quebram de linha em telas estreitas.
+- As margens da página e o espaçamento de seções e painéis usam `--espaco-pagina`, `--espaco-secao` e `--espaco-painel`. Use `--espaco-campos` entre campos, `--espaco-rotulo` entre rótulo e controle e `--espaco-acoes` entre botões. As grades se ajustam à largura disponível e os cartões usam a altura do seu conteúdo. As ações do cabeçalho quebram de linha em telas estreitas.
 - Os campos usam fonte de 16 px; para o iOS não dar zoom na tela ao focá-los, o viewport recebe `maximum-scale=1` **só enquanto um campo está em foco** (`utils/zoomCampos.ts`). Fora disso o zoom por pinça fica liberado (acessibilidade). Se o zoom voltar em algum aparelho, a alternativa é fonte de 16 px nos campos em telas de toque.
 - Tipografia: pilha nativa do sistema, sem fonte externa. A escala em rem fica nos tokens `--fonte-*` de `styles.css`. Texto principal e campos usam 16 px. Rótulos, filtros, botões e texto secundário usam 14 px. Datas, selos e legendas compactas usam 12 px. Títulos de seção usam 18 ou 20 px e títulos de página, 24 px. Indicadores em destaque usam 32 ou 40 px.
 - **Nomes de interface:** títulos de tela e seção, menus, botões e rótulos usam inicial maiúscula nas palavras principais. Artigos, preposições e conjunções no meio do nome ficam em minúsculas, incluindo `da`, `de`, `do`, `em`, `para`, `com`, `e` e `ou`. Exemplos: **Novo Tipo de Item**, **Dados da Unidade**, **Classificação de Impacto** e **Salvar e Continuar**.
@@ -62,11 +62,11 @@ Uma só escala vale para todas as telas autenticadas. Ela mora em `frontend/src/
 
 | Elemento | Padrão |
 |---|---|
-| Rótulo de campo (`.field label`) | 11px, cinza, 400, 6px de espaço abaixo |
-| Campo, seletor, área de texto | 12px, borda `--border-strong`, raio 8px, altura 34px (área de texto: padding 8×12, linha 1,5) |
+| Rótulo de campo | 14 px, cinza, peso 400 e 6 px de espaço até o controle |
+| Campo, seletor e área de texto | 16 px, borda `--border-strong` e raio de 8 px. Controles com altura mínima de 36 px. Áreas de texto ocupam a largura disponível e começam com pelo menos 90 px de altura. |
 | Dado em lista de informações (`.equipamento-dados`) | rótulo 11px cinza, valor 13px peso 550 |
-| Título de seção (`.equipamento-secao h3`) | 14px, peso 650, divisória fina sob o título |
-| Caixa de seleção (`.checkbox-linha`) | caixa de 16px, texto 12px ao lado, alinhado ao centro |
+| Título de seção (`.equipamento-secao h3`) | 16 px, peso 650 e espaço de um campo até o conteúdo |
+| Caixa de seleção (`.checkbox-linha`) | Caixa de 16 px e texto de 14 px ao lado, alinhados ao centro |
 | Interruptor (`.checkbox-linha.interruptor-linha`, `role="switch"`) | opção que liga ou desliga uma coisa (obrigatória, ativo, filtro). Caixa de seleção fica para marcar vários itens numa lista (permissões, multisseleção) |
 | Remover linha | ícone X (`.itens-remover`), canto superior direito da linha; nunca botão com texto |
 | Adicionar linha | botão claro compacto "+ Adicionar …" (`.itens-adicionar`) ou ação em texto (`.civil-adicionar` + `.btn-link`) quando a lista fica dentro de um card |
@@ -77,7 +77,7 @@ Regras para não repetir erros:
 - Formulário dentro do detalhe de um chamado fica em `.solicitacao-acoes` (campos, botões e anexos já estilizados lá).
 - Antes de entregar tela ou componente novo: conferir classes sem CSS, abrir em desktop e mobile e comparar com uma tela irmã.
 
-Onde está cada coisa: campos, rótulos, foco (grafite, em todo o sistema), botões (`.btn-outline`, `.btn-primary`: 32px, 12px) e caixa de seleção/interruptor ficam **só** em `Padrao.css`. As regras antigas por área (`.novo-equipamento`, `.nova-solicitacao`, `.solicitacao-acoes`, avaliação técnica, relatórios, estoque, início) que repetiam tamanho de fonte, altura, borda ou botão foram removidas; as áreas só mantêm layout (grade, margens, largura). Para um caso novo, **acrescente a variante em `Padrao.css`** em vez de criar tamanho local. O botão em texto (`.btn-link`) fica fora do padrão de botão de propósito. Ainda existem dois nomes para o mesmo card de seção (`.equipamento-secao` e `.form-secao` na Nova Solicitação), com aparência igual; a fusão fica para uma próxima etapa.
+Onde está cada coisa: campos, rótulos, foco (grafite, em todo o sistema), botões (`.btn-outline`, `.btn-primary`: altura mínima de 36 px e texto de 14 px) e caixa de seleção/interruptor ficam **só** em `Padrao.css`. As regras antigas por área (`.novo-equipamento`, `.nova-solicitacao`, `.solicitacao-acoes`, avaliação técnica, relatórios, estoque, início) que repetiam tamanho de fonte, altura, borda ou botão foram removidas; as áreas só mantêm layout (grade, margens, largura). Para um caso novo, **acrescente a variante em `Padrao.css`** em vez de criar tamanho local. O botão em texto (`.btn-link`) fica fora do padrão de botão de propósito. Ainda existem dois nomes para o mesmo card de seção (`.equipamento-secao` e `.form-secao` na Nova Solicitação), com aparência igual; a fusão fica para uma próxima etapa.
 
 ### Revisão visual antes de publicar
 
@@ -96,6 +96,8 @@ Onde está cada coisa: campos, rótulos, foco (grafite, em todo o sistema), bot�
 5. Mudança de página usa uma transição suave de entrada (`pagina-transicao`) e uma **barra de carregamento fina no topo da janela** (`BarraCarregamento`) enquanto há requisições à API em andamento — troca de tela, login e ações. Ela só aparece após 120 ms (sem piscar em respostas instantâneas) e fica ao menos 450 ms. Enquanto os dados chegam, listas e detalhes mostram **esqueletos** (`Esqueletos.tsx`: linhas cinzas pulsando no desenho da tabela ou dos cards) em vez de uma tela vazia com a palavra "Carregando…"; ao chegar, as linhas entram em cascata curta e a página entra com fade e deslize de 0,4 s. O app entra com um fade ao fazer login ou recarregar, e **Sair** esmaece o app por 0,35 s antes de voltar ao login, e a verificação inicial da sessão mostra um spinner centralizado. Tudo respeita `prefers-reduced-motion`.
 
 ### Submenus
+
+**Gestão de Informações das Unidades** reúne **Dados das Unidades** e **Projetos** no mesmo cabeçalho. As abas reaproveitam a unidade selecionada. Em Projetos, o segundo nível abre os itens da PBA por setor, as PBAs, as alterações de layout e os manuais.
 
 Cada módulo agrupa seus relatórios em uma opção no menu lateral. Na página, o título fica à esquerda e as ações ficam à direita. A faixa azul-clara abaixo do cabeçalho reúne as visões do módulo. A opção atual tem fundo azul e texto branco, com `aria-current="page"` para indicar a seleção. A navegação quebra em múltiplas linhas quando necessário.
 
