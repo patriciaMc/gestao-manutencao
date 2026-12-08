@@ -468,6 +468,14 @@ O modelo Técnico inclui a permissão de abertura em Civil e Equipamentos. A mig
 
 Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNPJs ilustrativos, e-mails de exemplo, contratos e chamados fictícios próprios. As contas de teste estão disponíveis em **Entrar Como** e no painel da demonstração.
 
+## Administração e Conferência para Pagamento
+
+O menu **Administração** reúne **Atas**, **Contratos**, **Monitoramento**, **Relatórios** e **Conferência para Pagamento**, com visibilidade definida pelas permissões de cada função. Os atalhos por setor também ficam disponíveis em Manutenção.
+
+Em **Conferência para Pagamento**, selecione **Manutenção Civil** ou **Equipamentos**. Use **Conferir Medições** para localizar o chamado e abrir sua medição. A fiscalização continua responsável pela aprovação e certificação, conforme suas permissões. Em **Planilhas para o SEI**, selecione o recorte e copie a tabela de medições conferidas ou o rateio na aba **Certificação Fiscal**. O botão **Copiar Tabela para o SEI** prepara a tabela formatada para colagem. **Copiar para Planilha** e **Baixar CSV** oferecem outras formas de extração.
+
+O atalho usa as permissões de consulta e gestão de medição já aplicadas aos fluxos de Civil e Equipamentos. A publicação no SEI e o processamento do pagamento seguem os procedimentos institucionais.
+
 ## Gestão de Contratos e Atas
 
 Em **Manutenção → Civil** e **Manutenção → Equipamentos**, o grupo **Contratos e Atas** oferece quatro opções para a equipe interna. O menu mostra as funções liberadas para a conta. Os links da página preservam a modalidade escolhida na navegação. As atas patrimoniais podem ser abertas em **Patrimônio → Atas**.

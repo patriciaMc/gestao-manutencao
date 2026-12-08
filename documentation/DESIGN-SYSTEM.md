@@ -23,6 +23,8 @@ No menu interno, Civil e Equipamentos seguem a ordem **Chamados**, **Planejament
 
 Em cada modalidade, **Contratos e Atas** apresenta **Contratos**, **Atas**, **Monitoramento** e **Relatórios** em opções próprias. Os atalhos da página preservam a modalidade ao alternar entre essas funções. Em Contratos e Atas, o seletor de modalidade fica próximo à lista. Em Relatórios, reúna as opções Civil e Equipamentos e as visões Dashboard e Mapa na própria seção. Em Configurações, organize **Monitoramento** e **Relatórios** em categorias distintas de permissões.
 
+No menu **Administração**, agrupe **Atas**, **Contratos**, **Monitoramento**, **Relatórios** e **Conferência para Pagamento**. Mostre cada opção conforme as permissões da conta. Na conferência para pagamento, mantenha a modalidade ao alternar entre **Conferir Medições** e **Planilhas para o SEI**. A cópia formatada usa o padrão de ação primária na visão das medições conferidas.
+
 O **Caderno de Vistoria** é uma ação da equipe interna com acesso à gestão da unidade ou ao cronograma. Para o perfil **Unidade**, a ficha **Minha Unidade** e os detalhes dos chamados oferecem consulta aos dados conforme as permissões da conta.
 
 O **Painel de chamados** acompanha a unidade, a categoria, o tipo de serviço, o status e os termos pesquisados. Os indicadores filtram a tabela e mostram os totais antes desse último filtro. O cartão **Nova demanda** abre o formulário da modalidade correspondente às permissões do usuário. O sino do cabeçalho mostra mensagens não lidas e leva à conversa do chamado.
