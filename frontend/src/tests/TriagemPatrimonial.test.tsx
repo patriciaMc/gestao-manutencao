@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../App';
 import { mockFetch } from './mock-fetch';
@@ -9,13 +9,13 @@ afterEach(() => {
 });
 
 it('mantém a rota P3 na próxima página e volta à primeira página ao filtrar', async () => {
-  const solicitacoes = Array.from({ length: 12 }, (_, indice) => ({
+  const solicitacoes = Array.from({ length: 13 }, (_, indice) => ({
     id: `sol-${indice + 1}`,
     numero: indice + 1,
     titulo: `Pedido de teste ${indice + 1}`,
     tipo: 'AMPLIACAO',
     criadoEm: '2026-12-07T12:00:00Z',
-    prioridadeTriagem: indice === 0 ? 1 : 3,
+    prioridadeTriagem: indice === 12 ? null : indice === 0 ? 1 : 3,
     unidadeOrigem: { id: 'unidade-1', nome: 'UBS Âmbar', distrito: 'Norte' },
   }));
   mockFetch({
@@ -32,14 +32,29 @@ it('mantém a rota P3 na próxima página e volta à primeira página ao filtrar
   expect(screen.getByText('Página 2 de 2')).toBeVisible();
   expect(screen.getByRole('columnheader', { name: 'P3 · Norte' })).toBeVisible();
 
-  await userEvent.click(screen.getByRole('button', { name: 'Todas · 12' }));
-  await userEvent.click(screen.getByRole('menuitemradio', { name: 'P3 · 11' }));
+  const prioridades = screen.getByRole('group', { name: 'Prioridades da Triagem' });
+  expect(prioridades).toBeVisible();
+  expect(within(prioridades).getAllByRole('button')).toHaveLength(4);
+  await userEvent.click(screen.getByRole('button', { name: 'P3 · 11' }));
+  expect(screen.getByRole('button', { name: 'P3 · 11' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'P1 · 1' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'P2 · 0' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Sem Cadastramento · 1' })).toBeVisible();
   expect(screen.getByText('Página 1 de 2')).toBeVisible();
   expect(screen.queryByRole('link', { name: 'Revisar SOL-0001' })).not.toBeInTheDocument();
 
   await userEvent.type(screen.getByRole('textbox', { name: 'Buscar Solicitação' }), '0002');
   expect(screen.getByRole('link', { name: 'Revisar SOL-0002' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'P3 · 1' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByText('Página 1 de 1')).toBeVisible();
   await userEvent.click(screen.getByRole('button', { name: 'Limpar Filtros' }));
+  expect(screen.getByRole('link', { name: 'Revisar SOL-0001' })).toBeVisible();
+
+  const semCadastro = screen.getByRole('button', { name: 'Sem Cadastramento · 1' });
+  await userEvent.click(semCadastro);
+  expect(screen.getByRole('link', { name: 'Revisar SOL-0013' })).toBeVisible();
+  expect(screen.getAllByRole('link', { name: /Revisar SOL-/ })).toHaveLength(1);
+  await userEvent.click(semCadastro);
+  expect(semCadastro).toHaveAttribute('aria-pressed', 'false');
   expect(screen.getByRole('link', { name: 'Revisar SOL-0001' })).toBeVisible();
 });

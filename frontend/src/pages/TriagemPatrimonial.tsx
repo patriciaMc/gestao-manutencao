@@ -16,17 +16,17 @@ type Pendente = Pick<Solicitacao,
   'ambienteUso' | 'documentoExigenciaUrl' | 'equipamento' | 'tipoEquipamento'
 > & { unidadeOrigem: Solicitacao['unidadeOrigem'] & { endereco: string | null; distrito?: string | null } };
 
+const SEM_CADASTRAMENTO = 'Sem Cadastramento';
 const FILAS = [
-  { valor: '', rotulo: 'Todas' },
-  { valor: '1', rotulo: 'P1' },
-  { valor: '2', rotulo: 'P2' },
-  { valor: '3', rotulo: 'P3' },
-  { valor: 'sem-classificacao', rotulo: 'Sem Classificação' },
+  { valor: '1', rotulo: 'P1', resumo: ORIENTACAO_TRIAGEM[1] },
+  { valor: '2', rotulo: 'P2', resumo: ORIENTACAO_TRIAGEM[2] },
+  { valor: '3', rotulo: 'P3', resumo: ORIENTACAO_TRIAGEM[3] },
+  { valor: 'sem-cadastramento', rotulo: SEM_CADASTRAMENTO },
 ];
 const POR_PAGINA = 10;
 
 function fila(s: Pendente) {
-  return s.prioridadeTriagem ? String(s.prioridadeTriagem) : 'sem-classificacao';
+  return s.prioridadeTriagem ? String(s.prioridadeTriagem) : 'sem-cadastramento';
 }
 
 function rotaGeografica(solicitacao: Pendente) {
@@ -71,9 +71,11 @@ export function TriagemPatrimonial() {
   const inicio = (paginaAtual - 1) * POR_PAGINA;
   const exibidas = visiveis.slice(inicio, inicio + POR_PAGINA);
   const filtrosAtivos = Boolean(busca || unidadeId || prioridade);
-  const filas = FILAS.map(({ valor, rotulo }) => ({
-    valor, rotulo: `${rotulo} · ${valor ? encontrados.filter((s) => fila(s) === valor).length : encontrados.length}`,
-  }));
+  const contagens = new Map<string, number>();
+  for (const solicitacao of encontrados) {
+    const chave = fila(solicitacao);
+    contagens.set(chave, (contagens.get(chave) ?? 0) + 1);
+  }
   function limparFiltros() {
     setBusca('');
     setPrioridade('');
@@ -90,9 +92,21 @@ export function TriagemPatrimonial() {
     </div>
 
     <div className="gestao-lista inventario-lista">
-      <BarraConsulta pesquisa="Pesquisar na Triagem Patrimonial" menu="Prioridades da Triagem"
+      <div className="triagem-patrimonial-filas" role="group" aria-label="Prioridades da Triagem">
+        {FILAS.map(({ valor, rotulo, resumo }) => {
+          const total = contagens.get(valor) ?? 0;
+          const contagem = carga.carregando || carga.falha ? '—' : total;
+          return <button key={valor} type="button" className={`triagem-patrimonial-fila prioridade-${valor}`}
+            aria-label={`${rotulo} · ${contagem}`} aria-pressed={valor === prioridade}
+            onClick={() => { setPrioridade(prioridade === valor ? '' : valor); setPagina(1); }}>
+            <span className={`triagem-patrimonial-prioridade prioridade-${valor}`}>{rotulo}</span>
+            <strong>{contagem}</strong>
+            {resumo && <small>{resumo}</small>}
+          </button>;
+        })}
+      </div>
+      <BarraConsulta pesquisa="Pesquisar na Triagem Patrimonial"
         campoBusca="Buscar Solicitação" placeholderBusca="Número, título, unidade, distrito ou tombamento"
-        visualizacoes={filas} filtro={prioridade} onFiltro={(valor) => { setPrioridade(valor); setPagina(1); }}
         busca={busca} onBusca={(valor) => { setBusca(valor); setPagina(1); }} />
       <div className="triagem-patrimonial-filtros">
         <div className="field">
@@ -151,7 +165,7 @@ export function TriagemPatrimonial() {
                   </td>
                   <td data-label="Prioridade">
                     <span className={`triagem-patrimonial-prioridade prioridade-${fila(s)}`}>
-                      {s.prioridadeTriagem ? `P${s.prioridadeTriagem}` : 'Sem Classificação'}
+                      {s.prioridadeTriagem ? `P${s.prioridadeTriagem}` : SEM_CADASTRAMENTO}
                     </span>
                     {s.prioridadeTriagem && <small>{ORIENTACAO_TRIAGEM[s.prioridadeTriagem]}</small>}
                   </td>
