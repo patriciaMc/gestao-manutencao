@@ -468,9 +468,20 @@ O modelo Técnico inclui a permissão de abertura em Civil e Equipamentos. A mig
 
 Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNPJs ilustrativos, e-mails de exemplo, contratos e chamados fictícios próprios. As contas de teste estão disponíveis em **Entrar Como** e no painel da demonstração.
 
+## Gestão de Contratos e Atas
+
+**Contratos e Atas** reúne quatro opções para a equipe interna. A entrada pelo menu abre a primeira opção liberada para o perfil.
+
+| Opção | Função e acesso |
+|---|---|
+| Contratos | Consulte a lista por modalidade. **Consultar Chamados** permite leitura. **Gerenciar Contratos** libera cadastros de contratos, prestadores e serviços. |
+| Atas | Consulte e gerencie atas de Patrimônio, Civil e Equipamentos com **Gerenciar Atas**. |
+| Monitoramento | Acompanhe contratos e atas, conforme as permissões de leitura, importação e edição descritas a seguir. |
+| Relatórios | Consulte os painéis de Manutenção Civil e Equipamentos com **Visualizar Relatórios**. Cada modalidade oferece Dashboard e Mapa. |
+
 ## Monitoramento de Contratos e Atas
 
-1. Abra **Monitoramento de Contratos e Atas** no menu lateral ou **Monitoramento** na ficha do instrumento.
+1. Abra **Contratos e Atas → Monitoramento** no menu ou **Monitoramento** na ficha do instrumento.
 2. Localize o contrato ou a ata pelo número, fornecedor ou processo SEI. Se o instrumento ainda não estiver cadastrado, crie a ficha correspondente e depois abra o monitoramento.
 3. Selecione **Importar Planilha de Monitoramento** e escolha o arquivo XLSX do administrativo. Confira a vigência indicada no arquivo e confirme se corresponde à ficha aberta.
 4. Revise a prévia nas abas **Itens de Contrato** ou **Itens da Ata**, **Itens de Empenho**, **Notas Fiscais** e **Certificação**. Cada aba permite inserir, editar, remover linhas e baixar CSV. Use **Observações Administrativas** para registrar justificativas e divergências.

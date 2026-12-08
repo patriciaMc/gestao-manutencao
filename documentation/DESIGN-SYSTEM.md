@@ -11,7 +11,7 @@ Este documento registra a direção visual e as decisões de UX da plataforma. A
 5. **Sem símbolos decorativos:** botões e rótulos usam texto (nada de ícones em botões, setas ou "✕" em textos). Ícones ficam na navegação e em controles sem texto (ex.: fechar, expandir, **X de remover linha**). A única exceção é o "+" no início do texto das ações que **adicionam uma linha a uma lista** ("+ Adicionar item", "+ Adicionar pergunta", "+ Adicionar problema").
 6. **Acessibilidade por padrão:** foco visível, controles semânticos, nomes acessíveis e estados assíncronos anunciados (`role="alert"` / `role="status"`).
 
-No menu **Patrimônio**, agrupe a navegação em **Inventário**, **Solicitações** e **Cadastros**. A linha inteira abre ou recolhe o grupo. Os links filhos usam recuo e divisória leves, e o item da página atual ganha destaque. **Estoque**, **Atas** e **Relatórios** têm acesso direto conforme as permissões da conta. A ação de importar CSV do e-Pública fica na lista de equipamentos.
+No menu **Patrimônio**, agrupe a navegação em **Inventário**, **Solicitações** e **Cadastros**. A linha inteira abre ou recolhe o grupo. Os links filhos usam recuo e divisória leves, e o item da página atual ganha destaque. **Estoque** e **Relatórios** têm acesso direto conforme as permissões da conta. A ação de importar CSV do e-Pública fica na lista de equipamentos.
 
 Os rótulos longos do menu lateral quebram dentro da própria linha, com a altura acompanhando o texto. A navegação rola entre o cabeçalho e o rodapé do menu. A página ativa tem um marcador lateral e o foco do teclado aparece dentro da opção.
 
@@ -19,7 +19,9 @@ Em **Padronização por Unidade**, apresente o padrão do Patrimônio, a quantid
 
 No menu **Manutenção**, a opção **Triagem** de cada modalidade filtra os chamados que aguardam decisão ou retornaram da avaliação técnica. Na abertura e no detalhe, o histórico de chamados da mesma unidade e categoria fica à esquerda do conteúdo no desktop e acima dele em telas estreitas. Os destaques operacionais ordenam a fila sem mudar a prioridade registrada no chamado.
 
-Civil e Equipamentos usam a mesma ordem de grupos no menu lateral: **Chamados**, **Planejamento**, **Orçamentos e Medição** e **Contratos e Relatórios**. Mostre apenas os grupos com destinos disponíveis para a conta. Identifique o link ativo e abra seu grupo ao entrar na página.
+No menu interno, Civil e Equipamentos seguem a ordem **Chamados**, **Planejamento** e **Orçamentos e Medição**. Mostre os grupos com destinos disponíveis para a conta. Identifique o link ativo e abra seu grupo ao entrar na página.
+
+Use uma entrada **Contratos e Atas** para a equipe interna. Na página, reúna **Contratos**, **Atas**, **Monitoramento** e **Relatórios** na mesma faixa de navegação. Mostre cada opção conforme a permissão da conta e destaque a seção ativa. Em Contratos e Atas, o seletor de modalidade fica próximo à lista. Em Relatórios, reúna as opções Civil e Equipamentos e as visões Dashboard e Mapa na própria seção.
 
 O **Caderno de Vistoria** é uma ação da equipe interna com acesso à gestão da unidade ou ao cronograma. Para o perfil **Unidade**, a ficha **Minha Unidade** e os detalhes dos chamados oferecem consulta aos dados conforme as permissões da conta.
 
