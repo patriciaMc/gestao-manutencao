@@ -75,7 +75,7 @@ afterEach(() => {
 });
 
 describe('Formulário de usuário', () => {
-  it('o modelo Técnico permite abrir chamados e conserva suas permissões de avaliação e vistoria', async () => {
+  it('o modelo Técnico permite abrir chamados, avaliar, vistoriar e atestar no Ringi', async () => {
     const chamadas = rotas();
     abrir('/configuracoes/usuarios/novo');
     await userEvent.selectOptions(await campo('Perfil de Acesso'), 'TECNICO');
@@ -86,6 +86,7 @@ describe('Formulário de usuário', () => {
     expect(JSON.parse(String(post.init?.body))).toMatchObject({
       tipoConta: 'TECNICO', perfil: 'OPERADOR', permissoes: [
         'MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_MEDICAO_PREPARAR',
+        'GOVERNANCA_ATESTAR',
       ],
     });
   });
