@@ -8,6 +8,7 @@ import * as service from './equipamentos.service';
 import { carregarEquipamentoChamado, consultarEquipamentosChamado } from './equipamentos-chamados';
 import { consultarPainel } from './inventario-painel.service';
 import { AppError } from '../../errors/AppError';
+import { exigirSetorDoChamado } from '../../lib/escopo-triagem';
 
 export const equipamentosRouter = Router();
 
@@ -39,6 +40,12 @@ equipamentosRouter.get('/painel', permitirCom(['INVENTARIO_GERENCIAR', 'RELATORI
   const entrada = painelSchema.safeParse(req.query);
   if (!entrada.success) throw new AppError('Filtros do inventário inválidos.', 422);
   res.json(await consultarPainel(req.usuario!, entrada.data));
+});
+
+equipamentosRouter.get('/relatorio-unidade', permitirCom('RELATORIOS_VISUALIZAR'), async (req, res) => {
+  exigirSetorDoChamado(req.usuario!, 'PATRIMONIO');
+  const filtros = painelSchema.pick({ busca: true }).extend({ unidadeId: z.string().uuid() }).parse(req.query);
+  res.json(await service.registrosGerenciaisDaUnidade(req.usuario!, filtros));
 });
 
 equipamentosRouter.get('/por-patrimonio', permitirCom('MANUTENCAO_ESCREVER', Perfil.UNIDADE), async (req, res) => {

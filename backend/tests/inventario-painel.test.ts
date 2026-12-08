@@ -9,6 +9,23 @@ const categoria = '22222222-2222-4222-8222-222222222222';
 const familia = '33333333-3333-4333-8333-333333333333';
 
 describe('Painel do inventário', () => {
+  it('limita o detalhamento gerencial aos bens da unidade e aos perfis autorizados', async () => {
+    prismaMock.equipamento.findMany.mockResolvedValue([
+      { id: 'bem-1', tombamento: 'P-100', valorAquisicao: '1099.90', emendaParlamentar: true },
+    ] as never);
+    const gerente = auth('OPERADOR', { tipoConta: 'GESTOR_PATRIMONIO', permissoes: ['RELATORIOS_VISUALIZAR'] });
+    const rota = `/equipamentos/relatorio-unidade?unidadeId=${unidade}&busca=Autoclave`;
+    const r = await request(app).get(rota).set(gerente);
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ itens: [{ id: 'bem-1', tombamento: 'P-100', valorAquisicao: 1099.9, emendaParlamentar: true }], truncado: false });
+    expect(prismaMock.equipamento.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { unidadeId: unidade, OR: expect.any(Array) }, take: 5001,
+    }));
+    const civil = auth('OPERADOR', { tipoConta: 'ADMINISTRATIVO_CIVIL', permissoes: ['RELATORIOS_VISUALIZAR'] });
+    expect((await request(app).get(rota).set(civil)).status).toBe(403);
+    expect((await request(app).get(rota).set(auth('UNIDADE', { unidadeId: unidade }))).status).toBe(403);
+  });
+
   it('agrega todos os tombamentos por unidade, categoria e família, sem buscar os equipamentos', async () => {
     prismaMock.equipamento.groupBy.mockResolvedValue([
       { unidadeId: unidade, tipoEquipamentoId: familia, status: 'ATIVO', _count: { _all: 24 } },

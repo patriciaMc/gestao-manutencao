@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
-import { exigirSetorAdministrativo, setorAdministrativo } from '../../lib/escopo-administrativo';
+import { setorAdministrativo } from '../../lib/escopo-administrativo';
+import { exigirSetorDoChamado, setorDosChamados } from '../../lib/escopo-triagem';
 import { AppError } from '../../errors/AppError';
 import * as service from './relatorios.service';
 
@@ -11,7 +12,7 @@ export const relatoriosRouter = Router();
 // quem decide todos os 5 tipos (RN04); diferente do /dashboard (equipamento/
 // manutenção), que também é usado pelo Administrador.
 relatoriosRouter.use(autenticar, permitirCom('RELATORIOS_VISUALIZAR'), (req, _res, next) => {
-  if (!/^\/manutencoes\/?$/.test(req.path)) exigirSetorAdministrativo(req.usuario!, 'PATRIMONIO');
+  if (!/^\/manutencoes(?:\/mapa)?\/?$/.test(req.path)) exigirSetorDoChamado(req.usuario!, 'PATRIMONIO');
   next();
 });
 
@@ -86,18 +87,29 @@ relatoriosRouter.get('/cessoes', async (req, res) => {
 
 const SITUACOES = ['EM_ANDAMENTO', 'CONCLUIDA', 'NEGADA', 'BAIXADO'] as const;
 
+function modalidadeManutencao(req: import('express').Request) {
+  const tipo = req.query.tipoManutencao;
+  if (tipo !== undefined && tipo !== 'EQUIPAMENTO' && tipo !== 'CIVIL') {
+    throw new AppError('Tipo de manutenção inválido.', 422);
+  }
+  const setor = setorDosChamados(req.usuario!);
+  if (setor === 'PATRIMONIO') throw new AppError('Este relatório pertence à manutenção.', 403);
+  if (tipo) exigirSetorDoChamado(req.usuario!, tipo);
+  return setor ?? tipo;
+}
+
+relatoriosRouter.get('/manutencoes/mapa', async (req, res) => {
+  const tipo = modalidadeManutencao(req);
+  if (!tipo) throw new AppError('Selecione a modalidade do mapa.', 422);
+  res.json(await service.totaisMapaManutencoes(tipo));
+});
+
 relatoriosRouter.get('/manutencoes', async (req, res) => {
   const situacao = req.query.situacao as string | undefined;
   if (situacao && !(SITUACOES as readonly string[]).includes(situacao)) {
     throw new AppError('Situação inválida.', 422);
   }
-  const tipoManutencao = req.query.tipoManutencao as string | undefined;
-  if (tipoManutencao && tipoManutencao !== 'EQUIPAMENTO' && tipoManutencao !== 'CIVIL') {
-    throw new AppError('Tipo de manutenção inválido.', 422);
-  }
-  const setor = setorAdministrativo(req.usuario!);
-  if (setor === 'PATRIMONIO') throw new AppError('Este relatório pertence à manutenção.', 403);
-  if (tipoManutencao) exigirSetorAdministrativo(req.usuario!, tipoManutencao as 'CIVIL' | 'EQUIPAMENTO');
+  const tipoManutencao = modalidadeManutencao(req);
   const datas = periodo(req);
   for (const d of [datas.dataInicio, datas.dataFim]) {
     if (d && Number.isNaN(d.getTime())) throw new AppError('Data inválida.', 422);
@@ -108,7 +120,7 @@ relatoriosRouter.get('/manutencoes', async (req, res) => {
       unidadeIds: unidadeIds(req),
       tipoEquipamentoId: tipoEquipamentoId(req),
       prestadorId: (req.query.prestadorId as string | undefined) || undefined,
-      tipoManutencao: setor ?? (tipoManutencao as 'EQUIPAMENTO' | 'CIVIL' | undefined),
+      tipoManutencao,
       exportar: req.query.exportar === 'true',
       situacao: situacao as service.SituacaoManutencao | undefined,
       busca: busca(req),

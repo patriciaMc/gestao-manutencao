@@ -1,11 +1,13 @@
 import { Link, useLocation } from 'react-router-dom';
 import { setorDaAdministracao } from '../../utils/perfisAdministrativos';
+import { setorDaTriagem } from '../../utils/perfisTriagem';
 import { useAuth } from '../../auth/AuthContext';
 import { IconeRelatorios } from '../../components/icons';
 import { caminhoRelatorio, RELATORIOS_PATRIMONIAIS, SUBMENUS_RELATORIOS, type OpcaoRelatorio } from '../../utils/relatorios';
 
 export function NavegacaoPatrimonio({ atual }: { atual: OpcaoRelatorio }) {
-  const setor = setorDaAdministracao(useAuth().usuario);
+  const { usuario } = useAuth();
+  const setor = setorDaAdministracao(usuario) ?? setorDaTriagem(usuario);
   const { search } = useLocation();
   const visao = new URLSearchParams(search).get('visao');
   const dashboard = atual === 'inventario' && visao === 'dashboard';

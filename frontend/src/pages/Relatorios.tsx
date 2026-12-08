@@ -2,6 +2,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import './Relatorios.css';
 import { useAuth } from '../auth/AuthContext';
 import { setorDaAdministracao } from '../utils/perfisAdministrativos';
+import { setorDaTriagem } from '../utils/perfisTriagem';
 import { NavegacaoPatrimonio } from './relatorios/NavegacaoPatrimonio';
 import { MapaJoinville } from './relatorios/MapaJoinville';
 import { Inventario } from './Inventario';
@@ -15,7 +16,9 @@ import { caminhoRelatorio, ehRelatorioPatrimonial, RELATORIO_PADRAO, SUBMENUS_RE
 // Página dos relatórios: cada submenu do menu lateral abre um relatório em pages/relatorios/
 export function Relatorios() {
   const [parametros] = useSearchParams();
-  const setor = setorDaAdministracao(useAuth().usuario);
+  const { usuario } = useAuth();
+  const setor = setorDaAdministracao(usuario);
+  const triagem = setorDaTriagem(usuario);
   const { relatorio } = useParams<{ relatorio: string }>();
   const atual = SUBMENUS_RELATORIOS.find((item) => item.valor === relatorio);
   if (setor && (setor.modalidade ? setor.relatorio !== `/relatorios/${relatorio}`
@@ -24,8 +27,14 @@ export function Relatorios() {
 
   const escopoMapa = atual.valor === 'inventario' || atual.valor === 'manutencao-civil' || atual.valor === 'manutencao-equipamentos';
   const mapa = escopoMapa && parametros.get('visao') === 'mapa';
-  if (atual.valor === 'inventario' && !mapa) return <Inventario modoRelatorio />;
   const modalidade = atual.valor === 'manutencao-civil' ? 'CIVIL' : atual.valor === 'manutencao-equipamentos' ? 'EQUIPAMENTO' : undefined;
+  if (triagem && (triagem.modalidade ? modalidade !== triagem.modalidade
+    : !ehRelatorioPatrimonial(atual.valor) || atual.valor === 'manutencoes')) {
+    return <Navigate to={caminhoRelatorio(!triagem.modalidade ? 'inventario' : triagem.modalidade === 'CIVIL' ? 'manutencao-civil' : 'manutencao-equipamentos')
+      + (parametros.get('visao') === 'mapa' ? '?visao=mapa' : '')} replace />;
+  }
+  if (atual.valor === 'inventario' && !mapa) return <Inventario modoRelatorio />;
+  const manterMapa = mapa ? '?' + parametros.toString() : '';
 
   const patrimonial = ehRelatorioPatrimonial(atual.valor);
   const classeRelatorio = atual.valor.startsWith('manutencao-') ? 'manutencoes' : atual.valor;
@@ -44,13 +53,13 @@ export function Relatorios() {
       </div>
       {patrimonial ? <NavegacaoPatrimonio atual={atual.valor} /> : modalidade ? (
         <div className="navegacao-secao relatorios-atalhos-modalidade">
-          {!setor && <nav className="navegacao-secao-opcoes" aria-label="Modalidade dos Relatórios">
+          {!setor && !triagem && <nav className="navegacao-secao-opcoes" aria-label="Modalidade dos Relatórios">
             <Link className={modalidade === 'CIVIL' ? 'btn btn-primary' : 'btn btn-outline'}
               aria-current={modalidade === 'CIVIL' ? 'page' : undefined}
-              to={caminhoRelatorio('manutencao-civil') + (mapa ? '?visao=mapa' : '')}>Manutenção Civil</Link>
+              to={caminhoRelatorio('manutencao-civil') + manterMapa}>Manutenção Civil</Link>
             <Link className={modalidade === 'EQUIPAMENTO' ? 'btn btn-primary' : 'btn btn-outline'}
               aria-current={modalidade === 'EQUIPAMENTO' ? 'page' : undefined}
-              to={caminhoRelatorio('manutencao-equipamentos') + (mapa ? '?visao=mapa' : '')}>Equipamentos</Link>
+              to={caminhoRelatorio('manutencao-equipamentos') + manterMapa}>Equipamentos</Link>
           </nav>}
           <nav className="navegacao-secao-opcoes" aria-label="Visões do Relatório">
             <Link className="btn btn-outline" to={caminhoRelatorio(atual.valor)} aria-current={!mapa ? 'page' : undefined}>Dashboard</Link>

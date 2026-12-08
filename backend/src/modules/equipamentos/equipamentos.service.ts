@@ -68,6 +68,26 @@ export async function listar(usuario: AuthPayload, filtros: FiltrosInventario) {
   });
 }
 
+export async function registrosGerenciaisDaUnidade(usuario: AuthPayload, filtros: { unidadeId: string; busca?: string }) {
+  const limite = 5000;
+  const bens = await prisma.equipamento.findMany({
+    where: montarFiltroInventario(usuario, filtros),
+    orderBy: [{ tombamento: 'asc' }, { id: 'asc' }],
+    take: limite + 1,
+    select: {
+      id: true, tombamento: true, descricao: true, status: true, estadoConservacao: true,
+      dataAquisicao: true, valorAquisicao: true, emendaParlamentar: true,
+      setor: { select: { nome: true } },
+      tipoEquipamento: { select: { nome: true, categoria: { select: { nome: true } } } },
+    },
+  });
+  const itens = bens.slice(0, limite).map((bem) => ({
+    ...bem,
+    valorAquisicao: bem.valorAquisicao === null ? null : Number(bem.valorAquisicao),
+  }));
+  return { itens, truncado: bens.length > limite };
+}
+
 export async function buscarParaManutencao(numero: string, unidadeId: string) {
   return prisma.equipamento.findFirst({
     where: { tombamento: numero, unidadeId, status: 'ATIVO' },

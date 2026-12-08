@@ -723,6 +723,10 @@ export interface ManutencaoRelatorio {
   tipo: TipoManutencao;
   equipamento: string;
   tombamento: string | null;
+  setor?: string | null;
+  categoria?: string | null;
+  tipoItem?: string | null;
+  slaVenceEm?: string | null;
   unidade: string;
   prestador: string | null;
   contrato: string | null;

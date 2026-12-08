@@ -801,7 +801,6 @@
     if (setorAdministrativo) {
       if (setorAdministrativo !== 'CIVIL' && /^\/(orcamentos|sinapi)(?:\/|$)/.test(rota)) return erroSetor();
       if (rota === '/manutencoes/gestao-medicoes' && url.searchParams.get('tipo') !== setorAdministrativo) return erroSetor();
-      if (rota.startsWith('/relatorios/') && (setorAdministrativo === 'PATRIMONIO') === (rota === '/relatorios/manutencoes')) return erroSetor();
       if (/^\/contratos(?:\/|$)/.test(rota) && (setorAdministrativo === 'PATRIMONIO' || metodo !== 'GET'
         || /\/(precos|configuracao-medicao)(?:\/|$)/.test(rota))) return erroSetor();
     }
@@ -1643,12 +1642,29 @@
         ...(setorAdministrativo === 'PATRIMONIO' ? [] : [{ tipo: 'MANUTENCAO', emAndamento: manutencoes.length - concluida - negadaCancelada, concluida, negadaCancelada }]),
       ]);
     }
-    if (metodo === 'GET' && rota === '/relatorios/manutencoes') {
-      if (!atual.permissoes.includes('RELATORIOS_VISUALIZAR')) return erro('Acesso restrito.', 403);
+    const relatorioManutencao = ['/relatorios/manutencoes', '/relatorios/manutencoes/mapa'].includes(rota);
+    if (rota.startsWith('/relatorios/') && setorDaConta && (setorDaConta === 'PATRIMONIO') === relatorioManutencao) return erroSetor();
+    if (metodo === 'GET' && relatorioManutencao) {
+      if (atual.perfil !== 'OPERADOR' || !atual.permissoes.includes('RELATORIOS_VISUALIZAR')) return erro('Acesso restrito.', 403);
       const filtros = url.searchParams;
       const tipoSolicitado = filtros.get('tipoManutencao');
-      if (setorAdministrativo && tipoSolicitado && tipoSolicitado !== setorAdministrativo) return erroSetor();
-      const tipo = setorAdministrativo ?? tipoSolicitado;
+      if (tipoSolicitado && !['CIVIL', 'EQUIPAMENTO'].includes(tipoSolicitado)) return erro('Tipo de manutenção inválido.', 422);
+      if (setorDaConta && tipoSolicitado && tipoSolicitado !== setorDaConta) return erroSetor();
+      const tipo = setorDaConta ?? tipoSolicitado;
+      if (rota.endsWith('/mapa')) {
+        if (!tipo) return erro('Selecione a modalidade do mapa.', 422);
+        const totais = new Map();
+        for (const m of carregar()) {
+          if (m.tipo !== tipo) continue;
+          const unidadeId = m.unidade.id;
+          const grupo = totais.get(unidadeId) ?? { unidadeId, quantidade: 0, concluidos: 0, custo: 0 };
+          grupo.quantidade++;
+          if (m.status === 'CONCLUIDA') grupo.concluidos++;
+          grupo.custo += Number(m.custoFinal ?? 0);
+          totais.set(unidadeId, grupo);
+        }
+        return json([...totais.values()]);
+      }
       const unidadesFiltro = filtros.get('unidadeId')?.split(',');
       const item = filtros.get('tipoEquipamentoId');
       const prestador = filtros.get('prestadorId');
@@ -1658,12 +1674,13 @@
       const situacao = filtros.get('situacao');
       const situacaoDe = (m) => m.status === 'ENCERRADA' ? 'NEGADA' : abertos(m) ? 'EM_ANDAMENTO' : m.status;
       const registros = carregar().filter((m) => {
-        const dia = m.criadoEm.slice(0, 10);
+        const instante = Date.parse(m.criadoEm);
         const texto = ['MAN-' + String(m.numero).padStart(4, '0'), m.numero, m.titulo, m.equipamento?.tombamento,
           m.equipamento?.descricao, m.descricaoProblema].join(' ').toLowerCase();
         return (!tipo || m.tipo === tipo) && (!unidadesFiltro || unidadesFiltro.includes(m.unidade.id))
           && (!item || m.equipamento?.tipoEquipamento?.id === item) && (!prestador || m.contrato?.prestador?.id === prestador)
-          && (!inicio || dia >= inicio.slice(0, 10)) && (!fim || dia <= fim.slice(0, 10))
+          && (!inicio || (inicio.length === 10 ? m.criadoEm.slice(0, 10) >= inicio : instante >= Date.parse(inicio)))
+          && (!fim || (fim.length === 10 ? m.criadoEm.slice(0, 10) <= fim : instante <= Date.parse(fim)))
           && (!situacao || situacaoDe(m) === situacao) && (!busca || texto.includes(busca));
       }).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
       const contar = (valor) => registros.filter((m) => situacaoDe(m) === valor).length;
@@ -1685,8 +1702,11 @@
         adicionar(meses, mes, { mes }, custo);
         if (empresa) adicionar(prestadores, empresa.id, { prestadorId: empresa.id, prestador: empresa.nome }, custo);
         if (tipoEquipamento) adicionar(tipos, tipoEquipamento.id, { tipoEquipamentoId: tipoEquipamento.id, nome: tipoEquipamento.nome }, custo);
-        return { id: m.id, numero: m.numero, titulo: m.titulo, status: m.status, tipo: m.tipo,
-          equipamento: equipamento?.descricao ?? m.categoriaCivil?.nome ?? 'Serviço civil', tombamento: equipamento?.tombamento ?? null,
+        return { id: m.id, numero: m.numero, titulo: m.titulo, status: m.status, tipo: m.tipo, abertoPorContestacao: m.abertoPorContestacao,
+          equipamento: equipamento?.descricao ?? m.categoriaCivil?.nome ?? 'Serviço civil',
+          tombamento: m.tombamentoReferencia ?? equipamento?.tombamento ?? null, setor: m.localAfetado ?? equipamento?.setor?.nome ?? null,
+          categoria: m.categoriaCivil?.nome ?? tipoEquipamento?.categoria?.nome ?? null, tipoItem: tipoEquipamento?.nome ?? null,
+          slaVenceEm: (m.tipo === 'CIVIL' ? m.slaCivilVenceEm : m.slaEquipamentoVenceEm) ?? null,
           unidadeId: m.unidade.id, unidade: m.unidade.nome, prestador: empresa?.nome ?? null, contrato: m.contrato?.numero ?? null,
           orcamento: m.orcamentoValor == null ? null : Number(m.orcamentoValor),
           custoFinal: m.custoFinal == null ? null : Number(m.custoFinal), criadoEm: m.criadoEm, dataConclusao: m.dataConclusao ?? null };
@@ -3075,7 +3095,12 @@
       salvarInventario('bens', bens.map((bem) => bem.id === item.id ? atualizado : bem));
       return json(atualizado);
     }
-    if (metodo === 'GET' && ['/equipamentos/painel', '/equipamentos'].includes(rota)) {
+    if (metodo === 'GET' && ['/equipamentos/painel', '/equipamentos', '/equipamentos/relatorio-unidade'].includes(rota)) {
+      const gerencial = rota === '/equipamentos/relatorio-unidade';
+      if (gerencial && (atual.perfil !== 'OPERADOR' || !atual.permissoes.includes('RELATORIOS_VISUALIZAR') || !permiteTriagem('PATRIMONIO'))) {
+        return erro('Acesso restrito.', 403);
+      }
+      if (gerencial && !url.searchParams.get('unidadeId')) return erro('Selecione uma unidade.', 422);
       const busca = (url.searchParams.get('busca') ?? '').toLowerCase();
       const filtrados = bens.filter((item) => {
         if (!veBem(item)) return false;
@@ -3087,6 +3112,15 @@
           && [item.tombamento, item.descricao, item.nomenclaturaEpublica, item.tipoEquipamento.nome].join(' ').toLowerCase().includes(busca);
       });
       if (rota === '/equipamentos') return json(filtrados);
+      if (gerencial) {
+        const itens = filtrados.sort((a, b) => a.tombamento.localeCompare(b.tombamento)).slice(0, 5000)
+          .map(({ id, tombamento, descricao, status, estadoConservacao, dataAquisicao, valorAquisicao, emendaParlamentar, setor, tipoEquipamento }) => ({
+            id, tombamento, descricao, status, estadoConservacao, dataAquisicao, emendaParlamentar, setor,
+            valorAquisicao: valorAquisicao == null ? null : Number(valorAquisicao),
+            tipoEquipamento: { nome: tipoEquipamento.nome, categoria: { nome: tipoEquipamento.categoria?.nome ?? 'Sem Categoria' } },
+          }));
+        return json({ itens, truncado: filtrados.length > 5000 });
+      }
       const agrupar = (obterGrupo) => {
         const totalPorGrupo = new Map();
         for (const item of filtrados) {

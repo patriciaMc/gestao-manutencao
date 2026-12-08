@@ -416,6 +416,24 @@ function statusDaSituacao(situacao?: SituacaoManutencao): Prisma.ManutencaoWhere
 
 const arredondar = (n: number) => Math.round(n * 100) / 100;
 
+export async function totaisMapaManutencoes(tipo: 'CIVIL' | 'EQUIPAMENTO') {
+  const grupos = await prisma.manutencao.groupBy({
+    by: ['unidadeId', 'status'],
+    where: { tipo },
+    _count: { _all: true },
+    _sum: { custoFinal: true },
+  });
+  const totais = new Map<string, { unidadeId: string; quantidade: number; concluidos: number; custo: number }>();
+  for (const grupo of grupos) {
+    const total = totais.get(grupo.unidadeId) ?? { unidadeId: grupo.unidadeId, quantidade: 0, concluidos: 0, custo: 0 };
+    total.quantidade += grupo._count._all;
+    if (grupo.status === 'CONCLUIDA') total.concluidos += grupo._count._all;
+    total.custo += Number(grupo._sum.custoFinal ?? 0);
+    totais.set(grupo.unidadeId, total);
+  }
+  return [...totais.values()].map((total) => ({ ...total, custo: arredondar(total.custo) }));
+}
+
 export async function manutencoes(
   filtros: FiltrosPeriodo & {
     unidadeIds?: string[];
@@ -467,6 +485,9 @@ export async function manutencoes(
       abertoPorContestacao: true,
       tipo: true,
       localAfetado: true,
+      tombamentoReferencia: true,
+      slaCivilVenceEm: true,
+      slaEquipamentoVenceEm: true,
       categoriaCivil: { select: { id: true, nome: true } },
       criadoEm: true,
       dataConclusao: true,
@@ -478,13 +499,14 @@ export async function manutencoes(
           tombamento: true,
           descricao: true,
           tipoEquipamentoId: true,
-          tipoEquipamento: { select: { nome: true, preco: true } },
+          setor: { select: { nome: true } },
+          tipoEquipamento: { select: { nome: true, preco: true, categoria: { select: { nome: true } } } },
         },
       },
       contrato: { select: { numero: true, prestadorId: true, prestador: { select: { nome: true } } } },
     },
-    orderBy: { criadoEm: 'desc' },
-    take: LIMITE_AGREGACAO_MANUTENCOES,
+    orderBy: [{ criadoEm: 'desc' }, { id: 'desc' }],
+    take: LIMITE_AGREGACAO_MANUTENCOES + 1,
   });
 
   let emAndamento = 0;
@@ -498,7 +520,7 @@ export async function manutencoes(
   const porPrestador = new Map<string, { prestador: string; quantidade: number; custo: number }>();
   const porItem = new Map<string, { nome: string; quantidade: number; custo: number }>();
 
-  const linhas = registros.map((m) => {
+  const linhas = registros.slice(0, LIMITE_AGREGACAO_MANUTENCOES).map((m) => {
     const orcamento = m.orcamentoValor === null ? null : Number(m.orcamentoValor);
     const custoFinal = m.custoFinal === null ? null : Number(m.custoFinal);
     const precoBruto = m.equipamento?.tipoEquipamento.preco ?? null;
@@ -546,7 +568,11 @@ export async function manutencoes(
       abertoPorContestacao: m.abertoPorContestacao,
       tipo: m.tipo,
       equipamento: m.equipamento?.descricao ?? m.localAfetado ?? '',
-      tombamento: m.equipamento?.tombamento ?? null,
+      tombamento: m.tombamentoReferencia ?? m.equipamento?.tombamento ?? null,
+      setor: m.localAfetado ?? m.equipamento?.setor?.nome ?? null,
+      categoria: m.categoriaCivil?.nome ?? m.equipamento?.tipoEquipamento.categoria?.nome ?? null,
+      tipoItem: m.equipamento?.tipoEquipamento.nome ?? null,
+      slaVenceEm: m.tipo === 'CIVIL' ? m.slaCivilVenceEm : m.slaEquipamentoVenceEm,
       unidadeId: m.unidade.id,
       unidade: m.unidade.nome,
       prestador: m.contrato?.prestador.nome ?? null,
@@ -560,8 +586,8 @@ export async function manutencoes(
   });
 
   return {
-    total: registros.length,
-    truncado: registros.length >= LIMITE_AGREGACAO_MANUTENCOES,
+    total: linhas.length,
+    truncado: registros.length > LIMITE_AGREGACAO_MANUTENCOES,
     emAndamento,
     concluidas,
     negadas,

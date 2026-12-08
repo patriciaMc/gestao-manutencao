@@ -436,6 +436,36 @@ describe('Relatório de manutenções', () => {
     }));
   });
 
+  it('soma os marcadores do mapa por unidade no banco e restringe a modalidade ao setor', async () => {
+    prismaMock.manutencao.groupBy.mockResolvedValue([
+      { unidadeId: UUID, status: 'CONCLUIDA', _count: { _all: 2 }, _sum: { custoFinal: '90.50' } },
+      { unidadeId: UUID, status: 'EM_EXECUCAO', _count: { _all: 3 }, _sum: { custoFinal: null } },
+    ] as never);
+    const rota = '/relatorios/manutencoes/mapa';
+    const civil = auth('OPERADOR', { tipoConta: 'ADMINISTRATIVO_CIVIL', permissoes: ['RELATORIOS_VISUALIZAR'] });
+    const res = await request(app).get(rota).set(civil);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([{ unidadeId: UUID, quantidade: 5, concluidos: 2, custo: 90.50 }]);
+    expect(prismaMock.manutencao.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: { tipo: 'CIVIL' } }));
+    expect((await request(app).get(rota + '?tipoManutencao=EQUIPAMENTO').set(civil)).status).toBe(403);
+    expect((await request(app).get(rota + '?tipoManutencao=CIVIL').set(auth('UNIDADE'))).status).toBe(403);
+  });
+
+  it('devolve os dados gerenciais do chamado civil vinculado a um patrimônio', async () => {
+    const prazo = '2026-12-30T15:00:00.000Z';
+    prismaMock.manutencao.findMany.mockResolvedValue([registro({
+      tipo: 'CIVIL', equipamento: null, categoriaCivil: { id: 'categoria', nome: 'Elétrica' },
+      tombamentoReferencia: 'P-132', localAfetado: 'Consultório', slaCivilVenceEm: new Date(prazo),
+    })] as never);
+    const rota = '/relatorios/manutencoes?exportar=true&unidadeId=' + UUID;
+    const civil = auth('OPERADOR', { tipoConta: 'TRIAGEM_CIVIL', permissoes: ['RELATORIOS_VISUALIZAR'] });
+    const res = await request(app).get(rota).set(civil);
+    expect(res.status).toBe(200);
+    expect(res.body.itens[0]).toMatchObject({ categoria: 'Elétrica', setor: 'Consultório', tombamento: 'P-132', slaVenceEm: prazo });
+    expect(prismaMock.manutencao.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { unidadeId: { in: [UUID] }, tipo: 'CIVIL' } }));
+    expect((await request(app).get(rota + '&tipoManutencao=EQUIPAMENTO').set(civil)).status).toBe(403);
+  });
+
   it('repassa os filtros ao banco (período, unidades, item, prestador, situação e busca por número)', async () => {
     prismaMock.manutencao.findMany.mockResolvedValue([] as never);
     const res = await request(app)

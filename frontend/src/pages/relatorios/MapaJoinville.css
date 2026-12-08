@@ -27,11 +27,16 @@
 .mapa-relatorio-figura figcaption { padding: 10px 14px; font-size: .85rem; }
 .mapa-relatorio-ponto { position: absolute; transform: translate(-50%, -50%); min-width: 29px; height: 29px; padding: 0 5px; border-radius: 99px; border: 2px solid #fff; background: var(--botao-azul); color: #fff; font-weight: 700; font-size: .76rem; cursor: pointer; box-shadow: 0 2px 6px #17385355; }
 .mapa-relatorio-ponto:hover { background: var(--botao-azul-hover); }
-.mapa-relatorio-ponto[aria-pressed="true"] { background: var(--botao-azul-hover); outline: 3px solid var(--botao-borda); z-index: 1; }
+.mapa-relatorio-ponto[aria-expanded="true"] { background: var(--botao-azul-hover); outline: 3px solid var(--botao-borda); z-index: 1; }
 .mapa-relatorio-unidades { padding: 14px; }
 .mapa-relatorio-unidades ul { list-style: none; padding: 0; max-height: 420px; overflow: auto; }
 .mapa-relatorio-unidades li + li { margin-top: 5px; }
 .mapa-relatorio-unidades li .btn { width: 100%; justify-content: space-between; text-align: left; }
 .mapa-relatorio-unidades small { display: block; }
-.mapa-relatorio-unidades button[aria-pressed="true"] { border-color: var(--botao-azul); background: var(--botao-azul); color: #fff; }
+.mapa-relatorio-unidades li .btn[aria-expanded="true"] { border-color: #86a8cc; background: #e8f1fc; color: #143d65; }
 @media (max-width: 760px) { .mapa-relatorio-grade { grid-template-columns: minmax(0, 1fr); } }
+
+.mapa-relatorio-unidades .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; min-width: 0; }
+.mapa-relatorio-unidades .field input { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+.mapa-relatorio-unidades li .btn span { min-width: 0; overflow-wrap: anywhere; }
+.mapa-relatorio-unidades li .btn strong { margin-left: 8px; }

@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { ExportarRelatorio } from '../../components/ExportarRelatorio';
 import { useCarga } from '../../hooks/useCarga';
-import type { RelatorioManutencoes, Unidade } from '../../types';
+import type { Unidade } from '../../types';
 import { formatarMoeda } from '../../utils/format';
 import type { ResumoInventario } from '../InventarioPainel';
+import { PainelGerencialUnidade } from './PainelGerencialUnidade';
 import malha from './malhaJoinville.json';
 import './MapaJoinville.css';
 
@@ -21,39 +23,37 @@ const contorno = malha.map((anel) => anel.map(([lon, lat], i) => {
 const numero = (valor: number) => valor.toLocaleString('pt-BR');
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+function abrirFoco(titulo: HTMLHeadingElement | null) {
+  titulo?.focus({ preventScroll: true });
+  titulo?.scrollIntoView?.({ block: 'start' });
+}
+
 export function MapaJoinville({ modalidade }: { modalidade?: 'CIVIL' | 'EQUIPAMENTO' }) {
-  const [unidadeSelecionada, setUnidadeSelecionada] = useState('');
+  const [parametros, definirParametros] = useSearchParams();
+  const unidadeSelecionada = parametros.get('unidade') ?? '';
   const [busca, setBusca] = useState('');
+  const acionador = useRef<HTMLButtonElement | null>(null);
+  const tituloPainel = useRef<HTMLHeadingElement>(null);
+  const focarPainel = useRef(false);
+  useEffect(() => {
+    if (unidadeSelecionada && focarPainel.current && tituloPainel.current) {
+      focarPainel.current = false;
+      abrirFoco(tituloPainel.current);
+    }
+  }, [unidadeSelecionada]);
   const carga = useCarga(async () => {
     const unidades = api.get<Unidade[]>('/unidades?incluirInativos=true');
-    if (modalidade) {
-      const [lista, relatorio] = await Promise.all([
-        unidades,
-        api.get<RelatorioManutencoes>(`/relatorios/manutencoes?tipoManutencao=${modalidade}&exportar=true`),
-      ]);
-      return { lista, relatorio, inventario: null };
-    }
-    const [lista, inventario] = await Promise.all([unidades, api.get<ResumoInventario>('/equipamentos/painel')]);
-    return { lista, relatorio: null, inventario };
+    const totais = modalidade
+      ? api.get<Array<{ unidadeId: string; quantidade: number; concluidos: number; custo: number }>>(`/relatorios/manutencoes/mapa?tipoManutencao=${modalidade}`)
+      : api.get<ResumoInventario>('/equipamentos/painel').then(({ porUnidade }) =>
+        porUnidade.map(({ id, quantidade }) => ({ unidadeId: id, quantidade, concluidos: 0, custo: 0 })));
+    const [lista, indicadores] = await Promise.all([unidades, totais]);
+    return { lista, totais: new Map(indicadores.map((item) => [item.unidadeId, item])) };
   }, true, 'Não foi possível carregar o mapa.');
   if (carga.carregando) return <p role="status">Carregando dados do mapa…</p>;
   if (!carga.dados || carga.falha) return <div role="alert">{carga.falha ?? 'Mapa indisponível.'} <button className="btn btn-outline" onClick={carga.recarregar}>Tentar Novamente</button></div>;
 
-  const { lista, relatorio, inventario } = carga.dados;
-  const totais = new Map<string, { quantidade: number; concluidos: number; custo: number }>();
-  const idsPorNome = new Map(lista.map(({ id, nome }) => [nome, id]));
-  for (const item of relatorio?.itens ?? []) {
-    const id = item.unidadeId ?? idsPorNome.get(item.unidade);
-    if (!id) continue;
-    const total = totais.get(id) ?? { quantidade: 0, concluidos: 0, custo: 0 };
-    total.quantidade++;
-    total.concluidos += Number(item.status === 'CONCLUIDA');
-    total.custo += item.custoFinal ?? 0;
-    totais.set(id, total);
-  }
-  for (const grupo of inventario?.porUnidade ?? []) {
-    totais.set(grupo.id, { quantidade: grupo.quantidade, concluidos: 0, custo: 0 });
-  }
+  const { lista, totais } = carga.dados;
 
   const pontos = lista.flatMap((unidade) => {
     if (!unidade.localizacao) return [];
@@ -64,13 +64,26 @@ export function MapaJoinville({ modalidade }: { modalidade?: 'CIVIL' | 'EQUIPAME
   const idsComPonto = new Set(pontos.map(({ unidade }) => unidade.id));
   const selecionada = lista.find((unidade) => unidade.id === unidadeSelecionada);
   const termo = normalizar(busca.trim());
-  const filtradas = lista.filter(({ nome }) => normalizar(nome).includes(termo));
-  const selecao = selecionada ? [selecionada] : filtradas;
+  const selecao = lista.filter(({ nome, distrito, predio }) => normalizar([nome, distrito, predio].join(' ')).includes(termo));
+  const idsVisiveis = new Set(selecao.map(({ id }) => id));
   const quantidade = selecao.reduce((soma, { id }) => soma + (totais.get(id)?.quantidade ?? 0), 0);
   const concluidos = selecao.reduce((soma, { id }) => soma + (totais.get(id)?.concluidos ?? 0), 0);
   const custo = selecao.reduce((soma, { id }) => soma + (totais.get(id)?.custo ?? 0), 0);
-  const rotulo = modalidade ? 'Chamados' : 'Itens patrimoniais';
-  function selecionar(id: string) { setUnidadeSelecionada((atual) => atual === id ? '' : id); }
+  const rotulo = modalidade ? 'Chamados' : 'Itens Patrimoniais';
+  function selecionar(id: string, botao?: HTMLButtonElement) {
+    const novos = new URLSearchParams(parametros);
+    if (id) {
+      acionador.current = botao ?? null;
+      if (unidadeSelecionada === id) {
+        abrirFoco(tituloPainel.current);
+        return;
+      }
+      focarPainel.current = true;
+      novos.set('unidade', id);
+    } else novos.delete('unidade');
+    definirParametros(novos, { preventScrollReset: true });
+    if (!id) acionador.current?.focus();
+  }
 
   const temPontosFicticios = lista.some((unidade) => unidade.localizacaoFicticia);
 
@@ -85,27 +98,26 @@ export function MapaJoinville({ modalidade }: { modalidade?: 'CIVIL' | 'EQUIPAME
       </div>
       <ExportarRelatorio titulo="Mapa de Joinville — Indicadores por Unidade" nome={`mapa-joinville-${modalidade?.toLowerCase() ?? 'patrimonio'}`}
         colunas={['Unidade', rotulo, ...(modalidade ? ['Concluídos', 'Custo final (R$)'] : [])]}
-        desabilitado={!selecao.length || Boolean(relatorio?.truncado)}
+        desabilitado={!selecao.length}
         obterLinhas={() => selecao.map(({ id, nome }) => [nome, totais.get(id)?.quantidade ?? 0,
           ...(modalidade ? [totais.get(id)?.concluidos ?? 0, totais.get(id)?.custo ?? 0] : [])])} />
     </header>
-    {relatorio?.truncado && <p role="status">O relatório atingiu o limite de registros. Os indicadores do mapa são parciais.</p>}
     <div className="mapa-relatorio-kpis" aria-live="polite">
-      <div><span>{selecionada?.nome ?? 'Unidades na exibição'}</span><strong>{selecionada ? numero(quantidade) : numero(selecao.length)}</strong>{selecionada && <small>{rotulo}</small>}</div>
-      {!selecionada && <div><span>{rotulo}</span><strong>{numero(quantidade)}</strong></div>}
-      {modalidade && <><div><span>Concluídos</span><strong>{numero(concluidos)}</strong></div><div><span>Custo final registrado</span><strong>{formatarMoeda(custo)}</strong></div></>}
-      {!modalidade && !selecionada && <div><span>Unidades com localização</span><strong>{numero(selecao.filter(({ id }) => idsComPonto.has(id)).length)}</strong></div>}
+      <div><span>Unidades na Exibição</span><strong>{numero(selecao.length)}</strong></div>
+      <div><span>{rotulo}</span><strong>{numero(quantidade)}</strong></div>
+      {modalidade && <><div><span>Concluídos</span><strong>{numero(concluidos)}</strong></div><div><span>Custo Final Registrado</span><strong>{formatarMoeda(custo)}</strong></div></>}
+      {!modalidade && <div><span>Unidades com Localização</span><strong>{numero(selecao.filter(({ id }) => idsComPonto.has(id)).length)}</strong></div>}
     </div>
     <div className="mapa-relatorio-grade">
       <figure className="mapa-relatorio-figura">
         <div className="mapa-relatorio-area">
           <div className="mapa-relatorio-projecao">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d={contorno} /></svg>
-            {pontos.filter(({ unidade }) => filtradas.includes(unidade)).map(({ unidade, x, y }) =>
+            {pontos.filter(({ unidade }) => idsVisiveis.has(unidade.id)).map(({ unidade, x, y }) =>
               <button type="button" className="mapa-relatorio-ponto" key={unidade.id}
                 style={{ left: `${x}%`, top: `${y}%` }} title={unidade.nome}
                 aria-label={`${unidade.nome}, ${totais.get(unidade.id)?.quantidade ?? 0} ${rotulo.toLowerCase()}`}
-                aria-pressed={unidadeSelecionada === unidade.id} onClick={() => selecionar(unidade.id)}>
+                aria-expanded={unidadeSelecionada === unidade.id} onClick={(e) => selecionar(unidade.id, e.currentTarget)}>
                 {numero(totais.get(unidade.id)?.quantidade ?? 0)}
               </button>)}
           </div>
@@ -113,16 +125,18 @@ export function MapaJoinville({ modalidade }: { modalidade?: 'CIVIL' | 'EQUIPAME
         <figcaption>Limite municipal · <a href="https://www.ibge.gov.br/geociencias/organizacao-do-territorio/malhas-territoriais/15774-malhas.html">IBGE</a></figcaption>
       </figure>
       <div className="mapa-relatorio-unidades">
-        <label className="field">Buscar Unidade<input type="search" value={busca} onChange={(e) => { setBusca(e.target.value); setUnidadeSelecionada(''); }} /></label>
-        {selecionada && <button type="button" className="btn btn-outline" onClick={() => setUnidadeSelecionada('')}>Limpar Seleção</button>}
-        {!filtradas.length && <p>Nenhuma unidade encontrada.</p>}
-        <ul>{filtradas.map(({ id, nome }) => <li key={id}>
-          <button type="button" className="btn btn-outline" onClick={() => selecionar(id)} aria-pressed={unidadeSelecionada === id}>
+        <label className="field">Buscar Unidade<input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome, distrito ou prédio" /></label>
+        {!selecao.length && <p>Nenhuma unidade encontrada.</p>}
+        <ul>{selecao.map(({ id, nome }) => <li key={id}>
+          <button type="button" className="btn btn-outline" onClick={(e) => selecionar(id, e.currentTarget)} aria-expanded={unidadeSelecionada === id}>
             <span>{nome}{!idsComPonto.has(id) && <small>Sem ponto no mapa</small>}</span>
             <strong>{numero(totais.get(id)?.quantidade ?? 0)}</strong>
           </button>
         </li>)}</ul>
       </div>
     </div>
+    {selecionada && <PainelGerencialUnidade key={selecionada.id} unidade={selecionada} modalidade={modalidade}
+      tituloRef={tituloPainel} fechar={() => selecionar('')} />}
+    {unidadeSelecionada && !selecionada && <p role="status">A unidade selecionada não está disponível neste mapa.</p>}
   </section>;
 }
