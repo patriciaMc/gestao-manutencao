@@ -13,6 +13,8 @@ Este documento registra a direção visual e as decisões de UX da plataforma. A
 
 No menu **Patrimônio**, agrupe a navegação em **Inventário**, **Solicitações** e **Cadastros**. A linha inteira abre ou recolhe o grupo. Os links filhos usam recuo e divisória leves, e o item da página atual ganha destaque. **Estoque**, **Atas** e **Relatórios** têm acesso direto conforme as permissões da conta. A ação de importar CSV do e-Pública fica na lista de equipamentos.
 
+Os rótulos longos do menu lateral quebram dentro da própria linha, com a altura acompanhando o texto. A navegação rola entre o cabeçalho e o rodapé do menu. A página ativa tem um marcador lateral e o foco do teclado aparece dentro da opção.
+
 Em **Padronização por Unidade**, apresente o padrão do Patrimônio, a quantidade da PBA e o inventário lado a lado. Mostre a cobertura dos setores antes da tabela e sinalize os totais parciais. **Editar Padronização** aparece para quem define os limites patrimoniais. Na aba **Itens da PBA por Setor**, mostre a planta de referência, o estado da conferência e a ação para preencher cada setor. A busca usa o catálogo e a seleção se mantém ao seguir para o próximo setor pendente. A referência do manual fica disponível na própria conferência e na consulta por ambiente.
 
 No menu **Manutenção**, a opção **Triagem** de cada modalidade filtra os chamados que aguardam decisão ou retornaram da avaliação técnica. Na abertura e no detalhe, o histórico de chamados da mesma unidade e categoria fica à esquerda do conteúdo no desktop e acima dele em telas estreitas. Os destaques operacionais ordenam a fila sem mudar a prioridade registrada no chamado.

@@ -114,7 +114,7 @@ function GrupoPatrimonio({ id, nome, icone, aberto, ativo, alternar, children }:
   return <div>
     <button type="button" className={`sidebar-sublink sidebar-sublink--com-icone sidebar-patrimonio-toggle${ativo ? ' sidebar-patrimonio-secao-atual' : ''}`}
       id={`${id}-titulo`} aria-expanded={aberto} aria-controls={id} onClick={alternar}>
-      {icone}<span>{nome}</span><IconeChevron />
+      {icone}<span className="sidebar-rotulo">{nome}</span><IconeChevron />
     </button>
     <div id={id} className="sidebar-grupo-opcoes sidebar-patrimonio-itens" role="group"
       aria-labelledby={`${id}-titulo`} hidden={!aberto}>
@@ -134,7 +134,7 @@ function OpcoesManutencao({ id, nome, aberto, ativo, alternar, children }: {
   return <div className="sidebar-manutencao-grupo">
     <button type="button" className={`sidebar-sublink sidebar-manutencao-toggle${ativo ? ' sidebar-manutencao-toggle--atual' : ''}`}
       id={`${id}-titulo`} aria-expanded={aberto} aria-controls={id} onClick={alternar}>
-      <span>{nome}</span><IconeChevron />
+      <span className="sidebar-rotulo">{nome}</span><IconeChevron />
     </button>
     <div id={id} className="sidebar-grupo-opcoes sidebar-manutencao-itens" role="group"
       aria-labelledby={`${id}-titulo`} hidden={!aberto}>
@@ -151,6 +151,8 @@ export function Layout() {
   const [sinoAberto, setSinoAberto] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
   const [sidebarAberta, setSidebarAberta] = useState(false);
+  const menuLateral = useRef<HTMLElement>(null);
+  const botaoMenuLateral = useRef<HTMLButtonElement>(null);
   const [sidebarRecolhida, setSidebarRecolhida] = useState(() => localStorage.getItem('sgp_sidebar_recolhida') === 'true');
   const [saindo, setSaindo] = useState(false);
 
@@ -262,8 +264,12 @@ export function Layout() {
 
   useEffect(() => {
     if (!sidebarAberta) return;
+    menuLateral.current?.focus({ preventScroll: true });
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSidebarAberta(false);
+      if (e.key === 'Escape') {
+        setSidebarAberta(false);
+        botaoMenuLateral.current?.focus({ preventScroll: true });
+      }
     };
     document.addEventListener('keydown', aoTeclar);
     return () => document.removeEventListener('keydown', aoTeclar);
@@ -281,7 +287,7 @@ export function Layout() {
   return (
     <div className={`app-shell${impersonando ? ' app-shell--impersonando' : ''}${tituloGestao ? ' app-shell--gestao' : ''}${saindo ? ' app-shell--saindo' : ''}${sidebarRecolhida ? ' app-shell--sidebar-recolhida' : ''}`}>
       {sidebarAberta && <button type="button" className="sidebar-backdrop" aria-label="Fechar menu" tabIndex={-1} onClick={fecharSidebar} />}
-      <aside id="menu-lateral" className={`sidebar${sidebarAberta ? ' aberta' : ''}`}>
+      <aside id="menu-lateral" ref={menuLateral} tabIndex={-1} className={`sidebar${sidebarAberta ? ' aberta' : ''}`}>
         {emConversas ? (
         <nav className="sidebar-nav" aria-label="Conversas">
           {conversas === null && <span className="sidebar-vazio" role="status">Carregando…</span>}
@@ -314,7 +320,7 @@ export function Layout() {
                 className={({ isActive }) => `sidebar-link${isActive && !item.sub ? ' active' : ''}`}
                 onClick={fecharSidebar}
               >
-                {item.icone} {capitalizarPalavras(item.rotulo)}
+                {item.icone}<span className="sidebar-rotulo">{capitalizarPalavras(item.rotulo)}</span>
               </NavLink>
               {item.sub && item.prefixo && location.pathname.startsWith(item.prefixo) && (
                 <div className="sidebar-submenu" role="group" aria-label={`Submenus de ${item.rotulo}`}>
@@ -337,24 +343,24 @@ export function Layout() {
         <nav className="sidebar-nav" aria-label="Navegação principal">
           {tabs.filter((tab) => tab.para === '/').map((tab) => (
             <NavLink key={tab.para} to={tab.para} end onClick={fecharSidebar}
-              className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone} {capitalizarPalavras(tab.rotulo)}</NavLink>
+              className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone}<span className="sidebar-rotulo">{capitalizarPalavras(tab.rotulo)}</span></NavLink>
           ))}
           {usuario.perfil === 'TERCEIRIZADA' && <NavLink to="/perfil-empresa" onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
-            <IconeUnidades /> Perfil da Empresa
+            <IconeUnidades /><span className="sidebar-rotulo">Perfil da Empresa</span>
           </NavLink>}
           {pode(usuario, 'MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR', 'PADRONIZACAO_GERENCIAR') && <NavLink to={ROTA_GESTAO_UNIDADES} onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
-            <IconeUnidades /> {NOME_GESTAO_UNIDADES}
+            <IconeUnidades /><span className="sidebar-rotulo">{NOME_GESTAO_UNIDADES}</span>
           </NavLink>}
           {usuario.perfil === 'UNIDADE' && <NavLink to="/minha-unidade" onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
-            <IconeUnidades /> Minha Unidade
+            <IconeUnidades /><span className="sidebar-rotulo">Minha Unidade</span>
           </NavLink>}
           {pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_GERENCIAR',
             'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'ATAS_GERENCIAR') && (
             <NavLink to="/monitoramento" onClick={fecharSidebar} className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
-              <IconeContratos /> Monitoramento de Contratos e Atas
+              <IconeContratos /><span className="sidebar-rotulo">Monitoramento de Contratos e Atas</span>
             </NavLink>
           )}
           {[
@@ -384,7 +390,7 @@ export function Layout() {
             return <div key={modulo.nome} className="sidebar-modulo" role="group" aria-label={modulo.nome}>
               <button className="sidebar-modulo-titulo sidebar-modulo-toggle" type="button" aria-expanded={moduloAberto}
                 aria-controls={moduloId} onClick={() => alternarGrupo(moduloId, moduloAberto)}>
-                {modulo.nome}<IconeChevron />
+                <span className="sidebar-rotulo">{modulo.nome}</span><IconeChevron />
               </button>
               <div id={moduloId} className="sidebar-modulo-opcoes" hidden={!moduloAberto}>
               {veFilas && (
@@ -458,7 +464,7 @@ export function Layout() {
                           className={`sidebar-sublink sidebar-sublink--com-icone${ativo && !buscaAtiva ? ' active' : ''}`}
                           aria-current={ativo && !buscaAtiva ? 'page' : undefined}>
                           {chave === 'civil' ? <IconeUnidades /> : <IconeInventario />}
-                          {nome}
+                          <span className="sidebar-rotulo">{nome}</span>
                         </Link>
                         <AlternarOpcoes id={submenuId} nome={nome} aberto={aberto} alternar={() => alternarGrupo(chaveAbertura, aberto)} />
                       </div>
@@ -563,12 +569,12 @@ export function Layout() {
               onClick={fecharSidebar}
               className={({ isActive }) => `sidebar-link sidebar-conversas${isActive ? ' active' : ''}`}
             >
-              <IconeConversas /> Conversas
+              <IconeConversas /><span className="sidebar-rotulo">Conversas</span>
               {naoLidas > 0 && <ContagemNaoLidas total={naoLidas} />}
             </NavLink>
             {secoesConfiguracoes.length > 0 && (
               <NavLink to="/configuracoes" onClick={fecharSidebar} className="sidebar-link sidebar-configuracoes">
-                <IconeConfiguracoes /> Configurações
+                <IconeConfiguracoes /><span className="sidebar-rotulo">Configurações</span>
               </NavLink>
             )}
           </div>
@@ -578,6 +584,7 @@ export function Layout() {
         <header className="app-topbar">
           <button
             type="button"
+            ref={botaoMenuLateral}
             className="sidebar-toggle"
             onClick={() => setSidebarAberta(!sidebarAberta)}
             aria-label={sidebarAberta ? 'Fechar menu lateral' : 'Abrir menu'}
