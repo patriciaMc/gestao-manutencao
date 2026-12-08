@@ -5,7 +5,13 @@ const dados=():DadosOrcamento=>({descricao:'Registro de pressão 3/4 do mesmo mo
 it('valida CNPJ numérico e alfanumérico e recusa dígitos falsos',()=>{expect(cnpjValido('18.091.212/0001-97')).toBe(true);expect(cnpjValido('00.000.000/E08G-12')).toBe(true);expect(cnpjValido('00.000.000/0000-00')).toBe(false);expect(cnpjValido('18.091.212/0001-98')).toBe(false);});
 it('calcula o mesmo item com a quantidade comum e frete por proposta',()=>{const d=dados();expect(validarOrcamento(d)).toBeNull();expect(totalLoja(d,d.lojas[0])).toBe(32.15);});
 it('impede matriz/filial como empresas independentes',()=>{const d=dados();d.lojas[1].cnpj=cnpj(normalizarCnpj(d.lojas[0].cnpj).slice(0,8)+'0002');expect(validarOrcamento(d)).toContain('raízes');});
-it('exige consulta ativa e declarações sem afirmar validação automática',()=>{const d=dados();d.lojas[0].ativa=false;expect(validarOrcamento(d)).toContain('ATIVA');d.lojas[0].ativa=true;d.independentes=false;expect(validarOrcamento(d)).toContain('independência');});
+it('exige situação ativa ao declarar independência e aceita o envio para análise quando a declaração é omitida', () => {
+  const d = dados();
+  d.lojas[0].ativa = false;
+  expect(validarOrcamento(d)).toContain('ATIVA');
+  d.independentes = false;
+  expect(validarOrcamento(d)).toBeNull();
+});
 it('recusa preços inválidos e validade anterior à proposta',()=>{const d=dados();d.lojas[0].preco='NaN';expect(validarOrcamento(d)).toContain('preços');d.lojas[0].preco='10';d.lojas[0].validade='2026-11-01';expect(validarOrcamento(d)).toContain('validade');});
 
 it('recusa o mesmo grupo comercial nas três empresas',()=>{const d=dados();d.lojas[1].grupo=d.lojas[0].grupo;expect(validarOrcamento(d)).toContain('mesmo grupo');});

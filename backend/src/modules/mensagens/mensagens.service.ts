@@ -432,7 +432,8 @@ export async function marcarLida(usuario: AuthPayload, contexto: ContextoChat, i
   const colunaData = Prisma.raw(acesso.prestadorId ? '"lida_prestador_ate"' : '"lida_ate"');
   await prisma.$executeRaw(Prisma.sql`
     INSERT INTO "conversa_leitura" ("id", "usuario_id", ${coluna}, "lida_ate"${acesso.prestadorId ? Prisma.sql`, ${colunaData}` : Prisma.empty})
-    VALUES (${randomUUID()}, ${usuario.sub}, ${id}, ${acesso.prestadorId ? new Date(0) : lidaAte}${acesso.prestadorId ? Prisma.sql`, ${lidaAte}` : Prisma.empty})
+    VALUES (${randomUUID()}, ${usuario.sub}, ${id}, (${acesso.prestadorId ? new Date(0) : lidaAte}::timestamptz AT TIME ZONE 'UTC')${acesso.prestadorId
+      ? Prisma.sql`, (${lidaAte}::timestamptz AT TIME ZONE 'UTC')` : Prisma.empty})
     ON CONFLICT ("usuario_id", ${coluna})
     DO UPDATE SET ${colunaData} = GREATEST("conversa_leitura".${colunaData}, EXCLUDED.${colunaData})
   `);

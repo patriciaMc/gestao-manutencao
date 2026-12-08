@@ -371,7 +371,6 @@ export function Layout() {
             const rotaAberturaPatrimonial = '/solicitacoes/nova?modulo=patrimonio';
             const abrindoPatrimonial = location.pathname === '/solicitacoes/nova' &&
               (busca.get('modulo') === 'patrimonio' || busca.get('origem') === 'patrimonio');
-            const triagemPatrimonialAtiva = location.pathname === '/solicitacoes/triagem';
             const listaSolicitacoes = location.pathname.replace(/\/$/, '') === '/solicitacoes';
             const listaPatrimonialAtiva = listaSolicitacoes && busca.get('modulo') === 'patrimonio';
             const solicitacoesAtivas = listaPatrimonialAtiva || abrindoPatrimonial ||

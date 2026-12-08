@@ -31,9 +31,10 @@ describe('numeroDaBusca', () => {
 describe('Busca por número da requisição', () => {
   it('solicitações: SOL-0012 filtra pelo número', async () => {
     prismaMock.solicitacao.findMany.mockResolvedValue([]);
-    await request(app).get('/solicitacoes?busca=SOL-0012').set(auth('OPERADOR'));
-    const where = (prismaMock.solicitacao.findMany.mock.calls[0][0] as { where: { OR: unknown[] } }).where;
-    expect(where.OR).toContainEqual({ numero: 12 });
+    expect((await request(app).get('/solicitacoes?busca=SOL-0012').set(auth('OPERADOR'))).status).toBe(200);
+    expect(prismaMock.solicitacao.findMany.mock.calls[0][0]?.where).toMatchObject({
+      AND: [{ OR: expect.arrayContaining([{ numero: 12 }]) }],
+    });
   });
 
   it('manutenções: MAN-0007 filtra pelo número', async () => {
@@ -45,8 +46,11 @@ describe('Busca por número da requisição', () => {
 
   it('texto comum não vira filtro por número', async () => {
     prismaMock.solicitacao.findMany.mockResolvedValue([]);
-    await request(app).get('/solicitacoes?busca=autoclave').set(auth('OPERADOR'));
-    const where = (prismaMock.solicitacao.findMany.mock.calls[0][0] as { where: { OR: Array<Record<string, unknown>> } }).where;
-    expect(where.OR.some((c) => 'numero' in c)).toBe(false);
+    expect((await request(app).get('/solicitacoes?busca=autoclave').set(auth('OPERADOR'))).status).toBe(200);
+    const filtros = prismaMock.solicitacao.findMany.mock.calls[0][0]?.where?.AND;
+    expect(Array.isArray(filtros) && filtros[0].OR).toEqual(expect.arrayContaining([
+      { titulo: { contains: 'autoclave', mode: 'insensitive' } },
+    ]));
+    expect(Array.isArray(filtros) && filtros[0].OR?.some(condicao => 'numero' in condicao)).toBe(false);
   });
 });

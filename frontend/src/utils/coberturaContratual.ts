@@ -15,7 +15,7 @@ export function itemDaModalidade(item: ContratoItem, tipo: Manutencao['tipo'], p
 export function contratosParaChamado(contratos: Contrato[], chamado: Pick<Manutencao, 'tipo' | 'categoriaCivilId' | 'programacoesPreventivas' | 'equipamento'>) {
   const preventiva = chamado.programacoesPreventivas?.[0];
   return contratosVigentes(contratos)
-    .map((contrato) => ({ ...contrato, itens: contrato.itens.filter((item) => {
+    .map((contrato) => ({ ...contrato, itens: (contrato.itens ?? []).filter((item) => {
       if (!itemDaModalidade(item, chamado.tipo, Boolean(preventiva))) return false;
       if (!item.modalidade) return true;
       if (item.modalidade === 'CIVIL') {

@@ -67,6 +67,7 @@ rodar('Reencaminhamento de chamados (PostgreSQL real)', () => {
     await prisma.servicoContrato.deleteMany({ where: { id: ids.servico } });
     await prisma.prestadorServico.deleteMany({ where: { id: ids.prestador } });
     await prisma.usuario.deleteMany({ where: { id: ids.admin } });
+    await prisma.setor.deleteMany({ where: { unidadeId: ids.unidade } });
     await prisma.unidade.deleteMany({ where: { id: ids.unidade } });
     await prisma.categoriaCivil.deleteMany({ where: { id: ids.categoria } });
     await prisma.$disconnect();

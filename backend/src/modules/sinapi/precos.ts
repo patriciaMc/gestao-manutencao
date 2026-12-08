@@ -20,7 +20,11 @@ export async function tabelasParaChamado(contratoId: string | null | undefined, 
   const aplicaveis = tabelas.filter(tabela => licitado ? tabela.origem === 'LICITACAO' : tabela.origem !== 'LICITACAO');
   if (!aplicaveis.length) return licitado || anual || somenteOrcamentos ? [] : null;
   const data = (licitado || anual) && execucao ? diaPreco(execucao) : hojeCivil();
-  const vigentes = aplicaveis.filter(tabela => tabela.ativo !== false && tabela.dataBase <= data && tabela.validaAte >= data);
+  const diaDaExecucao = execucao ? diaPreco(execucao) : data;
+  const vigentes = aplicaveis.filter(tabela => {
+    const dia = tabela.origem === 'ORCAMENTO' ? diaDaExecucao : data;
+    return tabela.ativo !== false && tabela.dataBase <= dia && tabela.validaAte >= dia;
+  });
   if (licitado) {
     const porCodigo = new Map<string, string>();
     for (const tabela of vigentes) if (!porCodigo.has(tabela.nome)) porCodigo.set(tabela.nome, tabela.id);

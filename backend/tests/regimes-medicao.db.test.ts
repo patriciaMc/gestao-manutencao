@@ -42,6 +42,46 @@ rodar('Medição com preços licitados', () => {
     expect(await tabelasParaChamado(contrato.id)).toEqual([cotacao.id]);
   });
 
+  it('publica o orçamento aprovado uma vez e aplica a vigência de 90 dias na execução', async () => {
+    const chave = randomUUID();
+    const empresa = await prisma.prestadorServico.create({ data: { nome: 'Orçamento teste ' + chave } });
+    const operador = await prisma.usuario.create({ data: {
+      nome: 'Operador de teste', email: chave + '@example.invalid', matricula: chave, perfil: 'OPERADOR',
+    } });
+    const contrato = await prisma.contrato.create({ data: {
+      prestadorId: empresa.id, numero: chave, objeto: 'Manutenção de teste', regimeMedicao: 'ORCAMENTOS',
+      vigenciaInicio: new Date('2026-01-01'), vigenciaFim: new Date('2028-01-01'),
+    } });
+    const unidade = await prisma.unidade.create({ data: { nome: 'Unidade fictícia ' + chave, tipo: 'UBSF' } });
+    const chamado = await prisma.manutencao.create({ data: {
+      titulo: 'Orçamento de teste', descricaoProblema: 'Reparo de teste', tipo: 'CIVIL', solicitanteId: operador.id, unidadeId: unidade.id, contratoId: contrato.id,
+    } });
+    const pesquisa = await prisma.pesquisaOrcamento.create({ data: {
+      manutencaoId: chamado.id, prestadorId: empresa.id, dados: {}, arquivos: [],
+      enviadoPor: operador.nome, enviadoPorId: operador.id,
+    } });
+    const rota = `/orcamentos/${pesquisa.id}/publicar-preco`;
+    const corpo = { codigo: 'orc-a', descricao: 'Reparo de teste', unidade: 'UN', preco: 120.91,
+      dataPublicacao: '2026-12-08', referenciaSei: 'SEI FICTÍCIO' };
+    const admin = auth('OPERADOR', { sub: operador.id });
+    expect((await api.post(rota).set(auth('TERCEIRIZADA', { prestadorId: empresa.id })).send(corpo)).status).toBe(403);
+    expect((await api.post(rota).set(admin).send(corpo)).status).toBe(422);
+    await prisma.pesquisaOrcamento.update({ where: { id: pesquisa.id }, data: { status: 'APROVADO' } });
+    const respostas = await Promise.all([api.post(rota).set(admin).send(corpo), api.post(rota).set(admin).send(corpo)]);
+    expect(respostas.map(r => r.status).sort()).toEqual([201, 409]);
+    const publicada = await prisma.pesquisaOrcamento.findUniqueOrThrow({
+      where: { id: pesquisa.id }, include: { tabelaPublicada: { include: { itens: true } } },
+    });
+    const tabela = publicada.tabelaPublicada!;
+    expect(tabela.validaAte.toISOString().slice(0, 10)).toBe('2027-03-07');
+    expect(tabela.itens[0].codigo).toBe('ORC-A');
+    const { tabelasParaChamado, valoresDoItemCivil } = await import('../src/modules/sinapi/precos');
+    const ultimoDia = new Date('2027-03-07T15:00:00Z');
+    expect(await tabelasParaChamado(contrato.id, ultimoDia)).toEqual([tabela.id]);
+    expect(await tabelasParaChamado(contrato.id, new Date('2027-03-08T15:00:00Z'))).toEqual([]);
+    expect((await valoresDoItemCivil(tabela.itens[0].id, contrato.id, 0, null, ultimoDia)).valorUnitario).toBe(120.91);
+  });
+
   it('resolve preço por data de execução, isola o contrato e preserva as emissões e a certificação', async () => {
     const chave = randomUUID();
     const empresa = await prisma.prestadorServico.create({ data: {

@@ -222,7 +222,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
       ? api.get<ItemSinapi[]>(`/medicao-prestador/chamado/${id}/itens-licitados?busca=${busca}`)
       : equipamento
       ? api.get<DadosCatalogoEquipamentos>(`${rotaCatalogoEquipamentos}?chamado=${encodeURIComponent(chamadoId)}&busca=${busca}`).then(dados => dados.itens)
-      : api.get<ItemSinapi[]>(`/sinapi?manutencaoId=${id}&busca=${busca}${regimeMedicao === 'SINAPI_SC_ANUAL' ? '&medicao=1' : ''}`);
+      : api.get<ItemSinapi[]>(`/sinapi?manutencaoId=${id}&busca=${busca}&medicao=1`);
     consulta
       .then((resultado) => { if (ativo) setCatalogo(resultado); })
       .catch(falha => { if (ativo) setErro(falha instanceof Error ? falha.message : 'Não foi possível consultar a tabela de preços.'); });

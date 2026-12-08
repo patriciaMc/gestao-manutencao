@@ -11,6 +11,7 @@ import { NumeroChamado } from '../../components/NumeroChamado';
 import type { Manutencao } from '../../types';
 import { lojaVazia, validarOrcamento, totalLoja, type DadosOrcamento, type LojaOrcamento, type RegistroOrcamento } from './dados';
 import { ManualOrcamentos } from './ManualOrcamentos';
+import { PrecoOrcamento } from './PrecoOrcamento';
 import './Orcamentos.css';
 const vazio = (): DadosOrcamento => ({ descricao:'',unidade:'UN',quantidade:'1',justificativa:'',lojas:[lojaVazia(),lojaVazia(),lojaVazia()],independentes:false,equivalentes:false });
 const rotulos: Record<string,string> = {EM_ANALISE:'Enviado para aprovação',APROVADO:'Aprovado',DEVOLVIDO:'Devolvido para correção'};
@@ -69,6 +70,8 @@ function OrcamentosCivis() {
     <details><summary>Dados das Lojas e da Pesquisa</summary><p>{r.dados.justificativa}</p>{r.dados.lojas.map((l,i)=><div key={i}><h3>{l.razaoSocial}</h3><p>{l.endereco} · {l.telefone} · {l.email}</p><p>Vendedor: {l.vendedor} · Assinatura informada: {l.assinatura}</p><p>Proposta: {l.dataProposta} · Validade: {l.validade}</p><p>Grupo: {l.grupo} · Sócios: {l.socios} · Consulta: {l.consultaEm}</p><a href={/^https:\/\//.test(l.fonteConsulta)?l.fonteConsulta:undefined} target="_blank" rel="noreferrer">Evidência cadastral</a></div>)}</details>
     {r.decisao&&<p><strong>Parecer:</strong> {r.decisao.parecer} · {r.decisao.autor} · Proposta {r.decisao.indice+1}</p>}
     {!prestador&&pode(usuario,'MANUTENCAO_FISCALIZAR')&&r.status==='EM_ANALISE'&&<Decidir registro={r} atualizar={recarregar}/>}
+    {r.status==='APROVADO'&&<PrecoOrcamento registro={r} atualizar={recarregar} podePublicar={!prestador
+      && (pode(usuario,'MANUTENCAO_FISCALIZAR') || pode(usuario,'CONTRATOS_GERENCIAR'))}/>}
    </article>)}
    {registros&&registros.filter(r=>!filtro||r.status===filtro).length===0&&<div className="orcamentos-vazio" role="status"><strong>{filtro?'Nenhum Orçamento Nesta Situação':'Nenhum Orçamento Enviado'}</strong><p>{filtro?'Selecione outra situação para consultar os registros disponíveis.':prestador?'Os orçamentos que você enviar aparecerão aqui para acompanhamento.':'As propostas enviadas pelos prestadores aparecerão aqui para conferência.'}</p>{filtro&&<button type="button" className="btn btn-outline" onClick={()=>setFiltro('')}>Ver Todos</button>}</div>}
   </section>}

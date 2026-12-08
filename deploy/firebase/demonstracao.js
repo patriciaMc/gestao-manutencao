@@ -381,6 +381,8 @@
     { ...exemplos[5], id: 'exemplo-medicao-equipamentos', numero: 14,
       contrato: contratoEquipamentosDemo, contratoItem: contratoEquipamentosDemo.itens[0], titulo: 'Corretiva concluída · ar-condicionado',
       status: 'AGUARDANDO_MEDICAO', descricaoProblema: 'Ar-condicionado sem refrigeração. Substituição do capacitor e teste de funcionamento.',
+      ordemServico: { ...execucaoMedicaoDemo.ordemServico, id: 'os-medicao-demo-14', numero: 3,
+        escopo: 'Reparo de climatização', relatorioExecucao: 'Capacitor substituído e funcionamento conferido.' },
       orcamentoValor: '180.00', custoFinal: '180.00' },
     { ...exemplos[5], id: 'exemplo-orcamento-equipamentos', numero: 16, status: 'AGUARDANDO_ORCAMENTO',
       contrato: contratoEquipamentosDemo, contratoItem: contratoEquipamentosDemo.itens[0], titulo: 'Corretiva · ar-condicionado sem refrigeração',
@@ -509,15 +511,18 @@
 
   function regraSinapiDoChamado(chamado) {
     const contrato=contratosCadastrados().find(c=>c.id===chamado?.contrato?.id) || chamado?.contrato;
-    return {regraSinapi:contrato?.regraSinapi||'CONFORME_CONTRATO',orientacaoSinapi:contrato?.orientacaoSinapi||null};
+    return {regimeMedicao:contrato?.regimeMedicao || 'ATUAL', regraSinapi:contrato?.regraSinapi||'CONFORME_CONTRATO',orientacaoSinapi:contrato?.orientacaoSinapi||null};
   }
   function itemPermitidoPeloContrato(chamado,item,origem) {
-    if(origem==='ORCAMENTO')return true;
+    if (origem === 'ORCAMENTO' || origem === 'LICITACAO') return true;
     const regra=regraSinapiDoChamado(chamado).regraSinapi;
     return regra==='COMPOSICOES'?item.tipo==='COMPOSICAO':regra==='ITENS_SEPARADOS'?item.tipo!=='COMPOSICAO':true;
   }
   function tabelasDoContrato(contratoId) {
     const salvas = carregarInventario('tabelas-preco-' + contratoId, []);
+    const orcamentos = carregarInventario('pesquisas-orcamento', []).flatMap(registro =>
+      registro.tabelaPublicada?.contratoId === contratoId ? [registro.tabelaPublicada] : []);
+    for (const tabela of orcamentos) if (!salvas.some(item => item.id === tabela.id)) salvas.push(tabela);
     const temSinapi = salvas.some((tabela) => tabela.origem === 'SINAPI' && tabela.dataBase.slice(0, 7) === '2026-08');
     if (contratoId === contratoEmpenhosDemo.id) {
       return [...(!temSinapi ? [referenciaSinapiMedicao] : []),
@@ -546,15 +551,43 @@
     return cacheSinapi.get(tabela.id);
   }
 
-  async function catalogoSinapiVigente(contratoId, legado) {
-    const tabelas = contratoId ? tabelasDoContrato(contratoId) : [];
-    if (!tabelas.length) return legado;
-    const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-    const validas = tabelas.filter(item => item.ativo !== false && item.dataBase.slice(0, 10) <= hoje && item.validaAte.slice(0, 10) >= hoje)
-      .sort((a, b) => b.dataBase.localeCompare(a.dataBase));
-    const competencia = validas.find(item => item.origem === 'SINAPI')?.dataBase;
-    return (await Promise.all(validas.filter(item => item.origem === 'ORCAMENTO' || item.dataBase === competencia).map(itensDaTabela))).flat();
+  const hojeDemo = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const diaExecucaoDemo = chamado => (chamado?.ordemServico?.saidaEm ?? chamado?.ordemServico?.executadaEm ??
+    chamado?.aguardandoRetornoEm ?? chamado?.dataConclusao)?.slice(0, 10);
+  const licitadosDemo = contratoId => carregarInventario('precos-licitados-' + contratoId, []);
+
+  function itensLicitadosVigentes(chamado) {
+    const dias = diaExecucaoDemo(chamado) ?? hojeDemo();
+    const porCodigo = new Map();
+    for (const item of licitadosDemo(chamado.contrato.id).slice().sort((a, b) => b.tabelaPreco.dataBase.localeCompare(a.tabelaPreco.dataBase))) {
+      if (item.tabelaPreco.dataBase <= dias && !porCodigo.has(item.codigo)) porCodigo.set(item.codigo, item);
+    }
+    return [...porCodigo.values()];
   }
+
+  function tabelasVigentesDemo(contratoId, diaExecucao) {
+    if (!contratoId) return null;
+    const contrato = contratosCadastrados().find(c => c.id === contratoId);
+    const regime = contrato?.regimeMedicao ?? 'ATUAL';
+    const tabelas = tabelasDoContrato(contratoId);
+    if (!tabelas.length && regime === 'ATUAL') return null;
+    const hoje = hojeDemo();
+    const validas = tabelas.filter(tabela => {
+      const dia = (tabela.origem === 'ORCAMENTO' || regime === 'SINAPI_SC_ANUAL') ? diaExecucao ?? hoje : hoje;
+      return tabela.ativo !== false && tabela.dataBase.slice(0, 10) <= dia && tabela.validaAte.slice(0, 10) >= dia;
+    }).sort((a, b) => b.dataBase.localeCompare(a.dataBase));
+    const sinapi = validas.filter(tabela => tabela.origem === 'SINAPI' &&
+      (regime !== 'SINAPI_SC_ANUAL' || /(?:\bSC\b|Santa Catarina|Florian[oó]polis)/i.test(tabela.localidade ?? '')));
+    if (regime === 'ITENS_LICITADOS') return [];
+    return [...(regime === 'ORCAMENTOS' ? [] : sinapi.filter(tabela => tabela.dataBase === sinapi[0]?.dataBase)),
+      ...validas.filter(tabela => tabela.origem === 'ORCAMENTO')];
+  }
+
+  async function catalogoSinapiVigente(contratoId, legado, diaExecucao) {
+    const tabelas = tabelasVigentesDemo(contratoId, diaExecucao);
+    return tabelas === null ? legado : (await Promise.all(tabelas.map(itensDaTabela))).flat();
+  }
+
   const solicitacaoChatDemo = {
     id: 'sol-chat-demo', numero: 1, titulo: 'Solicitar cadeira de atendimento',
     tipo: 'AMPLIACAO', status: 'PENDENTE_APROVACAO', unidadeOrigem: unidade,
@@ -866,6 +899,35 @@
         const alterado={...r,status:d.status,decisao:{...d,autor:atual.nome,data:new Date().toISOString()}};
         salvarInventario(chave,registros.map(a=>a.id===r.id?alterado:a));return json(alterado);
       }
+      const publicar = /^\/orcamentos\/([^/]+)\/publicar-preco$/.exec(rota);
+      if (publicar && metodo === 'POST') {
+        if (!interno || !['MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR'].some(p => atual.permissoes.includes(p))) return erro('Acesso restrito.', 403);
+        const r = registros.find(item => item.id === publicar[1]);
+        if (!r) return erro('Pesquisa não encontrada.', 404);
+        if (r.status !== 'APROVADO') return erro('Aprove a pesquisa antes de publicar seu preço.', 422);
+        if (r.tabelaPublicada) return erro('Esta pesquisa já tem preço publicado.', 409);
+        const contrato = carregar().find(m => m.id === r.manutencaoId)?.contrato;
+        if (!contrato || contrato.prestadorId !== r.prestadorId) return erro('Vincule o contrato do prestador ao chamado.', 422);
+        const { codigo, descricao, unidade, preco, dataPublicacao, referenciaSei } = JSON.parse(opcoes.body);
+        const dia = new Date(dataPublicacao);
+        if (!codigo?.trim() || !descricao?.trim() || !unidade?.trim() || !referenciaSei?.trim() || !Number.isFinite(dia.getTime()) ||
+            dia.toISOString().slice(0, 10) !== dataPublicacao || !Number.isFinite(preco) || preco <= 0 || Number(preco.toFixed(2)) !== preco) {
+          return erro('Confira os campos do preço e da publicação.', 422);
+        }
+        dia.setUTCDate(dia.getUTCDate() + 89);
+        const validaAte = dia.toISOString();
+        const codigoNormalizado = codigo.trim().toUpperCase();
+        if (tabelasDoContrato(contrato.id).some(t => t.origem === 'ORCAMENTO' &&
+            t.dataBase.slice(0, 10) <= validaAte.slice(0, 10) && t.validaAte.slice(0, 10) >= dataPublicacao &&
+            t.itens.some(i => i.codigo.toUpperCase() === codigoNormalizado))) return erro('Este código já possui vigência sobreposta.', 409);
+        const id = crypto.randomUUID();
+        const tabelaPublicada = { id, contratoId: contrato.id, nome: 'Orçamento ' + codigoNormalizado, origem: 'ORCAMENTO',
+          dataBase: new Date(dataPublicacao).toISOString(), validaAte, referenciaSei, ativo: true, _count: { itens: 1 },
+          itens: [{ id: crypto.randomUUID(), tabelaPrecoId: id, codigo: codigoNormalizado, descricao, unidade, preco,
+            tipo: 'SERVICO', origemPreco: 'ORCAMENTO', tabelaPreco: { origem: 'ORCAMENTO' } }] };
+        salvarInventario(chave, registros.map(item => item.id === r.id ? { ...item, tabelaPublicada } : item));
+        return json(tabelaPublicada, 201);
+      }
       return erro('Ação não encontrada.',404);
     }
     const itensTeste = [
@@ -909,11 +971,15 @@
       return json(carregar().filter(m => m.tipo === url.searchParams.get('tipo') && m.conferidoMedicaoEm).flatMap(m => {
         const registro = carregarInventario('medicoes-prestador-demo-20261207-' + m.contrato?.prestadorId, []).find(r => vinculaMedicao(r, m.id));
         const linhas = registro?.documento.chamados.find(c => c.id === m.id)?.linhas;
-        const centavos = linhas ? linhas.reduce((soma, l) => soma + Math.round(l.total * 100), 0)
+        const centavos = m.valorMedicaoAprovado != null ? Math.round(Number(m.valorMedicaoAprovado) * 100) : linhas ? linhas.reduce((soma, l) => soma + Math.round(l.total * 100), 0)
           : m.custoFinal == null ? null : Math.round(Number(m.custoFinal) * 100);
-        return centavos === null ? [] : [{ id: m.id, numero: m.numero, titulo: m.titulo, unidade: m.unidade,
+        return [{ id: m.id, numero: m.numero, titulo: m.titulo, unidade: m.unidade, linhas,
           contrato: m.contrato, conferidoMedicaoEm: m.conferidoMedicaoEm, centavos,
-          medicao: registro ? { id: registro.id, numero: registro.documento.numero } : null }];
+          descricaoProblema: m.descricaoProblema, setor: m.localAfetado || m.equipamento?.setor?.nome,
+          categoria: m.categoriaCivil?.nome || m.equipamento?.tipoEquipamento?.categoria?.nome,
+          itemContrato: m.contratoItem?.servico?.nome, certificacao: m.certificacaoMedicao,
+          medicao: registro ? { id: registro.id, numero: registro.documento.numero,
+            parcial: registro.documento.chamados.some(c => vinculaMedicao(registro, c.id) && !carregar().find(m => m.id === c.id)?.conferidoMedicaoEm) } : null }];
       }));
     }
     const enviarCopiaMedicao = /^\/manutencoes\/([^/]+)\/conferencia-medicao\/enviar-copia$/.exec(rota);
@@ -941,7 +1007,13 @@
         return arquivo ? new Response(arquivo, { headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store' } })
           : erro('PDF não encontrado neste navegador.', 404);
       }
-      return json({ documento: registro?.documento ?? null, temPdfAssinado: Boolean(registro?.temPdfAssinado) });
+      const osAssinada = chamado.ordemServico?.documentos?.find(doc => doc.tipo === 'OS_ASSINADA' && !doc.recusadoEm);
+      const relatorioExecucao = chamado.ordemServico?.relatorioExecucao;
+      const historico = registros.flatMap(r => r.id === registro?.id ? [] : r.documento.chamados.filter(c => c.id === chamado.id)
+        .map(c => ({ id: r.id, numero: r.documento.numero, emitidaEm: r.documento.emitidaEm, linhas: c.linhas })));
+      return json({ documento: registro?.documento ?? null, medicaoId: registro?.id, historico,
+        temPdfAssinado: Boolean(registro?.temPdfAssinado), certificacao: chamado.certificacaoMedicao ?? null,
+        osAssinada, relatorioExecucao, revisaoDocumentos: osAssinada && relatorioExecucao?.trim() ? osAssinada.id + ':' + relatorioExecucao : undefined });
     }
     if (rota === '/medicao-prestador' || rota.startsWith('/medicao-prestador/')) {
       if (atual.perfil !== 'TERCEIRIZADA' || !atual.prestadorId) return erro('Acesso restrito.', 403);
@@ -1026,11 +1098,10 @@
       }
       const rotaRelatorio = /^\/medicao-prestador\/chamado\/([^/]+)\/relatorio$/.exec(rota);
       if (rotaRelatorio && metodo === 'PATCH') {
-        const chamado = carregar().find((m) => m.id === rotaRelatorio[1] && doPrestador(m) && m.tipo === 'CIVIL');
+        const chamado = carregar().find((m) => m.id === rotaRelatorio[1] && doPrestador(m));
         if (!chamado) return erro('Chamado não encontrado.', 404);
-        const jaMedido = medicoes.some((medicao) => vinculaMedicao(medicao, chamado.id));
-        if (jaMedido || !chamado.ordemServico?.executadaEm || !['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO', 'CONCLUIDA'].includes(chamado.status)) {
-          return erro('O relatório pode ser salvo após a execução e antes da emissão da medição.', 409);
+        if (chamado.conferidoMedicaoEm || !chamado.ordemServico?.executadaEm || !['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO', 'CONCLUIDA'].includes(chamado.status)) {
+          return erro('O relatório pode ser salvo após a execução e antes da conferência final.', 409);
         }
         const dados = typeof opcoes.body === 'string' ? JSON.parse(opcoes.body) : {};
         const texto = typeof dados.texto === 'string' ? dados.texto.trim() : '';
@@ -1061,8 +1132,26 @@
       const disponiveis = carregar().filter((m) => doPrestador(m)
         && ['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO', 'CONCLUIDA'].includes(m.status)
       );
+      const rotaLicitados = /^\/medicao-prestador\/chamado\/([^/]+)\/itens-licitados$/.exec(rota);
+      if (rotaLicitados && metodo === 'GET') {
+        const chamado = disponiveis.find(m => m.id === rotaLicitados[1]);
+        if (!chamado) return erro('Chamado indisponível para medição.', 404);
+        if (regraSinapiDoChamado(chamado).regimeMedicao !== 'ITENS_LICITADOS') return json([]);
+        const busca = (url.searchParams.get('busca') ?? '').toLowerCase().trim();
+        return json(itensLicitadosVigentes(chamado).filter(item => [item.codigo, item.descricao]
+          .some(texto => texto.toLowerCase().includes(busca))).slice(0, 50));
+      }
       async function precificar(chamado, entrada) {
         if (!Number.isFinite(entrada?.quantidade) || entrada.quantidade <= 0 || entrada.quantidade > 1000000) return null;
+        if (regraSinapiDoChamado(chamado).regimeMedicao === 'ITENS_LICITADOS') {
+          const item = itensLicitadosVigentes(chamado).find(i => i.id === entrada.itemSinapiId);
+          if (!item) return null;
+          const unitario = Number(item.preco);
+          return { itemSinapiId: item.id, codigo: item.codigo, descricao: item.descricao, unidade: item.unidade,
+            origem: 'LICITACAO', precoBase: unitario, desconto: 0, unitario, quantidade: entrada.quantidade,
+            total: Math.round(entrada.quantidade * unitario * 100) / 100,
+            quantidadeContratada: Number(item.quantidadeContratada), referenciaPreco: item.tabelaPreco.referenciaSei };
+        }
         if (chamado.tipo === 'EQUIPAMENTO') {
           const item = pecasDoContrato(chamado.contrato.id).find(i => i.id === entrada.itemSinapiId);
           if (!item) return null;
@@ -1070,17 +1159,12 @@
           return { ...item, itemSinapiId: item.id, origem: 'ORCAMENTO', precoBase: unitario, desconto: 0, unitario,
             quantidade: entrada.quantidade, total: Math.round(entrada.quantidade * unitario * 100) / 100 };
         }
-        const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-        const validas = tabelasDoContrato(chamado.contrato.id)
-          .filter((tabela) => tabela.ativo !== false && tabela.dataBase.slice(0, 10) <= hoje && tabela.validaAte.slice(0, 10) >= hoje)
-          .sort((a, b) => b.dataBase.localeCompare(a.dataBase));
-        const competencia = validas.find((tabela) => tabela.origem === 'SINAPI')?.dataBase;
-        const vigentes = validas.filter((tabela) => tabela.origem === 'ORCAMENTO' || tabela.dataBase === competencia);
-        const catalogos = vigentes.length ? await Promise.all(vigentes.map(itensDaTabela)) : [itensTeste];
+        const vigentes = tabelasVigentesDemo(chamado.contrato.id, diaExecucaoDemo(chamado));
+        const catalogos = vigentes === null ? [itensTeste] : await Promise.all(vigentes.map(itensDaTabela));
         for (const [indice, catalogo] of catalogos.entries()) {
           const item = catalogo.find((i) => i.id === entrada.itemSinapiId && (!i.categoriaCivil || i.categoriaCivil.id === chamado.categoriaCivilId));
           if (!item) continue;
-          const tabela = vigentes[indice];
+          const tabela = vigentes?.[indice];
           if(!itemPermitidoPeloContrato(chamado,item,tabela?.origem??item.origemPreco)) throw Object.assign(new Error('Item Não Permitido pela Regra SINAPI do Contrato.'),{regraContrato:true});
           const precoBase = Number(item.preco);
           const desconto = Number(tabela?.descontoPercentual ?? chamado.contratoItem?.descontoPercentual ?? 0);
@@ -1093,7 +1177,7 @@
       }
       const rotaPreco = /^\/medicao-prestador\/chamado\/([^/]+)\/precificar$/.exec(rota);
       if (rotaPreco && metodo === 'POST') {
-        const chamado = disponiveis.find((m) => m.id === rotaPreco[1] && !m.conferidoMedicaoEm && (m.tipo === 'EQUIPAMENTO' || m.ordemServico?.executadaEm));
+        const chamado = disponiveis.find((m) => m.id === rotaPreco[1] && !m.conferidoMedicaoEm && (m.ordemServico?.executadaEm));
         if (!chamado) return erro('Chamado indisponível para medição.', 404);
         try {
           const linha = await precificar(chamado, JSON.parse(opcoes.body));
@@ -1102,8 +1186,8 @@
       }
       const linhaDePlanilha = (item) => ({
         ...regraSinapiDoChamado(item), id: item.id, tipo: item.tipo, numero: item.numero, titulo: item.titulo, aprovada: Boolean(item.conferidoMedicaoEm), medido: usados.has(item.id), contrato: item.contrato?.numero ?? '', contratoId: item.contrato?.id,
-        unidade: item.unidade.nome, local: item.localAfetado, os: item.ordemServico?.numero ?? null, osExecutada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.executadaEm),
-        osAssinada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.documentos.some((doc) => doc.tipo === 'OS_ASSINADA' && !doc.recusadoEm)),
+        unidade: item.unidade.nome, local: item.localAfetado, os: item.ordemServico?.numero ?? null, osExecutada: Boolean(item.ordemServico?.executadaEm),
+        osAssinada: Boolean(item.ordemServico?.documentos.some((doc) => doc.tipo === 'OS_ASSINADA' && !doc.recusadoEm)),
         relatorioExecucao: item.ordemServico?.relatorioExecucao ?? item.ordemServico?.observacaoExecucao ?? null,
         encerradoEm: item.conferidoMedicaoEm ?? item.dataConclusao ?? null,
         linhas: (item.linhasRelatorio ?? []).map((l) => ({
@@ -1139,7 +1223,7 @@
         if (!empresa.responsavelMedicao || !empresa.creaMedicao) return erro('Cadastre o responsável técnico e o CREA no perfil da empresa.', 422);
         const revisao = dados.medicaoAnteriorId ? medicoes.find(m => m.id === dados.medicaoAnteriorId && vinculaMedicao(m, ids[0])) : null;
         if (dados.medicaoAnteriorId && (!revisao || ids.length !== 1)) return erro('A medição deste chamado foi alterada. Abra o chamado novamente.', 409);
-        const selecionados = disponiveis.filter((item) => ids.includes(item.id) && (item.tipo === 'EQUIPAMENTO' || item.ordemServico?.executadaEm &&
+        const selecionados = disponiveis.filter((item) => ids.includes(item.id) && (item.ordemServico?.executadaEm &&
           item.ordemServico.documentos.some((doc) => doc.tipo === 'OS_ASSINADA' && !doc.recusadoEm)) && (!usados.has(item.id) || revisao && !item.conferidoMedicaoEm && item.status !== 'CONCLUIDA') && (dados.itens || item.linhasRelatorio?.length));
         if (selecionados.length !== ids.length || new Set(selecionados.map(m => m.tipo)).size !== 1) return erro('Confira a disponibilidade dos chamados selecionados.', 409);
         if (new Set(selecionados.map((item) => item.contrato?.id)).size !== 1) return erro('Selecione chamados do mesmo contrato.', 422);
@@ -1499,6 +1583,75 @@
       : atual.perfil !== 'GALPAO' && (atual.perfil !== 'UNIDADE' || chamado.unidade.id === atual.unidadeId);
     const veSolicitacao = atual.perfil !== 'UNIDADE' ||
       [solicitacaoChatDemo.unidadeOrigem.id, solicitacaoChatDemo.unidadeDestino?.id].includes(atual.unidadeId);
+    const configuracaoMedicao = /^\/contratos\/([^/]+)\/configuracao-medicao(\/itens)?$/.exec(rota);
+    if (configuracaoMedicao) {
+      if (!atual.permissoes.includes('CONTRATOS_GERENCIAR')) return erro('Acesso restrito.', 403);
+      const [, id, itens] = configuracaoMedicao;
+      const contratos = contratosCadastrados();
+      const contrato = contratos.find(item => item.id === id);
+      if (!contrato) return erro('Contrato não encontrado.', 404);
+      const revisoes = licitadosDemo(id);
+      if (metodo === 'GET' && !itens) {
+        const busca = (url.searchParams.get('busca') ?? '').toLowerCase().trim();
+        const pagina = Math.max(1, Number(url.searchParams.get('pagina')) || 1);
+        const selecionadas = revisoes.filter(item => [item.codigo, item.descricao].some(campo => campo.toLowerCase().includes(busca)))
+          .sort((a, b) => a.codigo.localeCompare(b.codigo) || b.tabelaPreco.dataBase.localeCompare(a.tabelaPreco.dataBase));
+        return json({ ...contrato, regimeMedicao: contrato.regimeMedicao ?? 'ATUAL', total: selecionadas.length, pagina,
+          revisoes: selecionadas.slice((pagina - 1) * 30, pagina * 30) });
+      }
+      if (metodo === 'PATCH' && !itens) {
+        const { regimeMedicao } = JSON.parse(opcoes.body);
+        if (!['ATUAL', 'SINAPI_SC_ANUAL', 'ITENS_LICITADOS', 'ORCAMENTOS'].includes(regimeMedicao) ||
+            regimeMedicao === 'SINAPI_SC_ANUAL' && !contrato.itens.some(i => i.modalidade === 'CIVIL')) {
+          return erro('Confira a fonte de preços e a modalidade do contrato.', 422);
+        }
+        salvarInventario('contratos', contratos.map(item => item.id === id ? { ...item, regimeMedicao } : item));
+        return new Response(null, { status: 204 });
+      }
+      if (metodo === 'POST' && itens) {
+        const dados = JSON.parse(opcoes.body);
+        let entradas = dados.itens;
+        const decimal = valor => {
+          const texto = (valor ?? '').trim().replace(/^R\$\s*/, '');
+          return texto ? Number(texto.includes(',') ? texto.replaceAll('.', '').replace(',', '.') : texto) : NaN;
+        };
+        if (typeof dados.csv === 'string') {
+          if (dados.csv.length > 150000) return erro('O arquivo excede o limite da importação.', 422);
+          try {
+            const linhas = window.csv_parse_sync.parse(dados.csv, { bom: true, columns: true, skip_empty_lines: true,
+              delimiter: dados.csv.split(/\r?\n/, 1)[0].includes('\t') ? '\t' : ';' });
+            entradas = linhas.map(l => ({ codigo: l.codigo, descricao: l.descricao, unidade: l.unidade,
+              quantidadeContratada: decimal(l.quantidade_contratada), preco: decimal(l.valor_unitario),
+              dataBase: l.inicio_vigencia, referenciaSei: l.referencia_sei }));
+          } catch { return erro('Confira o modelo da planilha.', 422); }
+        }
+        if (!Array.isArray(entradas) || !entradas.length || entradas.length > 200) return erro('Informe de 1 a 200 itens.', 422);
+        const novas = [];
+        const trim = valor => typeof valor === 'string' ? valor.trim() : '';
+        for (const entrada of entradas) {
+          const codigo = trim(entrada?.codigo).toUpperCase();
+          const descricao = trim(entrada?.descricao);
+          const unidade = trim(entrada?.unidade);
+          const referenciaSei = trim(entrada?.referenciaSei);
+          const { preco, quantidadeContratada, dataBase } = entrada ?? {};
+          const dia = new Date(dataBase);
+          if (!codigo || codigo.length > 20 || descricao.length < 2 || descricao.length > 3000 ||
+              !unidade || unidade.length > 20 || referenciaSei.length < 3 || referenciaSei.length > 160 ||
+              !Number.isFinite(dia.getTime()) || dia.toISOString().slice(0, 10) !== dataBase ||
+              !Number.isFinite(preco) || preco < 0 || preco > 1e9 || Number(preco.toFixed(2)) !== preco ||
+              !Number.isFinite(quantidadeContratada) || quantidadeContratada <= 0 || quantidadeContratada > 1e6 ||
+              Number(quantidadeContratada.toFixed(3)) !== quantidadeContratada) return erro('Confira os dados do item e da vigência.', 422);
+          if ([...revisoes, ...novas].some(i => i.codigo === codigo && i.tabelaPreco.dataBase === dataBase)) {
+            return erro('Já existe uma revisão para este código e data.', 409);
+          }
+          novas.push({ id: crypto.randomUUID(), codigo, descricao, unidade, preco: preco.toFixed(2), quantidadeContratada: String(quantidadeContratada),
+            tipo: 'SERVICO', tabelaPreco: { dataBase, referenciaSei, origem: 'LICITACAO' } });
+        }
+        salvarInventario('precos-licitados-' + id, [...revisoes, ...novas]);
+        return json({ quantidade: novas.length }, 201);
+      }
+      return erro('Ação indisponível.', 404);
+    }
     const rotaPrecos = rota.match(/^\/contratos\/([^/]+)\/precos(?:\/([^/]+)(\/itens)?)?$/);
     if (rotaPrecos) {
       if (!atual.permissoes.includes('CONTRATOS_GERENCIAR')) return erro('Acesso restrito.', 403);
@@ -1601,7 +1754,8 @@
       const apenasSinapi = contratoDireto || url.searchParams.get('origem') === 'SINAPI';
       let catalogo;
       try {
-        catalogo = await catalogoSinapiVigente(chamado?.contrato?.id ?? contratoDireto?.id, contratoDireto || doPrestador(chamado) ? itensTeste : []);
+        catalogo = await catalogoSinapiVigente(chamado?.contrato?.id ?? contratoDireto?.id,
+          contratoDireto || doPrestador(chamado) ? itensTeste : [], url.searchParams.get('medicao') === '1' ? diaExecucaoDemo(chamado) : undefined);
       } catch (falha) { return falha.regraContrato ? erro(falha.message,422) : erro('Não foi possível carregar os itens da tabela.', 503); }
       const itens = catalogo
         .filter(item => !codigoExato || item.codigo === codigoExato)
@@ -3131,22 +3285,39 @@
         const aprovado = opcoes.body instanceof FormData ? opcoes.body.get('aprovado') === 'true' : dados.aprovado === true || dados.aprovado === 'true';
         return json(atualizarChamado(id, { status: aprovado ? 'AGUARDANDO_EXECUCAO' : 'AGUARDANDO_ORCAMENTO' }));
       }
-      if (acao === 'autorizar-medicao' && metodo === 'POST') {
-        if (!atual.permissoes.includes('MANUTENCAO_FISCALIZAR')) return erro('Acesso restrito.', 403);
-        if (chamado.tipo !== 'CIVIL' || chamado.status !== 'AGUARDANDO_MEDICAO') return erro('Chamado indisponível para autorização.', 422);
-        const agora = new Date().toISOString();
-        return json(atualizarChamado(id, { status: 'CONCLUIDA', confirmadoGestor: true, dataConclusao: agora, conferidoMedicaoEm: agora }));
+      if (acao === 'conferencia-medicao/certificacao' && metodo === 'PATCH') {
+        if (!['MANUTENCAO_MEDICAO_CONFERIR','MANUTENCAO_FISCALIZAR'].some(p => atual.permissoes.includes(p))) return erro('Acesso restrito.', 403);
+        const registro = carregarInventario('medicoes-prestador-demo-20261207-' + chamado.contrato?.prestadorId, []).find(r => vinculaMedicao(r, id));
+        if (!chamado.conferidoMedicaoEm || !registro || dados.medicaoId !== registro.id) return erro('Certifique a medição vigente após a conferência.', 409);
+        const total = Math.round(Number(chamado.valorMedicaoAprovado ?? chamado.custoFinal) * 100);
+        const { tipoDocumentoFiscal, documentoFiscal, dataEmissao, referenciaSei, empenhos } = dados;
+        const textoValido = valor => typeof valor === 'string' && valor.trim().length > 0 && valor.length <= 160;
+        if (![tipoDocumentoFiscal, documentoFiscal, referenciaSei].every(textoValido) || !/^\d{4}-\d{2}-\d{2}$/.test(dataEmissao) ||
+            !Array.isArray(empenhos) || !empenhos.length || empenhos.length > 50 ||
+            !empenhos.every(e => [e.notaEmpenho, e.dotacao, e.fonte].every(textoValido) && Number.isInteger(e.centavos) && e.centavos > 0) ||
+            empenhos.reduce((soma, e) => soma + e.centavos, 0) !== total) return erro('Confira os dados fiscais e o total do rateio.', 422);
+        atualizarChamado(id, { certificacaoMedicao: { tipoDocumentoFiscal, documentoFiscal, dataEmissao, referenciaSei, empenhos } });
+        return new Response(null, { status: 204 });
       }
-      if (acao === 'conferencia-medicao/confirmar-equipamento' && metodo === 'POST') {
+      if (['autorizar-medicao', 'conferencia-medicao/confirmar-equipamento'].includes(acao) && metodo === 'POST') {
         if (!atual.permissoes.includes('MANUTENCAO_CONSULTAR') ||
             !['MANUTENCAO_MEDICAO_CONFERIR','MANUTENCAO_FISCALIZAR'].some(p => atual.permissoes.includes(p))) return erro('Acesso restrito.', 403);
-        if (chamado.tipo !== 'EQUIPAMENTO') return erro('Use a conferência civil para este chamado.', 422);
+        const civil = acao === 'autorizar-medicao';
+        if ((chamado.tipo === 'CIVIL') !== civil) return erro('Use a conferência da modalidade do chamado.', 422);
         if (chamado.conferidoMedicaoEm) return json({ conferidoMedicaoEm: chamado.conferidoMedicaoEm });
         const registro = carregarInventario('medicoes-prestador-demo-20261207-' + chamado.contrato?.prestadorId, []).find(r => vinculaMedicao(r, id));
-        if (!registro || !['AGUARDANDO_MEDICAO','CONCLUIDA'].includes(chamado.status)) return erro('Aguarde a conclusão do atendimento e a emissão da medição.', 409);
-        const conferidoMedicaoEm = new Date().toISOString();
-        atualizarChamado(id, { conferidoMedicaoEm });
-        return json({ conferidoMedicaoEm });
+        const os = chamado.ordemServico;
+        const assinatura = os?.documentos?.find(doc => doc.tipo === 'OS_ASSINADA' && !doc.recusadoEm);
+        if (!registro || registro.id !== dados.medicaoId || !assinatura || !os.relatorioExecucao?.trim() ||
+            dados.revisaoDocumentos !== assinatura.id + ':' + os.relatorioExecucao ||
+            !['AGUARDANDO_MEDICAO','CONCLUIDA'].includes(chamado.status)) return erro('Confira a medição emitida, a OS assinada e o relatório de execução.', 409);
+        const linhas = registro.documento.chamados.find(c => c.id === id)?.linhas ?? [];
+        const total = linhas.reduce((soma, linha) => soma + Math.round(linha.total * 100), 0);
+        const custo = chamado.custoFinal == null ? null : Math.round(Number(chamado.custoFinal) * 100);
+        if (custo !== total && !dados.justificativa?.trim()) return erro('Justifique a divergência entre o custo e a medição.', 422);
+        const agora = new Date().toISOString();
+        return json(atualizarChamado(id, { status: 'CONCLUIDA', confirmadoGestor: true, dataConclusao: agora,
+          conferidoMedicaoEm: agora, valorMedicaoAprovado: (total / 100).toFixed(2) }));
       }
       const fluxos = {
         'aprovar': ['PENDENTE_APROVACAO', chamado.tipo === 'CIVIL' ? 'AGUARDANDO_EXECUCAO' : 'AGUARDANDO_ORCAMENTO', { contrato: contratoDemo }],

@@ -74,12 +74,13 @@ describe('Avaliação, agenda e programação de manutenção', () => {
     expect(prismaMock.logAuditoria.create.mock.calls[0][0].data.dadosDepois).toEqual({ anotacaoId: 'nota' });
   });
 
-  it('lista somente anotações próprias ou compartilhadas e impede alteração por outro usuário', async () => {
+  it('lista as anotações acessíveis ao técnico e impede alteração por outro usuário', async () => {
     const caminho = `/avaliacao-tecnica/${chamadoId}/anotacoes`;
     prismaMock.anotacaoTecnica.findMany.mockResolvedValue([]);
     expect((await request(app).get(caminho).set(tecnico)).status).toBe(200);
     expect(prismaMock.anotacaoTecnica.findMany.mock.calls[0][0]?.where).toEqual({
-      manutencaoId: chamadoId, arquivadaEm: null, OR: [{ autorId: 'user-1' }, { compartilhada: true }],
+      manutencaoId: chamadoId, arquivadaEm: null, desativada: false,
+      OR: [{ autorId: 'user-1' }, { compartilhada: true }, { destinatarios: { has: 'user-1' } }],
     });
     prismaMock.anotacaoTecnica.findFirst.mockResolvedValueOnce(null);
     expect((await request(app).patch(`${caminho}/nota-1`).set(tecnico).send({ compartilhada: true })).status).toBe(404);
@@ -89,6 +90,7 @@ describe('Avaliação, agenda e programação de manutenção', () => {
     expect((await request(app).patch(`${caminho}/nota-1`).set(tecnico).send({ compartilhada: true })).body.compartilhada).toBe(true);
     expect(prismaMock.anotacaoTecnica.updateMany.mock.calls[0][0].where).toEqual({
       id: 'nota-1', manutencaoId: chamadoId, autorId: 'user-1', compartilhada: false, arquivadaEm: null,
+      desativada: undefined, destinatarios: { equals: undefined },
     });
   });
 
@@ -205,7 +207,7 @@ describe('Avaliação, agenda e programação de manutenção', () => {
   });
   it('ativa a preventiva civil criando chamado da mesma unidade e informa a referência à unidade logada', async () => {
     const item = { id: 'preventiva', tipo: 'PREVENTIVA', modalidade: 'CIVIL', unidadeId,
-      titulo: 'Preventiva civil', dataPrevista: new Date('2026-12-08'), setoresLayout: [], servicosLayout: [] };
+      titulo: 'Preventiva civil', dataPrevista: new Date('2026-12-08'), setoresLayout: [], servicosLayout: [], etapasGeradas: [], prestadoresPrevistos: [] };
     const ativa = { ...item, titulo: 'Preventiva', iniciadoEm: new Date(), chamadoPreventiva: { id: chamadoId, numero: 8 } };
     prismaMock.programacaoManutencao.findUnique.mockResolvedValue(item as never);
     prismaMock.programacaoManutencao.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(ativa as never);
@@ -217,7 +219,7 @@ describe('Avaliação, agenda e programação de manutenção', () => {
     expect(prismaMock.manutencao.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ unidadeId, tipo: 'CIVIL', status: 'AGUARDANDO_AVALIACAO_TECNICA' }),
     }));
-    expect(prismaMock.programacaoManutencao.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+    expect(prismaMock.programacaoManutencao.update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ chamadoPreventivaId: chamadoId }),
     }));
     const resposta = await request(app).get('/programacoes-manutencao/preventiva-ativa').set(auth('UNIDADE', { unidadeId }));

@@ -80,7 +80,7 @@ export function SetoresPba({ unidadeId, edita, aoAtualizar, revisaoSetores }: {
     const celula = (valor: string | number | null | undefined) => {
       if (valor == null) return '';
       if (typeof valor === 'number') return String(valor);
-      const texto = /^[\s]*[=+@\-]/.test(valor) ? "'" + valor : valor;
+      const texto = /^[\s]*[=+@-]/.test(valor) ? "'" + valor : valor;
       return '"' + texto.replaceAll('"', '""') + '"';
     };
     const csv = linhas.map(linha => linha.map(celula).join(';')).join('\r\n');

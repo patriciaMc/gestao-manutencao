@@ -1,3 +1,4 @@
+import { entradaPublicacaoPreco, publicarPrecoOrcamento } from './publicar-preco';
 import { Router } from 'express';
 import { Perfil, Prisma } from '@prisma/client';
 import path from 'path';
@@ -21,7 +22,10 @@ const loja = z.object({ razaoSocial:texto,cnpj:opcional,endereco:opcional,telefo
 const esquema = z.object({ descricao:texto,unidade:opcional,quantidade:opcional,justificativa:opcional,lojas:z.array(loja).length(3),independentes:z.boolean().default(false),equivalentes:z.boolean().default(false) });
 export const orcamentosRouter = Router();
 orcamentosRouter.use(autenticar, permitirCom('MANUTENCAO_CONSULTAR', Perfil.TERCEIRIZADA));
-const incluir = { manutencao: { select: { id:true,numero:true,titulo:true,unidade:{select:{nome:true}} } } } as const;
+const incluir = {
+ tabelaPublicada: { select: { id: true, dataBase: true, validaAte: true, referenciaSei: true,
+  itens: { select: { codigo: true, descricao: true, unidade: true, preco: true }, take: 1 } } },
+ manutencao: { select: { id:true,numero:true,titulo:true,unidade:{select:{nome:true}} } } } as const;
 function escopo(req: import('express').Request): Prisma.PesquisaOrcamentoWhereInput {
  const u=req.usuario!;
  if(u.perfil==='TERCEIRIZADA') {
@@ -69,3 +73,12 @@ orcamentosRouter.post('/:id/decidir',permitirCom('MANUTENCAO_FISCALIZAR'),valida
   return tx.pesquisaOrcamento.findUniqueOrThrow({where:{id},include:incluir});
  });res.json(r);
 });
+
+orcamentosRouter.post('/:id/publicar-preco',
+  permitirCom(['MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR']),
+  validarBody(entradaPublicacaoPreco),
+  async (req, res) => {
+    const id = z.uuid().parse(req.params.id);
+    const tabela = await publicarPrecoOrcamento(id, req.usuario!.sub, req.body);
+    res.status(201).json(tabela);
+  });

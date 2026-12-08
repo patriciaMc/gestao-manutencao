@@ -11,7 +11,11 @@ const vazio: Campos = { competencia: '', numero: '', inicio: '', fechamento: '' 
 export function CronogramaDeMedicao({ contratoId, podeEditar = false }: { contratoId: string; podeEditar?: boolean }) {
   const rota = `/contratos/${encodeURIComponent(contratoId)}/periodos-medicao`;
   const { dados, carregando, falha, recarregar } = useCarga(
-    () => api.get<PeriodoCadastrado[]>(rota), true, 'Não foi possível carregar o cronograma.',
+    async () => {
+      const periodos = await api.get<PeriodoCadastrado[]>(rota);
+      if (!Array.isArray(periodos)) throw new Error('Resposta inválida do cronograma.');
+      return periodos;
+    }, true, 'Não foi possível carregar o cronograma.',
   );
   const anoAtual = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', year: 'numeric' }).format(new Date());
   const [ano, setAno] = useState(anoAtual);

@@ -8,6 +8,11 @@ Sistema web para gestão do patrimônio físico da Secretaria Municipal de Saúd
 
 ## Documentação
 
+- [Guia do desenvolvedor](documentation/Guia-do-Desenvolvedor.md)
+- [Estrutura do banco de dados](documentation/wiki/Banco-de-Dados.md)
+- [Validação de 8 de dezembro de 2026](documentation/Relatorio-de-Validacao-2026-12-08.md)
+- [Painel de auditoria](documentation/auditoria-sgp.html) e [demonstração no Firebase](https://sgp-teste-60487.web.app/)
+
 - [RFC v1.0](documentation/RFC.pdf) — visão do produto, problema, benchmark, escopo e objetivos
 - [Wiki](https://github.com/victor-moy/gestao-patrimonio/wiki) — requisitos funcionais, casos de uso, diagramas de arquitetura (C4) e instruções de deploy
 

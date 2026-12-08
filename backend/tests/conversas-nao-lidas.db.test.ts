@@ -23,7 +23,7 @@ rodar('Mensagens não lidas (PostgreSQL real)', () => {
     pedidoDecidido: '', pedidoPendente: '', manutencao: '',
   };
   const usuario = (perfil: Perfil, sub: string, unidadeId: string | null = null): AuthPayload =>
-    ({ sub, perfil, unidadeId, nome: 'Teste' }) as AuthPayload;
+    ({ sub, perfil, unidadeId, nome: 'Teste', permissoes: [] }) as AuthPayload;
 
   const msg = (alvo: { solicitacaoId?: string; manutencaoId?: string }, autorId: string, texto: string, em: string) =>
     prisma.mensagemChat.create({ data: { ...alvo, autorId, texto, criadoEm: new Date(em) } });
@@ -67,6 +67,7 @@ rodar('Mensagens não lidas (PostgreSQL real)', () => {
     await prisma.mensagemChat.deleteMany({ where: { autorId: { in: [ids.unidadeUser, ids.gestorA] } } });
     await prisma.solicitacao.deleteMany({ where: { id: { in: [ids.pedidoDecidido, ids.pedidoPendente] } } });
     await prisma.usuario.deleteMany({ where: { id: { in: [ids.unidadeUser, ids.gestorA, ids.gestorB, ids.outraUnidadeUser] } } });
+    await prisma.setor.deleteMany({ where: { unidadeId: { in: [ids.unidade, ids.outraUnidade] } } });
     await prisma.unidade.deleteMany({ where: { id: { in: [ids.unidade, ids.outraUnidade] } } });
     await prisma.$disconnect();
   });
