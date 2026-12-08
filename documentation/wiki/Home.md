@@ -16,6 +16,8 @@ Projeto de Portfólio — Engenharia de Software, Católica SC. Autor: Victor Mo
 |---|---|
 | [Requisitos Funcionais](Requisitos-Funcionais) | RF01–RF44, requisitos não funcionais (RNF) e regras de negócio (RN) |
 | [Casos de Uso](Casos-de-Uso) | UC01–UC26, organizados por módulo, e as 5 personas de usuário |
+| [Banco de Dados](Banco-de-Dados) | Estrutura PostgreSQL, preços, medição, PBA e dicionário de tabelas |
+| [Guia do Desenvolvedor](../Guia-do-Desenvolvedor.md) | Execução local, implantação, backup e passagem de manutenção |
 | [Arquitetura](Arquitetura) | Diagramas C4 (Contexto, Containers, Componentes), stack tecnológica e modelo de dados |
 | [Deploy e Instalação](Deploy-e-Instalação) | Variáveis de ambiente, como rodar local (com e sem Docker) e como funciona o deploy automatizado |
 
