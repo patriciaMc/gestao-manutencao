@@ -89,7 +89,7 @@ function PainelSla({ tipo, podeEditar }: { tipo: Modalidade; podeEditar: boolean
   }
 
   return <section className="gestao-page operacao-page">
-    <header className="page-header"><h2>{titulo}</h2><div className="actions-row">
+    <header className="page-header sla-cabecalho"><h2>{titulo}</h2><div className="actions-row">
       <button type="button" className="btn btn-outline" onClick={recarregar}>Atualizar</button>
       <ExportarRelatorio titulo={titulo} nome={'sla-' + tipo.toLowerCase()} usarCsv desabilitado={!visiveis.length}
         colunas={['Chamado', 'Título', 'Unidade', 'Prestador', 'Andamento', 'SLA', 'Prazo']} obterLinhas={() => visiveis.map(c => [
@@ -98,18 +98,37 @@ function PainelSla({ tipo, podeEditar }: { tipo: Modalidade; podeEditar: boolean
         ])} />
     </div></header>
     <section className="equipamento-secao">
-      <form className="operacao-filtros" onSubmit={e => { e.preventDefault(); setTermo(busca.trim()); }}>
-        <label className="field">Buscar Chamado<input type="search" value={busca} onChange={e => setBusca(e.target.value)}
-          placeholder="Número, patrimônio, unidade ou prestador" /></label><div><button className="btn btn-primary">Buscar</button></div>
-        <label className="field">Unidade<select value={unidade} onChange={e => selecionarUnidade(e.target.value)}>
-          <option value="">Todas as Unidades</option>{unidades.map(nome => <option key={nome}>{nome}</option>)}</select></label>
-        <label className="field">Prestador<select value={prestador} onChange={e => selecionarPrestador(e.target.value)}>
-          <option value="">Todos os Prestadores</option>{prestadores.map(nome => <option key={nome}>{nome}</option>)}</select></label>
-        <label className="field">Andamento<select value={status} onChange={e => selecionarStatus(e.target.value)}>
-          <option value="">Todos os Andamentos</option>{situacoes.map(id => <option key={id} value={id}>{ROTULO_STATUS_MANUTENCAO[id] ?? id}</option>)}</select></label>
-        <div><button type="button" className="btn btn-outline" onClick={() => {
-          setBusca(''); setTermo(''); selecionar('todos'); selecionarStatus(''); selecionarPrestador(''); selecionarUnidade('');
-        }}>Limpar Filtros</button></div>
+      <form className="sla-filtros" onSubmit={e => { e.preventDefault(); setTermo(busca.trim()); }}>
+        <div className="sla-busca">
+          <label className="field">Buscar Chamado
+            <input type="search" value={busca} onChange={e => setBusca(e.target.value)}
+              placeholder="Número, patrimônio, unidade ou prestador" />
+          </label>
+          <button type="submit" className="btn btn-primary">Buscar</button>
+        </div>
+        <div className="sla-filtros-selecao">
+          <div className="field">
+            <label htmlFor="sla-unidade">Unidade</label>
+            <select id="sla-unidade" value={unidade} onChange={e => selecionarUnidade(e.target.value)}>
+              <option value="">Todas as Unidades</option>{unidades.map(nome => <option key={nome}>{nome}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="sla-prestador">Prestador</label>
+            <select id="sla-prestador" value={prestador} onChange={e => selecionarPrestador(e.target.value)}>
+              <option value="">Todos os Prestadores</option>{prestadores.map(nome => <option key={nome}>{nome}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="sla-status">Andamento</label>
+            <select id="sla-status" value={status} onChange={e => selecionarStatus(e.target.value)}>
+              <option value="">Todos os Andamentos</option>{situacoes.map(id => <option key={id} value={id}>{ROTULO_STATUS_MANUTENCAO[id] ?? id}</option>)}
+            </select>
+          </div>
+          <button type="button" className="btn btn-outline" onClick={() => {
+            setBusca(''); setTermo(''); selecionar('todos'); selecionarStatus(''); selecionarPrestador(''); selecionarUnidade('');
+          }}>Limpar Filtros</button>
+        </div>
       </form>
     </section>
     <div className="operacao-kpis" aria-label="Indicadores de SLA">

@@ -15,6 +15,22 @@
 .operacao-lista a { color: var(--botao-texto); text-underline-offset: 2px; }
 .operacao-recado { white-space: pre-wrap; }
 .operacao-alerta { display: grid; padding: .8rem 1rem; gap: .35rem; border: 1px solid #d4aa54; background: #fff7e5; border-radius: .5rem; color: #543700; }
+.sla-cabecalho .relatorio-exportacao { width: auto; justify-content: flex-end; }
+.sla-filtros {
+  --largura-campo: 100%;
+  display: grid;
+  gap: var(--espaco-campos);
+}
+.sla-busca,
+.sla-filtros-selecao {
+  display: flex;
+  align-items: end;
+  gap: var(--espaco-campos);
+}
+.sla-filtros-selecao { flex-wrap: wrap; }
+.sla-filtros .field { flex: 1 1 12rem; min-width: 0; margin: 0; }
+.sla-filtros-selecao > .btn { margin-inline-start: auto; }
+
 .operacao-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .6rem; }
 .operacao-kpis button { text-align: start; display: grid; gap: .35rem; padding: .75rem; justify-items: start; }
 .operacao-kpis button strong { font-size: 1.4rem; }
@@ -30,6 +46,9 @@
 .operacao-tarefa p { white-space: pre-wrap; }
 @media (max-width: 42rem) {
   .operacao-tabela td, .operacao-tabela th { padding: .45rem; }
+}
+@media (max-width: 30rem) {
+  .sla-filtros-selecao > .field { flex-basis: 100%; }
 }
 
 .bem-painel {
