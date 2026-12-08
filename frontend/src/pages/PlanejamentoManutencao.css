@@ -15,7 +15,11 @@
 .planejamento-item-topo a:hover { text-decoration: underline; }
 
 .planejamento-nota-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-.planejamento-notas [aria-pressed="true"] { background: var(--surface-subtle); font-weight: 650; }
+.anotacoes-filtros .btn[aria-pressed="true"] {
+  background: var(--botao-fundo-suave);
+  border-color: var(--botao-azul);
+  color: var(--botao-texto);
+}
 
 .planejamento-formulario fieldset {
   max-height: 14rem;

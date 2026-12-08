@@ -15,9 +15,9 @@ export function AnotacoesChamado({ chamadoId, aoAtualizar }: { chamadoId: string
   return <div className="planejamento-notas historico-anotacoes">
     <h4>Anotações Técnicas</h4>
     <p>As anotações são privadas por padrão. Você pode dar acesso a pessoas da equipe técnica ou incluir a anotação no histórico restrito do chamado.</p>
-    <div className="actions-row" role="group" aria-label="Exibição de anotações">
+    <div className="actions-row anotacoes-filtros" role="group" aria-label="Exibição de anotações">
       {(['ativas', 'inativas', 'arquivadas'] as const).map((aba) => <button key={aba}
-        className={`btn ${exibicao === aba ? 'btn-primary' : 'btn-outline'}`} type="button"
+        className="btn btn-outline" type="button"
         aria-pressed={exibicao === aba} onClick={() => setExibicao(aba)}>{aba[0].toUpperCase() + aba.slice(1)}</button>)}
     </div>
     <ListaAnotacoes key={exibicao} chamadoId={chamadoId} exibicao={exibicao} aoAtualizar={aoAtualizar} />
