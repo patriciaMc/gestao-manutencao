@@ -13,7 +13,7 @@ Este documento registra a direção visual e as decisões de UX da plataforma. A
 
 No menu **Patrimônio**, agrupe a navegação em **Inventário**, **Solicitações** e **Cadastros**. A linha inteira abre ou recolhe o grupo. Os links filhos usam recuo e divisória leves, e o item da página atual ganha destaque. **Estoque** tem acesso direto conforme as permissões da conta. Atas, Monitoramento e Relatórios ficam em **Administração** dentro de Patrimônio. A ação de importar CSV do e-Pública fica na lista de equipamentos.
 
-Os rótulos longos do menu lateral quebram dentro da própria linha, com a altura acompanhando o texto. A navegação rola entre o cabeçalho e o rodapé do menu. A página ativa tem um marcador lateral e o foco do teclado aparece dentro da opção.
+Os grupos de Patrimônio, Civil e Equipamentos usam ícones de traço à esquerda do título e uma seta de expansão à direita. Os ícones têm 16 px e os links internos são identificados pelo texto e pelo recuo. Os rótulos longos quebram dentro da própria linha, com a altura acompanhando o texto. A navegação rola entre o cabeçalho e o rodapé do menu. A página ativa tem um marcador lateral e o foco do teclado aparece dentro da opção.
 
 O menu de cada prestador mostra apenas sua modalidade de Manutenção. Civil reúne Orçamentos, Medição e Códigos SINAPI Mais Usados. Equipamentos reúne Orçamentos, Medição e Catálogo de Peças. Ambos têm acessos a Chamados, Contratos e Perfil da Empresa.
 
