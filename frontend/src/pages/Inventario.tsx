@@ -1,3 +1,4 @@
+import { pode } from '../utils/permissoes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -25,6 +26,8 @@ import { InventarioPainel } from './InventarioPainel';
 
 export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean }) {
   const { usuario } = useAuth();
+  const podeImportarCsv = !modoRelatorio && (usuario?.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR'));
+  const arquivoCsv = useRef<HTMLInputElement>(null);
   const exibePainel = usuario?.perfil === 'OPERADOR';
   const [parametros] = useSearchParams();
   const modoDashboard = modoRelatorio && exibePainel && parametros.get('visao') === 'dashboard';
@@ -190,6 +193,10 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
           <h2 id="inventario-titulo">{modoRelatorio ? 'Relatórios de Patrimônio' : 'Inventário'}</h2>
         </div>
         <div className="inventario-lista-acoes">
+          {podeImportarCsv && <button type="button" className="btn btn-outline"
+            aria-label="Importar arquivo CSV" onClick={() => arquivoCsv.current?.click()}>
+            Importar CSV do e-Pública
+          </button>}
           {!modoRelatorio && <ExportarEtiquetasInventario itens={equipamentosOrdenados} desabilitado={carregando || falhaCarregamento} />}
           {modoRelatorio && <Link to="/inventario" className="btn btn-outline">Voltar ao Inventário</Link>}
           {modoRelatorio && !modoDashboard && <ExportarRelatorio titulo="Relatório de inventário" nome="patrimonio-inventario"
@@ -201,7 +208,8 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
       </div>
       {modoRelatorio && <NavegacaoPatrimonio atual="inventario" />}
 
-      {usuario?.perfil === 'GALPAO' && <input
+      {podeImportarCsv && <input
+        ref={arquivoCsv}
         id="inventario-arquivo-csv"
         type="file"
         accept=".csv"

@@ -293,6 +293,17 @@
       })) },
   );
   const chave = 'sgp-chamados-ficticios-v1';
+  const chaveReinicioMedicao = 'sgp-previa-reinicio-exemplos-medicao-20261207';
+  if (!localStorage.getItem(chaveReinicioMedicao)) {
+    const gravados = JSON.parse(localStorage.getItem(chave) || 'null');
+    if (gravados) {
+      const fichas = new Map(exemplos.filter(item => [13, 14, 15].includes(item.numero)).map(item => [item.id, item]));
+      localStorage.setItem(chave, JSON.stringify(gravados.map(item =>
+        fichas.has(item.id) ? { ...fichas.get(item.id), numero: item.numero } : item,
+      )));
+    }
+    localStorage.setItem(chaveReinicioMedicao, '1');
+  }
   const carregar = () => {
     let registros = JSON.parse(localStorage.getItem(chave) || 'null');
     // Corrige somente a autoria genérica dos exemplos fictícios conhecidos; nunca substitui autores reais pelo visualizador.
@@ -875,12 +886,61 @@
         if (!doPrestador(carregar().find((m) => m.id === id))) return erro('Chamado não encontrado.', 404);
         const consulta = metodo === 'GET' && (!acao || /^(historico|trajetoria|mensagens(?:-prestador)?(?:\/eventos)?|documentos\/[^/]+\/arquivo)$/.test(acao));
         const gravacao = metodo === 'POST' && /^(gerar-os|preparar-os|relatorio|registrar-retorno|documentos|orcamento|solicitar-reencaminhamento|mensagens(?:-prestador)?(?:\/lida)?)$/.test(acao || '');
-        const remover = metodo === 'DELETE' && /^(?:relatorio\/[^/]+|documentos\/[^/]+\/medicao-assinada)$/.test(acao || '');
+        const remover = metodo === 'DELETE' && /^relatorio\/[^/]+$/.test(acao || '');
         if (!consulta && !gravacao && !remover) return erro('Acesso restrito.', 403);
       } else if (!liberada) return erro('Acesso restrito.', 403);
       if (rota === '/solicitacoes') return json([]);
       if (rota === '/contratos') return json(contratosCadastrados().filter((c) => atual.prestadorId && c.prestadorId === atual.prestadorId)
         .map(contrato => contrato));
+    }
+    if (rota === '/importacao/csv' && metodo === 'POST') {
+      if (atual.perfil !== 'GALPAO' && !atual.permissoes.includes('INVENTARIO_GERENCIAR')) return erro('Acesso restrito.', 403);
+      const arquivo = opcoes.body?.get('arquivo');
+      if (!arquivo || typeof arquivo.text !== 'function' || arquivo.size > 5 * 1024 * 1024) {
+        return erro('Selecione um arquivo CSV de até 5 MB.', 422);
+      }
+      try {
+        const normalizar = (valor) => valor.trim().toLocaleLowerCase('pt-BR');
+        const linhas = window.csv_parse_sync.parse(await arquivo.text(), {
+          columns: nomes => nomes.map(normalizar), delimiter: [',', ';'], skip_empty_lines: true, bom: true, trim: true,
+        });
+        if (!linhas.length || linhas.length > 10000) return erro('O arquivo deve ter de 1 a 10.000 linhas.', 422);
+        const unidades = carregarInventario('unidades', unidadesIniciais);
+        const categorias = carregarInventario('categorias', catalogoInicial);
+        const setores = setoresCadastrados();
+        const bens = carregarInventario('bens', bensIniciais);
+        const existentes = new Set(bens.map(bem => bem.tombamento));
+        const tipos = new Map(categorias.flatMap(categoria => (categoria.tipos ?? []).map(tipo => [
+          normalizar(tipo.codigo ?? ''), { ...tipo, categoria: { id: categoria.id, nome: categoria.nome } },
+        ])));
+        const vistos = new Set();
+        const novos = [];
+        const conflitos = [];
+        for (const [indice, linha] of linhas.entries()) {
+          const { tombamento, descricao } = linha;
+          const unidade = unidades.find(item => normalizar(item.nome) === normalizar(linha.unidade ?? ''));
+          const tipoEquipamento = tipos.get(normalizar(linha.tipo_codigo ?? ''));
+          const estadoConservacao = (linha.estado_conservacao ?? '').normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+          const setor = linha.setor && setores.find(item => item.ativo && item.unidadeId === unidade?.id && normalizar(item.nome) === normalizar(linha.setor));
+          if (!tombamento || !descricao || !unidade || !tipoEquipamento || vistos.has(tombamento) ||
+            !['OTIMO', 'BOM', 'REGULAR', 'RUIM', 'PESSIMO'].includes(estadoConservacao) || (linha.setor && !setor) ||
+            (linha.nomenclatura_epublica?.length ?? 0) > 200 || (linha.data_aquisicao && !Number.isFinite(Date.parse(linha.data_aquisicao)))) {
+            return erro(`Linha ${indice + 2}: confira o tombamento, a descrição, a conservação, a unidade, o tipo e os campos opcionais.`, 422);
+          }
+          vistos.add(tombamento);
+          if (existentes.has(tombamento)) conflitos.push(tombamento);
+          else novos.push({ id: crypto.randomUUID(), tombamento, descricao, unidade, tipoEquipamento, setor: setor || null,
+            setorId: setor?.id ?? null, unidadeId: unidade.id, tipoEquipamentoId: tipoEquipamento.id, status: 'ATIVO', estadoConservacao,
+            nomenclaturaEpublica: linha.nomenclatura_epublica || null,
+            emendaParlamentar: ['sim', 'true', '1', 'x'].includes(normalizar(linha.emenda_parlamentar ?? '')),
+            dataAquisicao: linha.data_aquisicao ? new Date(linha.data_aquisicao).toISOString() : null,
+          });
+        }
+        if (novos.length) salvarInventario('bens', [...bens, ...novos]);
+        return json({ importados: novos.length, conflitos });
+      } catch {
+        return erro('Não foi possível importar o CSV do e-Pública na demonstração.', 422);
+      }
     }
     if (rota === '/importacao/cadastro' && metodo === 'POST') {
       if (!atual.permissoes.includes('INVENTARIO_GERENCIAR')) return erro('Acesso restrito.', 403);

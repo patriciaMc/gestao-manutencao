@@ -508,7 +508,7 @@ export function Layout() {
                           </>}
                           {(usuario.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR')) && <>
                             {pode(usuario, 'INVENTARIO_GERENCIAR') ? (
-                              <NavLink to="/inventario/importar" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Importar Patrimônio</NavLink>
+                              <NavLink to="/inventario/importar" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Importar Cadastro em Lote</NavLink>
                             ) : (<button type="button" className="sidebar-sublink sidebar-triagem" aria-label="Importar arquivo CSV" onClick={() => {
                               document.getElementById('inventario-arquivo-csv')?.click();
                               fecharSidebar();

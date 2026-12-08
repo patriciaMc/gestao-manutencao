@@ -66,7 +66,7 @@ export function ImportarInventario() {
   return (
     <div className="page">
       <div className="page-header">
-        <h1>Importar Patrimônio</h1>
+        <h1>Importar Cadastro em Lote</h1>
         <Link className="btn btn-outline" to="/inventario">Voltar ao Inventário</Link>
       </div>
       <section className="equipamento-secao">

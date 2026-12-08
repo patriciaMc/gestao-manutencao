@@ -95,3 +95,34 @@ it('mostra a lista e os filtros sem consultar o painel para o perfil Unidade', a
   expect(screen.queryByRole('heading', { name: 'Inventário em Números' })).not.toBeInTheDocument();
   expect(chamadas.some(({ url }) => url.includes('/equipamentos/painel'))).toBe(false);
 });
+
+it('importa o CSV do e-Pública pela lista do Inventário com a permissão correspondente', async () => {
+  const { App } = await import('../App');
+  localStorage.setItem('sgp_token', 'token-teste');
+  window.history.replaceState(null, '', '/inventario');
+  const chamadas = mockFetch({
+    '/auth/me': { body: { id: 'op', nome: 'Operador', perfil: 'OPERADOR', permissoes: ['INVENTARIO_GERENCIAR'] } },
+    '/equipamentos/painel': { body: resumo },
+    '/equipamentos': { body: [] },
+    '/unidades': { body: [] },
+    '/categorias': { body: [] },
+    '/importacao/csv': { body: { importados: 1, conflitos: [] } },
+  });
+  const alerta = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
+  try {
+    render(<App />);
+    const botao = await screen.findByRole('button', { name: 'Importar arquivo CSV' });
+    const seletor = document.querySelector<HTMLInputElement>('#inventario-arquivo-csv')!;
+    const abrir = vi.spyOn(seletor, 'click');
+    await userEvent.click(botao);
+    expect(abrir).toHaveBeenCalledOnce();
+    const arquivo = new File(['tombamento,descricao,tipo_codigo,unidade,estado_conservacao\n1,Monitor,MON,UBS Centro,BOM'], 'inventario.csv', { type: 'text/csv' });
+    await userEvent.upload(seletor, arquivo);
+    await waitFor(() => expect(alerta).toHaveBeenCalledWith('Importação concluída: 1 equipamentos importados.'));
+    const envio = chamadas.find(item => item.url.endsWith('/importacao/csv') && item.init?.method === 'POST');
+    expect((envio?.init?.body as FormData).get('arquivo')).toEqual(arquivo);
+  } finally {
+    alerta.mockRestore();
+    localStorage.clear();
+  }
+});

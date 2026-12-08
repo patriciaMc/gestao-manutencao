@@ -60,7 +60,7 @@ export function GestaoUnidadesManutencao() {
         <Link className="btn btn-primary" to="/configuracoes/unidades/nova">Cadastrar Unidade</Link>}
     </header>
     <section className="equipamento-secao unidade-busca-gestao" aria-label="Selecionar Unidade">
-      <BuscaUnidade id="gestao-unidade-selecao" unidades={visiveis} valor={id ?? ''} disabled={unidades.carregando}
+      <BuscaUnidade id="gestao-unidade-selecao" unidades={cadastradas.filter(unidade => unidade.id === id || visiveis.includes(unidade))} valor={id ?? ''} disabled={unidades.carregando}
         onChange={valor => void navigate(valor ? `/manutencao/unidades/${encodeURIComponent(valor)}` : '/manutencao/unidades')} />
       <div className="field">
         <label htmlFor="gestao-unidade-situacao">Ficha de Gestão</label>
