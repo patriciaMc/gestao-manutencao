@@ -78,6 +78,57 @@ it('sinaliza sobras e faltas na consulta de inventário e permite filtrar sem ed
   expect(tabela.queryByText('Longarina')).not.toBeInTheDocument();
 });
 
+it('mostra o progresso da conferência e soma só o excedente com quantitativo aprovado', async () => {
+  const setor = { nomeLevantamento: null, ambienteReferencia: null, versaoPba: 1, processoSeiPba: null, chamadoPlacaPbaId: null };
+  const [cadeira, refletor, longarina] = itens.map(item => item.tipoEquipamento);
+  mockFetch({
+    '/projetos/unidades/u1/conferencia-setores': { body: {
+      ...unidade, documentosGestao: [pba], chamados: [],
+      setores: [
+        { ...setor, id: 's1', nome: 'Consultório', pbaOficial: pba, itensPba: [
+          { tipoEquipamento: cadeira, quantidade: 2, itemReferencia: null },
+          { tipoEquipamento: refletor, quantidade: 5, itemReferencia: null },
+        ] },
+        { ...setor, id: 's2', nome: 'Recepção', pbaOficial: null, itensPba: [] },
+        { ...setor, id: 's3', nome: 'Almoxarifado', pbaOficial: pba, itensPba: [
+          { tipoEquipamento: cadeira, quantidade: 0, itemReferencia: null },
+        ] },
+      ],
+      inventario: [
+        { setorId: 's1', tipoEquipamento: cadeira, quantidade: 5 },
+        { setorId: 's1', tipoEquipamento: longarina, quantidade: 8 },
+        { setorId: 's2', tipoEquipamento: cadeira, quantidade: 6 },
+        { setorId: 's3', tipoEquipamento: cadeira, quantidade: 1 },
+        { setorId: null, tipoEquipamento: cadeira, quantidade: 7 },
+      ],
+    } },
+    '/projetos/unidades/u1': { body: { ...unidade, documentosGestao: [pba], padraoPba: null, tiposSemPadrao: 0 } },
+    '/unidades': { body: [unidade] },
+  });
+  render(<MemoryRouter initialEntries={['/inventario/padronizacao?unidade=u1']}><Projetos patrimonio /></MemoryRouter>);
+  await userEvent.click(await screen.findByRole('link', { name: 'Conferência e Excedentes' }));
+  const tabela = within(await screen.findByRole('table', { name: 'Padronização por Setor' }));
+  const resumo = screen.getByLabelText('Resumo da Conferência');
+  expect(within(resumo).getByText('Setores Conferidos').nextElementSibling).toHaveTextContent('2');
+  expect(within(resumo).getByText('Setores Pendentes').nextElementSibling).toHaveTextContent('1');
+  expect(within(resumo).getByText('Bens Excedentes').nextElementSibling).toHaveTextContent('4');
+  expect(screen.getByText(/7 bens sem setor vinculado/)).toBeVisible();
+  expect(tabela.getByRole('row', { name: /Recepção.*Pendente de Conferência/ })).toBeVisible();
+  expect(tabela.getByRole('row', { name: /Consultório.*Conferido por Projetos/ })).toBeVisible();
+  expect(tabela.getAllByRole('row', { name: /Cadeira odontológica/ }).map(linha =>
+    within(linha).getAllByRole('cell').at(-1)?.textContent)).toEqual(['3', '—', '1']);
+  expect(tabela.getByText('Sem Quantitativo na PBA')).toBeVisible();
+  const filtro = screen.getByRole('combobox', { name: 'Situação da Conferência' });
+  await userEvent.selectOptions(filtro, 'pendentes');
+  expect(tabela.getByRole('row', { name: /Recepção.*Pendente de Conferência/ })).toBeVisible();
+  expect(tabela.queryByText('Consultório')).not.toBeInTheDocument();
+  await userEvent.selectOptions(filtro, 'excedentes');
+  expect(tabela.getAllByRole('rowheader', { name: 'Cadeira odontológica' })).toHaveLength(2);
+  expect(tabela.queryByText('Refletor')).not.toBeInTheDocument();
+  expect(tabela.queryByText('Longarina')).not.toBeInTheDocument();
+  expect(tabela.queryByText('Recepção')).not.toBeInTheDocument();
+});
+
 it('abre a edição de quantitativos com a PBA referenciada e tipos do catálogo', async () => {
   mockFetch({
     '/projetos/unidades/u1': { body: { ...unidade, documentosGestao: [pba], tiposSemPadrao: 0, padraoPba: null } },

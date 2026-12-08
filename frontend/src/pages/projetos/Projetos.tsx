@@ -2,6 +2,7 @@ import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
 import { BuscaUnidade } from '../../components/BuscaUnidade';
 import { useCarga } from '../../hooks/useCarga';
+import { ConferenciaPadronizacao } from './ConferenciaPadronizacao';
 import { PlacasProjeto } from './PlacasProjeto';
 import { AlteracoesLayoutProjeto, PbasDaUnidade } from './ProjetosUnidade';
 import { QuantitativosPba } from './QuantitativosPba';
@@ -26,7 +27,9 @@ export function Projetos({ patrimonio = false, tela = 'quantitativos', podeAcess
   const [params, setParams] = useSearchParams();
   const unidadeId = params.get('unidade') ?? '';
   const quantitativos = tela === 'quantitativos';
-  const referencia = quantitativos && params.get('visao') === 'referencia';
+  const visao = quantitativos ? params.get('visao') : null;
+  const referencia = visao === 'referencia';
+  const conferencia = visao === 'conferencia';
   const usaUnidade = tela !== 'placas' && !referencia;
   const paramsUnidade: Record<string, string> = unidadeId ? { unidade: unidadeId } : {};
   const unidades = useCarga(
@@ -45,8 +48,12 @@ export function Projetos({ patrimonio = false, tela = 'quantitativos', podeAcess
         className={({ isActive }) => `btn ${isActive ? 'btn-primary' : 'btn-outline'}`}>{titulo}</NavLink>)}
     </nav>}
     {quantitativos && <nav className="projeto-navegacao" aria-label="Visões da Padronização">
-      <Link to={{ search: new URLSearchParams(paramsUnidade).toString() }} aria-current={!referencia ? 'page' : undefined}
-        className={`btn ${referencia ? 'btn-outline' : 'btn-primary'}`}>Comparar com o Inventário</Link>
+      <Link to={{ search: new URLSearchParams(paramsUnidade).toString() }} aria-current={!referencia && !conferencia ? 'page' : undefined}
+        className={`btn ${referencia || conferencia ? 'btn-outline' : 'btn-primary'}`}>Comparar com o Inventário</Link>
+      <Link to={{ search: new URLSearchParams({ ...paramsUnidade, visao: 'conferencia' }).toString() }}
+        aria-current={conferencia ? 'page' : undefined} className={`btn ${conferencia ? 'btn-primary' : 'btn-outline'}`}>
+        Conferência e Excedentes
+      </Link>
       <Link to={{ search: new URLSearchParams({ ...paramsUnidade, visao: 'referencia' }).toString() }}
         aria-current={referencia ? 'page' : undefined} className={`btn ${referencia ? 'btn-primary' : 'btn-outline'}`}>
         Referência da Proposta
@@ -56,12 +63,13 @@ export function Projetos({ patrimonio = false, tela = 'quantitativos', podeAcess
       <section className="equipamento-secao projeto-unidade" aria-label="Selecionar Unidade">
         <BuscaUnidade id="projeto-unidade" valor={unidadeId} unidades={unidades.dados ?? []}
           disabled={unidades.carregando || Boolean(unidades.falha)}
-          onChange={unidade => setParams(unidade ? { unidade } : {})} />
+          onChange={unidade => setParams({ ...(unidade ? { unidade } : {}), ...(conferencia ? { visao: 'conferencia' } : {}) })} />
         {unidades.falha && <p role="alert">{unidades.falha}</p>}
+        {conferencia && !unidadeId && !unidades.falha && <p>Selecione uma unidade para ver os setores conferidos, as pendências e os excedentes.</p>}
         {!quantitativos && !unidadeId && !unidades.falha && <p>Selecione uma unidade para consultar os registros.</p>}
       </section>
-      {!patrimonio && quantitativos && !unidadeId && <FilaConferenciaPba />}
-      {patrimonio && quantitativos && !unidadeId && !unidades.falha && <section className="equipamento-secao projeto-exemplo">
+      {!patrimonio && quantitativos && !conferencia && !unidadeId && <FilaConferenciaPba />}
+      {patrimonio && quantitativos && !conferencia && !unidadeId && !unidades.falha && <section className="equipamento-secao projeto-exemplo">
         <div>
           <h3>Como a Comparação Funciona</h3>
           <p>Projetos registra o mínimo e a quantidade aprovada por tipo de item. O inventário informa quantos bens daquele tipo estão na unidade.</p>
@@ -72,13 +80,14 @@ export function Projetos({ patrimonio = false, tela = 'quantitativos', podeAcess
           <span className="projeto-situacao projeto-situacao--excesso">1 acima do aprovado</span>
         </div>
       </section>}
-      {quantitativos && unidadeId && <div className="actions-row">
+      {quantitativos && !conferencia && unidadeId && <div className="actions-row">
         <Link className="btn btn-outline" to={`${ROTA_GESTAO_UNIDADES}/${encodeURIComponent(unidadeId)}#conferencia-pba`}>
           Abrir Conferência por Setor
         </Link>
       </div>}
-      {unidadeId && <RegistroDaUnidade key={unidadeId} unidadeId={unidadeId} patrimonio={patrimonio}
-        podeAcessarProjetos={podeAcessarProjetos} tela={tela} />}
+      {unidadeId && (conferencia ? <ConferenciaPadronizacao key={unidadeId} unidadeId={unidadeId} />
+        : <RegistroDaUnidade key={unidadeId} unidadeId={unidadeId} patrimonio={patrimonio}
+          podeAcessarProjetos={podeAcessarProjetos} tela={tela} />)}
     </> : <PlacasProjeto />}
   </section>;
 }

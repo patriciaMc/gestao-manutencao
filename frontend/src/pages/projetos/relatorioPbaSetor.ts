@@ -15,7 +15,10 @@ export type ConferenciaSetores = {
     fotos: string[]; setores: { setorId: string }[] }[];
 };
 
-type LinhaComparacao = { id: string; item: string; planta: number | null; inventario: number | null; sugerido: number | null; situacao: string };
+type LinhaComparacao = {
+  id: string; item: string; planta: number | null; inventario: number | null;
+  sugerido: number | null; excedente: number | null; situacao: string;
+};
 
 export function compararSetores(dados: ConferenciaSetores, filtro: string) {
   return dados.setores.filter(setor => !filtro || filtro === setor.id).flatMap(setor => {
@@ -29,15 +32,16 @@ export function compararSetores(dados: ConferenciaSetores, filtro: string) {
       const situacaoInventario = inventario === item.quantidade ? 'Conforme a Planta'
         : inventario > item.quantidade ? `Sobram ${inventario - item.quantidade}` : `Faltam ${item.quantidade - inventario}`;
       return { id: item.tipoEquipamento.id, item: item.tipoEquipamento.nome, planta: item.quantidade,
-        inventario, sugerido, situacao: sugerido !== null && sugerido !== item.quantidade
+        inventario, sugerido, excedente: setor.pbaOficial ? Math.max(0, inventario - item.quantidade) : null,
+        situacao: sugerido !== null && sugerido !== item.quantidade
           ? `${situacaoInventario} · Planta difere da sugestão` : situacaoInventario };
     });
     for (const bem of bens.values()) itens.push({
       id: bem.tipoEquipamento.id, item: bem.tipoEquipamento.nome, planta: null, inventario: bem.quantidade,
-      sugerido: null, situacao: setor.pbaOficial ? 'Só no Inventário' : 'PBA Pendente',
+      sugerido: null, excedente: null, situacao: setor.pbaOficial ? 'Só no Inventário' : 'PBA Pendente',
     });
     for (const [item, sugerido] of referencias) itens.push({
-      id: `manual:${item}`, item, planta: null, inventario: null, sugerido, situacao: 'Sugestão sem Vínculo',
+      id: `manual:${item}`, item, planta: null, inventario: null, sugerido, excedente: null, situacao: 'Sugestão sem Vínculo',
     });
     return itens.map(item => ({ ...item, setor: setor.nome, setorId: setor.id, pba: setor.pbaOficial?.referencia ?? '' }));
   });

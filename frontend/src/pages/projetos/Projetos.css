@@ -132,6 +132,13 @@
 .projeto-resumo dt { color: var(--text-secondary); }
 .projeto-resumo dd { margin: 0.25rem 0 0; font-size: 1.25rem; font-weight: 700; }
 
+.projeto-tabela .projeto-setor-comparacao th {
+  background: var(--surface-subtle);
+}
+.projeto-setor-comparacao .projeto-situacao {
+  margin-inline-start: 0.5rem;
+}
+
 @media (max-width: 600px) {
   .projeto-resumo {
     grid-template-columns: repeat(3, minmax(0, 1fr));
