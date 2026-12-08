@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { Request, Response, Router } from 'express';
 import { z } from 'zod';
-import { Perfil, Prisma } from '@prisma/client';
+import { Perfil, Prisma, TipoUnidade } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -71,14 +71,23 @@ async function conferirSetorDoUsuario(setorId: string, unidadeId: string | null 
   }
 }
 
-const tiposConta = {
-  SAP: Perfil.OPERADOR, GESTOR: Perfil.OPERADOR, ADMINISTRADOR: Perfil.OPERADOR, TECNICO: Perfil.OPERADOR,
-  APOIO: Perfil.UNIDADE, COORDENACAO: Perfil.UNIDADE,
-} as const;
-const tipoContaSchema = z.enum(['SAP', 'GESTOR', 'ADMINISTRADOR', 'TECNICO', 'APOIO', 'COORDENACAO']).nullable().optional();
+const tipoContaSchema = z.enum([
+  'SAP', 'GESTOR', 'ADMINISTRADOR', 'TECNICO', 'APOIO', 'COORDENACAO',
+  'TRIAGEM_CIVIL', 'TRIAGEM_EQUIPAMENTOS', 'GESTOR_MANUTENCAO',
+  'GESTOR_PATRIMONIO', 'TRIAGEM_PATRIMONIO', 'ADMINISTRATIVO',
+]).nullable().optional();
 
 function conferirTipoConta(perfil: Perfil, tipo: z.infer<typeof tipoContaSchema>) {
-  if (tipo && tiposConta[tipo] !== perfil) throw new AppError('O tipo de conta não corresponde ao perfil selecionado.', 422);
+  if (!tipo) return;
+  const perfilEsperado = tipo === 'APOIO' || tipo === 'COORDENACAO' ? Perfil.UNIDADE : Perfil.OPERADOR;
+  if (perfilEsperado !== perfil) throw new AppError('O tipo de conta não corresponde ao perfil selecionado.', 422);
+}
+
+async function conferirVinculoGalpao(unidadeId: string) {
+  const galpao = await prisma.unidade.findUnique({ where: { id: unidadeId }, select: { tipo: true, ativo: true } });
+  if (galpao?.tipo !== TipoUnidade.GALPAO || !galpao.ativo) {
+    throw new AppError('Selecione um galpão ativo para vincular o usuário.', 422);
+  }
 }
 
 const criarSchema = z.object({
@@ -125,6 +134,7 @@ async function criarUsuario(req: Request, res: Response) {
   if ((perfil === Perfil.UNIDADE || perfil === Perfil.GALPAO) && !unidadeId) {
     throw new AppError('Usuários de unidade ou galpão devem estar vinculados a uma unidade.', 422);
   }
+  if (perfil === Perfil.GALPAO) await conferirVinculoGalpao(unidadeId);
   await validarPrestador(perfil, prestadorId);
   const { numeroUsuarioPrefeitura, setorId, funcao, usuarioSei } = req.body;
   if (perfil !== Perfil.TERCEIRIZADA && setorId) await conferirSetorDoUsuario(setorId, unidadeId);
@@ -198,9 +208,12 @@ usuariosRouter.patch('/:id', validarBody(atualizarSchema), async (req, res) => {
   const perfilFinal = (dados.perfil ?? antes.perfil) as Perfil;
   if (dados.tipoConta === undefined && perfilFinal !== antes.perfil) dados.tipoConta = null;
   conferirTipoConta(perfilFinal, dados.tipoConta);
-  if ([Perfil.UNIDADE, Perfil.GALPAO].some(perfil => perfil === perfilFinal) &&
-      !(dados.unidadeId === undefined ? antes.unidadeId : dados.unidadeId)) {
+  const unidadeFinal = dados.unidadeId === undefined ? antes.unidadeId : dados.unidadeId;
+  if ((perfilFinal === Perfil.UNIDADE || perfilFinal === Perfil.GALPAO) && !unidadeFinal) {
     throw new AppError('Vincule o usuário à unidade correspondente.', 422);
+  }
+  if (perfilFinal === Perfil.GALPAO && (perfilFinal !== antes.perfil || unidadeFinal !== antes.unidadeId)) {
+    await conferirVinculoGalpao(unidadeFinal);
   }
   if ((perfilFinal === Perfil.TERCEIRIZADA) !== (antes.perfil === Perfil.TERCEIRIZADA)) {
     throw new AppError('Uma conta de terceiros deve ser cadastrada no prestador e mantém seu tipo de acesso.', 422);

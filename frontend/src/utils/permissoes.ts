@@ -33,6 +33,12 @@ export const GRUPOS_PERMISSOES = [
 
 export const ROTULO_TIPO_CONTA: Record<TipoConta, string> = {
   SAP: 'SAP', GESTOR: 'Gestor', ADMINISTRADOR: 'Administrador', TECNICO: 'Técnico', APOIO: 'Apoio', COORDENACAO: 'Coordenação',
+  TRIAGEM_CIVIL: 'Triagem Civil',
+  TRIAGEM_EQUIPAMENTOS: 'Triagem de Equipamentos',
+  GESTOR_MANUTENCAO: 'Gestor do Setor de Manutenção',
+  GESTOR_PATRIMONIO: 'Gestor de Patrimônio',
+  TRIAGEM_PATRIMONIO: 'Triagem Patrimonial',
+  ADMINISTRATIVO: 'Administrativo',
 };
 
 export type Permissao = (typeof GRUPOS_PERMISSOES)[number]['permissoes'][number]['id'];

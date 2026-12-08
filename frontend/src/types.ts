@@ -7,7 +7,10 @@ export type EstadoConservacao = 'OTIMO' | 'BOM' | 'REGULAR' | 'RUIM' | 'PESSIMO'
 export type StatusEquipamento = 'ATIVO' | 'EM_MANUTENCAO' | 'EMPRESTADO' | 'BAIXADO' | 'CEDIDO';
 export type MotivoBaixa = 'LEILAO' | 'EXTRAVIO' | 'ROUBO' | 'SUBSTITUICAO' | 'OUTRO';
 
-export type TipoConta = 'SAP' | 'GESTOR' | 'ADMINISTRADOR' | 'TECNICO' | 'APOIO' | 'COORDENACAO';
+export type TipoConta =
+  | 'SAP' | 'GESTOR' | 'ADMINISTRADOR' | 'TECNICO' | 'APOIO' | 'COORDENACAO'
+  | 'TRIAGEM_CIVIL' | 'TRIAGEM_EQUIPAMENTOS' | 'GESTOR_MANUTENCAO'
+  | 'GESTOR_PATRIMONIO' | 'TRIAGEM_PATRIMONIO' | 'ADMINISTRATIVO';
 
 export interface Usuario {
   id: string;

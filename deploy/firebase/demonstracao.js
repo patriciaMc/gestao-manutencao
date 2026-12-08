@@ -982,7 +982,13 @@
       if (!atual.permissoes.includes('USUARIOS_ADMINISTRAR')) return erro('Acesso restrito.', 403);
       const [, prestadorId, id] = rotaUsuario;
       const contas = carregarInventario('contas-ficticias', []);
-      const tiposConta = { SAP: 'OPERADOR', GESTOR: 'OPERADOR', ADMINISTRADOR: 'OPERADOR', TECNICO: 'OPERADOR', APOIO: 'UNIDADE', COORDENACAO: 'UNIDADE' };
+      const tiposConta = {
+        SAP: 'OPERADOR', GESTOR: 'OPERADOR', ADMINISTRADOR: 'OPERADOR', TECNICO: 'OPERADOR', APOIO: 'UNIDADE', COORDENACAO: 'UNIDADE',
+        TRIAGEM_CIVIL: 'OPERADOR', TRIAGEM_EQUIPAMENTOS: 'OPERADOR', GESTOR_MANUTENCAO: 'OPERADOR',
+        GESTOR_PATRIMONIO: 'OPERADOR', TRIAGEM_PATRIMONIO: 'OPERADOR', ADMINISTRATIVO: 'OPERADOR',
+      };
+      const galpaoAtivo = unidadeId => carregarInventario('unidades', unidadesIniciais)
+        .some(unidade => unidade.id === unidadeId && unidade.tipo === 'GALPAO' && unidade.ativo);
       function ipValido(ip) {
         if (ip == null) return true;
         if (typeof ip !== 'string') return false;
@@ -1002,6 +1008,7 @@
         if (!ipValido(dados.ipFixo)) return erro('Informe um endereço IPv4 ou IPv6 válido.', 422);
         if (dados.tipoConta && tiposConta[dados.tipoConta] !== perfil) return erro('O tipo de conta não corresponde ao perfil.', 422);
         if (['UNIDADE', 'GALPAO'].includes(perfil) && !dados.unidadeId) return erro('Vincule o usuário à unidade correspondente.', 422);
+        if (perfil === 'GALPAO' && !galpaoAtivo(dados.unidadeId)) return erro('Selecione um galpão ativo para vincular o usuário.', 422);
         if (!email || !tipos.includes(perfil)) return erro('Informe o e-mail e o perfil.', 422);
         if (contas.some((conta) => conta.email === email) || [...perfis.values()].some((conta) => conta.email === email)) return erro('E-mail já cadastrado.', 409);
         if (perfil === 'TERCEIRIZADA' && !carregarInventario('prestadores', [contratoDemo.prestador]).some((p) => p.id === empresa)) {
@@ -1023,8 +1030,12 @@
         if (!ipValido(dados.ipFixo)) return erro('Informe um endereço IPv4 ou IPv6 válido.', 422);
         const tipoConta = dados.tipoConta === undefined ? perfil === anterior.perfil ? anterior.tipoConta : null : dados.tipoConta;
         if (tipoConta && tiposConta[tipoConta] !== perfil) return erro('O tipo de conta não corresponde ao perfil.', 422);
-        if (['UNIDADE', 'GALPAO'].includes(perfil) && !(dados.unidadeId === undefined ? anterior.unidadeId : dados.unidadeId)) {
+        const unidadeFinal = dados.unidadeId === undefined ? anterior.unidadeId : dados.unidadeId;
+        if (['UNIDADE', 'GALPAO'].includes(perfil) && !unidadeFinal) {
           return erro('Vincule o usuário à unidade correspondente.', 422);
+        }
+        if (perfil === 'GALPAO' && (perfil !== anterior.perfil || unidadeFinal !== anterior.unidadeId) && !galpaoAtivo(unidadeFinal)) {
+          return erro('Selecione um galpão ativo para vincular o usuário.', 422);
         }
         const atualizado = { ...anterior, ...dados, tipoConta, id: anterior.id, email: anterior.email,
           permissoes: perfil === 'OPERADOR' ? dados.permissoes ?? anterior.permissoes ?? [] : [] };

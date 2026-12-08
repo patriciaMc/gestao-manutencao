@@ -952,6 +952,45 @@
   outline-offset: -2px;
 }
 
+.sidebar-manutencao-grupos:not([hidden]) {
+  display: grid;
+  gap: 2px;
+  padding: 1px 0 6px 5px;
+}
+
+.app-shell--gestao .sidebar-manutencao-toggle {
+  justify-content: space-between;
+  gap: 4px;
+  padding-inline: 6px;
+  font-weight: 600;
+}
+
+.app-shell--gestao .sidebar-manutencao-toggle--atual {
+  color: var(--text);
+}
+
+.sidebar-manutencao-toggle svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+
+.sidebar-manutencao-toggle[aria-expanded="true"] svg { transform: none; }
+
+.sidebar-manutencao-itens:not([hidden]) {
+  display: grid;
+  gap: 2px;
+  margin: 2px 0 4px 8px;
+  padding-left: 5px;
+  border-left: 1px solid var(--border-strong);
+}
+
+.sidebar-manutencao-grupos .sidebar-sublink:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
 /* Transição suave entre páginas: o conteúdo entra com um leve fade/deslize */
 @keyframes pagina-entrada{
   from { opacity: 0; transform: translateY(14px); }

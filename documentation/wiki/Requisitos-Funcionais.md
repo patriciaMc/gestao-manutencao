@@ -13,6 +13,8 @@ Extraído da seção 2.3–2.5 do [RFC v1.0](https://github.com/victor-moy/gesta
 
 O cadastro de usuários vincula **Unidade** à unidade do Patrimônio e **Prestador** à empresa contratada. Para **Operador**, os atalhos de Triagem, Avaliação técnica, Preparar medição e Conferir medição acrescentam as permissões da função ao cadastro.
 
+Os modelos internos incluem **Triagem Civil**, **Triagem de Equipamentos**, **Gestor do Setor de Manutenção**, **Gestor de Patrimônio**, **Triagem Patrimonial** e **Administrativo**. Use **Adicionar Sugestões** para preencher as funções e revise as permissões antes de salvar. As duas triagens de manutenção sugerem canais de conversa diferentes e compartilham as permissões de triagem. Para **Operador de Galpão**, selecione um galpão ativo cadastrado no sistema.
+
 Uma pessoa com conta autenticada, inclusive sem perfil liberado, pode solicitar acesso e acompanhar a decisão. O formulário oferece Apoio e Coordenação de Unidade, Prestador, as funções de Patrimônio, Triagem, Técnico, Administrador e Gestor em cada modalidade de manutenção, e Desenvolvedor. Solicitações de prestador registram a empresa e o número do contrato. Quem administra usuários analisa a solicitação, atribui as permissões no cadastro existente e registra uma devolutiva. A solicitação, por si só, não concede acesso nem altera os perfis configurados. A lista de contratos do prestador apresenta somente os contratos vinculados à sua empresa.
 
 

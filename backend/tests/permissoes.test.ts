@@ -123,7 +123,7 @@ describe('Cadastro de usuário com permissões', () => {
   const existente = (sobre: Record<string, unknown> = {}) => ({
     id: 'u-1',
     nome: 'Operador Um',
-    email: 'op@joinville.sc.gov.br',
+    email: 'op@example.org',
     matricula: '1',
     perfil: 'OPERADOR',
     ativo: true,
@@ -139,23 +139,43 @@ describe('Cadastro de usuário com permissões', () => {
     const op = await request(app)
       .post('/usuarios')
       .set(operador(['USUARIOS_ADMINISTRAR']))
-      .send({ email: 'novo@joinville.sc.gov.br', perfil: 'OPERADOR', permissoes: ['ATAS_GERENCIAR', 'ATAS_GERENCIAR'] });
+      .send({ email: 'novo@example.org', perfil: 'OPERADOR', permissoes: ['ATAS_GERENCIAR', 'ATAS_GERENCIAR'] });
     expect(op.status).toBe(201);
     expect(prismaMock.usuario.create.mock.calls[0][0].data).toMatchObject({ permissoes: ['ATAS_GERENCIAR'] });
 
+    prismaMock.unidade.findUnique.mockResolvedValue({ tipo: 'GALPAO', ativo: true } as never);
     const gal = await request(app)
       .post('/usuarios')
       .set(operador(['USUARIOS_ADMINISTRAR']))
-      .send({ email: 'gal@joinville.sc.gov.br', perfil: 'GALPAO', unidadeId: UUID, permissoes: ['ATAS_GERENCIAR'] });
+      .send({ email: 'gal@example.org', perfil: 'GALPAO', unidadeId: UUID, permissoes: ['ATAS_GERENCIAR'] });
     expect(gal.status).toBe(201);
     expect(prismaMock.usuario.create.mock.calls[1][0].data).toMatchObject({ permissoes: [] });
+  });
+
+  it.each(['TRIAGEM_CIVIL', 'TRIAGEM_EQUIPAMENTOS', 'GESTOR_MANUTENCAO',
+    'GESTOR_PATRIMONIO', 'TRIAGEM_PATRIMONIO', 'ADMINISTRATIVO'])('grava o modelo interno %s com as funções enviadas', async (tipoConta) => {
+    prismaMock.usuario.create.mockResolvedValue({ id: 'novo' } as never);
+    const dados = { email: 'operador@example.org', tipoConta, permissoes: ['MANUTENCAO_CONSULTAR'] };
+    expect((await request(app).post('/usuarios').set(operador(['USUARIOS_ADMINISTRAR']))
+      .send({ ...dados, perfil: 'OPERADOR' })).status).toBe(201);
+    expect(prismaMock.usuario.create.mock.calls[0][0].data).toMatchObject(dados);
+    expect((await request(app).post('/usuarios').set(operador(['USUARIOS_ADMINISTRAR']))
+      .send({ ...dados, perfil: 'UNIDADE', unidadeId: UUID })).status).toBe(422);
+  });
+
+  it('recusa vincular um operador de galpão a uma unidade assistencial', async () => {
+    prismaMock.unidade.findUnique.mockResolvedValue({ tipo: 'UBSF', ativo: true } as never);
+    const resposta = await request(app).post('/usuarios').set(operador(['USUARIOS_ADMINISTRAR']))
+      .send({ email: 'operador@example.org', perfil: 'GALPAO', unidadeId: UUID });
+    expect(resposta.status).toBe(422);
+    expect(prismaMock.usuario.create).not.toHaveBeenCalled();
   });
 
   it('recusa permissão fora do catálogo e quem não administra usuários', async () => {
     const invalida = await request(app)
       .post('/usuarios')
       .set(operador(['USUARIOS_ADMINISTRAR']))
-      .send({ email: 'a@joinville.sc.gov.br', perfil: 'OPERADOR', permissoes: ['VIRAR_ROOT'] });
+      .send({ email: 'a@example.org', perfil: 'OPERADOR', permissoes: ['VIRAR_ROOT'] });
     expect(invalida.status).toBe(422);
     const semPermissao = await request(app)
       .patch('/usuarios/u-1')
@@ -201,6 +221,7 @@ describe('Cadastro de usuário com permissões', () => {
   it('mudar o perfil de Operador para outro zera as permissões', async () => {
     prismaMock.usuario.findUnique.mockResolvedValue(existente({ permissoes: ['ATAS_GERENCIAR'] }) as never);
     prismaMock.unidade.findFirst.mockResolvedValue(null);
+    prismaMock.unidade.findUnique.mockResolvedValue({ tipo: 'GALPAO', ativo: true } as never);
     prismaMock.usuario.update.mockResolvedValue(existente({ perfil: 'GALPAO', permissoes: [] }) as never);
     const res = await request(app).patch('/usuarios/u-1').set(operador(['USUARIOS_ADMINISTRAR'])).send({ perfil: 'GALPAO', unidadeId: UUID });
     expect(res.status).toBe(200);

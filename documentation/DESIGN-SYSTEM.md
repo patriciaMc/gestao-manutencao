@@ -15,6 +15,8 @@ No menu **Patrimônio**, agrupe a navegação em **Inventário**, **Solicitaçõ
 
 No menu **Manutenção**, a opção **Triagem** de cada modalidade filtra os chamados que aguardam decisão ou retornaram da avaliação técnica. Na abertura e no detalhe, o histórico de chamados da mesma unidade e categoria fica à esquerda do conteúdo no desktop e acima dele em telas estreitas. Os destaques operacionais ordenam a fila sem mudar a prioridade registrada no chamado.
 
+Civil e Equipamentos usam a mesma ordem de grupos no menu lateral: **Chamados**, **Planejamento**, **Orçamentos e Medição** e **Contratos e Relatórios**. Mostre apenas os grupos com destinos disponíveis para a conta. Identifique o link ativo e abra seu grupo ao entrar na página. O cadastro de usuários organiza os modelos internos por setor e mantém as permissões individualmente editáveis em **Módulos e Funções**.
+
 O **Caderno de Vistoria** é uma ação da equipe interna com acesso à gestão da unidade ou ao cronograma. Para o perfil **Unidade**, a ficha **Minha Unidade** e os detalhes dos chamados oferecem consulta aos dados conforme as permissões da conta.
 
 O **Painel de chamados** acompanha a unidade, a categoria, o tipo de serviço, o status e os termos pesquisados. Os indicadores filtram a tabela e mostram os totais antes desse último filtro. O cartão **Nova demanda** abre o formulário da modalidade correspondente às permissões do usuário. O sino do cabeçalho mostra mensagens não lidas e leva à conversa do chamado.

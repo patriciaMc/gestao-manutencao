@@ -7,13 +7,14 @@ import { useMensagemTemporaria } from '../../hooks/useMensagemTemporaria';
 import type { PrestadorServico, Setor, TipoConta, Unidade } from '../../types';
 import { semAlteracoes } from '../../utils/form';
 import { ROTULO_PERFIL } from '../../utils/format';
-import { GRUPOS_PERMISSOES, ROTULO_TIPO_CONTA } from '../../utils/permissoes';
+import { GRUPOS_PERMISSOES, ROTULO_TIPO_CONTA, type Permissao } from '../../utils/permissoes';
 
 import type { UsuarioLista } from './Usuarios';
 
 type Modulo = (typeof GRUPOS_PERMISSOES)[number];
 type NomeModulo = Modulo['grupo'];
-const IDS_PERMISSOES: string[] = GRUPOS_PERMISSOES.flatMap((g) => g.permissoes.map((p) => p.id));
+const IDS_PERMISSOES: Permissao[] = GRUPOS_PERMISSOES.flatMap((g) => g.permissoes.map((p) => p.id));
+const TRIAGEM_MANUTENCAO: Permissao[] = ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR'];
 
 const MODELOS_INTERNOS = {
   SAP: ['USUARIOS_ADMINISTRAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR',
@@ -23,7 +24,35 @@ const MODELOS_INTERNOS = {
   GESTOR: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR',
     'CONTRATOS_FINANCEIRO_CONSULTAR', 'RELATORIOS_VISUALIZAR'],
   ADMINISTRADOR: IDS_PERMISSOES,
-} satisfies Record<string, string[]>;
+  TRIAGEM_CIVIL: [...TRIAGEM_MANUTENCAO, 'CONVERSAS_CIVIL_RECEBER'],
+  TRIAGEM_EQUIPAMENTOS: [...TRIAGEM_MANUTENCAO, 'CONVERSAS_EQUIPAMENTOS_RECEBER'],
+  GESTOR_MANUTENCAO: [
+    ...GRUPOS_PERMISSOES[0].permissoes.map(permissao => permissao.id),
+    'CONTRATOS_GERENCIAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR',
+    'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER',
+  ],
+  GESTOR_PATRIMONIO: [
+    'SOLICITACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'ESTOQUE_GERENCIAR', 'ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR',
+  ],
+  TRIAGEM_PATRIMONIO: ['SOLICITACOES_GERENCIAR'],
+  ADMINISTRATIVO: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR',
+    'CONTRATOS_FINANCEIRO_CONSULTAR', 'RELATORIOS_VISUALIZAR'],
+} satisfies Record<Exclude<TipoConta, 'APOIO' | 'COORDENACAO'>, Permissao[]>;
+type ModeloInterno = keyof typeof MODELOS_INTERNOS;
+
+const SECOES_MODELOS: { rotulo: string; modelos: ModeloInterno[] }[] = [
+  { rotulo: 'Manutenção', modelos: ['TRIAGEM_CIVIL', 'TRIAGEM_EQUIPAMENTOS', 'TECNICO', 'GESTOR_MANUTENCAO'] },
+  { rotulo: 'Patrimônio', modelos: ['TRIAGEM_PATRIMONIO', 'GESTOR_PATRIMONIO'] },
+  { rotulo: 'Administração', modelos: ['ADMINISTRATIVO', 'GESTOR', 'ADMINISTRADOR', 'SAP'] },
+];
+const ORIENTACAO_MODELO: Partial<Record<ModeloInterno, string>> = {
+  TRIAGEM_CIVIL: 'Recebe mensagens da Manutenção Civil. As funções de triagem são compartilhadas com Equipamentos.',
+  TRIAGEM_EQUIPAMENTOS: 'Recebe mensagens da Manutenção de Equipamentos. As funções de triagem são compartilhadas com Civil.',
+  GESTOR_MANUTENCAO: 'Acompanha Civil e Equipamentos, com acesso à triagem, medição, contratos, atas e relatórios.',
+  GESTOR_PATRIMONIO: 'Acompanha solicitações, inventário, estoque, atas e relatórios.',
+  TRIAGEM_PATRIMONIO: 'Consulta e gerencia solicitações patrimoniais.',
+  ADMINISTRATIVO: 'Consulta chamados, dados financeiros e relatórios. Prepara medições para conferência.',
+};
 const MODULOS_MANUTENCAO = [
   { grupo: 'Chamados', ids: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER'] },
   { grupo: 'Triagem e Cronogramas', ids: ['MANUTENCAO_TRIAR'] },
@@ -33,7 +62,7 @@ const MODULOS_MANUTENCAO = [
 const [MANUTENCAO, ...OUTROS_MODULOS] = GRUPOS_PERMISSOES;
 
 const FUNCOES_MANUTENCAO = [
-  { nome: 'Triagem', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR'] },
+  { nome: 'Triagem', permissoes: TRIAGEM_MANUTENCAO },
   { nome: 'Avaliação Técnica', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'] },
   { nome: 'Preparar Medição', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR'] },
   { nome: 'Conferir Medição', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_CONFERIR'] },
@@ -215,12 +244,13 @@ export function UsuarioFormulario() {
   }
 
   const contaSelecionada = form.perfil === 'OPERADOR' && form.tipoConta ? form.tipoConta : form.perfil;
-  const modeloSelecionado = Object.hasOwn(MODELOS_INTERNOS, contaSelecionada)
-    ? MODELOS_INTERNOS[contaSelecionada as keyof typeof MODELOS_INTERNOS]
-    : null;
+  const tipoModelo = Object.hasOwn(MODELOS_INTERNOS, contaSelecionada) ? contaSelecionada as ModeloInterno : null;
+  const modeloSelecionado = tipoModelo ? MODELOS_INTERNOS[tipoModelo] : null;
+  const unidadesDisponiveis = (dados?.unidades ?? []).filter(unidade => form.perfil !== 'GALPAO' ||
+    (unidade.tipo === 'GALPAO' && unidade.ativo) || (inicial.perfil === 'GALPAO' && unidade.id === inicial.unidadeId));
 
   function selecionarConta(valor: string) {
-    const modelo = Object.hasOwn(MODELOS_INTERNOS, valor) ? valor as keyof typeof MODELOS_INTERNOS : null;
+    const modelo = Object.hasOwn(MODELOS_INTERNOS, valor) ? valor as ModeloInterno : null;
     const perfil = modelo ? 'OPERADOR' : valor;
     if (perfil !== form.perfil) setModulosAbertos([]);
     setForm(atual => ({
@@ -325,12 +355,18 @@ export function UsuarioFormulario() {
                 .filter(([valor]) => (editando || valor !== 'SEM_ACESSO') && (valor !== 'TERCEIRIZADA' || !editando || usuario?.perfil === 'TERCEIRIZADA'))
                 .map(([valor, rotulo]) => (
                   <option key={valor} value={valor}>
-                    {valor === 'TERCEIRIZADA' ? 'Prestador de Serviço' : valor === 'UNIDADE' ? 'Unidade de Atendimento' : rotulo}
+                    {valor === 'TERCEIRIZADA' ? 'Prestador de Serviço' :
+                      valor === 'UNIDADE' ? 'Unidade de Atendimento' : valor === 'GALPAO' ? 'Operador de Galpão' : rotulo}
                   </option>
                 ))}
-              {usuario?.perfil !== 'TERCEIRIZADA' && (Object.keys(MODELOS_INTERNOS) as (keyof typeof MODELOS_INTERNOS)[])
-                .map(tipo => <option key={tipo} value={tipo}>{ROTULO_TIPO_CONTA[tipo]}</option>)}
+              {usuario?.perfil !== 'TERCEIRIZADA' && SECOES_MODELOS.map(secao => (
+                <optgroup key={secao.rotulo} label={secao.rotulo}>
+                  {secao.modelos.map(tipo => <option key={tipo} value={tipo}>{ROTULO_TIPO_CONTA[tipo]}</option>)}
+                </optgroup>
+              ))}
             </select>
+            {tipoModelo && ORIENTACAO_MODELO[tipoModelo] && <small>{ORIENTACAO_MODELO[tipoModelo]}</small>}
+            {form.perfil === 'GALPAO' && <small>Vincule a conta ao galpão em que a pessoa trabalha.</small>}
           </div>
           {cadastroMunicipal && <div className="field">
             <label htmlFor="usuario-ip-fixo">IP Fixo para a Intranet</label>
@@ -350,7 +386,7 @@ export function UsuarioFormulario() {
           {/* No cadastro novo a unidade só aparece quando o perfil exige */}
           {cadastroMunicipal && (
           <div className="field">
-            <label htmlFor="usuario-unidade">Unidade</label>
+            <label htmlFor="usuario-unidade">{form.perfil === 'GALPAO' ? 'Galpão' : 'Unidade'}</label>
             <select
               id="usuario-unidade"
               value={form.unidadeId}
@@ -359,12 +395,14 @@ export function UsuarioFormulario() {
               required={form.perfil === 'UNIDADE' || form.perfil === 'GALPAO'}
             >
               <option value="">--</option>
-              {(dados?.unidades ?? []).map((u) => (
+              {unidadesDisponiveis.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.nome}
                 </option>
               ))}
             </select>
+            {form.perfil === 'GALPAO' && unidadesDisponiveis.length === 0 &&
+              <small>Cadastre um galpão ativo em Configurações, na seção Unidades.</small>}
           </div>
           )}
           {cadastroMunicipal && <>
@@ -468,11 +506,11 @@ export function UsuarioFormulario() {
             Selecione os módulos e marque as funções que o usuário poderá executar.
             Ao desmarcar um módulo, suas funções são removidas da seleção.
           </p>
-          {modeloSelecionado && <div className="actions-row permissoes-atalhos">
+          {tipoModelo && modeloSelecionado && <div className="actions-row permissoes-atalhos">
             <button type="button" className="btn btn-outline"
               disabled={bloqueado || modeloSelecionado.every(p => form.permissoes.includes(p))}
               onClick={() => adicionarPermissoes(modeloSelecionado)}>
-              Adicionar Sugestões de {ROTULO_TIPO_CONTA[form.tipoConta as keyof typeof MODELOS_INTERNOS]}
+              Adicionar Sugestões de {ROTULO_TIPO_CONTA[tipoModelo]}
             </button>
           </div>}
           <fieldset className="permissoes-modulos" disabled={bloqueado}>

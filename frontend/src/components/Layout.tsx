@@ -122,6 +122,26 @@ function GrupoPatrimonio({ id, nome, icone, aberto, ativo, alternar, children }:
   </div>;
 }
 
+function OpcoesManutencao({ id, nome, aberto, ativo, alternar, children }: {
+  id: string;
+  nome: string;
+  aberto: boolean;
+  ativo: boolean;
+  alternar: () => void;
+  children: ReactNode;
+}) {
+  return <div className="sidebar-manutencao-grupo">
+    <button type="button" className={`sidebar-sublink sidebar-manutencao-toggle${ativo ? ' sidebar-manutencao-toggle--atual' : ''}`}
+      id={`${id}-titulo`} aria-expanded={aberto} aria-controls={id} onClick={alternar}>
+      <span>{nome}</span><IconeChevron />
+    </button>
+    <div id={id} className="sidebar-grupo-opcoes sidebar-manutencao-itens" role="group"
+      aria-labelledby={`${id}-titulo`} hidden={!aberto}>
+      {children}
+    </div>
+  </div>;
+}
+
 export function Layout() {
   const { usuario, sair: encerrarSessao, impersonando, podeTrocarUsuario } = useAuth();
   const donoMenuUsuario = useRef<HTMLDivElement>(null);
@@ -376,89 +396,84 @@ export function Layout() {
                     const submenuId = `sidebar-opcoes-${chave}`;
                     const modalidadePrestador = busca.get('modalidade') === 'EQUIPAMENTO' ? 'EQUIPAMENTO' : 'CIVIL';
                     const sufixoEquipamentos = chave === 'civil' ? '' : '?modalidade=EQUIPAMENTO';
-                    const medicaoPrestadorAtiva = modalidadePrestador === modalidadeAvaliacao && (location.pathname === '/medicao/prestador' || location.pathname.startsWith('/orcamentos'));
-                    const rotaAtiva = medicaoPrestadorAtiva || ativo || aberturaAtiva || triagemAtiva || atasAtivas || (location.pathname === `/medicao/${chave}` || location.pathname === `/gestao-medicoes/${chave}`) ||
-                      (location.pathname.startsWith('/avaliacao-tecnica') && busca.get('tipo') === modalidadeAvaliacao) ||
-                      (location.pathname.startsWith('/programacoes') && busca.get('modalidade') === modalidadeAvaliacao);
-                    const aberto = grupoAberto(chave, rotaAtiva || submenusVisitados.includes(submenuId));
+                    const ehPrestador = usuario.perfil === 'TERCEIRIZADA';
+                    const podeTriar = pode(usuario, 'MANUTENCAO_TRIAR');
+                    const podeMedir = podeConsultarMedicao(usuario);
+                    const podeConsultarOrcamentos = ehPrestador || pode(usuario, 'MANUTENCAO_CONSULTAR');
+                    const podeVerContratos = ehPrestador || pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR');
+                    const podeVerRelatorios = pode(usuario, 'RELATORIOS_VISUALIZAR');
+                    const podeVerAtas = pode(usuario, 'ATAS_GERENCIAR');
+                    const medicaoPrestadorAtiva = modalidadePrestador === modalidadeAvaliacao && location.pathname === '/medicao/prestador';
+                    const orcamentosAtivos = modalidadePrestador === modalidadeAvaliacao && location.pathname.startsWith('/orcamentos');
+                    const medicaoAtiva = location.pathname === `/medicao/${chave}`;
+                    const gestaoAtiva = location.pathname === `/gestao-medicoes/${chave}`;
+                    const avaliacaoAtiva = location.pathname === '/avaliacao-tecnica' && busca.get('tipo') === modalidadeAvaliacao;
+                    const agendaAtiva = location.pathname === '/avaliacao-tecnica/agenda' && busca.get('tipo') === modalidadeAvaliacao;
+                    const cronogramasAtivos = location.pathname.startsWith('/programacoes') && busca.get('modalidade') === modalidadeAvaliacao;
+                    const contratosAtivos = location.pathname.startsWith('/contratos') && busca.get('modalidade') === modalidadeAvaliacao;
+                    const rotaRelatorios = `/relatorios/${chave === 'civil' ? 'manutencao-civil' : 'manutencao-equipamentos'}`;
+                    const relatoriosAtivos = location.pathname === rotaRelatorios;
+                    const rotas = [
+                      { id: 'chamados', rotulo: 'Chamados', links: [
+                        { exibir: usuario.perfil === 'UNIDADE' || pode(usuario, 'MANUTENCAO_ESCREVER'),
+                          para: chave === 'civil' ? '/solicitacoes/nova?tipo=MANUTENCAO&natureza=CIVIL' :
+                          '/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&natureza=EQUIPAMENTO',
+                          rotulo: 'Abrir Chamado', ativo: aberturaAtiva },
+                        { exibir: true, para: `/solicitacoes?modulo=${chave}#buscar-chamados`,
+                          rotulo: usuario.perfil === 'UNIDADE' ? 'Chamados da Unidade' : 'Buscar Chamados', ativo: buscaAtiva,
+                          acessivel: chave === 'civil' ? 'Buscar chamados civis' : 'Buscar chamados de equipamentos' },
+                        { exibir: podeTriar, para: `/solicitacoes?tipo=${fila}`, rotulo: 'Triagem', ativo: triagemAtiva && !devolutivasAtivas },
+                        { exibir: podeTriar, para: `/solicitacoes?tipo=${fila}&status=DEVOLUTIVAS`, rotulo: 'Devolutivas', ativo: devolutivasAtivas },
+                      ] },
+                      { id: 'planejamento', rotulo: 'Planejamento', links: [
+                        { exibir: podeAvaliar, para: `/avaliacao-tecnica?tipo=${modalidadeAvaliacao}`, rotulo: 'Avaliação Técnica', ativo: avaliacaoAtiva },
+                        { exibir: podeAvaliar, para: `/avaliacao-tecnica/agenda?tipo=${modalidadeAvaliacao}`, rotulo: 'Agenda de Visitas', ativo: agendaAtiva },
+                        { exibir: podeTriar, para: `/programacoes?modalidade=${modalidadeAvaliacao}`, rotulo: 'Cronogramas', ativo: cronogramasAtivos },
+                      ] },
+                      { id: 'medicao', rotulo: 'Orçamentos e Medição', links: [
+                        { exibir: podeConsultarOrcamentos, para: `/orcamentos${sufixoEquipamentos}`, rotulo: 'Orçamentos', ativo: orcamentosAtivos },
+                        { exibir: ehPrestador, para: `/medicao/prestador${sufixoEquipamentos}`, rotulo: 'Medição', ativo: medicaoPrestadorAtiva },
+                        { exibir: podeMedir, para: `/medicao/${chave}`, rotulo: 'Medição', ativo: medicaoAtiva },
+                        { exibir: podeMedir, para: `/gestao-medicoes/${chave}`, rotulo: 'Gestão de Medição', ativo: gestaoAtiva },
+                      ] },
+                      { id: 'contratos', rotulo: 'Contratos e Relatórios', links: [
+                        { exibir: podeVerContratos, para: `/contratos?modalidade=${modalidadeAvaliacao}`, rotulo: 'Contratos', ativo: contratosAtivos },
+                        { exibir: podeVerAtas, para: `/atas?modalidade=${modalidadeAvaliacao}`, rotulo: 'Atas', ativo: atasAtivas },
+                        { exibir: podeVerRelatorios, para: rotaRelatorios, rotulo: 'Relatórios', ativo: relatoriosAtivos },
+                      ] },
+                    ];
+                    const rotaAtiva = ativo || rotas.some(({ links }) => links.some(link => link.exibir && link.ativo));
+                    const chaveAbertura = rotaAtiva ? `${chave}:${location.key}` : chave;
+                    const aberto = grupoAberto(chaveAbertura, rotaAtiva || submenusVisitados.includes(submenuId));
                     return <Fragment key={chave}>
                       <div className="sidebar-grupo-cabecalho">
-                      <Link to={`/solicitacoes?modulo=${chave}`} onClick={fecharSidebar}
-                        className={`sidebar-sublink sidebar-sublink--com-icone${ativo && !buscaAtiva ? ' active' : ''}`}
-                        aria-current={ativo && !buscaAtiva ? 'page' : undefined}>
-                        {chave === 'civil' ? <IconeUnidades /> : <IconeInventario />}
-                        {nome}
-                      </Link>
-                      <AlternarOpcoes id={submenuId} nome={nome} aberto={aberto} alternar={() => alternarGrupo(chave, aberto)} />
-                      </div>
-                      <div id={submenuId} className="sidebar-grupo-opcoes" hidden={!aberto}>
-                      {usuario.perfil !== 'TERCEIRIZADA' && <Link to={chave === 'civil' ? '/solicitacoes/nova?tipo=MANUTENCAO&natureza=CIVIL' : '/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&natureza=EQUIPAMENTO'} onClick={fecharSidebar}
-                        className={`sidebar-sublink sidebar-triagem${aberturaAtiva ? ' active' : ''}`}
-                        aria-current={aberturaAtiva ? 'page' : undefined}>
-                        Abrir Chamado
-                      </Link>}
-                      <Link to={`/solicitacoes?modulo=${chave}#buscar-chamados`} onClick={fecharSidebar}
-                        className={`sidebar-sublink sidebar-triagem${buscaAtiva ? ' active' : ''}`}
-                        aria-current={buscaAtiva ? 'page' : undefined}
-                        aria-label={chave === 'civil' ? 'Buscar chamados civis' : 'Buscar chamados de equipamentos'}>
-                        {usuario.perfil === 'UNIDADE' ? 'Chamados da Unidade' : 'Buscar Chamados'}
-                      </Link>
-                      {pode(usuario, 'MANUTENCAO_TRIAR') && <Link to={`/solicitacoes?tipo=${fila}`} onClick={fecharSidebar}
-                        className={`sidebar-sublink sidebar-triagem${triagemAtiva && !devolutivasAtivas ? ' active' : ''}`}
-                        aria-current={triagemAtiva && !devolutivasAtivas ? 'page' : undefined}>Triagem</Link>}
-                      {pode(usuario, 'MANUTENCAO_TRIAR') && <Link to={`/solicitacoes?tipo=${fila}&status=DEVOLUTIVAS`} onClick={fecharSidebar}
-                        className={`sidebar-sublink sidebar-triagem${devolutivasAtivas ? ' active' : ''}`}
-                        aria-current={devolutivasAtivas ? 'page' : undefined}>
-                        Devolutivas
-                      </Link>}
-                      {podeAvaliar && [
-                        ['/avaliacao-tecnica', 'Avaliação Técnica'],
-                        ['/avaliacao-tecnica/agenda', 'Agenda de Visitas'],
-                      ].map(([rota, rotulo]) => {
-                        const selecionada = location.pathname === rota && busca.get('tipo') === modalidadeAvaliacao;
-                        return <Link key={rota} to={`${rota}?tipo=${modalidadeAvaliacao}`} onClick={fecharSidebar}
-                          aria-current={selecionada ? 'page' : undefined}
-                          className={`sidebar-sublink sidebar-triagem${selecionada ? ' active' : ''}`}>
-                          {rotulo}
-                        </Link>;
-                      })}
-                      {pode(usuario, 'MANUTENCAO_TRIAR') && (
-                        <Link to={`/programacoes?modalidade=${modalidadeAvaliacao}`} onClick={fecharSidebar}
-                          className={`sidebar-sublink sidebar-triagem${location.pathname.startsWith('/programacoes') && busca.get('modalidade') === modalidadeAvaliacao ? ' active' : ''}`}>
-                          Cronogramas
+                        <Link to={`/solicitacoes?modulo=${chave}`} onClick={fecharSidebar}
+                          className={`sidebar-sublink sidebar-sublink--com-icone${ativo && !buscaAtiva ? ' active' : ''}`}
+                          aria-current={ativo && !buscaAtiva ? 'page' : undefined}>
+                          {chave === 'civil' ? <IconeUnidades /> : <IconeInventario />}
+                          {nome}
                         </Link>
-                      )}
-                      {usuario.perfil === 'TERCEIRIZADA' &&
-                        <Link to={`/medicao/prestador${sufixoEquipamentos}`} onClick={fecharSidebar}
-                          className={`sidebar-sublink sidebar-triagem${medicaoPrestadorAtiva && location.pathname === '/medicao/prestador' ? ' active' : ''}`}>Medição</Link>}
-                      {(usuario.perfil === 'TERCEIRIZADA' || pode(usuario, 'MANUTENCAO_CONSULTAR')) &&
-                        <Link to={`/orcamentos${sufixoEquipamentos}`} onClick={fecharSidebar}
-                          className={`sidebar-sublink sidebar-triagem${medicaoPrestadorAtiva && location.pathname === '/orcamentos' ? ' active' : ''}`}>Orçamentos</Link>}
-                      {podeConsultarMedicao(usuario) && <>
-                        <NavLink to={`/medicao/${chave}`} onClick={fecharSidebar}
-                          className={({ isActive }) => `sidebar-sublink sidebar-triagem${isActive ? ' active' : ''}`}>
-                          Medição
-                        </NavLink>
-                        <NavLink to={`/gestao-medicoes/${chave}`} onClick={fecharSidebar}
-                          className={({ isActive }) => `sidebar-sublink sidebar-triagem${isActive ? ' active' : ''}`}>
-                          Gestão de Medição
-                        </NavLink>
-                      </>}
-                      {usuario.perfil !== 'UNIDADE' && <>
-                      <Link to={`/contratos?modalidade=${modalidadeAvaliacao}`} onClick={fecharSidebar}
-                        className={`sidebar-sublink sidebar-triagem${location.pathname.startsWith('/contratos') && busca.get('modalidade') === modalidadeAvaliacao ? ' active' : ''}`}>
-                        Contratos
-                      </Link>
-                      {pode(usuario, 'ATAS_GERENCIAR') && <Link to={`/atas?modalidade=${modalidadeAvaliacao}`} onClick={fecharSidebar}
-                        className={`sidebar-sublink sidebar-triagem${atasAtivas ? ' active' : ''}`}
-                        aria-current={atasAtivas ? 'page' : undefined}>
-                        Atas
-                      </Link>}
-                      <Link to={`/relatorios/${chave === 'civil' ? 'manutencao-civil' : 'manutencao-equipamentos'}`} onClick={fecharSidebar}
-                        className={`sidebar-sublink sidebar-triagem${location.pathname === `/relatorios/${chave === 'civil' ? 'manutencao-civil' : 'manutencao-equipamentos'}` ? ' active' : ''}`}>
-                        Relatórios
-                      </Link>
-                      </>}
+                        <AlternarOpcoes id={submenuId} nome={nome} aberto={aberto} alternar={() => alternarGrupo(chaveAbertura, aberto)} />
+                      </div>
+                      <div id={submenuId} className="sidebar-grupo-opcoes sidebar-manutencao-grupos" hidden={!aberto}>
+                        {rotas.map(({ id, rotulo, links }) => {
+                          const linksVisiveis = links.filter(link => link.exibir);
+                          if (!linksVisiveis.length) return null;
+                          const grupoId = `${submenuId}-${id}`;
+                          const grupoAtivo = linksVisiveis.some(link => link.ativo);
+                          const chaveGrupo = grupoAtivo ? `${grupoId}:${location.key}` : grupoId;
+                          const grupoExpandido = grupoAberto(chaveGrupo, grupoAtivo || id === 'chamados');
+                          return <OpcoesManutencao key={id} id={grupoId} nome={rotulo} aberto={grupoExpandido}
+                            ativo={grupoAtivo} alternar={() => alternarGrupo(chaveGrupo, grupoExpandido)}>
+                            {linksVisiveis.map(link => (
+                              <Link key={link.para} to={link.para} onClick={fecharSidebar}
+                                className={`sidebar-sublink${link.ativo ? ' active' : ''}`}
+                                aria-current={link.ativo ? 'page' : undefined} aria-label={link.acessivel}>
+                                {link.rotulo}
+                              </Link>
+                            ))}
+                          </OpcoesManutencao>;
+                        })}
                       </div>
                     </Fragment>;
                   })}
