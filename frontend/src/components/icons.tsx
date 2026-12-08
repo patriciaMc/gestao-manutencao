@@ -68,6 +68,13 @@ export const IconeRelatorios = () => (
   </Icone>
 );
 
+export const IconeCalendario = () => (
+  <Icone>
+    <rect x="3" y="5" width="18" height="16" rx="2" />
+    <path d="M7 3v4M17 3v4M3 11h18M8 16h2M14 16h2" />
+  </Icone>
+);
+
 export const IconeConfiguracoes = () => (
   <Icone>
     <circle cx="12" cy="12" r="3" />

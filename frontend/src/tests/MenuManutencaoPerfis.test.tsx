@@ -74,6 +74,10 @@ describe('Menu de Manutenção e modelos de acesso', () => {
   it.each(['civil', 'equipamentos'])('organiza a navegação de %s e abre o grupo da rota atual', async modalidade => {
     abrir(`/medicao/${modalidade}`);
     const menu = within(await screen.findByRole('group', { name: 'Submódulos de Manutenção' }));
+    const setor = within(menu.getByRole('group', { name: modalidade === 'civil' ? 'Civil' : 'Equipamentos' }));
+    for (const nome of ['Chamados', 'Planejamento', 'Orçamentos e Medição', 'Administração']) {
+      expect(setor.getByRole('button', { name: nome }).querySelectorAll(':scope > svg[aria-hidden="true"]')).toHaveLength(2);
+    }
     const grupo = menu.getByRole('group', { name: 'Orçamentos e Medição' });
     expect(within(grupo).getByRole('link', { name: 'Medição' })).toHaveAttribute('aria-current', 'page');
     expect(menu.getByRole('button', { name: 'Planejamento' })).toHaveAttribute('aria-expanded', 'false');

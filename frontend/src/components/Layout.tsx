@@ -24,9 +24,11 @@ import { NOME_GESTAO_UNIDADES, ROTA_GESTAO_UNIDADES } from '../utils/rotasGestao
 import { NOME_MEDICOES_PAGAMENTO, ROTA_MEDICOES_PAGAMENTO } from '../utils/rotasMedicao';
 import {
   IconeBug,
+  IconeCalendario,
   IconeChevron,
   IconeAtas,
   IconeConfiguracoes,
+  IconeContratos,
   IconeConversas,
   IconeSino,
   IconeEstoque,
@@ -35,6 +37,7 @@ import {
   IconeInventario,
   IconeLogout,
   IconeMenu,
+  IconeRelatorios,
   IconeUnidades,
   IconeUsuarios,
   IconeSolicitacoes, IconeManutencoes } from './icons';
@@ -104,7 +107,7 @@ function AlternarOpcoes({ id, nome, aberto, alternar }: { id: string; nome: stri
   </button>;
 }
 
-function GrupoPatrimonio({ id, nome, icone, aberto, ativo, alternar, children }: {
+function GrupoMenuLateral({ id, nome, icone, aberto, ativo, alternar, children }: {
   id: string;
   nome: string;
   icone: ReactNode;
@@ -114,31 +117,11 @@ function GrupoPatrimonio({ id, nome, icone, aberto, ativo, alternar, children }:
   children: ReactNode;
 }) {
   return <div>
-    <button type="button" className={`sidebar-sublink sidebar-sublink--com-icone sidebar-patrimonio-toggle${ativo ? ' sidebar-patrimonio-secao-atual' : ''}`}
+    <button type="button" className={`sidebar-sublink sidebar-sublink--com-icone sidebar-grupo-toggle${ativo ? ' sidebar-grupo-ativo' : ''}`}
       id={`${id}-titulo`} aria-expanded={aberto} aria-controls={id} onClick={alternar}>
       {icone}<span className="sidebar-rotulo">{nome}</span><IconeChevron />
     </button>
-    <div id={id} className="sidebar-grupo-opcoes sidebar-patrimonio-itens" role="group"
-      aria-labelledby={`${id}-titulo`} hidden={!aberto}>
-      {children}
-    </div>
-  </div>;
-}
-
-function OpcoesManutencao({ id, nome, aberto, ativo, alternar, children }: {
-  id: string;
-  nome: string;
-  aberto: boolean;
-  ativo: boolean;
-  alternar: () => void;
-  children: ReactNode;
-}) {
-  return <div className="sidebar-manutencao-grupo">
-    <button type="button" className={`sidebar-sublink sidebar-manutencao-toggle${ativo ? ' sidebar-manutencao-toggle--atual' : ''}`}
-      id={`${id}-titulo`} aria-expanded={aberto} aria-controls={id} onClick={alternar}>
-      <span className="sidebar-rotulo">{nome}</span><IconeChevron />
-    </button>
-    <div id={id} className="sidebar-grupo-opcoes sidebar-manutencao-itens" role="group"
+    <div id={id} className="sidebar-grupo-opcoes sidebar-grupo-itens" role="group"
       aria-labelledby={`${id}-titulo`} hidden={!aberto}>
       {children}
     </div>
@@ -459,7 +442,7 @@ export function Layout() {
                     const contratosAtivos = location.pathname.startsWith('/contratos') && (setorPrestador?.modalidade ?? busca.get('modalidade')) === modalidadeAvaliacao;
                     const secoesDoModulo = secoesContratuais(usuario, modalidadeAvaliacao);
                     const rotas = [
-                      { id: 'chamados', rotulo: 'Chamados', links: [
+                      { id: 'chamados', rotulo: 'Chamados', icone: <IconeSolicitacoes />, links: [
                         { exibir: usuario.perfil === 'UNIDADE' || pode(usuario, 'MANUTENCAO_ESCREVER'),
                           para: chave === 'civil' ? '/solicitacoes/nova?tipo=MANUTENCAO&natureza=CIVIL' :
                           '/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&natureza=EQUIPAMENTO',
@@ -472,12 +455,12 @@ export function Layout() {
                         { exibir: podeTriar, para: `/solicitacoes?tipo=${fila}`, rotulo: 'Triagem', ativo: triagemAtiva && !devolutivasAtivas },
                         { exibir: podeTriar, para: `/solicitacoes?tipo=${fila}&status=DEVOLUTIVAS`, rotulo: 'Devolutivas', ativo: devolutivasAtivas },
                       ] },
-                      { id: 'planejamento', rotulo: 'Planejamento', links: [
+                      { id: 'planejamento', rotulo: 'Planejamento', icone: <IconeCalendario />, links: [
                         { exibir: podeAvaliar, para: `/avaliacao-tecnica?tipo=${modalidadeAvaliacao}`, rotulo: 'Avaliação Técnica', ativo: avaliacaoAtiva },
                         { exibir: podeAvaliar, para: `/avaliacao-tecnica/agenda?tipo=${modalidadeAvaliacao}`, rotulo: 'Agenda de Visitas', ativo: agendaAtiva },
                         { exibir: podeTriar, para: `/programacoes?modalidade=${modalidadeAvaliacao}`, rotulo: 'Cronogramas', ativo: cronogramasAtivos },
                       ] },
-                      { id: 'medicao', rotulo: 'Orçamentos e Medição', links: [
+                      { id: 'medicao', rotulo: 'Orçamentos e Medição', icone: <IconeRelatorios />, links: [
                         { exibir: podeConsultarOrcamentos, para: `/orcamentos${sufixoEquipamentos}`, rotulo: 'Orçamentos', ativo: orcamentosAtivos },
                         { exibir: ehPrestador, para: `/medicao/prestador${sufixoEquipamentos}`, rotulo: 'Medição', ativo: medicaoPrestadorAtiva && !busca.has('catalogo') && !busca.has('codigosSinapi') },
                         { exibir: ehPrestador && chave === 'civil', para: '/medicao/prestador?codigosSinapi=1',
@@ -487,9 +470,9 @@ export function Layout() {
                         { exibir: podeMedir, para: `/medicao/${chave}`, rotulo: 'Medição', ativo: medicaoAtiva },
                         { exibir: podeMedir, para: `/gestao-medicoes/${chave}`, rotulo: 'Gestão de Medição', ativo: gestaoAtiva },
                       ] },
-                      ehPrestador ? { id: 'contratos', rotulo: 'Contratos', links: [
+                      ehPrestador ? { id: 'contratos', rotulo: 'Contratos', icone: <IconeContratos />, links: [
                         { exibir: true, para: `/contratos?modalidade=${modalidadeAvaliacao}`, rotulo: 'Contratos', ativo: contratosAtivos },
-                      ] } : { id: 'administracao', rotulo: 'Administração', links: [
+                      ] } : { id: 'administracao', rotulo: 'Administração', icone: <IconeAtas />, links: [
                         ...ORDEM_ADMINISTRACAO.flatMap(id => secoesDoModulo.filter(secao => secao.id === id)).map(secao => ({
                           exibir: true, para: secao.para, rotulo: secao.nome,
                           ativo: !administracaoPatrimonial && secaoContratual === secao.id && modalidadeDaSecao === modalidadeAvaliacao,
@@ -515,7 +498,7 @@ export function Layout() {
                         <AlternarOpcoes id={submenuId} nome={nome} aberto={aberto} alternar={() => alternarGrupo(chaveAbertura, aberto)} />
                       </div>
                       <div id={submenuId} className="sidebar-grupo-opcoes sidebar-manutencao-grupos" role="group" aria-label={nome} hidden={!aberto}>
-                        {rotas.map(({ id, rotulo, links }) => {
+                        {rotas.map(({ id, rotulo, icone, links }) => {
                           const linksVisiveis = links.filter(link => link.exibir);
                           if (!linksVisiveis.length) return null;
                           const grupoId = `${submenuId}-${id}`;
@@ -523,7 +506,7 @@ export function Layout() {
                           const chaveGrupo = grupoAtivo ? `${grupoId}:${location.key}` : grupoId;
                           const grupoExpandido = grupoAberto(chaveGrupo, grupoAtivo || id === 'chamados' ||
                             (id === 'administracao' && setorAdministracao?.modulo === chave));
-                          return <OpcoesManutencao key={id} id={grupoId} nome={rotulo} aberto={grupoExpandido}
+                          return <GrupoMenuLateral key={id} id={grupoId} nome={rotulo} icone={icone} aberto={grupoExpandido}
                             ativo={grupoAtivo} alternar={() => alternarGrupo(chaveGrupo, grupoExpandido)}>
                             {linksVisiveis.map(link => (
                               <Link key={link.para} to={link.para} onClick={fecharSidebar}
@@ -532,7 +515,7 @@ export function Layout() {
                                 {link.rotulo}
                               </Link>
                             ))}
-                          </OpcoesManutencao>;
+                          </GrupoMenuLateral>;
                         })}
                       </div>
                     </Fragment>;
@@ -550,7 +533,7 @@ export function Layout() {
                       {tab.icone} Inventário
                     </NavLink>
                   ) : (
-                    <GrupoPatrimonio key={tab.para} id="sidebar-inventario" nome="Inventário" icone={tab.icone}
+                    <GrupoMenuLateral key={tab.para} id="sidebar-inventario" nome="Inventário" icone={tab.icone}
                       aberto={inventarioAberto} ativo={inventarioAtivo}
                       alternar={() => alternarGrupo('sidebar-inventario', inventarioAberto)}>
                       <NavLink to="/inventario#tabela-equipamentos" end onClick={fecharSidebar} className="sidebar-sublink">
@@ -562,10 +545,10 @@ export function Layout() {
                         <NavLink to="/inventario/padronizacao" end onClick={fecharSidebar} className="sidebar-sublink">Padronização</NavLink>}
                       {pode(usuario, 'INVENTARIO_GERENCIAR') &&
                         <NavLink to="/inventario/importar" end onClick={fecharSidebar} className="sidebar-sublink">Importar em Lote</NavLink>}
-                    </GrupoPatrimonio>
+                    </GrupoMenuLateral>
                   ))}
                   {itens.filter(tab => tab.para === '/solicitacoes').map(tab => (
-                    <GrupoPatrimonio key={tab.para} id="sidebar-solicitacoes-patrimoniais" nome="Solicitações" icone={tab.icone}
+                    <GrupoMenuLateral key={tab.para} id="sidebar-solicitacoes-patrimoniais" nome="Solicitações" icone={tab.icone}
                       aberto={solicitacoesAbertas} ativo={solicitacoesAtivas}
                       alternar={() => alternarGrupo('sidebar-solicitacoes-patrimoniais', solicitacoesAbertas)}>
                       {podeAbrirPatrimonial && <Link to={rotaAberturaPatrimonial} onClick={fecharSidebar}
@@ -578,21 +561,21 @@ export function Layout() {
                         className={`sidebar-sublink${listaPatrimonialAtiva ? ' active' : ''}`}>
                         {usuario.perfil === 'UNIDADE' ? 'Solicitações da Unidade' : 'Consultar Solicitações'}
                       </Link>}
-                    </GrupoPatrimonio>
+                    </GrupoMenuLateral>
                   ))}
                   {(gerenciaCatalogo || pode(usuario, 'CONFIGURACOES_GERENCIAR')) &&
-                    <GrupoPatrimonio id="sidebar-cadastros-patrimonio" nome="Cadastros" icone={<IconeConfiguracoes />}
+                    <GrupoMenuLateral id="sidebar-cadastros-patrimonio" nome="Cadastros" icone={<IconeConfiguracoes />}
                       aberto={cadastrosAbertos} alternar={() => alternarGrupo('sidebar-cadastros-patrimonio', cadastrosAbertos)}>
                       {pode(usuario, 'CONFIGURACOES_GERENCIAR') &&
                         <Link to="/configuracoes/unidades" onClick={fecharSidebar} className="sidebar-sublink">Unidades</Link>}
                       <Link to="/configuracoes/itens" onClick={fecharSidebar} className="sidebar-sublink">Catálogo Patrimonial</Link>
-                    </GrupoPatrimonio>}
+                    </GrupoMenuLateral>}
                   {itens.filter(tab => tab.para === '/estoque').map(tab => (
                     <NavLink key={tab.para} to={tab.para} onClick={fecharSidebar} className="sidebar-sublink sidebar-sublink--com-icone">
                       {tab.icone} Estoque
                     </NavLink>
                   ))}
-                  {veAdministracaoPatrimonial && <GrupoPatrimonio id={administracaoPatrimonioId} nome="Administração"
+                  {veAdministracaoPatrimonial && <GrupoMenuLateral id={administracaoPatrimonioId} nome="Administração"
                     icone={<IconeAtas />} aberto={administracaoPatrimonioAberta} ativo={Boolean(secaoPatrimonialAtiva)}
                     alternar={() => alternarGrupo(chaveAdministracaoPatrimonio, administracaoPatrimonioAberta)}>
                     {secoesAdministracaoPatrimonial.map(secao => {
@@ -602,7 +585,7 @@ export function Layout() {
                         {secao.nome}
                       </Link>;
                     })}
-                  </GrupoPatrimonio>}
+                  </GrupoMenuLateral>}
                 </div>
               )}
               </div>
