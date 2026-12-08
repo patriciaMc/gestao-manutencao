@@ -4,7 +4,7 @@ import { runInNewContext } from 'node:vm';
 
 const adaptador = readFileSync(resolve(__dirname, '../../deploy/firebase/demonstracao.js'), 'utf8');
 
-async function iniciarDemonstracao() {
+async function iniciarDemonstracao(email = 'demo@exemplo.org') {
   const armazenamento = new Map<string, string>();
   const navegador = { fetch: jest.fn() as typeof fetch };
   runInNewContext(adaptador, {
@@ -15,7 +15,7 @@ async function iniciarDemonstracao() {
   });
   const chamar = (rota: string, init?: RequestInit) => navegador.fetch('/api' + rota, init);
   const login = await chamar('/auth/login', {
-    method: 'POST', body: JSON.stringify({ email: 'demo@exemplo.org', senha: 'triagem-demonstracao' }),
+    method: 'POST', body: JSON.stringify({ email, senha: 'triagem-demonstracao' }),
   });
   const { token } = await login.json();
   return {
@@ -23,6 +23,34 @@ async function iniciarDemonstracao() {
     chamar: (rota: string, init?: RequestInit) => chamar(rota, { ...init, headers: { Authorization: 'Bearer ' + token } }),
   };
 }
+
+it.each([
+  ['equipamentos', 'EQUIPAMENTO', 'modelo-medicao-equipamentos', 180],
+  ['civil', 'CIVIL', 'modelo-medicao-civil', 120],
+] as const)('permite ao prestador de %s emitir a medição inicial do seu contrato fictício', async (conta, modalidade, id, total) => {
+  const demo = await iniciarDemonstracao(`prestador-${conta}@example.invalid`);
+  const rota = '/medicao-prestador';
+  const fila = await demo.chamar(`${rota}?modalidade=${modalidade}`);
+  expect(fila.status).toBe(200);
+  expect((await fila.json()).chamados).toContainEqual(expect.objectContaining({ id, osAssinada: true, tipo: modalidade }));
+  const outra = modalidade === 'CIVIL' ? 'EQUIPAMENTO' : 'CIVIL';
+  expect((await demo.chamar(`${rota}?modalidade=${outra}`)).status).toBe(403);
+  const emissao = await demo.chamar(rota, { method: 'POST', body: JSON.stringify({ numero: 'SIM-01', chamadosIds: [id] }) });
+  expect(emissao.status).toBe(200);
+  expect(await emissao.json()).toMatchObject({ numero: 'SIM-01', total });
+  const historico = await demo.chamar(`${rota}?modalidade=${modalidade}`);
+  expect((await historico.json()).medicoes).toMatchObject([{ numero: 'SIM-01', chamadosAtivos: [id] }]);
+});
+
+it('preserva as peças cadastradas em um navegador já usado e acrescenta os exemplos ausentes', async () => {
+  const demo = await iniciarDemonstracao('prestador-equipamentos@example.invalid');
+  const contrato = 'contrato-empresa-equipamentos-ficticia';
+  demo.salvar('pecas-equipamentos-' + contrato, [{ id: 'peca-antiga', codigo: 'PEC-CAP', descricao: 'Capacitor cadastrado', unidade: 'un', preco: '99.00' }]);
+  const catalogo = await demo.chamar('/medicao-prestador/catalogo/equipamentos?contratoId=' + contrato);
+  expect((await catalogo.json()).itens).toMatchObject([
+    { id: 'peca-antiga', codigo: 'PEC-CAP', preco: '99.00' }, { codigo: 'SRV-CORR' },
+  ]);
+});
 
 it('localiza o fornecedor de um contrato cadastrado na demonstração, mesmo após editar seu nome', async () => {
   const demo = await iniciarDemonstracao();

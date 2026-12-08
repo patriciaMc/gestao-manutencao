@@ -399,6 +399,35 @@
     linhasRelatorio: [{ id: 'linha-medicao-demo-13', tipo: 'SERVICO', descricao: 'Troca de registro para conferência',
       quantidade: '1', unidadeMedida: 'un', valorUnitario: '30.00', criadoEm: exemplos[6].criadoEm }],
   };
+  const pecasFicticias = [
+    { id: 'peca-demo-capacitor', codigo: 'PEC-CAP', descricao: 'Capacitor de ar-condicionado 35 µF', unidade: 'un', preco: '95.00' },
+    { id: 'servico-demo-corretiva', codigo: 'SRV-CORR', descricao: 'Mão de obra de manutenção corretiva', unidade: 'h', preco: '85.00' },
+  ];
+  const ordemFicticiaAnexada = 'os-anexo-simulacao';
+  const arDoIpe = bensIniciais.find(bem => bem.tipoEquipamentoId === tipoInventario.id && bem.unidade.id === 'unidade-vale');
+  const cenariosMedicao = [
+    ['modelo-medicao-equipamentos', 19, exemplos[5], contratosModelo[1], 'Simulação · Substituição de capacitor',
+      'Capacitor substituído e climatização testada com a unidade.', pecasFicticias, true],
+    ['modelo-execucao-equipamentos', 20, { ...exemplos[5], unidade: arDoIpe.unidade, equipamento: arDoIpe },
+      contratosModelo[1], 'Simulação · Revisão dos filtros',
+      'Filtros revisados. Anexe a OS de demonstração para avançar.', [pecasFicticias[1]], false],
+    ['modelo-medicao-civil', 21, exemplos[6], contratosModelo[0], 'Simulação · Reparo de registro hidráulico',
+      'Registro substituído e estanqueidade conferida.', [{ descricao: 'Reparo de registro hidráulico', unidade: 'un', preco: '120.00' }], true],
+  ].map(([id, numero, base, contrato, titulo, relatorioExecucao, itens, pronto]) => ({
+    ...base, id, numero, titulo, descricaoProblema: relatorioExecucao, contrato, contratoItem: contrato.itens[0],
+    status: pronto ? 'AGUARDANDO_MEDICAO' : 'EXECUTADO', confirmadoUnidade: pronto, confirmadoGestor: pronto,
+    tombamentoReferencia: base.equipamento?.tombamento ?? null, localAfetado: 'Recepção',
+    orcamentoValor: null, custoFinal: pronto ? itens.reduce((soma, item) => soma + Number(item.preco), 0).toFixed(2) : null,
+    ordemServico: {
+      ...execucaoMedicaoDemo.ordemServico, id: 'os-' + id, numero, escopo: titulo, relatorioExecucao,
+      documentos: pronto ? [{ id: ordemFicticiaAnexada, tipo: 'OS_ASSINADA', enviadoEm: base.criadoEm,
+        arquivo: `/manutencoes/${id}/documentos/${ordemFicticiaAnexada}/arquivo`, recusadoEm: null }] : [],
+    },
+    linhasRelatorio: itens.map((item, i) => ({
+      id: `${id}-linha-${i}`, tipo: 'SERVICO', descricao: item.descricao, quantidade: '1',
+      unidadeMedida: item.unidade, valorUnitario: item.preco, criadoEm: base.criadoEm,
+    })),
+  }));
   exemplos.push(
     { ...exemplos[6], ...execucaoMedicaoDemo, id: 'exemplo-medicao-civil', numero: 13, status: 'AGUARDANDO_MEDICAO',
       contrato: contratoEmpenhosDemo, contratoItem: contratoEmpenhosDemo.itens[0], titulo: 'Troca de registro para conferência',
@@ -427,6 +456,7 @@
       titulo: 'Verificar vazamento na recepção', contrato: contratosModelo[0], contratoItem: contratosModelo[0].itens[0] },
     { ...exemplos[4], id: 'modelo-chamado-equipamentos', numero: 18, status: 'AGUARDANDO_ORCAMENTO',
       titulo: 'Diagnóstico do ar-condicionado', contrato: contratosModelo[1], contratoItem: contratosModelo[1].itens[0] },
+    ...cenariosMedicao,
   );
   const chave = 'sgp-chamados-ficticios-v1';
   const chaveReinicioMedicao = 'sgp-previa-reinicio-exemplos-medicao-20261207';
@@ -1135,10 +1165,11 @@
       if (!empresaBase) return erro('Conta sem empresa vinculada.', 403);
       const contratos = contratosCadastrados().filter(c => c.prestadorId === atual.prestadorId &&
         (c.itens?.some(i => i.modalidade === 'EQUIPAMENTO') || carregar().some(m => m.tipo === 'EQUIPAMENTO' && m.contrato?.id === c.id)));
-      const pecasDoContrato = id => carregarInventario('pecas-equipamentos-' + id, id === contratoEquipamentosDemo.id ? [
-        { id: 'peca-demo-capacitor', codigo: 'PEC-CAP', descricao: 'Capacitor de ar-condicionado 35 µF', unidade: 'un', preco: '95.00' },
-        { id: 'servico-demo-corretiva', codigo: 'SRV-CORR', descricao: 'Mão de obra de manutenção corretiva', unidade: 'h', preco: '85.00' },
-      ] : []);
+      const pecasDoContrato = id => {
+        const iniciais = id === contratoEquipamentosDemo.id || id === contratosModelo[1].id ? pecasFicticias : [];
+        const salvas = carregarInventario('pecas-equipamentos-' + id, []);
+        return [...salvas, ...iniciais.filter(item => !salvas.some(salva => salva.codigo === item.codigo))];
+      };
       if (rota === '/medicao-prestador/catalogo/equipamentos') {
         if (metodo === 'GET') {
           const chamado = carregar().find(m => m.id === url.searchParams.get('chamado') && m.tipo === 'EQUIPAMENTO' && doPrestador(m));
@@ -1188,7 +1219,7 @@
       }
       const chavePerfil = 'perfil-medicao-' + atual.prestadorId;
       const chaveMedicoes = 'medicoes-prestador-demo-20261207-' + atual.prestadorId;
-      const dadosFicticios = atual.prestadorId === perfilPrestador.prestadorId
+      const dadosFicticios = atual.prestadorId === perfilPrestador.prestadorId || prestadoresModelo.some(p => p.id === atual.prestadorId)
         ? { responsavelMedicao: 'Responsável técnico de demonstração', creaMedicao: 'SC-000000 (fictício)' }
         : { responsavelMedicao: null, creaMedicao: null };
       const empresa = { nome: empresaBase.nome, cnpj: empresaBase.cnpj ?? null, logoMedicao: null,
@@ -3365,6 +3396,7 @@
 
       if (metodo === 'GET' && acao?.startsWith('documentos/') && acao.endsWith('/arquivo')) {
         const documento = os?.documentos.find((item) => item.arquivo === '/manutencoes/' + id + '/' + acao);
+        if (documento?.id === ordemFicticiaAnexada) return requisicaoOriginal('/os-simulada.pdf');
         const arquivo = documento && await pbaLocal('os-' + documento.id).catch(() => null);
         return arquivo ? new Response(arquivo, { headers: { 'Content-Type': 'application/pdf' } }) : erro('Documento não encontrado.', 404);
       }

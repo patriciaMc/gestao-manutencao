@@ -25,7 +25,7 @@ recursos = (
 )
 for recurso in recursos:
     copy2(args.recursos_demo / recurso, destino / recurso)
-for adaptador in ('patrimonio-demo.js', 'medicoes-demo.js', 'operacao-demo.js', 'demonstracao.js', 'atualizacoes.html'):
+for adaptador in ('patrimonio-demo.js', 'medicoes-demo.js', 'operacao-demo.js', 'demonstracao.js', 'atualizacoes.html', 'os-simulada.pdf'):
     copy2(aqui / adaptador, destino / adaptador)
 
 scripts = ('financeiro-demo.js', 'inventario-ficticio.js', 'csv-parse-sync.js', 'importar-inventario-demo.js',
