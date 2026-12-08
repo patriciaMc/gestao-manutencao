@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { Perfil, Prisma, StatusManutencao, StatusSolicitacao } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/AppError';
+import { exigirModalidadePrestador, modalidadePrestador } from '../../lib/escopo-prestador';
 import { exigirSetorTriagem, setorTriagem } from '../../lib/escopo-triagem';
 import { numeroDaBusca } from '../../lib/numero';
 import { codigoManutencao, codigoSolicitacao, criarAvisos } from '../../services/avisos.service';
@@ -49,6 +50,7 @@ async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id:
   });
   if (!m) throw new AppError('Manutenção não encontrada.', 404);
   exigirSetorTriagem(usuario, m.tipo);
+  exigirModalidadePrestador(usuario, m.tipo);
   if (
     usuario.perfil === Perfil.TERCEIRIZADA &&
     (!usuario.prestadorId || m.contrato?.prestadorId !== usuario.prestadorId)
@@ -101,7 +103,7 @@ export async function buscarChamados(usuario: AuthPayload, busca: string) {
     numeroMan && consultarManutencao && (usuario.perfil !== Perfil.TERCEIRIZADA || usuario.prestadorId) ? prisma.manutencao.findFirst({
       where: { numero: numeroMan,
         ...(usuario.perfil === Perfil.UNIDADE && { unidadeId: usuario.unidadeId ?? '' }),
-        ...(usuario.perfil === Perfil.TERCEIRIZADA && { contrato: { prestadorId: usuario.prestadorId! } }),
+        ...(usuario.perfil === Perfil.TERCEIRIZADA && { contrato: { prestadorId: usuario.prestadorId! }, tipo: modalidadePrestador(usuario) }),
         ...(usuario.perfil === Perfil.OPERADOR && {
           tipo: { in: (['CIVIL', 'EQUIPAMENTO'] as const).filter(tipo => (!setor || tipo === setor) &&
             (usuario.permissoes.includes('MANUTENCAO_CONSULTAR') ||
@@ -308,7 +310,9 @@ async function conversasComPrestador(usuario: AuthPayload, limite: number) {
   const prestador = usuario.perfil === Perfil.TERCEIRIZADA && usuario.prestadorId;
   const tipos = ['CIVIL', 'EQUIPAMENTO'].filter((tipo) => podeConversarComPrestador(usuario, tipo));
   if (!prestador && !tipos.length) return [];
-  const acesso = prestador ? Prisma.sql`c."prestador_id" = ${prestador}`
+  const modalidade = modalidadePrestador(usuario);
+  const filtroTipo = modalidade ? Prisma.sql`AND m."tipo"::text = ${modalidade}` : Prisma.empty;
+  const acesso = prestador ? Prisma.sql`c."prestador_id" = ${prestador} ${filtroTipo}`
     : Prisma.sql`m."tipo"::text IN (${Prisma.join(tipos)})`;
   return (await prisma.$queryRaw<ConversaResumo[]>`
     SELECT 'manutencao' AS contexto, true AS "canalPrestador", m.id, m.numero, m.titulo,

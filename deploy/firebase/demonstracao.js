@@ -759,6 +759,15 @@
     const setorTriagem = atual.perfil === 'OPERADOR' ? {
       TRIAGEM_CIVIL: 'CIVIL', TRIAGEM_EQUIPAMENTOS: 'EQUIPAMENTO', TRIAGEM_PATRIMONIO: 'PATRIMONIO',
     }[atual.tipoConta] : null;
+    const modalidadePrestador = atual.perfil === 'TERCEIRIZADA'
+      ? { PRESTADOR_CIVIL: 'CIVIL', PRESTADOR_EQUIPAMENTOS: 'EQUIPAMENTO' }[atual.tipoConta] : null;
+    const permiteModalidade = tipo => !modalidadePrestador || modalidadePrestador === tipo;
+    const outraModalidade = () => erro('Esta operação pertence a outra modalidade de manutenção.', 403);
+    if (modalidadePrestador && /^\/auth\/(impersonaveis|impersonar(?:\/|$))/.test(rota)) {
+      return erro('Seu perfil não pode alternar para outra conta.', 403);
+    }
+    if (modalidadePrestador === 'EQUIPAMENTO' && /^\/(orcamentos|sinapi)(?:\/|$)/.test(rota)) return outraModalidade();
+    if (modalidadePrestador === 'CIVIL' && rota === '/medicao-prestador/catalogo/equipamentos') return outraModalidade();
     const permiteTriagem = setor => !setorTriagem || setorTriagem === setor;
     const erroSetor = () => erro('Este chamado pertence a outro setor de triagem.', 403);
     if (/^\/solicitacoes(?:\/|$)/.test(rota) && !permiteTriagem('PATRIMONIO')) return erroSetor();
@@ -891,7 +900,13 @@
     }
     const vinculaMedicao = (medicao, id) => !medicao.substituidaPor &&
       !medicao.chamadosInativos?.includes(id) && medicao.documento.chamados.some((chamado) => chamado.id === id);
-    const doPrestador = (chamado) => Boolean(atual.prestadorId && chamado?.contrato?.prestadorId === atual.prestadorId);
+    const doPrestador = chamado => Boolean(atual.prestadorId && chamado?.contrato?.prestadorId === atual.prestadorId && permiteModalidade(chamado.tipo));
+    const temCobertura = (contrato, tipo) => contrato.itens?.some(i => i.modalidade === tipo)
+      || carregar().some(m => m.contrato?.id === contrato.id && m.tipo === tipo);
+    const contratoDoPrestador = contrato => atual.prestadorId && contrato.prestadorId === atual.prestadorId
+      && (!modalidadePrestador || temCobertura(contrato, modalidadePrestador));
+    const contratoMisto = contrato => modalidadePrestador
+      && temCobertura(contrato, modalidadePrestador === 'CIVIL' ? 'EQUIPAMENTO' : 'CIVIL');
     function chamadoParaPerfil(chamado) {
       if (atual.perfil !== 'TERCEIRIZADA' || chamado.tipo !== 'CIVIL') return chamado;
       const medicaoPrestadorEmitida = carregarInventario('medicoes-prestador-demo-20261207-' + atual.prestadorId, [])
@@ -999,7 +1014,7 @@
     if (rota === '/sinapi/favoritos') {
       if (atual.perfil !== 'TERCEIRIZADA' || !atual.prestadorId) return erro('Acesso restrito.', 403);
       const dados = metodo === 'PUT' ? JSON.parse(opcoes.body) : Object.fromEntries(url.searchParams);
-      const contrato = contratosCadastrados().find(c => c.id === dados.contratoId && c.prestadorId === atual.prestadorId);
+      const contrato = contratosCadastrados().find(c => c.id === dados.contratoId && contratoDoPrestador(c));
       if (!contrato) return erro('Contrato não encontrado.', 404);
       const chave = `sinapi-favoritos-${atual.prestadorId}-${contrato.id}`;
       const favoritos = carregarInventario(chave, []);
@@ -1146,6 +1161,7 @@
       const empresa = { nome: empresaBase.nome, cnpj: empresaBase.cnpj ?? null, logoMedicao: null,
         ...dadosFicticios, ...carregarInventario(chavePerfil, {}) };
       const medicoes = carregarInventario(chaveMedicoes, []);
+      const medicaoDoPerfil = medicao => permiteModalidade(medicao.documento.chamados[0]?.tipo ?? 'CIVIL');
       if (rota === '/medicao-prestador/perfil' && metodo === 'GET') return json(empresa);
       if (rota === '/medicao-prestador/perfil' && metodo === 'PATCH') {
         const dados = typeof opcoes.body === 'string' ? JSON.parse(opcoes.body) : {};
@@ -1176,7 +1192,7 @@
       }
       const pdfAssinado = /^\/medicao-prestador\/([^/]+)\/pdf-assinado$/.exec(rota);
       if (pdfAssinado) {
-        const registro = medicoes.find((item) => item.id === pdfAssinado[1]);
+        const registro = medicoes.find(item => item.id === pdfAssinado[1] && medicaoDoPerfil(item));
         if (!registro) return erro('Medição não encontrada.', 404);
         const chaveArquivo = 'medicao-assinada-' + registro.id;
         const arquivoAtual = await pbaLocal(chaveArquivo).catch(() => null);
@@ -1263,12 +1279,14 @@
         })),
       });
       if (rota !== '/medicao-prestador' && metodo === 'GET') {
-        const registro = medicoes.find((item) => rota === '/medicao-prestador/' + item.id);
+        const registro = medicoes.find(item => rota === '/medicao-prestador/' + item.id && medicaoDoPerfil(item));
         return registro ? json(registro.documento) : erro('Medição não encontrada.', 404);
       }
-      const modalidade = url.searchParams.get('modalidade') === 'EQUIPAMENTO' ? 'EQUIPAMENTO' : 'CIVIL';
+      const parametro = url.searchParams.get('modalidade');
+      const modalidade = parametro === null ? modalidadePrestador ?? 'CIVIL' : parametro === 'EQUIPAMENTO' ? 'EQUIPAMENTO' : 'CIVIL';
+      if (metodo === 'GET' && !permiteModalidade(modalidade)) return outraModalidade();
       if (metodo === 'GET') return json({
-        numerosUsados: medicoes.map(m => m.documento.numero),
+        numerosUsados: medicoes.filter(medicaoDoPerfil).map(m => m.documento.numero),
         empresa, chamados: disponiveis.filter(m => m.tipo === modalidade).sort((a, b) => b.numero - a.numero).map(linhaDePlanilha),
         medicoes: medicoes.filter(m => (m.documento.chamados[0]?.tipo ?? 'CIVIL') === modalidade).map((medicao) => { const { id, documento, temPdfAssinado } = medicao; return {
           id, numero: documento.numero, emitidaEm: documento.emitidaEm, temPdfAssinado,
@@ -1283,10 +1301,10 @@
         if (!numero || numero.length > 40 || !/^[\p{L}\p{N}][\p{L}\p{N}./_-]*$/u.test(numero)
           || !Array.isArray(ids) || !ids.length || ids.length > 50 || new Set(ids).size !== ids.length) return erro('Confira o número e os chamados.', 422);
         const anterior = medicoes.find(({ documento }) => documento.numero === numero);
-        if (anterior) return anterior.documento.chamados.length === ids.length && anterior.documento.chamados.every(({ id }) => ids.includes(id) && vinculaMedicao(anterior, id))
+        if (anterior) return medicaoDoPerfil(anterior) && anterior.documento.chamados.length === ids.length && anterior.documento.chamados.every(({ id }) => ids.includes(id) && vinculaMedicao(anterior, id))
           ? json(anterior.documento) : erro('Este número de medição já foi usado pela empresa.', 409);
         if (!empresa.responsavelMedicao || !empresa.creaMedicao) return erro('Cadastre o responsável técnico e o CREA no perfil da empresa.', 422);
-        const revisao = dados.medicaoAnteriorId ? medicoes.find(m => m.id === dados.medicaoAnteriorId && vinculaMedicao(m, ids[0])) : null;
+        const revisao = dados.medicaoAnteriorId ? medicoes.find(m => m.id === dados.medicaoAnteriorId && medicaoDoPerfil(m) && vinculaMedicao(m, ids[0])) : null;
         if (dados.medicaoAnteriorId && (!revisao || ids.length !== 1)) return erro('A medição deste chamado foi alterada. Abra o chamado novamente.', 409);
         const selecionados = disponiveis.filter((item) => ids.includes(item.id) && (item.ordemServico?.executadaEm &&
           item.ordemServico.documentos.some((doc) => doc.tipo === 'OS_ASSINADA' && !doc.recusadoEm)) && (!usados.has(item.id) || revisao && !item.conferidoMedicaoEm && item.status !== 'CONCLUIDA') && (dados.itens || item.linhasRelatorio?.length));
@@ -1325,7 +1343,9 @@
     }
     if (atual.perfil === 'TERCEIRIZADA') {
       const liberada = metodo === 'GET' && ['/auth/me', '/dashboard/alertas', '/conversas', '/conversas/nao-lidas',
-        '/solicitacoes', '/manutencoes', '/sinapi', '/contratos'].includes(rota) || (metodo === 'GET' && /^\/contratos\/[^/]+\/financeiro$/.test(rota));
+        '/conversas/buscar-chamado', '/solicitacoes', '/manutencoes', '/sinapi', '/contratos', '/avisos'].includes(rota)
+        || (metodo === 'GET' && /^\/contratos\/[^/]+\/financeiro$/.test(rota))
+        || (metodo === 'POST' && /^\/avisos\/(ler-todas|[^/]+\/ler)$/.test(rota));
       const atendimento = /^\/manutencoes\/([^/]+)(?:\/(.+))?$/.exec(rota);
       if (atendimento) {
         const [, id, acao] = atendimento;
@@ -1336,8 +1356,11 @@
         if (!consulta && !gravacao && !remover) return erro('Acesso restrito.', 403);
       } else if (!liberada) return erro('Acesso restrito.', 403);
       if (rota === '/solicitacoes') return json([]);
-      if (rota === '/contratos') return json(contratosCadastrados().filter((c) => atual.prestadorId && c.prestadorId === atual.prestadorId)
-        .map(contrato => contrato));
+      if (rota === '/contratos') return json(contratosCadastrados().filter(contratoDoPrestador).map(contrato => ({
+        ...contrato,
+        ...(contratoMisto(contrato) && { valorTotal: null, saldoDisponivelGlobal: null }),
+        itens: (contrato.itens ?? []).filter(item => permiteModalidade(item.modalidade)),
+      })));
     }
     if (rota === '/importacao/csv' && metodo === 'POST') {
       if (atual.perfil !== 'GALPAO' && !atual.permissoes.includes('INVENTARIO_GERENCIAR')) return erro('Acesso restrito.', 403);
@@ -1810,7 +1833,7 @@
       const chamadoId = url.searchParams.get('manutencaoId');
       const chamado = carregar().find(item => item.id === chamadoId);
       const contratoId = !chamadoId && url.searchParams.get('contratoId');
-      const contratoDireto = contratoId && contratosCadastrados().find(c => c.id === contratoId && c.prestadorId === atual.prestadorId);
+      const contratoDireto = contratoId && contratosCadastrados().find(c => c.id === contratoId && contratoDoPrestador(c));
       if (contratoId && !contratoDireto) return erro('Contrato não encontrado.', 404);
       if (atual.perfil === 'TERCEIRIZADA' && !contratoDireto && !doPrestador(chamado)) return erro('Chamado não encontrado.', 404);
       if (chamado && chamado.tipo !== 'CIVIL') return erro('Tabela de preços disponível apenas para chamados civis.', 422);
@@ -1840,7 +1863,7 @@
       if (!podeEditar && (metodo !== 'GET' || (atual.perfil !== 'TERCEIRIZADA' && !atual.permissoes.includes('CONTRATOS_FINANCEIRO_CONSULTAR')))) return erro('Acesso restrito.', 403);
       const contrato = contratosCadastrados().find((item) => item.id === rotaFinanceira[1]);
       if (!contrato) return erro('Contrato não encontrado.', 404);
-      if (atual.perfil === 'TERCEIRIZADA' && contrato.prestadorId !== atual.prestadorId) return erro('Contrato não encontrado.',404);
+      if (atual.perfil === 'TERCEIRIZADA' && (!contratoDoPrestador(contrato) || contratoMisto(contrato))) return erro('Contrato não encontrado.',404);
       const historicos = carregarInventario('movimentos-contrato', { [contratoEmpenhosDemo.id]: movimentosDemo });
       const historico = historicos[contrato.id] ?? [];
       const base = { total: Math.round(Number(contrato.valorTotal) * 100), inicio: contrato.vigenciaInicio.slice(0, 10),
@@ -2532,15 +2555,18 @@
     const rotaAviso = rota.match(/^\/avisos(?:\/([^/]+))?(?:\/ler)?$/);
     if (rotaAviso) {
       const avisos = carregarInventario('avisos-chat', {})[atual.id] ?? [];
+      const avisoVisivel = aviso => !modalidadePrestador || (!aviso.solicitacaoId &&
+        (!aviso.manutencaoId || carregar().some(m => m.id === aviso.manutencaoId && doPrestador(m))));
       if (metodo === 'GET') {
-        const pendentes = avisos.filter((aviso) => !aviso.lidaEm);
+        const disponiveis = avisos.filter(avisoVisivel);
+        const pendentes = disponiveis.filter((aviso) => !aviso.lidaEm);
         if (rota === '/avisos/nao-lidos') return json({ total: pendentes.length });
-        const selecionados = url.searchParams.get('apenasNaoLidas') ? pendentes : avisos;
+        const selecionados = url.searchParams.get('apenasNaoLidas') ? pendentes : disponiveis;
         return json({ itens: selecionados.slice(0, Number(url.searchParams.get('limite')) || 10), total: selecionados.length });
       }
       if (metodo === 'POST') {
         const todos = carregarInventario('avisos-chat', {});
-        const atualizados = avisos.map((aviso) => rotaAviso[1] === 'ler-todas' || rotaAviso[1] === aviso.id
+        const atualizados = avisos.map((aviso) => avisoVisivel(aviso) && (rotaAviso[1] === 'ler-todas' || rotaAviso[1] === aviso.id)
           ? { ...aviso, lidaEm: new Date().toISOString() } : aviso);
         salvarInventario('avisos-chat', { ...todos, [atual.id]: atualizados });
         return new Response(null, { status: 204 });
@@ -3100,6 +3126,7 @@
       const status = url.searchParams.get('status');
       const tipo = url.searchParams.get('tipo');
       if (tipo && !permiteTriagem(tipo)) return erroSetor();
+      if (tipo && !permiteModalidade(tipo)) return outraModalidade();
       const unidadeFiltro = url.searchParams.get('unidadeId');
       const semInteracao = url.searchParams.get('semInteracao') === 'true';
       const busca = (url.searchParams.get('busca') ?? '').toLowerCase();

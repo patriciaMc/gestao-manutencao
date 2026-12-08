@@ -1,5 +1,7 @@
 import { intervaloMedicao, mesMedicao, type ReferenciaMedicao } from '../utils/periodosMedicao';
 import { CatalogoEquipamentos, rotaCatalogoEquipamentos, type DadosCatalogoEquipamentos } from './CatalogoEquipamentos';
+import { setorDoPrestador } from '../utils/perfisPrestador';
+import { ROTULO_TIPO_CONTA } from '../utils/permissoes';
 import { CadastroSinapiMaisUsados } from './CadastroSinapiMaisUsados';
 import { SinapiMaisUsados } from '../components/SinapiMaisUsados';
 import { chaveMaisUsados, salvarMaisUsados } from '../utils/sinapiMaisUsados';
@@ -32,12 +34,14 @@ export function MedicaoPrestador() {
   const refazerId = params.get('refazer') === '1' ? params.get('chamado') : null;
   const prepararId = params.get('preparar');
   if (usuario?.perfil !== 'TERCEIRIZADA') return <Navigate to="/" replace />;
-  if (params.get('modalidade') !== 'EQUIPAMENTO' && params.get('codigosSinapi') === '1') return <CadastroSinapiMaisUsados />;
-  if (params.get('modalidade') === 'EQUIPAMENTO' && params.has('catalogo')) return <main className="gestao-page medicao-prestador-pagina">
+  const setor = setorDoPrestador(usuario);
+  const equipamento = (setor?.modalidade ?? params.get('modalidade')) === 'EQUIPAMENTO';
+  if (!equipamento && params.get('codigosSinapi') === '1') return <CadastroSinapiMaisUsados />;
+  if (equipamento && params.has('catalogo')) return <main className="gestao-page medicao-prestador-pagina">
     <header className="page-header"><h2>Medição de Equipamentos</h2><Link className="btn btn-outline" to="/medicao/prestador?modalidade=EQUIPAMENTO">Voltar à Medição</Link></header>
     <CatalogoEquipamentos />
   </main>;
-  return <FilaMedicaoPrestador key={key} equipamento={params.get('modalidade') === 'EQUIPAMENTO'} chamadoId={refazerId ?? prepararId ?? undefined} refazer={Boolean(refazerId)} />;
+  return <FilaMedicaoPrestador key={key} equipamento={equipamento} chamadoId={refazerId ?? prepararId ?? undefined} refazer={Boolean(refazerId)} />;
 }
 
 export function PerfilEmpresaPrestador() {
@@ -63,7 +67,7 @@ function PaginaPerfilEmpresa() {
       <dl>
         <div><dt>Nome</dt><dd>{usuario.nome}</dd></div>
         <div><dt>E-mail</dt><dd>{usuario.email || 'Não informado'}</dd></div>
-        <div><dt>Perfil de Acesso</dt><dd>Prestador</dd></div>
+        <div><dt>Perfil de Acesso</dt><dd>{usuario.tipoConta ? ROTULO_TIPO_CONTA[usuario.tipoConta] : 'Prestador'}</dd></div>
         {usuario.funcao && <div><dt>Função</dt><dd>{usuario.funcao}</dd></div>}
         {(usuario.prestadorNome || dados?.nome) && <div><dt>Empresa Vinculada</dt><dd>{usuario.prestadorNome || dados?.nome}</dd></div>}
       </dl>

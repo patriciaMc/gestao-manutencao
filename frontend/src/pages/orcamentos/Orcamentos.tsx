@@ -1,3 +1,4 @@
+import { setorDoPrestador } from '../../utils/perfisPrestador';
 import { useSearchParams } from 'react-router-dom';
 import { OrcamentosEquipamentos } from './OrcamentosEquipamentos';
 import '../MedicaoPrestador.css';
@@ -17,11 +18,13 @@ const vazio = (): DadosOrcamento => ({ descricao:'',unidade:'UN',quantidade:'1',
 const rotulos: Record<string,string> = {EM_ANALISE:'Enviado para aprovação',APROVADO:'Aprovado',DEVOLVIDO:'Devolvido para correção'};
 export function Orcamentos() {
  const [params] = useSearchParams();
- return params.get('modalidade') === 'EQUIPAMENTO' ? <OrcamentosEquipamentos /> : <OrcamentosCivis />;
+ const setor = setorDoPrestador(useAuth().usuario);
+ return (setor?.modalidade ?? params.get('modalidade')) === 'EQUIPAMENTO' ? <OrcamentosEquipamentos /> : <OrcamentosCivis />;
 }
 
 function OrcamentosCivis() {
  const {usuario}=useAuth();const prestador=usuario?.perfil==='TERCEIRIZADA';
+ const titulo = setorDoPrestador(usuario) ? 'Orçamentos Civis' : 'Orçamentos';
  const {dados:registros,recarregar,falha}=useCarga(()=>api.get<RegistroOrcamento[]>('/orcamentos'),true,'Não foi possível carregar os orçamentos.');
  const [novo,setNovo]=useState(false),[manual,setManual]=useState(false),[erro,setErro]=useState(''),[mensagem,setMensagem]=useState('');
  const [busca,setBusca]=useState(''),[opcoes,setOpcoes]=useState<Manutencao[]>([]),[chamado,setChamado]=useState<Manutencao>();
@@ -33,7 +36,7 @@ function OrcamentosCivis() {
   setOcupado(true);try{for(const f of pdfs){if(!f||f.size>8000000||await f.slice(0,4).text()!=='%PDF')throw new Error('Envie somente PDFs válidos de até 8 MB por loja.');}const corpo=new FormData();corpo.append('manutencaoId',chamado.id);corpo.append('dados',JSON.stringify(d));pdfs.forEach(f=>corpo.append('arquivos',f!));await api.post('/orcamentos',corpo);setNovo(false);setD(vazio());setPdfs([]);setChamado(undefined);setMensagem('Três orçamentos enviados para aprovação. Aguarde a decisão da administração.');recarregar();}catch(e){setErro((e as Error).message);}finally{setOcupado(false);}}
  async function abrirPdf(r:RegistroOrcamento,i:number){try{const url=await baixarArquivoProtegido(`/orcamentos/${r.id}/arquivo/${i}`);const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}catch(e){setErro((e as Error).message);}}
  return <section className="gestao-page orcamentos-pagina">
-  <div className="page-header orcamentos-topo"><div><h2>{novo?'Cadastrar Orçamentos':'Orçamentos'}</h2><p>Três propostas para o mesmo item, vinculadas ao número do chamado.</p></div><div className="actions-row"><button className="btn btn-outline" onClick={()=>setManual(!manual)}>Manual de Instruções</button>{prestador&&<button className="btn btn-primary" disabled={ocupado} onClick={()=>{setNovo(!novo);setManual(false);setErro('');}}>{novo?'Voltar aos Orçamentos Enviados':'Cadastrar Orçamentos'}</button>}</div></div>
+  <div className="page-header orcamentos-topo"><div><h2>{novo ? 'Cadastrar Orçamentos' : titulo}</h2><p>Três propostas para o mesmo item, vinculadas ao número do chamado.</p></div><div className="actions-row"><button className="btn btn-outline" onClick={()=>setManual(!manual)}>Manual de Instruções</button>{prestador&&<button className="btn btn-primary" disabled={ocupado} onClick={()=>{setNovo(!novo);setManual(false);setErro('');}}>{novo?'Voltar aos Orçamentos Enviados':'Cadastrar Orçamentos'}</button>}</div></div>
   {manual&&<JanelaManual aoFechar={()=>setManual(false)}/>}
   {(erro||falha)&&<p role="alert" className="error-banner">{erro||falha}</p>}{mensagem&&<p role="status">{mensagem}</p>}
   {novo&&prestador&&<section className="equipamento-secao"><h3>1. Identificar Chamado e Item</h3>

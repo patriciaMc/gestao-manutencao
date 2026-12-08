@@ -78,10 +78,10 @@ const avisoSelect = {
   criadoEm: true,
 } as const;
 
-export async function listarAvisos(usuarioId: string, apenasNaoLidas: boolean, limite = 10) {
+export async function listarAvisos(usuarioId: string, apenasNaoLidas: boolean, limite = 10, escopo?: Prisma.AvisoUsuarioWhereInput) {
   const take = Math.min(Math.max(limite, 1), 50);
   const where = {
-    usuarioId,
+    ...escopo, usuarioId,
     ...(apenasNaoLidas ? { lidaEm: null } : {}),
   };
   const [itens, total] = await Promise.all([
@@ -96,24 +96,25 @@ export async function listarAvisos(usuarioId: string, apenasNaoLidas: boolean, l
   return { itens, total };
 }
 
-export async function marcarAvisoLido(usuarioId: string, avisoId: string) {
+export async function marcarAvisoLido(usuarioId: string, avisoId: string, escopo?: Prisma.AvisoUsuarioWhereInput) {
+  const where = { ...escopo, id: avisoId, usuarioId };
   const atualizado = await prisma.avisoUsuario.updateMany({
-    where: { id: avisoId, usuarioId, lidaEm: null },
+    where: { ...where, lidaEm: null },
     data: { lidaEm: new Date() },
   });
   if (atualizado.count === 0) {
-    const existe = await prisma.avisoUsuario.findFirst({ where: { id: avisoId, usuarioId } });
+    const existe = await prisma.avisoUsuario.findFirst({ where });
     if (!existe) throw new AppError('Aviso não encontrado.', 404);
   }
   return prisma.avisoUsuario.findFirstOrThrow({
-    where: { id: avisoId, usuarioId },
+    where,
     select: avisoSelect,
   });
 }
 
-export async function marcarTodosAvisosLidos(usuarioId: string) {
+export async function marcarTodosAvisosLidos(usuarioId: string, escopo?: Prisma.AvisoUsuarioWhereInput) {
   const resultado = await prisma.avisoUsuario.updateMany({
-    where: { usuarioId, lidaEm: null },
+    where: { ...escopo, usuarioId, lidaEm: null },
     data: { lidaEm: new Date() },
   });
   return { marcados: resultado.count };

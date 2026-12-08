@@ -1,3 +1,4 @@
+import { exigirModalidadePrestador, modalidadePrestador } from '../../lib/escopo-prestador';
 import { exigirSetorTriagem, setorTriagem } from '../../lib/escopo-triagem';
 import { createHash } from 'node:crypto';
 import { valoresDoItemCivil } from '../sinapi/precos';
@@ -86,10 +87,13 @@ export async function listar(
   usuario: AuthPayload,
   filtros: { status?: StatusManutencao; busca?: string; tipo?: TipoManutencao; unidadeId?: string; semInteracao?: boolean },
 ) {
-  if (filtros.tipo) exigirSetorTriagem(usuario, filtros.tipo);
+  if (filtros.tipo) {
+    exigirSetorTriagem(usuario, filtros.tipo);
+    exigirModalidadePrestador(usuario, filtros.tipo);
+  }
   const escopo = setorTriagem(usuario);
   if (escopo === 'PATRIMONIO') return [];
-  const tipo = escopo ?? filtros.tipo;
+  const tipo = escopo ?? modalidadePrestador(usuario) ?? filtros.tipo;
   if (usuario.perfil === 'TERCEIRIZADA' && !usuario.prestadorId) return [];
   if (usuario.perfil === 'UNIDADE' && filtros.unidadeId && filtros.unidadeId !== usuario.unidadeId) return [];
   const semInteracaoIds = filtros.semInteracao ? await idsSemInteracao() : undefined;
@@ -154,6 +158,7 @@ export async function buscarPorId(usuario: AuthPayload, id: string) {
   });
   if (!manutencao) throw new AppError('Manutenção não encontrada.', 404);
   exigirSetorTriagem(usuario, manutencao.tipo);
+  exigirModalidadePrestador(usuario, manutencao.tipo);
   if (usuario.perfil === 'UNIDADE' && manutencao.unidadeId !== usuario.unidadeId) {
     throw new AppError('Esta manutenção não pertence à sua unidade.', 403);
   }

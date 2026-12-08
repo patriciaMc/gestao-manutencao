@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { medicaoContratoRouter } from './medicao-contrato.routes';
 import { z } from 'zod';
 import { Perfil, Prisma, StatusContrato } from '@prisma/client';
+import { contratoDoPerfilPrestador, modalidadePrestador } from '../../lib/escopo-prestador';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -70,30 +71,38 @@ contratosRouter.get('/', async (req, res) => {
       }
     : undefined;
   // Terceirizada: só os contratos do próprio prestador (vem do token), buscando apenas pelo número
+  const tipo = modalidadePrestador(req.usuario!);
   const where: Prisma.ContratoWhereInput | undefined =
     req.usuario!.perfil === Perfil.TERCEIRIZADA
       ? {
-          prestadorId: req.usuario!.prestadorId as string,
+          ...contratoDoPerfilPrestador(req.usuario!),
           ...(busca ? { numero: { contains: busca, mode: 'insensitive' } } : {}),
         }
       : buscaGestor;
   const contratos = await prisma.contrato.findMany({
     where,
     orderBy: { numero: 'asc' },
-    include: { prestador: { select: { id: true, nome: true } }, itens: selecaoItens },
+    include: { prestador: { select: { id: true, nome: true } }, itens: selecaoItens,
+      ...(tipo && { _count: { select: { manutencoes: { where: { tipo: { not: tipo } } } } } }),
+    },
   });
   const comprometido = await comprometidoPorItem(
     prisma,
     contratos.flatMap((c) => c.itens.map((i) => i.id)),
   );
   res.json(
-    contratos.map((c) => ({
-      ...c,
-      saldoDisponivelGlobal: c.saldoGlobal
-        ? saldoDoItem(c.valorTotal ?? 0, totalComprometido(c.itens.map((i) => i.id), comprometido))
-        : null,
-      itens: c.itens.map((i) => ({ ...i, saldo: c.saldoGlobal ? null : saldoDoItem(i.valor, comprometido.get(i.id) ?? 0) })),
-    })),
+    contratos.map(({ _count, ...c }) => {
+      const misto = tipo && (Boolean(_count?.manutencoes) || c.itens.some(item => item.modalidade !== tipo));
+      return {
+        ...c,
+        valorTotal: misto ? null : c.valorTotal,
+        saldoDisponivelGlobal: c.saldoGlobal && !misto
+          ? saldoDoItem(c.valorTotal ?? 0, totalComprometido(c.itens.map(i => i.id), comprometido))
+          : null,
+        itens: c.itens.filter(item => !tipo || item.modalidade === tipo)
+          .map(i => ({ ...i, saldo: c.saldoGlobal ? null : saldoDoItem(i.valor, comprometido.get(i.id) ?? 0) })),
+      };
+    }),
   );
 });
 

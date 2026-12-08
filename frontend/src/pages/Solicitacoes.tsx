@@ -2,6 +2,7 @@ import { NumeroChamado } from '../components/NumeroChamado';
 import { correspondeAoMapa, MapaCalorChamados, type ChamadoMapa, type SelecaoMapa } from '../components/MapaCalorChamados';
 import { limiteComToleranciaCivil } from '../utils/slaCivil';
 import { pode } from '../utils/permissoes';
+import { setorDoPrestador } from '../utils/perfisPrestador';
 import { setorDaTriagem } from '../utils/perfisTriagem';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
@@ -246,6 +247,14 @@ export function Solicitacoes() {
   const { usuario } = useAuth();
   const [params] = useSearchParams();
   const setor = setorDaTriagem(usuario);
+  const prestador = setorDoPrestador(usuario);
+  const { hash } = useLocation();
+  if (prestador && params.get('modulo') !== prestador.modulo) {
+    const busca = new URLSearchParams(params);
+    busca.set('modulo', prestador.modulo);
+    busca.delete('tipo');
+    return <Navigate to={`/solicitacoes?${busca}${hash}`} replace />;
+  }
   if (setor && params.get('modulo') !== setor.modulo &&
     !(setor.modalidade && !params.get('modulo') && params.get('tipo') === usuario?.tipoConta)) {
     const para = setor.modalidade && pode(usuario, 'MANUTENCAO_TRIAR') ? setor.fila : `/solicitacoes?modulo=${setor.modulo}`;

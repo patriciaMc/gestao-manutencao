@@ -106,6 +106,66 @@ rodar('Autorização da medição no PostgreSQL', () => {
     return contrato.itens.find((i: { id: string }) => i.id === caso.item.id).saldo;
   }
 
+  it('separa Civil e Equipamentos mesmo para usuários da mesma empresa', async () => {
+    const civil = await preparar('CIVIL');
+    const equipamento = await preparar('EQUIPAMENTO');
+    const outraEmpresa = await preparar('EQUIPAMENTO');
+    await prisma.contrato.update({ where: { id: equipamento.contrato.id }, data: { prestadorId: civil.prestador.id } });
+    // O documento antigo ainda não traz a modalidade. O vínculo com o chamado identifica Equipamentos.
+    await prisma.medicaoPrestador.update({ where: { id: equipamento.medicao!.id },
+      data: { prestadorId: civil.prestador.id, numero: '2', pdfAssinado: Buffer.from('%PDF-1.4\n% demonstracao\n') } });
+    const [contaCivil, contaEquipamento] = await Promise.all(['PRESTADOR_CIVIL', 'PRESTADOR_EQUIPAMENTOS'].map(async tipoConta => {
+      const id = randomUUID();
+      const usuario = await prisma.usuario.create({ data: {
+        nome: tipoConta, tipoConta, perfil: 'TERCEIRIZADA', email: `${id}@example.invalid`, matricula: id,
+        prestadorId: civil.prestador.id,
+      } });
+      return auth('TERCEIRIZADA', { sub: usuario.id, tipoConta, prestadorId: civil.prestador.id });
+    }));
+    for (const [conta, proprio, outro] of [
+      [contaCivil, civil, equipamento], [contaEquipamento, equipamento, civil],
+    ] as const) {
+      const chamados = await api.get('/manutencoes').set(conta);
+      expect(chamados.status).toBe(200);
+      expect(chamados.body.map((m: { id: string }) => m.id)).toEqual([proprio.chamado.id]);
+      expect((await api.get(`/manutencoes?tipo=${outro.chamado.tipo}`).set(conta)).status).toBe(403);
+      expect((await api.get(`/manutencoes/${proprio.chamado.id}`).set(conta)).status).toBe(200);
+      expect((await api.get(`/manutencoes/${outro.chamado.id}/mensagens`).set(conta)).status).toBe(403);
+      expect((await api.get(`/manutencoes/${outraEmpresa.chamado.id}`).set(conta)).status).toBe(403);
+      const contratos = await api.get('/contratos').set(conta);
+      expect(contratos.body.map((c: { id: string }) => c.id)).toEqual([proprio.contrato.id]);
+      expect((await api.get(`/contratos/${outro.contrato.id}/financeiro`).set(conta)).status).toBe(404);
+      const medicoes = await api.get('/medicao-prestador').set(conta);
+      expect(medicoes.status).toBe(200);
+      expect(medicoes.body.medicoes.map((m: { id: string }) => m.id)).toEqual([proprio.medicao!.id]);
+      expect((await api.get(`/medicao-prestador/${proprio.medicao!.id}`).set(conta)).status).toBe(200);
+      expect((await api.get(`/medicao-prestador/${outro.medicao!.id}`).set(conta)).status).toBe(404);
+      const relatorio = await api.patch(`/medicao-prestador/chamado/${outro.chamado.id}/relatorio`).set(conta)
+        .send({ texto: 'Relatório de execução fictício' });
+      expect(relatorio.status).toBe(404);
+    }
+    const rotaPDF = `/medicao-prestador/${equipamento.medicao!.id}/pdf-assinado`;
+    expect((await api.get(rotaPDF).set(contaCivil)).status).toBe(404);
+    expect((await api.get(rotaPDF).set(contaEquipamento)).status).toBe(200);
+    expect((await api.get('/orcamentos').set(contaCivil)).status).toBe(200);
+    expect((await api.get('/orcamentos').set(contaEquipamento)).status).toBe(403);
+    expect((await api.get('/auth/impersonaveis').set(contaEquipamento)).status).toBe(403);
+    expect((await api.get('/sinapi/favoritos').query({ contratoId: civil.contrato.id }).set(contaEquipamento)).status).toBe(403);
+    expect((await api.get('/medicao-prestador/catalogo/equipamentos').set(contaCivil)).status).toBe(403);
+    const catalogo = await api.get('/medicao-prestador/catalogo/equipamentos').set(contaEquipamento);
+    expect(catalogo.status).toBe(200);
+    expect(catalogo.body.contratos).toMatchObject([{ id: equipamento.contrato.id }]);
+
+    const misto = await prisma.contratoItem.create({ data: {
+      contratoId: civil.contrato.id, servicoId: equipamento.item.servicoId, modalidade: 'EQUIPAMENTO', valor: 20,
+    } });
+    const contratosMistos = await api.get('/contratos').set(contaEquipamento);
+    expect(contratosMistos.body.find((c: { id: string }) => c.id === civil.contrato.id)).toMatchObject({
+      valorTotal: null, itens: [{ id: misto.id, modalidade: 'EQUIPAMENTO' }],
+    });
+    expect((await api.get(`/contratos/${civil.contrato.id}/financeiro`).set(contaEquipamento)).status).toBe(404);
+  });
+
   it.each(modalidades)('gera e persiste OS pelo prestador responsável em %s', async tipo => {
     const caso = await preparar(tipo, { paraGerarOS: true });
     const usuario = await prisma.usuario.create({ data: {

@@ -1,3 +1,4 @@
+import { modalidadePrestador } from '../../lib/escopo-prestador';
 import { Prisma, StatusManutencao, TipoManutencao } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/AppError';
@@ -296,9 +297,11 @@ export async function trajetoria(usuario: AuthPayload, id: string): Promise<Etap
   const atual = await buscarPorId(usuario, id);
   const raiz = raizDoCaso(atual);
   const terceirizada = usuario.perfil === 'TERCEIRIZADA';
+  const modalidade = modalidadePrestador(usuario);
   const etapas = await prisma.manutencao.findMany({
     where: {
       OR: [{ id: raiz }, { casoId: raiz }],
+      ...(modalidade && { tipo: modalidade, contrato: { prestadorId: usuario.prestadorId ?? '' } }),
       ...(usuario.perfil === 'UNIDADE' ? { unidadeId: usuario.unidadeId ?? '' } : {}),
     },
     orderBy: { criadoEm: 'asc' },
@@ -317,6 +320,7 @@ export async function trajetoria(usuario: AuthPayload, id: string): Promise<Etap
       solicitacoesGeradas: { select: { id: true, numero: true, status: true }, take: 1 },
     },
   });
+  const etapasVisiveis = new Set(etapas.map(etapa => etapa.id));
   return etapas.map((e) => {
     const doMeuPrestador = terceirizada && !!usuario.prestadorId && e.contrato?.prestadorId === usuario.prestadorId;
     const mostraPrestador = !terceirizada || doMeuPrestador;
@@ -330,7 +334,7 @@ export async function trajetoria(usuario: AuthPayload, id: string): Promise<Etap
       criadoEm: e.criadoEm,
       dataConclusao: e.dataConclusao,
       motivoReencaminhamento: e.motivoReencaminhamento,
-      reencaminhadoDeId: e.reencaminhadoDeId,
+      reencaminhadoDeId: !modalidade || (e.reencaminhadoDeId && etapasVisiveis.has(e.reencaminhadoDeId)) ? e.reencaminhadoDeId : null,
       atual: e.id === id,
       acessivel: !terceirizada || doMeuPrestador,
       prestador: mostraPrestador ? (e.contrato?.prestador.nome ?? null) : null,

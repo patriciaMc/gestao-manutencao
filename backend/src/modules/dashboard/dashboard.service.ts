@@ -1,3 +1,5 @@
+import { coberturaContrato, modalidadePrestador } from '../../lib/escopo-prestador';
+import type { TipoManutencao } from '@prisma/client';
 import { setorTriagem } from '../../lib/escopo-triagem';
 import { Perfil, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
@@ -540,17 +542,17 @@ async function alertasGalpao(unidadeId: string): Promise<AlertaHome[]> {
   return ordenarAlertas(lista);
 }
 
-async function alertasTerceirizada(prestadorId: string): Promise<AlertaHome[]> {
+async function alertasTerceirizada(prestadorId: string, tipo?: TipoManutencao): Promise<AlertaHome[]> {
   const agora = new Date();
   const em30dias = new Date(agora.getTime() + 30 * 24 * 60 * 60 * 1000);
-  const filtroPrestador = { contrato: { prestadorId } };
+  const filtroPrestador = { contrato: { prestadorId }, ...(tipo && { tipo }) };
 
   const [orcamento, iniciar, emExecucao, contratos] = await Promise.all([
     prisma.manutencao.count({ where: { ...filtroPrestador, status: 'AGUARDANDO_ORCAMENTO' } }),
     prisma.manutencao.count({ where: { ...filtroPrestador, status: 'AGUARDANDO_EXECUCAO' } }),
     prisma.manutencao.count({ where: { ...filtroPrestador, status: 'EM_EXECUCAO' } }),
     prisma.contrato.findMany({
-      where: { ativo: true, prestadorId },
+      where: { ativo: true, prestadorId, ...(tipo && { ...coberturaContrato(tipo), NOT: coberturaContrato(tipo === 'CIVIL' ? 'EQUIPAMENTO' : 'CIVIL') }) },
       include: { itens: { select: { id: true, valor: true } } },
     }),
   ]);
@@ -618,7 +620,7 @@ export async function alertas(usuario: AuthPayload): Promise<AlertaHome[]> {
     case Perfil.GALPAO:
       return usuario.unidadeId ? alertasGalpao(usuario.unidadeId) : [];
     case Perfil.TERCEIRIZADA:
-      return usuario.prestadorId ? alertasTerceirizada(usuario.prestadorId) : [];
+      return usuario.prestadorId ? alertasTerceirizada(usuario.prestadorId, modalidadePrestador(usuario)) : [];
     default:
       return [];
   }

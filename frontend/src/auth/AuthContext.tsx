@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { setorDoPrestador } from '../utils/perfisPrestador';
 import {
   ApiError,
   api,
@@ -102,8 +103,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [logout]);
 
-  // Quem ainda não recebeu perfil (Sem acesso) não usa o "Entrar como"; o servidor também recusa
-  const podeTrocarUsuario = Boolean(usuario) && usuario?.perfil !== 'SEM_ACESSO';
+  const podeTrocarUsuario = Boolean(usuario) && usuario?.perfil !== 'SEM_ACESSO' &&
+    (impersonando || !setorDoPrestador(usuario));
   const value = useMemo(
     () => ({ usuario, carregando, falhaSessao, impersonando, podeTrocarUsuario, entrar, sair: logout, entrarComo, voltarAoMestre }),
     [usuario, carregando, falhaSessao, impersonando, podeTrocarUsuario, entrar, logout, entrarComo, voltarAoMestre],

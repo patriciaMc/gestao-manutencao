@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { Perfil } from '@prisma/client';
 import { env } from '../config/env';
 import { AppError } from '../errors/AppError';
+import { exigirModalidadePrestador, modalidadePrestador } from '../lib/escopo-prestador';
 import { prisma } from '../lib/prisma';
 import { Permissao, permissoesValidas } from '../lib/permissoes';
 
@@ -65,6 +66,7 @@ const ROTAS_TERCEIRIZADA: Array<[string, RegExp]> = [
   ['GET', new RegExp(`^/manutencoes/${ID}/mensagens(?:-prestador)?(?:/eventos)?$`)],
   ['POST', new RegExp(`^/manutencoes/${ID}/mensagens(?:-prestador)?(?:/lida)?$`)],
   ['GET', /^\/conversas(\/nao-lidas)?$/],
+  ['GET', /^\/conversas\/buscar-chamado$/],
   ['GET', /^\/contratos$/],
   ['GET', new RegExp(`^/contratos/${ID}/(financeiro|periodos-medicao)$`)],
   // Tabela SINAPI: o prestador escolhe nela os serviços e materiais do orçamento
@@ -74,6 +76,8 @@ const ROTAS_TERCEIRIZADA: Array<[string, RegExp]> = [
   ['POST', new RegExp(`^/medicao-prestador/${ID}/pdf-assinado$`)],
   ['GET', /^\/medicao-prestador\/perfil$/],
   ['PATCH', /^\/medicao-prestador\/perfil$/],
+  ['GET', /^\/medicao-prestador\/catalogo\/equipamentos$/],
+  ['POST', /^\/medicao-prestador\/catalogo\/equipamentos$/],
   ['PATCH', new RegExp(`^/medicao-prestador/chamado/${ID}/relatorio$`)],
   ['POST', new RegExp(`^/medicao-prestador/chamado/${ID}/precificar$`)],
   ['GET', new RegExp(`^/medicao-prestador/chamado/${ID}/itens-licitados$`)],
@@ -144,14 +148,25 @@ export function autenticar(req: Request, _res: Response, next: NextFunction) {
   if (req.usuario.perfil === 'SEM_ACESSO' && !rotaPermitida(ROTAS_SEM_ACESSO, req.method, req.originalUrl)) {
     throw new AppError('Seu acesso ainda não foi liberado. Procure o administrador do sistema.', 403);
   }
-  // Sessões emitidas antes da inclusão do tipo de conta ainda precisam respeitar o escopo de triagem.
+  // Sessões emitidas antes da inclusão do tipo de conta consultam o cadastro.
   const usuario = req.usuario;
-  if (usuario.perfil === 'OPERADOR' && usuario.tipoConta === undefined) {
+  const prosseguir = () => {
+    if (usuario.perfil === 'TERCEIRIZADA') {
+      const caminho = req.originalUrl.split('?')[0].replace(/\/+$/, '');
+      if (/^\/(orcamentos|sinapi)(?:\/|$)/.test(caminho)) exigirModalidadePrestador(usuario, 'CIVIL');
+      if (caminho === '/medicao-prestador/catalogo/equipamentos') exigirModalidadePrestador(usuario, 'EQUIPAMENTO');
+      if (modalidadePrestador(usuario) && /^\/auth\/(impersonaveis|impersonar(?:\/|$))/.test(caminho)) {
+        throw new AppError('Seu perfil não pode alternar para outra conta.', 403);
+      }
+    }
+    contextoPedido.run(usuario, () => next());
+  };
+  if ((usuario.perfil === 'OPERADOR' || usuario.perfil === 'TERCEIRIZADA') && usuario.tipoConta === undefined) {
     void prisma.usuario.findUnique({ where: { id: usuario.sub }, select: { tipoConta: true } }).then(atual => {
       usuario.tipoConta = atual?.tipoConta ?? null;
-      contextoPedido.run(usuario, () => next());
+      prosseguir();
     }).catch(next);
     return;
   }
-  contextoPedido.run(usuario, () => next());
+  prosseguir();
 }

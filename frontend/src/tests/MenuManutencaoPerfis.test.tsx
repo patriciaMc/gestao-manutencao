@@ -5,10 +5,10 @@ import { App } from '../App';
 import { mockFetch } from './mock-fetch';
 import type { TipoConta } from '../types';
 
-function abrir(rota: string, tipoConta?: TipoConta, permissoes?: string[]) {
+function abrir(rota: string, tipoConta?: TipoConta, permissoes?: string[], perfil = 'OPERADOR') {
   const chamadas = mockFetch({
     '/auth/me': { body: {
-      id: 'operador', nome: 'Operador de Teste', perfil: 'OPERADOR', email: 'operador@example.org', unidadeId: null, tipoConta, ...(permissoes && { permissoes }),
+      id: 'usuario', nome: 'Pessoa de Teste', perfil, email: 'usuario@example.org', unidadeId: null, tipoConta, ...(permissoes && { permissoes }),
     } },
     '/usuarios': { body: [] },
     '/unidades': { body: [
@@ -33,6 +33,20 @@ afterEach(() => {
 });
 
 describe('Menu de Manutenção e modelos de acesso', () => {
+  it.each([
+    ['PRESTADOR_CIVIL', 'CIVIL', 'Civil', 'Equipamentos', 'Códigos SINAPI Mais Usados'],
+    ['PRESTADOR_EQUIPAMENTOS', 'EQUIPAMENTO', 'Equipamentos', 'Civil', 'Catálogo de Peças'],
+  ] as const)('mantém %s nas funções da modalidade da conta', async (tipo, modalidade, setor, outro, ferramenta) => {
+    abrir(`/orcamentos?modalidade=${modalidade === 'CIVIL' ? 'EQUIPAMENTO' : 'CIVIL'}`, tipo, [], 'TERCEIRIZADA');
+    const menu = within(await screen.findByRole('group', { name: 'Submódulos de Manutenção' }));
+    expect(menu.getByRole('link', { name: setor })).toBeInTheDocument();
+    expect(menu.queryByRole('link', { name: outro })).toBeNull();
+    expect(await screen.findByRole('heading', { name: modalidade === 'CIVIL' ? /Orçamentos Civis/i : 'Orçamentos de Equipamentos' }))
+      .toBeInTheDocument();
+    const grupo = await menu.findByRole('group', { name: 'Orçamentos e Medição' });
+    expect(within(grupo).getByRole('link', { name: ferramenta })).toBeVisible();
+  });
+
   it.each(['civil', 'equipamentos'])('organiza a navegação de %s e abre o grupo da rota atual', async modalidade => {
     abrir(`/medicao/${modalidade}`);
     const menu = within(await screen.findByRole('group', { name: 'Submódulos de Manutenção' }));

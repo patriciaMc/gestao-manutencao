@@ -1,5 +1,6 @@
 import { NumeroChamado } from './NumeroChamado';
 import { capitalizarPalavras } from '../utils/format';
+import { setorDoPrestador } from '../utils/perfisPrestador';
 import { setorDaTriagem } from '../utils/perfisTriagem';
 import { ehRelatorioPatrimonial } from '../utils/relatorios';
 import { modalidadeContratualAtiva, secaoContratualAtiva, secoesContratuais } from '../utils/contratosNavegacao';
@@ -176,6 +177,8 @@ export function Layout() {
   if (!usuario) return null;
 
   const setorTriagem = setorDaTriagem(usuario);
+  const setorPrestador = setorDoPrestador(usuario);
+  const moduloDaConta = setorTriagem?.modulo ?? setorPrestador?.modulo;
   const veSolicitacoesPatrimoniais = !setorTriagem || setorTriagem.modulo === 'patrimonio';
   const tabs = TABS.filter((t) => (t.para !== '/solicitacoes' || veSolicitacoesPatrimoniais) && t.perfis.includes(usuario.perfil) && (!t.permissoes || usuario.perfil !== 'OPERADOR' || pode(usuario, ...t.permissoes)));
   const gerenciaCatalogo = podeGerenciarCatalogo(usuario);
@@ -430,7 +433,7 @@ export function Layout() {
               {veManutencao && (
                 <div className="sidebar-submenu" role="group" aria-label="Submódulos de Manutenção">
                   {([['civil', 'Civil', 'TRIAGEM_CIVIL'], ['equipamentos', 'Equipamentos', 'TRIAGEM_EQUIPAMENTOS']] as const)
-                    .filter(([chave]) => !setorTriagem || chave === setorTriagem.modulo)
+                    .filter(([chave]) => !moduloDaConta || chave === moduloDaConta)
                     .map(([chave, nome, fila]) => {
                     const ativo = listaSolicitacoes && busca.get('modulo') === chave;
                     const triagemAtiva = listaSolicitacoes && busca.get('tipo') === fila;
@@ -442,7 +445,7 @@ export function Layout() {
                     const podeAvaliar = usuario.perfil === 'OPERADOR' && pode(usuario, 'MANUTENCAO_CONSULTAR') &&
                       pode(usuario, 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR');
                     const submenuId = `sidebar-opcoes-${chave}`;
-                    const modalidadePrestador = busca.get('modalidade') === 'EQUIPAMENTO' ? 'EQUIPAMENTO' : 'CIVIL';
+                    const modalidadePrestador = setorPrestador?.modalidade ?? (busca.get('modalidade') === 'EQUIPAMENTO' ? 'EQUIPAMENTO' : 'CIVIL');
                     const sufixoEquipamentos = chave === 'civil' ? '' : '?modalidade=EQUIPAMENTO';
                     const ehPrestador = usuario.perfil === 'TERCEIRIZADA';
                     const podeTriar = pode(usuario, 'MANUTENCAO_TRIAR');
@@ -455,7 +458,7 @@ export function Layout() {
                     const avaliacaoAtiva = location.pathname === '/avaliacao-tecnica' && busca.get('tipo') === modalidadeAvaliacao;
                     const agendaAtiva = location.pathname === '/avaliacao-tecnica/agenda' && busca.get('tipo') === modalidadeAvaliacao;
                     const cronogramasAtivos = location.pathname.startsWith('/programacoes') && busca.get('modalidade') === modalidadeAvaliacao;
-                    const contratosAtivos = location.pathname.startsWith('/contratos') && busca.get('modalidade') === modalidadeAvaliacao;
+                    const contratosAtivos = location.pathname.startsWith('/contratos') && (setorPrestador?.modalidade ?? busca.get('modalidade')) === modalidadeAvaliacao;
                     const rotas = [
                       { id: 'chamados', rotulo: 'Chamados', links: [
                         { exibir: usuario.perfil === 'UNIDADE' || pode(usuario, 'MANUTENCAO_ESCREVER'),
@@ -475,11 +478,15 @@ export function Layout() {
                       ] },
                       { id: 'medicao', rotulo: 'Orçamentos e Medição', links: [
                         { exibir: podeConsultarOrcamentos, para: `/orcamentos${sufixoEquipamentos}`, rotulo: 'Orçamentos', ativo: orcamentosAtivos },
-                        { exibir: ehPrestador, para: `/medicao/prestador${sufixoEquipamentos}`, rotulo: 'Medição', ativo: medicaoPrestadorAtiva },
+                        { exibir: ehPrestador, para: `/medicao/prestador${sufixoEquipamentos}`, rotulo: 'Medição', ativo: medicaoPrestadorAtiva && !busca.has('catalogo') && !busca.has('codigosSinapi') },
+                        { exibir: ehPrestador && chave === 'civil', para: '/medicao/prestador?codigosSinapi=1',
+                          rotulo: 'Códigos SINAPI Mais Usados', ativo: medicaoPrestadorAtiva && busca.has('codigosSinapi') },
+                        { exibir: ehPrestador && chave === 'equipamentos', para: '/medicao/prestador?modalidade=EQUIPAMENTO&catalogo=1',
+                          rotulo: 'Catálogo de Peças', ativo: medicaoPrestadorAtiva && busca.has('catalogo') },
                         { exibir: podeMedir, para: `/medicao/${chave}`, rotulo: 'Medição', ativo: medicaoAtiva },
                         { exibir: podeMedir, para: `/gestao-medicoes/${chave}`, rotulo: 'Gestão de Medição', ativo: gestaoAtiva },
                       ] },
-                      { id: 'contratos', rotulo: ehPrestador ? 'Contratos e Relatórios' : 'Contratos e Atas', links: ehPrestador ? [
+                      { id: 'contratos', rotulo: ehPrestador ? 'Contratos' : 'Contratos e Atas', links: ehPrestador ? [
                         { exibir: true, para: `/contratos?modalidade=${modalidadeAvaliacao}`, rotulo: 'Contratos', ativo: contratosAtivos },
                       ] : secoesContratuais(usuario, modalidadeAvaliacao).map(secao => ({
                         exibir: true, para: secao.para, rotulo: secao.nome,
@@ -488,7 +495,7 @@ export function Layout() {
                     ];
                     const rotaAtiva = ativo || rotas.some(({ links }) => links.some(link => link.exibir && link.ativo));
                     const chaveAbertura = rotaAtiva ? `${chave}:${location.key}` : chave;
-                    const aberto = grupoAberto(chaveAbertura, rotaAtiva || setorTriagem?.modulo === chave || submenusVisitados.includes(submenuId));
+                    const aberto = grupoAberto(chaveAbertura, rotaAtiva || moduloDaConta === chave || submenusVisitados.includes(submenuId));
                     return <Fragment key={chave}>
                       <div className="sidebar-grupo-cabecalho">
                         {veChamados ? <Link to={`/solicitacoes?modulo=${chave}`} onClick={fecharSidebar}

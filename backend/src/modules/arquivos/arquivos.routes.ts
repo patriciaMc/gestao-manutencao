@@ -2,6 +2,7 @@ import path from 'path';
 import { Router } from 'express';
 import { Perfil } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
+import { exigirModalidadePrestador, modalidadePrestador } from '../../lib/escopo-prestador';
 import { exigirSetorTriagem, setorTriagem } from '../../lib/escopo-triagem';
 import { FOTOS_DIR, LAUDOS_DIR, RELATOS_DIR } from '../../lib/uploads';
 import { autenticar } from '../../middlewares/auth';
@@ -65,6 +66,7 @@ arquivosRouter.get('/solicitacoes/:arquivo', autenticar, async (req, res) => {
   });
   if (manutencoes.length === 0) throw new AppError('Arquivo não encontrado.', 404);
   const setor = setorTriagem(req.usuario!);
+  const modalidade = modalidadePrestador(req.usuario!);
   if (setor && !manutencoes.some(m => m.tipo === setor)) {
     throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
   }
@@ -72,7 +74,7 @@ arquivosRouter.get('/solicitacoes/:arquivo', autenticar, async (req, res) => {
   if (perfil === Perfil.UNIDADE && !manutencoes.some((m) => m.unidadeId === unidadeId)) {
     throw new AppError('Esta manutenção não pertence à sua unidade.', 403);
   }
-  if (perfil === Perfil.TERCEIRIZADA && (!prestadorId || !manutencoes.some((m) => m.contrato?.prestadorId === prestadorId))) {
+  if (perfil === Perfil.TERCEIRIZADA && (!prestadorId || !manutencoes.some(m => m.contrato?.prestadorId === prestadorId && (!modalidade || m.tipo === modalidade)))) {
     throw new AppError('Esta manutenção não pertence a um contrato do seu prestador.', 403);
   }
   enviar(res, FOTOS_DIR, nome);
@@ -90,6 +92,7 @@ arquivosRouter.get('/laudos/:arquivo', autenticar, async (req, res) => {
   });
   if (cotacao) {
     exigirSetorTriagem(req.usuario!, cotacao.manutencao.tipo);
+    exigirModalidadePrestador(req.usuario!, cotacao.manutencao.tipo);
     if (perfil === Perfil.GALPAO || perfil === Perfil.UNIDADE) throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
     if (perfil === Perfil.TERCEIRIZADA && (!prestadorId || cotacao.manutencao.contrato?.prestadorId !== prestadorId)) {
       throw new AppError('Esta manutenção não pertence a um contrato do seu prestador.', 403);
@@ -103,6 +106,7 @@ arquivosRouter.get('/laudos/:arquivo', autenticar, async (req, res) => {
   if (documento) {
     const chamado = documento.ordemServico.manutencao;
     exigirSetorTriagem(req.usuario!, chamado.tipo);
+    exigirModalidadePrestador(req.usuario!, chamado.tipo);
     if (perfil === Perfil.GALPAO) throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
     if (perfil === Perfil.UNIDADE && chamado.unidadeId !== unidadeId) throw new AppError('Esta manutenção não pertence à sua unidade.', 403);
     if (perfil === Perfil.TERCEIRIZADA && (!prestadorId || chamado.contrato?.prestadorId !== prestadorId)) {

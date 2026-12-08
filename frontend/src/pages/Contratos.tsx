@@ -1,3 +1,4 @@
+import { setorDoPrestador } from '../utils/perfisPrestador';
 import { pode, podeConsultarMedicao } from '../utils/permissoes';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
@@ -26,7 +27,8 @@ const VISUALIZACOES = [
 export function Contratos() {
   const { usuario } = useAuth();
   const [parametros] = useSearchParams();
-  const modalidade = modalidadeContratual(parametros.get('modalidade'));
+  const modalidadeDaConta = setorDoPrestador(usuario)?.modalidade;
+  const modalidade = modalidadeDaConta ?? modalidadeContratual(parametros.get('modalidade'));
   const ehPrestador = usuario?.perfil === 'TERCEIRIZADA';
   const prestadorId = ehPrestador ? usuario.prestadorId : parametros.get('prestadorId');
   const permitido =
@@ -69,7 +71,7 @@ export function Contratos() {
     const alvo = busca.trim().toLowerCase();
     return contratos.filter((c) => {
       if ((ehPrestador || prestadorId) && (!prestadorId || (c.prestadorId ?? c.prestador?.id) !== prestadorId)) return false;
-      if ((modalidade === 'CIVIL' || modalidade === 'EQUIPAMENTO') && !c.itens.some((item) => item.modalidade === modalidade)) return false;
+      if ((modalidade === 'CIVIL' || modalidade === 'EQUIPAMENTO') && !modalidadeDaConta && !c.itens.some((item) => item.modalidade === modalidade)) return false;
       const buscaOk =
         !alvo ||
         [c.numero, c.processoSei, c.objeto].some((valor) => valor?.toLowerCase().includes(alvo)) ||
@@ -77,7 +79,7 @@ export function Contratos() {
         c.itens.some((i) => i.servico.nome.toLowerCase().includes(alvo));
       return buscaOk && (!filtro || c.status === filtro);
     }).sort((a, b) => a.prestador.nome.localeCompare(b.prestador.nome, 'pt-BR'));
-  }, [contratos, busca, filtro, prestadorId, modalidade, ehPrestador]);
+  }, [contratos, busca, filtro, prestadorId, modalidade, ehPrestador, modalidadeDaConta]);
 
   useEffect(() => {
     setPagina(1);

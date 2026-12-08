@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { Prisma, Perfil } from '@prisma/client';
 import { z } from 'zod';
+import { contratoDoPerfilPrestador, coberturaContrato, modalidadePrestador } from '../../lib/escopo-prestador';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -40,7 +41,13 @@ async function carregar(tx: Prisma.TransactionClient, id: string) {
 
 financeiroContratoRouter.get('/:id/financeiro', autenticar, leitores, async (req, res) => {
   if (req.usuario!.perfil === Perfil.TERCEIRIZADA) {
-    const proprio = req.usuario!.prestadorId && await prisma.contrato.findFirst({where:{id:req.params.id,prestadorId:req.usuario!.prestadorId},select:{id:true}});
+    const usuario = req.usuario!;
+    const tipo = modalidadePrestador(usuario);
+    const proprio = usuario.prestadorId && await prisma.contrato.findFirst({
+      where: { id: req.params.id, ...contratoDoPerfilPrestador(usuario),
+        ...(tipo && { NOT: coberturaContrato(tipo === 'CIVIL' ? 'EQUIPAMENTO' : 'CIVIL') }) },
+      select: { id: true },
+    });
     if (!proprio) throw new AppError('Contrato não encontrado.',404);
   }
   const { base, historico, numero } = await carregar(prisma, req.params.id);

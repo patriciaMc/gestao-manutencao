@@ -8,7 +8,8 @@ import { z } from 'zod';
 import { AppError } from '../../errors/AppError';
 import { prisma } from '../../lib/prisma';
 import { detectarFormato } from '../../lib/uploads';
-import { autenticar } from '../../middlewares/auth';
+import { exigirModalidadePrestador, modalidadePrestador } from '../../lib/escopo-prestador';
+import { autenticar, type AuthPayload } from '../../middlewares/auth';
 import { permitir } from '../../middlewares/rbac';
 import { validarBody } from '../../middlewares/validate';
 import { registrarAuditoria } from '../../services/auditoria.service';
@@ -35,6 +36,21 @@ function elegiveis(prestadorId: string, tipo?: 'CIVIL' | 'EQUIPAMENTO'): Prisma.
     status: { in: ['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO', 'CONCLUIDA'] },
     medicaoPrestador: null, conferidoMedicaoEm: null,
   };
+}
+
+const vinculosDaMedicao = {
+  select: { manutencaoId: true, manutencao: { select: { tipo: true } } },
+} satisfies Prisma.MedicaoPrestador$chamadosArgs;
+
+function medicaoDaModalidade(usuario: AuthPayload, medicao: {
+  documento: Prisma.JsonValue;
+  chamados: { manutencao: { tipo: string } }[];
+}) {
+  const modalidade = modalidadePrestador(usuario);
+  if (!modalidade) return true;
+  const historico = medicao.documento as { chamados?: Array<{ tipo?: string }> } | null;
+  const tipo = historico?.chamados?.[0]?.tipo ?? medicao.chamados[0]?.manutencao.tipo;
+  return tipo === modalidade && medicao.chamados.every(c => c.manutencao.tipo === modalidade);
 }
 
 const calendarioLocal = new Intl.DateTimeFormat('en-CA', {
@@ -80,20 +96,28 @@ const perfilEntrada = z.object({
 medicaoPrestadorRouter.get('/', async (req, res) => {
   const prestadorId = req.usuario!.prestadorId;
   if (!prestadorId) throw new AppError('Conta sem empresa vinculada.', 403);
-  const tipo = req.query.modalidade === 'EQUIPAMENTO' ? 'EQUIPAMENTO' : 'CIVIL';
+  const modalidade = modalidadePrestador(req.usuario!);
+  const tipo = req.query.modalidade === undefined ? modalidade ?? 'CIVIL' : req.query.modalidade === 'EQUIPAMENTO' ? 'EQUIPAMENTO' : 'CIVIL';
+  exigirModalidadePrestador(req.usuario!, tipo);
+  const tipoVinculado = Prisma.sql`(SELECT mm.tipo::text FROM medicao_prestador_chamado mc
+    JOIN manutencao mm ON mm.id = mc.manutencao_id WHERE mc.medicao_id = m.id LIMIT 1)`;
+  const tipoDoDocumento = Prisma.sql`COALESCE(m.documento->'chamados'->0->>'tipo', ${tipoVinculado})`;
+  const filtroMedicoes = modalidade ? Prisma.sql`AND ${tipoDoDocumento} = ${modalidade}
+    AND NOT EXISTS (SELECT 1 FROM medicao_prestador_chamado mc JOIN manutencao mm ON mm.id = mc.manutencao_id
+      WHERE mc.medicao_id = m.id AND mm.tipo::text <> ${modalidade})` : Prisma.empty;
   const [empresa, chamados, medicoes] = await Promise.all([
     prisma.prestadorServico.findUniqueOrThrow({ where: { id: prestadorId }, select: ficha }),
     prisma.manutencao.findMany({ where: { ...elegiveis(prestadorId, tipo), medicaoPrestador: undefined, conferidoMedicaoEm: undefined, ordemServico: undefined }, select: camposChamado, orderBy: { numero: 'desc' } }),
     prisma.$queryRaw<Array<{ id: string; numero: string; emitidaEm: Date; temPdfAssinado: boolean; tipo: string; chamadosAtivos: string[]; emissao: number | null; periodo: { competencia: string } | null;
       chamados: Array<{ id: string; numero: number; titulo: string | null; unidade: string }> }>>`
-      SELECT m.id, m.numero, COALESCE(m.documento->'chamados'->0->>'tipo', 'CIVIL') AS tipo, m.emitida_em AS "emitidaEm", m.pdf_assinado IS NOT NULL AS "temPdfAssinado", m.emissao, m.documento->'periodo' AS periodo,
+      SELECT m.id, m.numero, COALESCE(${tipoDoDocumento}, 'CIVIL') AS tipo, m.emitida_em AS "emitidaEm", m.pdf_assinado IS NOT NULL AS "temPdfAssinado", m.emissao, m.documento->'periodo' AS periodo,
         ARRAY(SELECT manutencao_id FROM medicao_prestador_chamado WHERE medicao_id = m.id) AS "chamadosAtivos",
         COALESCE((
           SELECT jsonb_agg(jsonb_build_object('id', c->'id', 'numero', c->'numero', 'titulo', c->'titulo', 'unidade', c->'unidade')
             ORDER BY posicao)
           FROM jsonb_array_elements(m.documento->'chamados') WITH ORDINALITY AS itens(c, posicao)
         ), '[]'::jsonb) AS chamados
-      FROM medicao_prestador m WHERE m.prestador_id = ${prestadorId} ORDER BY m.emitida_em DESC`,
+      FROM medicao_prestador m WHERE m.prestador_id = ${prestadorId} ${filtroMedicoes} ORDER BY m.emitida_em DESC`,
   ]);
   res.json({ empresa, chamados: chamados.map(planilha), numerosUsados: medicoes.filter(m => !m.periodo).map(m => m.numero), medicoes: medicoes.filter(m => m.tipo === tipo) });
 });
@@ -135,7 +159,7 @@ medicaoPrestadorRouter.patch('/chamado/:id/relatorio', validarBody(z.object({
     await tx.$queryRaw`SELECT m.id FROM manutencao m JOIN contrato c ON c.id = m.contrato_id
       WHERE m.id = ${id} AND c.prestador_id = ${prestadorId} FOR UPDATE OF m`;
     const chamado = await tx.manutencao.findFirst({
-      where: { id, contrato: { prestadorId } },
+      where: { id, tipo: modalidadePrestador(usuario), contrato: { prestadorId } },
       select: { conferidoMedicaoEm: true, status: true,
         ordemServico: { select: { id: true, executadaEm: true, relatorioExecucao: true } } },
     });
@@ -197,7 +221,7 @@ medicaoPrestadorRouter.get('/chamado/:id/itens-licitados', async (req, res) => {
   if (!prestadorId) throw new AppError('Conta sem empresa vinculada.', 403);
   const { busca } = z.object({ busca: z.string().trim().max(160).default('') }).parse(req.query);
   const chamado = await prisma.manutencao.findFirst({
-    where: { ...elegiveis(prestadorId), id: req.params.id, medicaoPrestador: undefined, conferidoMedicaoEm: null,
+    where: { ...elegiveis(prestadorId, modalidadePrestador(req.usuario!)), id: req.params.id, medicaoPrestador: undefined, conferidoMedicaoEm: null,
       contrato: { prestadorId, regimeMedicao: 'ITENS_LICITADOS' } }, select: contextoPreco,
   });
   if (!chamado) throw new AppError('Chamado indisponível para consultar os itens licitados.', 404);
@@ -216,7 +240,7 @@ medicaoPrestadorRouter.post('/chamado/:id/precificar', validarBody(itemMedicao),
   const prestadorId = req.usuario!.prestadorId;
   if (!prestadorId) throw new AppError('Conta sem empresa vinculada.', 403);
   const chamado = await prisma.manutencao.findFirst({
-    where: { ...elegiveis(prestadorId), id: req.params.id, medicaoPrestador: undefined, ordemServico: { executadaEm: { not: null } } },
+    where: { ...elegiveis(prestadorId, modalidadePrestador(req.usuario!)), id: req.params.id, medicaoPrestador: undefined, ordemServico: { executadaEm: { not: null } } },
     select: contextoPreco,
   });
   if (!chamado) throw new AppError('Chamado indisponível para medição.', 404);
@@ -310,8 +334,8 @@ medicaoPrestadorRouter.post('/catalogo/equipamentos', validarBody(z.object({
 medicaoPrestadorRouter.get('/:id', async (req, res) => {
   const prestadorId = req.usuario!.prestadorId;
   if (!prestadorId) throw new AppError('Conta sem empresa vinculada.', 403);
-  const medicoes = await prisma.medicaoPrestador.findFirst({ where: { id: req.params.id, prestadorId }, select: { documento: true } });
-  if (!medicoes) throw new AppError('Medição não encontrada.', 404);
+  const medicoes = await prisma.medicaoPrestador.findFirst({ where: { id: req.params.id, prestadorId }, select: { documento: true, chamados: vinculosDaMedicao } });
+  if (!medicoes || !medicaoDaModalidade(req.usuario!, medicoes)) throw new AppError('Medição não encontrada.', 404);
   res.json(medicoes.documento);
 });
 
@@ -323,11 +347,10 @@ medicaoPrestadorRouter.post('/:id/pdf-assinado', arquivoAssinado.single('arquivo
   if (!arquivo || detectarFormato(arquivo) !== 'pdf') throw new AppError('Selecione um arquivo PDF.', 422);
   await prisma.$transaction(async (tx) => {
     const onde = { id: req.params.id, prestadorId };
+    const registro = await tx.medicaoPrestador.findFirst({ where: onde, select: { documento: true, chamados: vinculosDaMedicao } });
+    if (!registro || !medicaoDaModalidade(req.usuario!, registro)) throw new AppError('Medição não encontrada.', 404);
     const atualizou = await tx.medicaoPrestador.updateMany({ where: { ...onde, pdfAssinado: null }, data: { pdfAssinado: arquivo } });
-    if (!atualizou.count) {
-      if (!await tx.medicaoPrestador.findFirst({ where: onde, select: { id: true } })) throw new AppError('Medição não encontrada.', 404);
-      throw new AppError('Já foi anexado um PDF para esta medição.', 409);
-    }
+    if (!atualizou.count) throw new AppError('Já foi anexado um PDF para esta medição.', 409);
     await registrarAuditoria({ usuarioId: req.usuario!.sub, acao: 'ANEXAR_PDF_MEDICAO_PRESTADOR', entidade: 'medicao_prestador',
       entidadeId: req.params.id }, tx);
   });
@@ -337,8 +360,8 @@ medicaoPrestadorRouter.post('/:id/pdf-assinado', arquivoAssinado.single('arquivo
 medicaoPrestadorRouter.get('/:id/pdf-assinado', async (req, res) => {
   const prestadorId = req.usuario!.prestadorId;
   if (!prestadorId) throw new AppError('Conta sem empresa vinculada.', 403);
-  const registro = await prisma.medicaoPrestador.findFirst({ where: { id: req.params.id, prestadorId }, select: { pdfAssinado: true } });
-  if (!registro?.pdfAssinado) throw new AppError('PDF anexado não encontrado.', 404);
+  const registro = await prisma.medicaoPrestador.findFirst({ where: { id: req.params.id, prestadorId }, select: { pdfAssinado: true, documento: true, chamados: vinculosDaMedicao } });
+  if (!registro?.pdfAssinado || !medicaoDaModalidade(req.usuario!, registro)) throw new AppError('PDF anexado não encontrado.', 404);
   res.set('Cache-Control', 'private, no-store');
   res.set('Content-Disposition', 'attachment; filename="medicao-assinada.pdf"');
   res.type('application/pdf').send(registro.pdfAssinado);
@@ -369,9 +392,9 @@ medicaoPrestadorRouter.post('/', validarBody(emitirEntrada), async (req, res) =>
           ? { substituiMedicaoId: medicaoAnteriorId ?? null, chamados: { some: { manutencaoId: chamadosIds[0] }, every: { manutencaoId: { in: chamadosIds } } } }
           : { numero: solicitado }),
       },
-      select: { documento: true, chamados: { select: { manutencaoId: true } } },
+      select: { documento: true, chamados: vinculosDaMedicao },
     }) : null;
-    if (existente?.chamados.length === chamadosIds.length && existente.chamados.every((item) => chamadosIds.includes(item.manutencaoId))) {
+    if (existente && medicaoDaModalidade(req.usuario!, existente) && existente.chamados.length === chamadosIds.length && existente.chamados.every((item) => chamadosIds.includes(item.manutencaoId))) {
       return existente.documento;
     }
     const empresa = await tx.prestadorServico.findUniqueOrThrow({ where: { id: prestadorId }, select: ficha });
@@ -382,11 +405,11 @@ medicaoPrestadorRouter.post('/', validarBody(emitirEntrada), async (req, res) =>
       WHERE c.prestador_id = ${prestadorId} AND m.id IN (${Prisma.join(chamadosIds)}) ORDER BY m.id FOR UPDATE OF m`;
     if (medicaoAnteriorId && chamadosIds.length !== 1) throw new AppError('Refaça a medição de um chamado por vez.', 422);
     const anterior = medicaoAnteriorId ? await tx.medicaoPrestador.findFirst({
-      where: { id: medicaoAnteriorId, prestadorId, chamados: { some: { manutencaoId: chamadosIds[0] } } }, select: { id: true, documento: true, periodoId: true },
+      where: { id: medicaoAnteriorId, prestadorId, chamados: { some: { manutencaoId: chamadosIds[0] } } }, select: { id: true, documento: true, periodoId: true, chamados: vinculosDaMedicao },
     }) : null;
-    if (medicaoAnteriorId && !anterior) throw new AppError('A medição deste chamado foi alterada. Abra o chamado novamente.', 409);
+    if (medicaoAnteriorId && (!anterior || !medicaoDaModalidade(req.usuario!, anterior))) throw new AppError('A medição deste chamado foi alterada. Abra o chamado novamente.', 409);
     const chamados = await tx.manutencao.findMany({
-      where: { ...elegiveis(prestadorId), ...(anterior && { medicaoPrestador: { medicaoId: anterior.id }, OR: [{ status: { in: ['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'] } }, { tipo: 'EQUIPAMENTO', status: 'CONCLUIDA' }] }), id: { in: chamadosIds } }, select: { ...contextoPreco, ...camposChamado }, orderBy: { numero: 'asc' },
+      where: { ...elegiveis(prestadorId, modalidadePrestador(req.usuario!)), ...(anterior && { medicaoPrestador: { medicaoId: anterior.id }, OR: [{ status: { in: ['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'] } }, { tipo: 'EQUIPAMENTO', status: 'CONCLUIDA' }] }), id: { in: chamadosIds } }, select: { ...contextoPreco, ...camposChamado }, orderBy: { numero: 'asc' },
     });
     if (chamados.length !== chamadosIds.length || new Set(chamados.map(c => c.tipo)).size !== 1) throw new AppError('Confira se os chamados estão disponíveis para medição e pertencem à mesma modalidade. Confira também a OS assinada.', 409);
     const contratos = new Set(chamados.map((item) => item.contrato?.id));
