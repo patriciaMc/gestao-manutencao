@@ -556,7 +556,11 @@ describe('Manutenção civil', () => {
     await userEvent.type(screen.getByLabelText(/Local Afetado/), 'Recepção');
     await userEvent.selectOptions(screen.getByLabelText(/Tipo de Problema/), 'cat-eletrica');
     await userEvent.type(screen.getByLabelText(/Motivo da vistoria/i), 'Conferir luminárias da recepção');
-    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    const enviar = screen.getByRole('button', { name: 'Enviar' });
+    expect(enviar).toBeDisabled();
+    const foto = new File(['imagem de teste'], 'luminaria.png', { type: 'image/png' });
+    await userEvent.upload(document.querySelector<HTMLInputElement>('#civil-fotos')!, foto);
+    await userEvent.click(enviar);
     await waitFor(() => expect(location.pathname).toBe('/avaliacao-tecnica/agenda'));
     const pedido = chamadas.find((c) => c.url.endsWith('/manutencoes/civil') && c.init?.method === 'POST');
     const dados = pedido?.init?.body as FormData;

@@ -299,17 +299,22 @@ describe('Manutenções', () => {
     await userEvent.click(naUnidade);
     expect(enviar).toBeDisabled();
     await userEvent.click(naUnidade);
+    expect(enviar).toBeDisabled();
+    const foto = new File(['imagem de teste'], 'autoclave.png', { type: 'image/png' });
+    await userEvent.upload(document.querySelector<HTMLInputElement>('#equipamento-fotos')!, foto);
     expect(enviar).toBeEnabled();
     await userEvent.click(enviar);
 
     expect(await screen.findByRole('heading', { name: 'Solicitações' })).toBeInTheDocument();
     const post = chamadas.find((c) => c.init?.method === 'POST' && c.url.endsWith('/manutencoes'));
-    expect(JSON.parse(String(post?.init?.body))).toEqual({
-      equipamentoId: 'e1',
-      titulo: 'Autoclave Vertical — Não aquece',
-      descricaoProblema: 'Não aquece',
-      respostasEquipamento: [{ pergunta: 'O visor indica erro?', resposta: 'E02' }],
-    });
+    const dados = post?.init?.body as FormData;
+    expect(dados.get('equipamentoId')).toBe('e1');
+    expect(dados.get('titulo')).toBe('Autoclave Vertical — Não aquece');
+    expect(dados.get('descricaoProblema')).toBe('Não aquece');
+    expect(dados.get('respostasEquipamento')).toBe(JSON.stringify([
+      { pergunta: 'O visor indica erro?', resposta: 'E02' },
+    ]));
+    expect(dados.getAll('fotos')).toEqual([foto]);
     // nenhuma solicitação (SOL-) é criada: a manutenção segue o próprio fluxo
     expect(chamadas.some((c) => c.init?.method === 'POST' && c.url.endsWith('/solicitacoes'))).toBe(false);
   });

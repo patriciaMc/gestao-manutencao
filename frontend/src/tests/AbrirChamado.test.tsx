@@ -88,14 +88,21 @@ describe('Localização de equipamentos para chamados', () => {
     await userEvent.type(screen.getByLabelText(/Descrição do Problema/), 'Não inicia o ciclo.');
     await userEvent.type(screen.getByLabelText('O equipamento liga?'), 'Sim');
     expect(screen.getByRole('switch', { name: /item está na minha unidade/ })).toBeChecked();
-    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    const enviar = screen.getByRole('button', { name: 'Enviar' });
+    expect(enviar).toBeDisabled();
+    const foto = new File(['imagem de teste'], 'equipamento.png', { type: 'image/png' });
+    await userEvent.upload(document.querySelector<HTMLInputElement>('#equipamento-fotos')!, foto);
+    await userEvent.click(enviar);
     await waitFor(() => {
       const envio = chamadas.find(({ url, init }) => url.endsWith('/manutencoes') && init?.method === 'POST');
-      expect(envio).toBeDefined();
-      expect(JSON.parse(String(envio?.init?.body))).toMatchObject({
-        equipamentoId: 'e1', unidadeEsperadaId: 'u1', setorEsperadoId: 's1',
-        respostasEquipamento: [{ pergunta: 'O equipamento liga?', resposta: 'Sim' }],
-      });
+      const dados = envio?.init?.body as FormData;
+      expect(dados.get('equipamentoId')).toBe('e1');
+      expect(dados.get('unidadeEsperadaId')).toBe('u1');
+      expect(dados.get('setorEsperadoId')).toBe('s1');
+      expect(dados.get('respostasEquipamento')).toBe(JSON.stringify([
+        { pergunta: 'O equipamento liga?', resposta: 'Sim' },
+      ]));
+      expect(dados.getAll('fotos')).toEqual([foto]);
     });
     expect(chamadas.some(({ url }) => url.includes('/equipamentos?status=ATIVO'))).toBe(false);
   });
