@@ -7,14 +7,15 @@ import { AlteracoesLayoutProjeto, PbasDaUnidade } from './ProjetosUnidade';
 import { QuantitativosPba } from './QuantitativosPba';
 import { ReferenciaPorAmbiente } from './ReferenciaPorAmbiente';
 import { FilaConferenciaPba } from './SetoresPba';
+import { ROTA_GESTAO_UNIDADES, ROTA_PROJETOS_UNIDADES } from '../../utils/rotasGestaoUnidades';
 import type { UnidadeProjeto } from './dados';
 import './Projetos.css';
 
 const abas = [
-  { rota: '/projetos', titulo: 'Quantitativos da PBA' },
-  { rota: '/projetos/pbas', titulo: 'PBAs da Unidade' },
-  { rota: '/projetos/layout', titulo: 'Alterações de Layout' },
-  { rota: '/projetos/placas', titulo: 'Placas e Manuais' },
+  { rota: ROTA_PROJETOS_UNIDADES, titulo: 'Quantitativos da PBA' },
+  { rota: `${ROTA_PROJETOS_UNIDADES}/pbas`, titulo: 'PBAs da Unidade' },
+  { rota: `${ROTA_PROJETOS_UNIDADES}/layout`, titulo: 'Alterações de Layout' },
+  { rota: `${ROTA_PROJETOS_UNIDADES}/placas`, titulo: 'Placas e Manuais' },
 ] as const;
 
 export function Projetos({ patrimonio = false, tela = 'quantitativos', podeAcessarProjetos = false }: {
@@ -33,11 +34,12 @@ export function Projetos({ patrimonio = false, tela = 'quantitativos', podeAcess
     usaUnidade, 'Não foi possível carregar as unidades.',
   );
 
-  return <section className="gestao-page projetos-pagina" aria-labelledby="titulo-projetos">
-    <header className="page-header projeto-cabecalho">
-      <h2 id="titulo-projetos">{patrimonio ? 'Padronização por Unidade' : 'Projetos'}</h2>
-      {patrimonio && <p>Compare os bens da unidade com os quantitativos registrados na PBA aprovada.</p>}
-    </header>
+  return <section className={patrimonio ? 'gestao-page projetos-pagina' : 'projetos-pagina'}
+    aria-label={patrimonio ? undefined : 'Projetos'} aria-labelledby={patrimonio ? 'titulo-projetos' : undefined}>
+    {patrimonio && <header className="page-header projeto-cabecalho">
+      <h2 id="titulo-projetos">Padronização por Unidade</h2>
+      <p>Compare os bens da unidade com os quantitativos registrados na PBA aprovada.</p>
+    </header>}
     {!patrimonio && <nav className="projeto-navegacao" aria-label="Registros de Projetos">
       {abas.map(({ rota, titulo }) => <NavLink key={rota} end to={`${rota}${unidadeId ? `?unidade=${encodeURIComponent(unidadeId)}` : ''}`}
         className={({ isActive }) => `btn ${isActive ? 'btn-primary' : 'btn-outline'}`}>{titulo}</NavLink>)}
@@ -71,7 +73,7 @@ export function Projetos({ patrimonio = false, tela = 'quantitativos', podeAcess
         </div>
       </section>}
       {quantitativos && unidadeId && <div className="actions-row">
-        <Link className="btn btn-outline" to={`/manutencao/unidades/${encodeURIComponent(unidadeId)}#conferencia-pba`}>
+        <Link className="btn btn-outline" to={`${ROTA_GESTAO_UNIDADES}/${encodeURIComponent(unidadeId)}#conferencia-pba`}>
           Abrir Conferência por Setor
         </Link>
       </div>}

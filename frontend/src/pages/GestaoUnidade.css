@@ -17,6 +17,27 @@
 .gestao-unidade .unidade-identificacao strong { color: #173f67; }
 .unidade-cabecalho { background: var(--surface, #fff); border-radius: 10px; padding: 14px 16px !important; }
 .unidade-cabecalho .unidade-seletor { flex-basis: 22rem; }
+.unidade-navegacao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-block: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.unidade-navegacao a {
+  padding: 0.625rem 0.75rem;
+  border-bottom: 2px solid transparent;
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.unidade-navegacao a:hover,
+.unidade-navegacao a[aria-current='page'] {
+  color: var(--primary);
+}
+.unidade-navegacao a[aria-current='page'] {
+  border-bottom-color: var(--primary);
+}
 .gestao-unidade > .equipamento-secao > h3,
 .gestao-unidade > form.equipamento-secao > h3 {
   color: #173f67;

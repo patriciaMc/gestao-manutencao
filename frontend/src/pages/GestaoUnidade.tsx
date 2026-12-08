@@ -1,7 +1,7 @@
 import { BuscaUnidade } from '../components/BuscaUnidade';
 import { EmitirVistoria, NormasDaUnidade } from './gestao-unidade/VistoriaUnidade';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, Outlet, useLocation, useMatch, useNavigate, useParams } from 'react-router-dom';
 import { api, baixarArquivoProtegido } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import { ROTULO_TIPO_UNIDADE } from '../utils/format';
@@ -14,6 +14,7 @@ import { DadosSimplesUnidade, type DadosSimples } from './gestao-unidade/DadosSi
 import { SegurancaIncendio, type Edificacao } from './gestao-unidade/SegurancaIncendio';
 import { SetoresDaUnidade } from './configuracoes/SetoresDaUnidade';
 import { SetoresPba } from './projetos/SetoresPba';
+import { NOME_GESTAO_UNIDADES, ROTA_GESTAO_UNIDADES, ROTA_PROJETOS_UNIDADES } from '../utils/rotasGestaoUnidades';
 import type { TipoUnidade } from '../types';
 
 const TIPOS_RESIDUO = [
@@ -47,6 +48,29 @@ const INICIAL: Infraestrutura = {
   sprinklers: 'DESCONHECIDO', reservatorios: [], residuos: [],
 };
 
+export function GestaoUnidadesLayout() {
+  const { usuario } = useAuth();
+  const { search } = useLocation();
+  const ficha = useMatch(`${ROTA_GESTAO_UNIDADES}/:id`);
+  const emProjetos = Boolean(useMatch(`${ROTA_PROJETOS_UNIDADES}/*`));
+  const unidadeId = emProjetos ? new URLSearchParams(search).get('unidade') : ficha?.params.id;
+  const caminhoDados = unidadeId ? `${ROTA_GESTAO_UNIDADES}/${encodeURIComponent(unidadeId)}` : ROTA_GESTAO_UNIDADES;
+  const caminhoProjetos = unidadeId ? `${ROTA_PROJETOS_UNIDADES}?unidade=${encodeURIComponent(unidadeId)}` : ROTA_PROJETOS_UNIDADES;
+
+  return <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidades-titulo">
+    <header className="page-header unidade-cabecalho">
+      <h2 id="gestao-unidades-titulo">{NOME_GESTAO_UNIDADES}</h2>
+      {!emProjetos && pode(usuario, 'CONFIGURACOES_GERENCIAR') &&
+        <Link className="btn btn-primary" to="/configuracoes/unidades/nova">Cadastrar Unidade</Link>}
+    </header>
+    {pode(usuario, 'PROJETOS_GERENCIAR') && <nav className="unidade-navegacao" aria-label="Seções da Gestão de Informações">
+      <Link to={caminhoDados} aria-current={!emProjetos ? 'page' : undefined}>Dados das Unidades</Link>
+      <Link to={caminhoProjetos} aria-current={emProjetos ? 'page' : undefined}>Projetos</Link>
+    </nav>}
+    <Outlet />
+  </section>;
+}
+
 export function GestaoUnidadesManutencao() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -56,15 +80,10 @@ export function GestaoUnidadesManutencao() {
   const [situacao, setSituacao] = useState('');
   const cadastradas = unidades.dados ?? [];
   const visiveis = cadastradas.filter(unidade => !situacao || unidade.temDadosGestao === (situacao === 'CADASTRADA'));
-  return <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidades-titulo">
-    <header className="page-header unidade-cabecalho">
-      <h2 id="gestao-unidades-titulo">Gestão das Unidades</h2>
-      {pode(usuario, 'CONFIGURACOES_GERENCIAR') &&
-        <Link className="btn btn-primary" to="/configuracoes/unidades/nova">Cadastrar Unidade</Link>}
-    </header>
+  return <>
     <section className="equipamento-secao unidade-busca-gestao" aria-label="Selecionar Unidade">
       <BuscaUnidade id="gestao-unidade-selecao" unidades={cadastradas.filter(unidade => unidade.id === id || visiveis.includes(unidade))} valor={id ?? ''} disabled={unidades.carregando}
-        onChange={valor => void navigate(valor ? `/manutencao/unidades/${encodeURIComponent(valor)}` : '/manutencao/unidades')} />
+        onChange={valor => void navigate(valor ? `${ROTA_GESTAO_UNIDADES}/${encodeURIComponent(valor)}` : ROTA_GESTAO_UNIDADES)} />
       <div className="field">
         <label htmlFor="gestao-unidade-situacao">Ficha de Gestão</label>
         <select id="gestao-unidade-situacao" value={situacao} onChange={e => setSituacao(e.target.value)}>
@@ -86,7 +105,7 @@ export function GestaoUnidadesManutencao() {
         <div className="gestao-tabela-scroll"><table>
           <thead><tr><th scope="col">Unidade</th><th scope="col">Distrito</th><th scope="col">Ficha de Gestão</th></tr></thead>
           <tbody>{visiveis.map(unidade => <tr key={unidade.id}>
-            <td><Link to={`/manutencao/unidades/${encodeURIComponent(unidade.id)}`}>{unidade.nome}</Link></td>
+            <td><Link to={`${ROTA_GESTAO_UNIDADES}/${encodeURIComponent(unidade.id)}`}>{unidade.nome}</Link></td>
             <td>{unidade.distrito || '—'}</td>
             <td>{unidade.temDadosGestao ? 'Dados cadastrados' : 'Sem ficha de gestão'}</td>
           </tr>)}</tbody>
@@ -95,7 +114,7 @@ export function GestaoUnidadesManutencao() {
       </section>}
     </>}
     {id && <GestaoUnidade key={id} embutida />}
-  </section>;
+  </>;
 }
 
 export function GestaoUnidade({ minha, embutida }: { minha?: boolean; embutida?: boolean }) {
@@ -123,7 +142,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
   useEffect(() => {
     if (hash === '#conferencia-pba' && confereSetores) document.getElementById('conferencia-pba')?.scrollIntoView();
   }, [hash, confereSetores]);
-  const caminhoPadronizacao = consultaPadronizacao ? '/inventario/padronizacao' : '/projetos';
+  const caminhoPadronizacao = consultaPadronizacao ? '/inventario/padronizacao' : ROTA_PROJETOS_UNIDADES;
   const [editandoInfra, setEditandoInfra] = useState(false);
   const [editandoDocumento, setEditandoDocumento] = useState<Partial<Record<Documento['tipo'], boolean>>>({});
   const [infra, setInfra] = useState({ ...INICIAL, ...unidade.dadosGestao });
@@ -246,14 +265,14 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
         <span className="unidade-tipo">{ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</span>
       </> :
       <div>
-        <h2 id="gestao-unidade-titulo">{minha ? 'Minha Unidade' : 'Gestão da Unidade'}</h2>
+        <h2 id="gestao-unidade-titulo">{minha ? 'Minha Unidade' : 'Gestão de Informações da Unidade'}</h2>
         <p className="unidade-identificacao"><strong>{unidade.nome}</strong> · {ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</p>
       </div>
       }
       {(podeEditar || consultaPadronizacao || editaPadronizacao) && <div className="unidade-acao-vistoria">
         {(consultaPadronizacao || editaPadronizacao) && <Link className="btn btn-outline"
           to={`${caminhoPadronizacao}?unidade=${encodeURIComponent(unidade.id)}`}>Ver Padronização da Unidade</Link>}
-        {podeEditar && <EmitirVistoria rota={rota} contexto="Gestão das Unidades" />}
+        {podeEditar && <EmitirVistoria rota={rota} contexto={NOME_GESTAO_UNIDADES} />}
       </div>}
     </header>
     {mensagem && <p role="status">{mensagem}</p>}

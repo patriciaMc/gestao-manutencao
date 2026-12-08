@@ -15,6 +15,7 @@ import { EntrarComoMenu } from './EntrarComoMenu';
 import { ContagemNaoLidas } from './ContagemNaoLidas';
 import { LogoSistema } from './LogoSistema';
 import { caminhoRelato } from '../utils/relato';
+import { NOME_GESTAO_UNIDADES, ROTA_GESTAO_UNIDADES } from '../utils/rotasGestaoUnidades';
 import {
   IconeBug,
   IconeChevron,
@@ -186,8 +187,6 @@ export function Layout() {
       ? 'Início'
       : location.pathname.startsWith('/inventario')
       ? 'Inventário'
-      : location.pathname === '/projetos' || location.pathname.startsWith('/projetos/')
-        ? 'Projetos'
       : location.pathname.startsWith('/solicitacoes') || location.pathname.startsWith('/manutencoes')
         ? 'Solicitações'
         : location.pathname.startsWith('/avaliacao-tecnica')
@@ -200,8 +199,8 @@ export function Layout() {
           ? (location.pathname === '/medicao/civil' ? 'Medição Civil' : 'Medição de Equipamentos')
         : location.pathname.startsWith('/programacoes')
           ? 'Preventivas e Layout'
-        : location.pathname.startsWith('/manutencao/unidades')
-          ? 'Gestão das Unidades'
+        : location.pathname.startsWith(ROTA_GESTAO_UNIDADES)
+          ? NOME_GESTAO_UNIDADES
         : location.pathname === '/minha-unidade'
           ? 'Minha Unidade'
         : location.pathname.startsWith('/estoque')
@@ -337,17 +336,13 @@ export function Layout() {
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /> Perfil da Empresa
           </NavLink>}
-          {pode(usuario, 'MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR') && <NavLink to="/manutencao/unidades" onClick={fecharSidebar}
+          {pode(usuario, 'MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR') && <NavLink to={ROTA_GESTAO_UNIDADES} onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
-            <IconeUnidades /> Gestão das Unidades
+            <IconeUnidades /> {NOME_GESTAO_UNIDADES}
           </NavLink>}
           {usuario.perfil === 'UNIDADE' && <NavLink to="/minha-unidade" onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /> Minha Unidade
-          </NavLink>}
-          {pode(usuario, 'PROJETOS_GERENCIAR') && <NavLink to="/projetos" onClick={fecharSidebar}
-            className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
-            <IconeContratos /> Projetos
           </NavLink>}
           {[
             { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque', '/atas'] },

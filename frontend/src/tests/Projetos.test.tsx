@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
+import { App } from '../App';
 import { Projetos } from '../pages/projetos/Projetos';
 import { mockFetch } from './mock-fetch';
 
@@ -12,6 +13,52 @@ const itens = [
   { tipoEquipamento: { id: 'luz', codigo: '2', nome: 'Refletor', categoria: { nome: 'Periféricos' } }, minimo: 1, aprovado: 2, inventario: 0 },
   { tipoEquipamento: { id: 'longarina', codigo: '3', nome: 'Longarina', categoria: { nome: 'Mobiliário' } }, minimo: 2, aprovado: 4, inventario: 3 },
 ];
+
+afterEach(() => localStorage.clear());
+
+function simularOperador(permissoes: string[]) {
+  localStorage.setItem('sgp_token', 'token-teste');
+  return mockFetch({
+    '/auth/me': { body: { id: 'operador', nome: 'Operador de Teste', perfil: 'OPERADOR', permissoes } },
+    '/conversas': { body: [] },
+    '/projetos/unidades/u1/conferencia-setores': { body: { setores: [], inventario: [], documentosGestao: [], chamados: [] } },
+    '/projetos/unidades/u1': { body: { ...unidade, documentosGestao: [pba], padraoPba: null } },
+    '/unidades/u1/gestao': { body: { ...unidade, tipo: 'UBSF', dadosGestao: null, setores: [], documentosGestao: [] } },
+    '/unidades': { body: [unidade] },
+  });
+}
+
+it('abre o endereço antigo de PBA em Projetos e conserva a unidade ao voltar para os dados', async () => {
+  window.history.replaceState(null, '', '/projetos/pbas?unidade=u1#historico');
+  simularOperador(['PROJETOS_GERENCIAR']);
+  render(<App />);
+
+  const navegacao = within(await screen.findByRole('navigation', { name: 'Seções da Gestão de Informações' }));
+  expect(screen.getByRole('heading', { name: 'Gestão de Informações das Unidades' })).toBeVisible();
+  expect(location.pathname).toBe('/manutencao/unidades/projetos/pbas');
+  expect(location.search).toBe('?unidade=u1');
+  expect(location.hash).toBe('#historico');
+  expect(navegacao.getByRole('link', { name: 'Projetos' })).toHaveAttribute('aria-current', 'page');
+  const lateral = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
+  expect(lateral.getByRole('link', { name: 'Gestão de Informações das Unidades' })).toHaveAttribute('aria-current', 'page');
+  expect(lateral.queryByRole('link', { name: 'Projetos' })).not.toBeInTheDocument();
+  await userEvent.click(navegacao.getByRole('link', { name: 'Dados das Unidades' }));
+  expect(await screen.findByRole('heading', { name: unidade.nome })).toBeVisible();
+  expect(navegacao.getByRole('link', { name: 'Projetos' })).toHaveAttribute('href', '/manutencao/unidades/projetos?unidade=u1');
+});
+
+it('preserva a ficha para o Patrimônio e restringe o acesso direto a Projetos', async () => {
+  window.history.replaceState(null, '', '/manutencao/unidades/projetos?unidade=u1');
+  const chamadas = simularOperador(['INVENTARIO_GERENCIAR']);
+  render(<App />);
+
+  const acesso = await screen.findByRole('link', { name: 'Gestão de Informações das Unidades' });
+  expect(location.pathname).toBe('/');
+  await userEvent.click(acesso);
+  expect(await screen.findByRole('heading', { name: 'Unidades Cadastradas' })).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Projetos' })).not.toBeInTheDocument();
+  expect(chamadas.some(({ url }) => url.includes('/projetos/'))).toBe(false);
+});
 
 it('sinaliza sobras e faltas na consulta de inventário e permite filtrar sem editar itens', async () => {
   mockFetch({
@@ -37,7 +84,7 @@ it('abre a edição de quantitativos com a PBA referenciada e tipos do catálogo
     '/projetos/catalogo': { body: itens.map(item => item.tipoEquipamento) },
     '/unidades': { body: [unidade] },
   });
-  render(<MemoryRouter initialEntries={['/projetos?unidade=u1']}><Projetos /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={['/manutencao/unidades/projetos?unidade=u1']}><Projetos /></MemoryRouter>);
   await userEvent.click(await screen.findByRole('button', { name: 'Cadastrar Quantitativos' }));
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'PBA Aprovada de Referência' }), 'pba1');
   await screen.findByRole('option', { name: 'Refletor · 2' });
@@ -89,6 +136,6 @@ it('orienta o cadastro em Projetos quando a unidade ainda não tem quantitativos
     <Projetos patrimonio podeAcessarProjetos />
   </MemoryRouter>);
   expect(await screen.findByRole('heading', { name: 'Quantitativos Pendentes' })).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Abrir em Projetos' })).toHaveAttribute('href', '/projetos?unidade=u1');
+  expect(screen.getByRole('link', { name: 'Abrir em Projetos' })).toHaveAttribute('href', '/manutencao/unidades/projetos?unidade=u1');
   expect(screen.getByText('2 tipos de item do inventário estão sem quantitativo cadastrado.')).toBeVisible();
 });

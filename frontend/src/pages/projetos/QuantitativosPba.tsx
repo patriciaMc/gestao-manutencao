@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { LinkArquivoProtegido } from '../../components/ArquivoProtegido';
 import { useCarga } from '../../hooks/useCarga';
 import { correspondeOpcao } from '../../utils/buscaOpcao';
+import { ROTA_PROJETOS_UNIDADES } from '../../utils/rotasGestaoUnidades';
 import { arquivoPba, type Quantitativo, type TipoItem, type UnidadeProjeto } from './dados';
 
 type Linha = { tipoEquipamentoId: string; minimo: string; aprovado: string };
@@ -34,8 +35,8 @@ export function QuantitativosPba({ unidade, editavel, atualizar, podeAcessarProj
     const { nome, codigo, categoria } = item.tipoEquipamento;
     return (!filtro || item.sinal.tipo === filtro) && correspondeOpcao(`${nome} ${codigo} ${categoria.nome}`, busca);
   });
-  const caminhoProjetos = `/projetos?unidade=${encodeURIComponent(unidade.id)}`;
-  const caminhoPbas = `/projetos/pbas?unidade=${encodeURIComponent(unidade.id)}`;
+  const caminhoProjetos = `${ROTA_PROJETOS_UNIDADES}?unidade=${encodeURIComponent(unidade.id)}`;
+  const caminhoPbas = `${ROTA_PROJETOS_UNIDADES}/pbas?unidade=${encodeURIComponent(unidade.id)}`;
 
   return <section className="equipamento-secao projeto-secao">
     <header className="projeto-secao-topo">

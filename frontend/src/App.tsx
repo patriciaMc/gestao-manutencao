@@ -2,7 +2,7 @@ import { Projetos } from './pages/projetos/Projetos';
 import { Orcamentos } from './pages/orcamentos/Orcamentos';
 import { AdministrarPedidosAcesso, SolicitarPerfil } from './pages/PedidosAcesso';
 import type { ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { BarraCarregamento } from './components/BarraCarregamento';
 import { Layout } from './components/Layout';
@@ -28,7 +28,8 @@ import { ContratoFormulario } from './pages/ContratoFormulario';
 import { MovimentacaoEstoque } from './pages/MovimentacaoEstoque';
 import { Conversas, ConversaPagina } from './pages/conversas/Conversas';
 import { Relatorios } from './pages/Relatorios';
-import { GestaoUnidade, GestaoUnidadesManutencao } from './pages/GestaoUnidade';
+import { GestaoUnidade, GestaoUnidadesLayout, GestaoUnidadesManutencao } from './pages/GestaoUnidade';
+import { ROTA_GESTAO_UNIDADES, ROTA_PROJETOS_UNIDADES } from './utils/rotasGestaoUnidades';
 import { MedicaoPrestador, PerfilEmpresaPrestador } from './pages/MedicaoPrestador';
 import { GestaoMedicoes } from './pages/GestaoMedicoes';
 import { MedicaoContratual } from './pages/MedicaoContratual';
@@ -68,6 +69,12 @@ function RedirecionarPrestadores() {
   const { pathname, search, hash } = useLocation();
   const sufixo = pathname.replace(/^\/configuracoes\/servicos(?:\/prestadores)?\/?/, '');
   return <Navigate to={`/contratos/prestadores${sufixo ? `/${sufixo}` : ''}${search}${hash}`} replace />;
+}
+
+function RedirecionarProjetos() {
+  const { pathname, search, hash } = useLocation();
+  const sufixo = pathname.slice('/projetos'.length);
+  return <Navigate to={`${ROTA_PROJETOS_UNIDADES}${sufixo}${search}${hash}`} replace />;
 }
 
 function Restrita({ children, permissoes }: { children: ReactNode; permissoes: Permissao[] }) {
@@ -148,10 +155,7 @@ function RotasProtegidas() {
           <Route path="/inventario/padronizacao" element={<Restrita permissoes={['INVENTARIO_GERENCIAR']}>
             <Projetos patrimonio podeAcessarProjetos={pode(usuario, 'PROJETOS_GERENCIAR')} />
           </Restrita>} />
-          <Route path="/projetos" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Projetos /></Restrita>} />
-          <Route path="/projetos/pbas" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Projetos tela="pbas" /></Restrita>} />
-          <Route path="/projetos/layout" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Projetos tela="layout" /></Restrita>} />
-          <Route path="/projetos/placas" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Projetos tela="placas" /></Restrita>} />
+          <Route path="/projetos/*" element={<RedirecionarProjetos />} />
           <Route path="/estoque" element={<RotaRestrita perfis={['OPERADOR', 'GALPAO']} permissoes={['ESTOQUE_GERENCIAR']}><Estoque /></RotaRestrita>} />
           <Route path="/estoque/movimentar" element={<RotaRestrita perfis={['OPERADOR', 'GALPAO']} permissoes={['ESTOQUE_GERENCIAR']}><MovimentacaoEstoque /></RotaRestrita>} />
           <Route path="/relatorios" element={<Navigate to="/relatorios/visao-geral" replace />} />
@@ -163,7 +167,16 @@ function RotasProtegidas() {
           <Route path="/configuracoes/usuarios/:id" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><UsuarioFormulario /></Restrita>} />
           <Route path="/configuracoes/regras-cronogramas" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><RegrasCronogramas /></Restrita>} />
           <Route path="/configuracoes/unidades" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><Unidades /></Restrita>} />
-          <Route path="/manutencao/unidades/:id?" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR']}><GestaoUnidadesManutencao /></Restrita>} />
+          <Route path={ROTA_GESTAO_UNIDADES} element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR']}><GestaoUnidadesLayout /></Restrita>}>
+            <Route index element={<GestaoUnidadesManutencao />} />
+            <Route path=":id" element={<GestaoUnidadesManutencao />} />
+            <Route path="projetos" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Outlet /></Restrita>}>
+              <Route index element={<Projetos />} />
+              <Route path="pbas" element={<Projetos tela="pbas" />} />
+              <Route path="layout" element={<Projetos tela="layout" />} />
+              <Route path="placas" element={<Projetos tela="placas" />} />
+            </Route>
+          </Route>
           <Route path="/minha-unidade" element={<RotaRestrita perfis={['UNIDADE']}><GestaoUnidade minha /></RotaRestrita>} />
           <Route path="/configuracoes/unidades/:id/gestao" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR']}><GestaoUnidade /></Restrita>} />
           <Route path="/configuracoes/unidades/nova" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><UnidadeFormulario /></Restrita>} />
