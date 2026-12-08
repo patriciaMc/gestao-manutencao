@@ -100,6 +100,8 @@ Os indicadores dos relatórios usam grafite e cinza de propósito (gráficos só
 
 Use vermelho para **P1**, amarelo para **P2** e verde-azulado para **P3**, com o código visível em todas as prioridades. Essas cores identificam a classificação da fila. O status do chamado continua com o selo de situação do sistema.
 
+A fila de **Triagem Patrimonial** usa o mesmo painel de listagem de **Solicitações Patrimoniais**. O seletor de prioridade com contagens acompanha a busca, e o filtro de unidade e a ação **Limpar Filtros** ficam na linha seguinte. A tabela mantém **Revisar** como ação visível e repete o cabeçalho do distrito quando a fila P3 continua na página seguinte.
+
 ## Listas (resource index)
 
 Padrão do Inventário, reutilizado por Solicitações (que também lista as manutenções, como o tipo **Manutenção**, ordenadas da mais recente para a mais antiga, com o número `MAN-0007` e o link para o detalhe da manutenção), Estoque, Atas, Contratos e pelas listas de Configurações (componente `ListaCadastro` para cadastros simples):

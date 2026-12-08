@@ -2,9 +2,11 @@ import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { BarraConsulta } from '../components/BarraConsulta';
+import { EsqueletoTabela } from '../components/Esqueletos';
 import { useCarga } from '../hooks/useCarga';
 import type { Solicitacao } from '../types';
-import { codigoSolicitacao, ROTULO_TIPO_SOLICITACAO } from '../utils/format';
+import { codigoSolicitacao, formatarData, ROTULO_TIPO_SOLICITACAO } from '../utils/format';
 import { pode } from '../utils/permissoes';
 import { AMBIENTES_PATRIMONIAIS, ORIENTACAO_TRIAGEM } from '../utils/triagemPatrimonial';
 import './TriagemPatrimonial.css';
@@ -19,8 +21,9 @@ const FILAS = [
   { valor: '1', rotulo: 'P1' },
   { valor: '2', rotulo: 'P2' },
   { valor: '3', rotulo: 'P3' },
-  { valor: 'sem-classificacao', rotulo: 'Sem classificação' },
+  { valor: 'sem-classificacao', rotulo: 'Sem Classificação' },
 ];
+const POR_PAGINA = 10;
 
 function fila(s: Pendente) {
   return s.prioridadeTriagem ? String(s.prioridadeTriagem) : 'sem-classificacao';
@@ -41,6 +44,7 @@ export function TriagemPatrimonial() {
   const [busca, setBusca] = useState('');
   const [prioridade, setPrioridade] = useState('');
   const [unidadeId, setUnidadeId] = useState('');
+  const [pagina, setPagina] = useState(1);
 
   if (!autorizado) return <p role="alert">Seu perfil não tem acesso à triagem patrimonial.</p>;
 
@@ -62,76 +66,136 @@ export function TriagemPatrimonial() {
       || a.unidadeOrigem.nome.localeCompare(b.unidadeOrigem.nome, 'pt-BR');
   });
 
-  return <section className="gestao-page equipamento-pagina triagem-patrimonial">
-    <div className="equipamento-pagina-cabecalho">
-      <h2>Triagem Patrimonial</h2>
-      <Link className="btn btn-outline" to="/solicitacoes?modulo=patrimonio#buscar-chamados">Todos os Chamados</Link>
+  const totalPaginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const inicio = (paginaAtual - 1) * POR_PAGINA;
+  const exibidas = visiveis.slice(inicio, inicio + POR_PAGINA);
+  const filtrosAtivos = Boolean(busca || unidadeId || prioridade);
+  const filas = FILAS.map(({ valor, rotulo }) => ({
+    valor, rotulo: `${rotulo} · ${valor ? encontrados.filter((s) => fila(s) === valor).length : encontrados.length}`,
+  }));
+  function limparFiltros() {
+    setBusca('');
+    setPrioridade('');
+    setUnidadeId('');
+    setPagina(1);
+  }
+
+  return <section className="gestao-page inventario-page triagem-patrimonial" aria-labelledby="triagem-patrimonial-titulo">
+    <div className="page-header inventario-cabecalho">
+      <h2 id="triagem-patrimonial-titulo">Triagem Patrimonial</h2>
+      <div className="inventario-lista-acoes">
+        <Link className="btn btn-outline" to="/solicitacoes?modulo=patrimonio#buscar-chamados">Todos os Chamados</Link>
+      </div>
     </div>
 
-    <section className="form-secao triagem-patrimonial-filtros" aria-label="Filtrar solicitações aguardando triagem">
-      <div className="triagem-patrimonial-campos">
-        <div className="field">
-          <label htmlFor="busca-triagem-patrimonial">Buscar Solicitação</label>
-          <input id="busca-triagem-patrimonial" type="search" placeholder="Número, título, unidade, distrito ou tombamento"
-            value={busca} onChange={(e) => setBusca(e.target.value)} />
-        </div>
+    <div className="gestao-lista inventario-lista">
+      <BarraConsulta pesquisa="Pesquisar na Triagem Patrimonial" menu="Prioridades da Triagem"
+        campoBusca="Buscar Solicitação" placeholderBusca="Número, título, unidade, distrito ou tombamento"
+        visualizacoes={filas} filtro={prioridade} onFiltro={(valor) => { setPrioridade(valor); setPagina(1); }}
+        busca={busca} onBusca={(valor) => { setBusca(valor); setPagina(1); }} />
+      <div className="triagem-patrimonial-filtros">
         <div className="field">
           <label htmlFor="unidade-triagem-patrimonial">Unidade</label>
-          <select id="unidade-triagem-patrimonial" value={unidadeId} onChange={(e) => setUnidadeId(e.target.value)}>
-            <option value="">Todas as unidades</option>
+          <select id="unidade-triagem-patrimonial" value={unidadeId}
+            onChange={(e) => { setUnidadeId(e.target.value); setPagina(1); }}>
+            <option value="">Todas as Unidades</option>
             {unidades.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
           </select>
         </div>
+        <button className="btn btn-outline" type="button" disabled={!filtrosAtivos} onClick={limparFiltros}>Limpar Filtros</button>
       </div>
-      <div className="triagem-patrimonial-opcoes" aria-label="Prioridade">
-        {FILAS.map(({ valor, rotulo }) => <button type="button" key={valor} aria-pressed={prioridade === valor}
-          className={`btn ${prioridade === valor ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setPrioridade(valor)}>
-          {rotulo} · {valor ? encontrados.filter((s) => fila(s) === valor).length : encontrados.length}
-        </button>)}
+      <div className="gestao-tabela-scroll lista-cartoes lista-cartoes--fluxo triagem-patrimonial-tabela"
+        role="region" aria-label="Aguardando Triagem" tabIndex={0} aria-busy={carga.carregando}>
+        <table>
+          <caption className="gestao-sr-only">Solicitações Aguardando Triagem</caption>
+          <thead>
+            <tr>
+              <th scope="col">Solicitação</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Unidade</th>
+              <th scope="col">Prioridade</th>
+              <th scope="col">Recebida em</th>
+              <th scope="col">Ação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {carga.carregando && <EsqueletoTabela colunas={6} />}
+            {!carga.carregando && !carga.falha && exibidas.map((s, indice) => {
+              const anterior = exibidas[indice - 1];
+              const iniciaRota = s.prioridadeTriagem === 3 &&
+                (anterior?.prioridadeTriagem !== 3 || rotaGeografica(anterior) !== rotaGeografica(s));
+              const codigo = codigoSolicitacao(s.numero);
+              const caminho = `/solicitacoes/${s.id}`;
+              const tipo = ROTULO_TIPO_SOLICITACAO[s.tipo];
+              return <Fragment key={s.id}>
+                {iniciaRota && <tr className="triagem-patrimonial-rota">
+                  <th colSpan={6}>P3 · {rotaGeografica(s)}</th>
+                </tr>}
+                <tr>
+                  <td className="gestao-equipamento cartao-larga">
+                    <span className="req-numero">{codigo}</span>
+                    <Link className="inventario-equipamento-link" to={caminho}>
+                      {s.titulo || s.tipoEquipamento?.nome || s.equipamento?.descricao || tipo}
+                    </Link>
+                    {s.documentoExigenciaUrl && <small>Comprovante legal anexado</small>}
+                  </td>
+                  <td data-label="Tipo">
+                    {tipo}
+                    {s.equipamento?.tombamento && <small>{s.equipamento.tombamento}</small>}
+                  </td>
+                  <td data-label="Unidade">
+                    {s.unidadeOrigem.nome}
+                    {s.ambienteUso && <small>{AMBIENTES_PATRIMONIAIS[s.ambienteUso]}</small>}
+                    {s.unidadeOrigem.endereco && <small>{s.unidadeOrigem.endereco}</small>}
+                  </td>
+                  <td data-label="Prioridade">
+                    <span className={`triagem-patrimonial-prioridade prioridade-${fila(s)}`}>
+                      {s.prioridadeTriagem ? `P${s.prioridadeTriagem}` : 'Sem Classificação'}
+                    </span>
+                    {s.prioridadeTriagem && <small>{ORIENTACAO_TRIAGEM[s.prioridadeTriagem]}</small>}
+                  </td>
+                  <td data-label="Recebida em">{formatarData(s.criadoEm)}</td>
+                  <td className="triagem-patrimonial-acao">
+                    <Link className="btn btn-outline" to={caminho} aria-label={`Revisar ${codigo}`}>Revisar</Link>
+                  </td>
+                </tr>
+              </Fragment>;
+            })}
+          </tbody>
+        </table>
       </div>
-    </section>
 
-    <section className="form-secao" aria-labelledby="pendentes-patrimonio">
-      <h3 id="pendentes-patrimonio">Aguardando Triagem</h3>
-      {carga.falha ? <p role="alert">{carga.falha}</p> : carga.carregando ? <p role="status">Carregando solicitações…</p>
-        : visiveis.length === 0 ? <p role="status">Nenhuma solicitação encontrada.</p>
-          : <div className="triagem-patrimonial-tabela">
-            <table>
-              <thead><tr><th scope="col">Prioridade</th><th scope="col">Solicitação</th><th scope="col">Unidade</th>
-                <th scope="col">Recebida em</th><th scope="col">Ação</th></tr></thead>
-              <tbody>{visiveis.map((s, indice) => {
-                const anterior = visiveis[indice - 1];
-                const iniciaRota = s.prioridadeTriagem === 3 &&
-                  (anterior?.prioridadeTriagem !== 3 || rotaGeografica(anterior) !== rotaGeografica(s));
-                return <Fragment key={s.id}>
-                  {iniciaRota && <tr className="triagem-patrimonial-rota">
-                    <th colSpan={5}>P3 · {rotaGeografica(s)}</th>
-                  </tr>}
-                  <tr>
-                <td>
-                  <span className={`triagem-patrimonial-prioridade prioridade-${fila(s)}`}>
-                    {s.prioridadeTriagem ? `P${s.prioridadeTriagem}` : 'Sem classificação'}
-                  </span>
-                  {s.prioridadeTriagem && <small>{ORIENTACAO_TRIAGEM[s.prioridadeTriagem]}</small>}
-                </td>
-                <td>
-                  <strong>{codigoSolicitacao(s.numero)} · {s.titulo || s.tipoEquipamento?.nome || s.equipamento?.descricao || ROTULO_TIPO_SOLICITACAO[s.tipo]}</strong>
-                  <small>{ROTULO_TIPO_SOLICITACAO[s.tipo]}{s.equipamento?.tombamento && ` · ${s.equipamento.tombamento}`}</small>
-                  {s.documentoExigenciaUrl && <small>Comprovante legal anexado</small>}
-                </td>
-                <td>{s.unidadeOrigem.nome}
-                  {s.ambienteUso && <small>{AMBIENTES_PATRIMONIAIS[s.ambienteUso]}</small>}
-                  {s.unidadeOrigem.endereco && <small>{s.unidadeOrigem.endereco}</small>}
-                </td>
-                <td>{new Date(s.criadoEm).toLocaleDateString('pt-BR')}</td>
-                <td><Link className="btn btn-outline" to={`/solicitacoes/${s.id}`}
-                  aria-label={`Revisar ${codigoSolicitacao(s.numero)}`}>Revisar</Link></td>
-                  </tr>
-                </Fragment>;
-              })}</tbody>
-            </table>
-          </div>}
-    </section>
+      {!carga.carregando && (carga.falha || visiveis.length === 0) && (
+        <div className="empty-state inventario-vazio">
+          {carga.falha ? <>
+            <span className="inventario-vazio-mensagem" role="alert">{carga.falha}</span>
+            <button type="button" className="btn btn-outline inventario-vazio-acao" onClick={carga.recarregar}>Tentar Novamente</button>
+          </> : (
+            <span className="inventario-vazio-mensagem" role="status">
+              {filtrosAtivos ? 'Nenhuma solicitação encontrada para os filtros selecionados.' : 'Nenhuma solicitação aguardando triagem.'}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="gestao-rodape">
+        <span role="status">
+          {carga.carregando ? 'Carregando solicitações…' : carga.falha ? 'Solicitações indisponíveis' : <>
+            <strong>{visiveis.length} {visiveis.length === 1 ? 'solicitação' : 'solicitações'}</strong>
+            {visiveis.length > 0 && ` · Mostrando ${inicio + 1}–${inicio + exibidas.length}`}
+          </>}
+        </span>
+        <div className="gestao-paginacao" role="group" aria-label="Paginação das solicitações">
+          <button type="button" className="btn btn-outline" aria-label="Página anterior"
+            disabled={carga.carregando || Boolean(carga.falha) || paginaAtual === 1}
+            onClick={() => setPagina(paginaAtual - 1)}>Anterior</button>
+          <span>Página {paginaAtual} de {totalPaginas}</span>
+          <button type="button" className="btn btn-outline" aria-label="Próxima página"
+            disabled={carga.carregando || Boolean(carga.falha) || paginaAtual === totalPaginas}
+            onClick={() => setPagina(paginaAtual + 1)}>Próxima</button>
+        </div>
+      </div>
+    </div>
   </section>;
 }

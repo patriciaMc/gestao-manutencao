@@ -1,5 +1,4 @@
-.patrimonio-abertura-campos,
-.triagem-patrimonial-campos {
+.patrimonio-abertura-campos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 0.75rem 1rem;
@@ -10,8 +9,7 @@
   max-width: none;
 }
 
-.patrimonio-impacto,
-.triagem-patrimonial-filtros {
+.patrimonio-impacto {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 0.75rem;
@@ -33,47 +31,45 @@
   margin: 0.25rem 0 0.5rem;
 }
 
-.triagem-patrimonial-opcoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.triagem-patrimonial .inventario-controles {
+  border-bottom: 0;
 }
 
-.triagem-patrimonial-tabela {
-  overflow-x: auto;
+.triagem-patrimonial-filtros {
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) auto;
+  align-items: end;
+  justify-content: start;
+  gap: 0.75rem;
+  padding: 8px 12px 12px;
 }
 
-.triagem-patrimonial-tabela table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-size: 0.875rem;
+.triagem-patrimonial-filtros .field {
+  min-width: 0;
+  margin: 0;
 }
 
-.triagem-patrimonial-tabela th,
-.triagem-patrimonial-tabela td {
-  padding: 0.75rem;
-  border-bottom: 1px solid var(--border, #dedede);
-  vertical-align: top;
+.triagem-patrimonial .triagem-patrimonial-tabela table {
+  min-width: 650px;
 }
 
-.triagem-patrimonial-tabela th {
-  background: #f5f5f5;
-}
-
-.triagem-patrimonial-tabela small {
+.triagem-patrimonial-tabela td small {
   display: block;
-  margin-top: 0.25rem;
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: var(--fonte-legenda);
 }
 
-.triagem-patrimonial-tabela .btn {
-  white-space: nowrap;
+.triagem-patrimonial-tabela .triagem-patrimonial-acao {
+  width: 1%;
 }
 
 .triagem-patrimonial-prioridade {
   display: inline-block;
-  border-radius: 1rem;
-  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: var(--fonte-legenda);
+  line-height: 1.35;
   font-weight: 700;
   white-space: nowrap;
   color: #384558;
@@ -84,47 +80,6 @@
 .triagem-patrimonial-prioridade.prioridade-2 { color: #644300; background: #fff0c2; }
 .triagem-patrimonial-prioridade.prioridade-3 { color: #145650; background: #d8efeb; }
 
-.triagem-patrimonial,
-.triagem-patrimonial .form-secao,
-.triagem-patrimonial-tabela {
-  min-width: 0;
-  max-width: 100%;
-}
-
-@media (max-width: 700px) {
-  .triagem-patrimonial .equipamento-pagina-cabecalho {
-    flex-wrap: wrap;
-  }
-
-  .triagem-patrimonial-tabela table,
-  .triagem-patrimonial-tabela tbody {
-    display: block;
-  }
-
-  .triagem-patrimonial-tabela thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .triagem-patrimonial-tabela tr {
-    display: grid;
-    gap: 0.4rem;
-    padding: 0.75rem 0;
-    border-top: 1px solid var(--border, #dedede);
-  }
-
-  .triagem-patrimonial-tabela td {
-    display: block;
-    padding: 0;
-    border: 0;
-    overflow-wrap: anywhere;
-  }
-}
-
-.triagem-patrimonial-campos > *,
 .patrimonio-abertura-campos > * {
   min-width: 0;
 }
@@ -180,19 +135,33 @@
   text-align: start;
 }
 
-@media (max-width: 700px) {
-  .nova-solicitacao--patrimonio .patrimonio-abertura-campos {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 600px) {
+  .triagem-patrimonial .gestao-lista .triagem-patrimonial-tabela tbody tr {
+    grid-template-areas: none;
   }
 
-  .triagem-patrimonial-tabela .triagem-patrimonial-rota {
-    padding-bottom: 0;
+  .triagem-patrimonial-tabela .triagem-patrimonial-acao {
+    grid-column: 1 / -1;
+    width: auto;
+    align-self: end;
+    justify-self: end;
+    position: relative;
+  }
+
+  .triagem-patrimonial .gestao-lista .triagem-patrimonial-rota {
+    display: block;
+    padding: 0;
   }
 
   .triagem-patrimonial-tabela .triagem-patrimonial-rota th {
-    padding: 0.4rem 0.6rem;
-    border-bottom: 0;
-    border-radius: 4px;
+    display: block;
+    padding: 8px 16px;
+  }
+}
+
+@media (max-width: 700px) {
+  .nova-solicitacao--patrimonio .patrimonio-abertura-campos {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

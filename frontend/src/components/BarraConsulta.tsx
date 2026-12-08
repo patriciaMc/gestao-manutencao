@@ -10,6 +10,7 @@ interface BarraConsultaProps {
   pesquisa: string; // aria-label da região de busca
   menu: string; // aria-label do menu de visualizações
   campoBusca: string; // aria-label do campo de busca
+  placeholderBusca?: string;
   visualizacoes?: Visualizacao[];
   filtro: string;
   onFiltro: (valor: string) => void;
@@ -23,6 +24,7 @@ export function BarraConsulta({
   pesquisa,
   menu,
   campoBusca,
+  placeholderBusca = 'Buscar e filtrar',
   visualizacoes,
   filtro,
   onFiltro,
@@ -94,7 +96,7 @@ export function BarraConsulta({
             <IconeBusca />
             <input
               aria-label={campoBusca}
-              placeholder="Buscar e filtrar"
+              placeholder={placeholderBusca}
               value={busca}
               onChange={(e) => onBusca(e.target.value)}
             />
