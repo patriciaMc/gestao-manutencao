@@ -38,8 +38,10 @@ describe('Menu e rotas conforme as permissões do operador', () => {
   it('mostra no menu só as áreas liberadas', async () => {
     mockFetch({ ...operador(['ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR']) });
     abrir('/');
-    expect(await screen.findByRole('link', { name: 'Atas' })).toHaveAttribute('href', '/atas');
-    expect(screen.getByRole('link', { name: 'Relatórios' })).toBeInTheDocument();
+    const administracao = within(await screen.findByRole('group', { name: 'Administração' }));
+    expect(administracao.getByRole('link', { name: 'Atas' })).toHaveAttribute('href', '/atas');
+    expect(administracao.getByRole('link', { name: 'Relatórios' })).toBeInTheDocument();
+    expect(administracao.queryByRole('link', { name: 'Conferência para Pagamento' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Contratos' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Estoque' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Configurações' })).not.toBeInTheDocument();
@@ -56,6 +58,37 @@ describe('Menu e rotas conforme as permissões do operador', () => {
     mockFetch({ ...operador(['ATAS_GERENCIAR']), '/contratos': { body: [] } });
     abrir('/contratos');
     await waitFor(() => expect(window.location.pathname).toBe('/'));
+  });
+
+  it('leva da conferência para as planilhas do SEI na modalidade escolhida', async () => {
+    mockFetch({
+      ...operador(['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR']),
+      '/manutencoes/gestao-medicoes?tipo=CIVIL': { body: [] },
+      '/manutencoes/gestao-medicoes?tipo=EQUIPAMENTO': { body: [] },
+      '/manutencoes?tipo=EQUIPAMENTO': { body: [] },
+    });
+    abrir('/administracao/medicoes');
+    expect(await screen.findByRole('heading', { name: 'Conferência para Pagamento · Civil' })).toBeVisible();
+    const administracao = within(screen.getByRole('group', { name: 'Administração' }));
+    expect(administracao.getAllByRole('link').map(link => link.textContent)).toEqual(['Contratos', 'Conferência para Pagamento']);
+    expect(administracao.getByRole('link', { name: 'Conferência para Pagamento' })).toHaveAttribute('aria-current', 'page');
+
+    const modalidades = within(screen.getByRole('navigation', { name: 'Modalidade da Conferência para Pagamento' }));
+    await userEvent.click(modalidades.getByRole('link', { name: 'Equipamentos' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Conferir Medições' }));
+    expect(await screen.findByRole('heading', { name: 'Conferir Medições · Equipamentos' })).toBeVisible();
+    await userEvent.click(screen.getByRole('link', { name: 'Planilhas para o SEI' }));
+    expect(await screen.findByRole('heading', { name: 'Conferência para Pagamento · Equipamentos' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Copiar Tabela para o SEI' })).toBeVisible();
+  });
+
+  it('restringe a conferência para pagamento à função de medição', async () => {
+    const chamadas = mockFetch({ ...operador(['MANUTENCAO_CONSULTAR']) });
+    abrir('/administracao/medicoes?etapa=conferencia');
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    const administracao = within(await screen.findByRole('group', { name: 'Administração' }));
+    expect(administracao.queryByRole('link', { name: 'Conferência para Pagamento' })).not.toBeInTheDocument();
+    expect(chamadas.some(({ url }) => url.includes('/manutencoes?tipo=') || url.includes('/manutencoes/gestao-medicoes'))).toBe(false);
   });
 
   it('sem nenhuma permissão, só a tela inicial', async () => {

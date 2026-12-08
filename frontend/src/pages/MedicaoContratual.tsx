@@ -9,7 +9,9 @@ import type { Manutencao, TipoManutencao } from '../types';
 import { codigoManutencao, formatarMoeda, statusManutencaoExibido } from '../utils/format';
 import './MedicaoContratual.css';
 
-export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }) {
+export function MedicaoContratual({ modalidade, planilhasPagamento }: {
+  modalidade: TipoManutencao; planilhasPagamento?: string;
+}) {
   const [params, setParams] = useSearchParams();
   const contratoId = params.get('contratoId') ?? '';
   const civil = modalidade === 'CIVIL';
@@ -47,11 +49,19 @@ export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }
     setParams(proximos);
   }
 
+  function substituirFiltros(filtros: Record<string, string>) {
+    const proximos = new URLSearchParams(params);
+    for (const campo of ['prestadorId', 'contratoId', 'unidadeId', 'situacao']) proximos.delete(campo);
+    for (const [campo, valor] of Object.entries(filtros)) proximos.set(campo, valor);
+    setParams(proximos);
+  }
+
   const modulo = civil ? 'civil' : 'equipamentos';
+  const area = civil ? 'Civil' : 'Equipamentos';
 
   return <ListaCadastro
     id="medicao-contratual"
-    titulo={civil ? 'Medição Civil' : 'Medição de Equipamentos'}
+    titulo={planilhasPagamento ? `Conferir Medições · ${area}` : civil ? 'Medição Civil' : 'Medição de Equipamentos'}
     nomes={{ singular: 'chamado', plural: 'chamados', nenhum: civil && !prestadorId && prestadores.size > 0 ? 'Selecione o prestador para ver os chamados.' : unidadeId || situacao ? 'Nenhum chamado corresponde aos filtros.' : 'Nenhum chamado disponível para conferência', nenhumEncontrado: 'Nenhum chamado encontrado' }}
     acoes={<>
       <ExportarRelatorio titulo={civil ? 'Fila de Medição Civil' : 'Fila de Medição de Equipamentos'}
@@ -67,10 +77,11 @@ export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }
         {contratoId ? 'Voltar ao Contrato' : 'Ver Contratos'}
       </Link>
       <Link to={`/solicitacoes?modulo=${modulo}#buscar-chamados`} className="btn btn-outline">Buscar Chamados</Link>
+      {planilhasPagamento && <Link to={planilhasPagamento} className="btn btn-primary">Planilhas para o SEI</Link>}
     </>}
     filtros={<div className="medicao-filtros">
       {civil && <label className="field">Prestador
-        <select value={prestadorId} onChange={e => setParams(e.target.value ? { prestadorId: e.target.value } : {})}>
+        <select value={prestadorId} onChange={e => substituirFiltros(e.target.value ? { prestadorId: e.target.value } : {})}>
           <option value="">Selecione o prestador</option>
           {[...prestadores].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([id, nome]) =>
             <option key={id} value={id}>{nome}</option>)}
@@ -78,7 +89,7 @@ export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }
       </label>}
       <label className="field">Contrato
         <select value={contratoId} disabled={civil && !prestadorId}
-          onChange={e => setParams({ ...(civil && prestadorId && { prestadorId }), ...(e.target.value && { contratoId: e.target.value }) })}>
+          onChange={e => substituirFiltros({ ...(civil && prestadorId && { prestadorId }), ...(e.target.value && { contratoId: e.target.value }) })}>
           <option value="">Todos os Contratos</option>
           {contratoId && !contratos.has(contratoId) && <option value={contratoId}>Contrato Selecionado</option>}
           {opcoesContrato.sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR')).map((contrato) =>
@@ -100,7 +111,7 @@ export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }
           {opcao.rotulo} <span className="medicao-filtros-contagem">{opcao.total}</span>
         </button>)}
         {(unidadeId || situacao || contratoId) && <button type="button" className="btn btn-outline"
-          onClick={() => setParams(civil && prestadorId ? { prestadorId } : {})}>Limpar Filtros</button>}
+          onClick={() => substituirFiltros(civil && prestadorId ? { prestadorId } : {})}>Limpar Filtros</button>}
       </div>
     </div>}
     itens={lista}

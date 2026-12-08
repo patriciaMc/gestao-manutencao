@@ -7,7 +7,7 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import './Gestao.css';
 import './Polaris.css';
 import './Padrao.css';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { useConversas, useNaoLidas } from '../hooks/useConversas';
@@ -17,6 +17,7 @@ import { ContagemNaoLidas } from './ContagemNaoLidas';
 import { LogoSistema } from './LogoSistema';
 import { caminhoRelato } from '../utils/relato';
 import { NOME_GESTAO_UNIDADES, ROTA_GESTAO_UNIDADES } from '../utils/rotasGestaoUnidades';
+import { NOME_MEDICOES_PAGAMENTO, ROTA_MEDICOES_PAGAMENTO } from '../utils/rotasMedicao';
 import {
   IconeBug,
   IconeChevron,
@@ -145,6 +146,7 @@ export function Layout() {
   const donoMenuUsuario = useRef<HTMLDivElement>(null);
   const botaoMenuUsuario = useRef<HTMLButtonElement>(null);
   const location = useLocation();
+  const emMedicoesPagamento = Boolean(useMatch(ROTA_MEDICOES_PAGAMENTO));
   const [sinoAberto, setSinoAberto] = useState(false);
   const [menuAberto, setMenuAberto] = useState(false);
   const [sidebarAberta, setSidebarAberta] = useState(false);
@@ -181,7 +183,13 @@ export function Layout() {
     } : item);
   const secaoContratual = secaoContratualAtiva(location.pathname);
   const modalidadeDaSecao = modalidadeContratualAtiva(location.pathname, location.search);
-  const veSecaoContratual = secoesContratuais(usuario).length > 0;
+  const secoesAdministracao = secoesContratuais(usuario);
+  const veSecaoContratual = secoesAdministracao.length > 0;
+  const veMedicoesPagamento = podeConsultarMedicao(usuario);
+  const emAdministracao = emMedicoesPagamento || Boolean(secaoContratual && !modalidadeDaSecao) ||
+    location.pathname === '/relatorios/visao-geral';
+  const administracaoId = 'sidebar-opcoes-administracao';
+  const administracaoAberta = grupoAberto(administracaoId, true);
   const emConfiguracoes = location.pathname.startsWith('/configuracoes');
   const emConversas = location.pathname.startsWith('/conversas');
   const { conversas, erro: erroConversas } = useConversas(emConversas || sinoAberto);
@@ -200,6 +208,8 @@ export function Layout() {
           ? 'Avaliação Técnica'
         : location.pathname.startsWith('/orcamentos')
           ? 'Orçamentos'
+        : emMedicoesPagamento
+          ? NOME_MEDICOES_PAGAMENTO
         : location.pathname.startsWith('/gestao-medicoes/')
           ? 'Gestão de Medição'
         : location.pathname.startsWith('/medicao/')
@@ -357,6 +367,32 @@ export function Layout() {
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /><span className="sidebar-rotulo">Minha Unidade</span>
           </NavLink>}
+          {(veSecaoContratual || veMedicoesPagamento) && (
+            <div className="sidebar-modulo" role="group" aria-label="Administração">
+              <button className="sidebar-modulo-titulo sidebar-modulo-toggle" type="button" aria-expanded={administracaoAberta}
+                aria-controls={administracaoId} onClick={() => alternarGrupo(administracaoId, administracaoAberta)}>
+                <span className="sidebar-rotulo">Administração</span><IconeChevron />
+              </button>
+              <div id={administracaoId} className="sidebar-modulo-opcoes" hidden={!administracaoAberta}>
+                <div className="sidebar-submenu">
+                  {['atas', 'contratos', 'monitoramento', 'relatorios'].flatMap(id => secoesAdministracao.filter(secao => secao.id === id))
+                    .map(secao => {
+                      const relatorios = secao.id === 'relatorios';
+                      const ativo = emAdministracao && (relatorios ? location.pathname === '/relatorios/visao-geral' : secao.id === secaoContratual);
+                      return <Link key={secao.id} to={relatorios ? '/relatorios/visao-geral' : secao.para} onClick={fecharSidebar}
+                        className={`sidebar-sublink${ativo ? ' active' : ''}`} aria-current={ativo ? 'page' : undefined}>
+                        <span className="sidebar-rotulo">{secao.nome}</span>
+                      </Link>;
+                    })}
+                  {veMedicoesPagamento && <Link to={ROTA_MEDICOES_PAGAMENTO} onClick={fecharSidebar}
+                    className={`sidebar-sublink${emMedicoesPagamento ? ' active' : ''}`}
+                    aria-current={emMedicoesPagamento ? 'page' : undefined}>
+                    <span className="sidebar-rotulo">{NOME_MEDICOES_PAGAMENTO}</span>
+                  </Link>}
+                </div>
+              </div>
+            </div>
+          )}
           {[
             { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque', '/atas'] },
             { nome: 'Manutenção', rotas: [] },

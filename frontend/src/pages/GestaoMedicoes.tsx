@@ -51,7 +51,9 @@ function tabelaParaColar([cabecalho, ...linhas]: string[][]) {
   return tabela.outerHTML;
 }
 
-export function GestaoMedicoes({ modalidade }: { modalidade: TipoManutencao }) {
+export function GestaoMedicoes({ modalidade, titulo = 'Gestão de Medição', caminhoConferencia }: {
+  modalidade: TipoManutencao; titulo?: string; caminhoConferencia?: string;
+}) {
   const { dados, carregando, falha } = useCarga(
     () => api.get<RegistroMedicao[]>(`/manutencoes/gestao-medicoes?tipo=${modalidade}`),
     true, 'Não foi possível carregar as medições conferidas.',
@@ -112,7 +114,9 @@ export function GestaoMedicoes({ modalidade }: { modalidade: TipoManutencao }) {
   const coluna = visao === 'Por unidade' ? 'Localização' : 'Chamado';
   const processo = contratos.get(contrato)?.processoSei;
   const cabecalho = ['Medição', ...(detalhe ? [coluna] : []), 'Valor total (R$)'];
-  const rotaConferencia = modalidade === 'CIVIL' ? 'civil' : 'equipamentos';
+  const rotaConferencia = caminhoConferencia ?? `/medicao/${modalidade === 'CIVIL' ? 'civil' : 'equipamentos'}`;
+  const conferirMedicoes = contrato
+    ? `${rotaConferencia}${rotaConferencia.includes('?') ? '&' : '?'}contratoId=${encodeURIComponent(contrato)}` : rotaConferencia;
   const colunasFiscais = ['Prestador', 'Contrato', 'Processo SEI', 'Medição', 'Competência', 'Chamado', 'Unidade', 'Tipo de Documento', 'Documento Fiscal',
     'Data de Emissão', 'Referência da Certificação no SEI', 'Nota de Empenho', 'Dotação', 'Fonte', 'Valor Certificado (R$)'];
   const linhasFiscais = selecao.flatMap(r => {
@@ -221,9 +225,9 @@ export function GestaoMedicoes({ modalidade }: { modalidade: TipoManutencao }) {
 
   return <section className="gestao-page gestao-medicoes">
     <header className="page-header">
-      <h2>Gestão de Medição · {modalidade === 'CIVIL' ? 'Civil' : 'Equipamentos'}</h2>
+      <h2>{titulo} · {modalidade === 'CIVIL' ? 'Civil' : 'Equipamentos'}</h2>
       <div className="actions-row">
-        <Link to={`/medicao/${rotaConferencia}${contrato ? `?contratoId=${encodeURIComponent(contrato)}` : ''}`} className="btn btn-outline">Conferir Medições</Link>
+        <Link to={conferirMedicoes} className="btn btn-outline">Conferir Medições</Link>
         <button type="button" className="btn btn-outline" disabled={!podeExportar} onClick={() => void copiar()}>Copiar para Planilha</button>
         <button type="button" className="btn btn-outline" disabled={!podeExportar} onClick={() => baixar()}>Baixar CSV</button>
         <button type="button" className="btn btn-outline" disabled={!podeExportar} onClick={() => baixar(true)}>Baixar CSV para o CM</button>

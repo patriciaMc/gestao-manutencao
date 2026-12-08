@@ -36,6 +36,8 @@ import { GestaoUnidade, GestaoUnidadesLayout, GestaoUnidadesManutencao } from '.
 import { ROTA_GESTAO_UNIDADES, ROTA_PROJETOS_UNIDADES } from './utils/rotasGestaoUnidades';
 import { MedicaoPrestador, PerfilEmpresaPrestador } from './pages/MedicaoPrestador';
 import { GestaoMedicoes } from './pages/GestaoMedicoes';
+import { MedicoesParaPagamento } from './pages/MedicoesParaPagamento';
+import { ROTA_MEDICOES_PAGAMENTO } from './utils/rotasMedicao';
 import { MedicaoContratual } from './pages/MedicaoContratual';
 import { AvaliacaoTecnicaFila } from './pages/AvaliacaoTecnicaFila';
 import { CronogramaManutencao, EntradaCronogramas, NovaProgramacaoManutencao } from './pages/CronogramaManutencao';
@@ -144,6 +146,7 @@ function RotasProtegidas() {
           <Route path="/manutencoes" element={<Navigate to="/solicitacoes?tipo=MANUTENCAO" replace />} />
           <Route path="/orcamentos" element={<Orcamentos />} />
           <Route path="/medicao/prestador" element={<MedicaoPrestador />} />
+          <Route path={ROTA_MEDICOES_PAGAMENTO} element={<MedicoesParaPagamento />} />
           <Route path="/perfil-empresa" element={<PerfilEmpresaPrestador />} />
           <Route path="/medicao/civil" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR']}><MedicaoContratual key="civil" modalidade="CIVIL" /></Restrita></Restrita>} />
           <Route path="/gestao-medicoes/civil" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR']}><GestaoMedicoes key="civil" modalidade="CIVIL" /></Restrita></Restrita>} />
