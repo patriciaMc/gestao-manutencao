@@ -477,6 +477,27 @@ As contas antigas com o perfil genérico **Terceirizada** continuam usando o ví
 
 Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNPJs ilustrativos, e-mails de exemplo, contratos e chamados fictícios próprios. As contas de teste estão disponíveis em **Entrar Como** e no painel da demonstração.
 
+## Histórico e Comunicação dos Bens
+
+Em **Histórico e Comunicação dos Bens**, Patrimônio, Manutenção Civil e Equipamentos buscam o número do patrimônio e consultam a linha do tempo do bem. Ela reúne manutenções, chamados civis vinculados, solicitações patrimoniais, bens recebidos de solicitações e registros associados pelo tombamento. O vínculo usa o identificador do bem. O número do patrimônio também fica gravado no chamado no momento do vínculo.
+
+O Patrimônio usa **Solicitar Infraestrutura** para abrir um chamado na triagem de Civil. O formulário registra a unidade e a sala de instalação, a categoria, a necessidade e fotos do local. A unidade de instalação pode ser diferente da localização atual do equipamento. A equipe de Civil também pode vincular um chamado anterior da unidade pelo número.
+
+A conversa por bem é interna. Cada recado permite avisar Patrimônio, Civil, Equipamentos ou todos os setores autorizados. Os avisos abrem o histórico do bem. O sinal de custo acima de 50% compara o valor de aquisição com o maior valor identificado nos chamados consultados. A comparação usa, em ordem, a medição aprovada, o custo final ou o orçamento do chamado. **Avaliação de Baixa** envia o pedido ao Patrimônio para análise.
+
+## Depreciação, Emendas e Planejamento Pessoal
+
+- O cadastro de equipamento registra a data e o valor de aquisição e permite marcar o bem como de emenda parlamentar.
+- **Patrimônio → Depreciação** registra início, vida útil em meses e valor residual. O relatório estima depreciação pelo método linear por meses completos na data selecionada. O controle é gerencial e fica separado dos lançamentos contábeis.
+- **Patrimônio → Emendas Parlamentares** mantém número da emenda, autoria e processo SEI por bem. Use **Todos os Bens** para localizar um equipamento e registrar o vínculo. A exportação segue a página consultada.
+- **Meu Planejador** mantém as tarefas pessoais por usuário, com prazo, anotações e situações A Fazer, Em Andamento e Concluídas.
+
+## Monitoramento de SLA por Setor
+
+Abra **Chamados → Monitoramento de SLA** em Civil ou Equipamentos. Os cartões filtram a lista por vencimento, próximos 24 h, prazo, bloqueio ou encerramento. Também é possível buscar pelo chamado ou tombamento e combinar Unidade, Prestador e Andamento. A exportação segue a seleção. O painel apresenta até 500 registros por busca.
+
+Civil usa o prazo e a tolerância existentes. Em Equipamentos, a triagem ou a fiscalização registra data e hora limite por chamado. Enquanto esse dado está em aberto, o painel sinaliza **Sem Prazo**. Chamados bloqueados e encerrados ficam fora da contagem de vencidos.
+
 ## Administração e Conferência para Pagamento
 
 O menu **Administração** reúne **Atas**, **Contratos**, **Monitoramento**, **Relatórios** e **Conferência para Pagamento**, com visibilidade definida pelas permissões de cada função. Os atalhos por setor também ficam disponíveis em Manutenção.
