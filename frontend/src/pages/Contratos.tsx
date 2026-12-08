@@ -113,6 +113,7 @@ export function Contratos() {
 
 
       {!ehPrestador && (usuario?.perfil === 'OPERADOR' || prestadorId || modalidade) && <nav className="actions-row cadastros-atalhos" aria-label="Atalhos de contratos">
+        {(podeConsultarFinanceiro || pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR')) && <Link className="btn btn-outline" to="/monitoramento?tipo=contratos">Monitoramento</Link>}
         {(prestadorId || modalidade) && <Link to="/contratos" className="btn btn-outline">Todos os Contratos</Link>}
         {usuario?.perfil === 'OPERADOR' && pode(usuario, 'ATAS_GERENCIAR') && <Link className="btn btn-outline" to="/atas">Atas</Link>}
         {usuario?.perfil === 'OPERADOR' && !somenteLeitura && <>
@@ -124,7 +125,7 @@ export function Contratos() {
         <BarraConsulta
           pesquisa="Pesquisar e filtrar contratos"
           menu="Visualizações dos contratos"
-          campoBusca="Buscar contratos"
+          campoBusca="Buscar Contratos"
           visualizacoes={VISUALIZACOES}
           filtro={filtro}
           onFiltro={setFiltro}

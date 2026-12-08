@@ -55,6 +55,7 @@ authRouter.get('/me', autenticar, async (req, res) => {
       nome: true,
       email: true,
       matricula: true,
+      tipoConta: true,
       perfil: true,
       unidadeId: true,
       unidade: { select: { nome: true } },

@@ -87,9 +87,15 @@ describe('Documento da OS (OS assinada)', () => {
     expect(fs.readdirSync(LAUDOS_DIR).filter((f) => !antes.has(f))).toHaveLength(0);
   });
 
+  it('recusa a medição assinada enquanto a OS assinada está pendente', async () => {
+    preparar('EXECUTADO');
+    expect((await enviar('RELATORIO')).status).toBe(422);
+    expect(prismaMock.documentoOS.create).not.toHaveBeenCalled();
+  });
+
   it.each(['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'])(
     'registra a medição assinada separadamente durante %s', async (status) => {
-      preparar(status, status === 'EXECUTADO' ? [] : [doc('OS_ASSINADA')]);
+      preparar(status, [doc('OS_ASSINADA')]);
       expect((await enviar('RELATORIO')).status).toBe(201);
       expect(prismaMock.documentoOS.create).toHaveBeenCalledWith(expect.objectContaining({
         data: expect.objectContaining({ tipo: 'RELATORIO', enviadoPorId: 'terc-1' }),

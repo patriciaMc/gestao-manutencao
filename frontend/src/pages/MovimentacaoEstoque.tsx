@@ -15,7 +15,9 @@ export function MovimentacaoEstoque() {
   const { usuario } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const podeMovimentar = usuario?.perfil === 'GALPAO' || pode(usuario, 'ESTOQUE_GERENCIAR');
+  const contaGalpao = usuario?.perfil === 'GALPAO';
+  const galpaoVinculado = contaGalpao ? usuario.unidadeId ?? '' : '';
+  const podeMovimentar = contaGalpao || pode(usuario, 'ESTOQUE_GERENCIAR');
   const [galpoes, setGalpoes] = useState<Unidade[]>([]);
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -25,7 +27,7 @@ export function MovimentacaoEstoque() {
   const [erro, setErro] = useMensagemTemporaria(8000);
   useAlertaNativo(erro, () => setErro(null));
   const [form, setForm] = useState({
-    galpaoId: params.get('galpao') ?? '',
+    galpaoId: contaGalpao ? galpaoVinculado : params.get('galpao') ?? '',
     tipoEquipamentoId: params.get('tipo') ?? '',
     quantidade: 1,
     unidadeDestinoId: '',
@@ -41,11 +43,16 @@ export function MovimentacaoEstoque() {
     Promise.all([api.get<Unidade[]>('/unidades'), api.get<Categoria[]>('/categorias')])
       .then(([todas, listaCategorias]) => {
         if (!ativo) return;
-        const soGalpoes = todas.filter((u) => u.tipo === 'GALPAO');
+        const soGalpoes = todas.filter((u) => u.tipo === 'GALPAO' && (!contaGalpao || u.id === galpaoVinculado));
         setGalpoes(soGalpoes);
         setUnidades(todas);
         setCategorias(listaCategorias);
-        setForm((atual) => ({ ...atual, galpaoId: atual.galpaoId || soGalpoes[0]?.id || '' }));
+        setForm((atual) => ({
+          ...atual,
+          galpaoId: contaGalpao
+            ? soGalpoes[0]?.id ?? ''
+            : soGalpoes.some((galpao) => galpao.id === atual.galpaoId) ? atual.galpaoId : soGalpoes[0]?.id ?? '',
+        }));
       })
       .catch(() => {
         if (ativo) setFalhaOpcoes(true);
@@ -56,7 +63,7 @@ export function MovimentacaoEstoque() {
     return () => {
       ativo = false;
     };
-  }, [podeMovimentar]);
+  }, [podeMovimentar, contaGalpao, galpaoVinculado]);
 
   if (!podeMovimentar) return <Navigate to="/estoque" replace />;
 
@@ -67,7 +74,7 @@ export function MovimentacaoEstoque() {
 
   async function aoEnviar(e: FormEvent) {
     e.preventDefault();
-    if (enviando) return;
+    if (enviando || !form.galpaoId || !operacao) return;
     setErro(null);
     setEnviando(true);
     try {
@@ -96,7 +103,7 @@ export function MovimentacaoEstoque() {
           <button type="button" className="btn btn-outline" onClick={voltar}>
             Cancelar
           </button>
-          <button type="submit" form="form-movimentacao-estoque" className="btn btn-primary" disabled={enviando || bloqueado || !operacao}>
+          <button type="submit" form="form-movimentacao-estoque" className="btn btn-primary" disabled={enviando || bloqueado || !operacao || !form.galpaoId}>
             {enviando ? 'Salvando…' : 'Salvar'}
           </button>
         </div>
@@ -145,7 +152,7 @@ export function MovimentacaoEstoque() {
                 value={form.galpaoId}
                 onChange={(e) => setForm({ ...form, galpaoId: e.target.value })}
                 required
-                disabled={bloqueado}
+                disabled={bloqueado || contaGalpao}
               >
                 <option value="">Selecione...</option>
                 {galpoes.map((g) => (

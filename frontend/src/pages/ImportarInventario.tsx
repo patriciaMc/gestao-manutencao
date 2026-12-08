@@ -8,27 +8,16 @@ interface Resumo {
   bens: number;
   unidades: number;
   setores: number;
-  familias: number;
-  tipos: number;
   conflitos: string[];
   erros: string[];
   totalErros: number;
   porFamilia: { nome: string; quantidade: number }[];
 }
 
-const modelo = [
-  'tombamento;descricao;unidade;tipo_unidade;setor;familia;tipo_codigo;tipo_nome;estado_conservacao;grupo;nomenclatura_epublica',
-  'FIC-001;Monitor multiparamétrico;UBSF Jardim Modelo;UBSF;Sala de Observação;Equipamentos Médicos;FIC-MON;Monitor multiparamétrico;BOM;EQUIPAMENTO;',
-  'FIC-002;Bomba de infusão;UBSF Jardim Modelo;UBSF;Sala de Observação;Equipamentos de Enfermagem;FIC-BOM;Bomba de infusão;BOM;EQUIPAMENTO;',
-  'FIC-003;Cadeira odontológica;UBSF Jardim Modelo;UBSF;Consultório Odontológico;Equipamentos Odontológicos;FIC-CAD;Cadeira odontológica;BOM;EQUIPAMENTO;',
-  'FIC-004;Contra-ângulo;UBSF Jardim Modelo;UBSF;Consultório Odontológico;Periféricos Odontológicos;FIC-ANG;Contra-ângulo;BOM;PERIFERICO;',
-  'FIC-005;Compressor odontológico;UBSF Jardim Modelo;UBSF;Sala Técnica;Compressores Odontológicos;FIC-COM;Compressor odontológico;BOM;EQUIPAMENTO;',
-  'FIC-006;Armário;UBSF Jardim Modelo;UBSF;Recepção;Mobiliário;FIC-ARM;Armário;BOM;EQUIPAMENTO;',
-  'FIC-007;Computador;UBSF Jardim Modelo;UBSF;Recepção;Informática;FIC-PC;Computador;BOM;EQUIPAMENTO;',
-];
+const modelo = 'tombamento;descricao;unidade;tipo_unidade;setor;familia;tipo_codigo;tipo_nome;estado_conservacao;grupo;nomenclatura_epublica\r\n';
 
 function baixarModelo() {
-  const url = URL.createObjectURL(new Blob(['\uFEFF', modelo.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const url = URL.createObjectURL(new Blob(['\uFEFF', modelo], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = 'modelo-importacao-patrimonio.csv';
@@ -71,9 +60,9 @@ export function ImportarInventario() {
       </div>
       <section className="equipamento-secao">
         <h2>Planilha de Unidades, Setores e Bens</h2>
-        <p>Preencha uma linha por bem. O tombamento identifica o bem. Informe a família, como Periféricos Odontológicos, e o tipo, como Contra-ângulo.</p>
+        <p>Preencha uma linha por bem. O tombamento identifica o bem. Use o código do Catálogo Patrimonial ou o nome técnico já cadastrado. A família vem do catálogo.</p>
         <button className="btn btn-outline" type="button" onClick={baixarModelo}>Baixar Modelo CSV</button>
-        <p>Use CSV UTF-8 ou TSV de até 5 MB. O modelo contém exemplos fictícios. Apague essas linhas antes de preencher.</p>
+        <p>Use CSV UTF-8 ou TSV de até 5 MB.</p>
         <label>
           Arquivo do Inventário
           <input type="file" accept=".csv,.tsv" disabled={ocupado} onChange={(evento) => {
@@ -90,7 +79,7 @@ export function ImportarInventario() {
       </section>
       {resumo && <section className="equipamento-secao">
         <h2>{importados === undefined ? 'Conferência da Importação' : 'Resultado da Importação'}</h2>
-        <p>{resumo.bens} bens · {resumo.unidades} novas unidades · {resumo.setores} novos setores · {resumo.familias} novas famílias · {resumo.tipos} novos tipos</p>
+        <p>{resumo.bens} bens · {resumo.unidades} novas unidades · {resumo.setores} novos setores</p>
         {resumo.porFamilia.length > 0 && <details open>
           <summary>Bens por Família</summary>
           <ul>{resumo.porFamilia.map(({ nome, quantidade }) => <li key={nome}>{nome} · {quantidade}</li>)}</ul>

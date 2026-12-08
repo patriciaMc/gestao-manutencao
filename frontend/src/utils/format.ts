@@ -105,7 +105,7 @@ export const ROTULO_TIPO_SOLICITACAO: Record<string, string> = {
   AMPLIACAO: 'Ampliação',
   CESSAO_USO: 'Cessão de Uso',
   EMPRESTIMO: 'Empréstimo',
-  RECOLHA: 'Recolha',
+  RECOLHA: 'Recolhimento',
   // Manutenção é tratada como mais um tipo de solicitação nas telas, mas segue o próprio fluxo (MAN-0001)
   MANUTENCAO: 'Manutenção',
 };
@@ -115,7 +115,7 @@ export const ROTULO_PERFIL: Record<string, string> = {
   UNIDADE: 'Unidade de Atendimento',
   GALPAO: 'Galpão',
   TERCEIRIZADA: 'Terceiros',
-  SEM_ACESSO: 'Sem acesso',
+  SEM_ACESSO: 'Sem Acesso',
 };
 
 export const ROTULO_MOVIMENTACAO: Record<string, string> = {
@@ -127,7 +127,7 @@ export const ROTULO_MOVIMENTACAO: Record<string, string> = {
   CESSAO_USO: 'Cessão de uso',
   EMPRESTIMO: 'Empréstimo',
   DEVOLUCAO_EMPRESTIMO: 'Devolução de empréstimo',
-  RECOLHA: 'Recolha',
+  RECOLHA: 'Recolhimento',
   DESPACHO_GALPAO: 'Despacho do galpão',
   RECEBIMENTO_GALPAO: 'Recebimento no galpão',
   ATUALIZACAO_CADASTRO: 'Atualização de cadastro',

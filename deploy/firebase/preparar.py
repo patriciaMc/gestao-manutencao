@@ -46,10 +46,16 @@ html = (raiz / 'documentation/auditoria-sgp.html').read_text()
 github = 'https://github.com/patriciaMc/gestao-manutencao/blob/integracao-inventario/'
 def ajustar_href(match):
     link = match.group(1)
+    if link.startswith(('http://127.0.0.1:', 'http://localhost:')):
+        return ''
     if link.startswith(('#', 'https://', 'http://')):
         return match.group(0)
     if link.startswith(('/tmp/', '/home/', 'file:')):
         return ''
     relativo = link[3:] if link.startswith('../') else f'documentation/{link}'
     return f' href="{github}{relativo}"'
-(destino / 'acompanhamento.html').write_text(re.sub(r' href="([^"]+)"', ajustar_href, html))
+html = re.sub(r' href="([^"]+)"', ajustar_href, html)
+meta_versao = f'<meta name="sgp-versao" content="{escape(args.versao, quote=True)}">'
+(destino / 'acompanhamento.html').write_text(html.replace('</head>', f'  {meta_versao}\n</head>', 1))
+atualizacoes = destino / 'atualizacoes.html'
+atualizacoes.write_text(atualizacoes.read_text().replace('</head>', f'  {meta_versao}\n</head>', 1))

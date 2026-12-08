@@ -237,7 +237,7 @@ export function RelatorioCivil({
       {linhas.length > 0 && (
         <TabelaItens
           linhas={linhas}
-          rotulo="Itens executados"
+          rotulo="Itens Executados"
           ocupado={ocupado}
           semValores={ehTerceirizada}
           onRemover={registrando ? (l) => executar(() => api.delete(`/manutencoes/${m.id}/relatorio/${l.id}`)) : undefined}

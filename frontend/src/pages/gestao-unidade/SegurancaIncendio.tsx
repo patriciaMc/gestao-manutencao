@@ -50,7 +50,7 @@ export function SegurancaIncendio({rota,inicial,podeEditar}:{rota:string;inicial
             {([['processo','Processo'],['numero','Número do documento'],['re','RE do imóvel']] as const).map(([c,r])=><label key={c} className="field">{r}<input maxLength={240} value={d[c]} onChange={e=>mudar({[c]:e.target.value})}/></label>)}
             <label className="field">Aprovação<Opcoes valor={d.aprovacao} valores={['DESCONHECIDO','APROVADO','EM_ANALISE','PENDENTE','REPROVADO']} alterar={v=>mudar({aprovacao:v})}/></label>
             <label className="field">Emissão / Aprovação<input type="date" value={d.emissao} onChange={e=>mudar({emissao:e.target.value})}/></label>
-            <label className="field">Válido Até<input type="date" min={d.emissao||undefined} value={d.validade} onChange={e=>mudar({validade:e.target.value})}/></label>
+            <label className="field">Válido até<input type="date" min={d.emissao||undefined} value={d.validade} onChange={e=>mudar({validade:e.target.value})}/></label>
           </>}
           <label className="field">Observações / Justificativa<textarea maxLength={2000} required={d.existencia==='NAO_APLICAVEL'} value={d.observacoes} onChange={e=>mudar({observacoes:e.target.value})}/></label>
         </div></details>})}

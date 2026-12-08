@@ -3,6 +3,7 @@ import { AppError } from '../../errors/AppError';
 import { prisma } from '../../lib/prisma';
 import { registrarAuditoria } from '../../services/auditoria.service';
 import { AuthPayload } from '../../middlewares/auth';
+import { consolidarPba } from '../projetos/quantitativos-pba';
 
 const resumoLayout = { id: true, titulo: true, processoSei: true } as const;
 const estadosComprometidos = ['APROVADA', 'APROVADA_AGUARDANDO_ATA', 'RESERVADO', 'AGUARDANDO_DISPONIBILIDADE'] as const;
@@ -44,10 +45,17 @@ export async function conferirLayout(db: Prisma.TransactionClient, s: DadosLayou
       { unidadeTemporariaId: unidadeId, status: 'EMPRESTADO' },
     ],
   };
-  const [padrao, inventario, estoqueComprometido, substituido] = await Promise.all([
-    db.padraoPbaUnidade.findUnique({
-      where: { unidadeId },
-      select: { versao: true, documentoId: true, itens: { where: { tipoEquipamentoId }, select: { aprovado: true } } },
+  const [unidade, inventario, estoqueComprometido, substituido] = await Promise.all([
+    db.unidade.findUnique({
+      where: { id: unidadeId },
+      select: {
+        documentosGestao: { where: { tipo: 'PBA', referencia: { not: null } }, select: { id: true, referencia: true },
+          orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }, { id: 'desc' }] },
+        padraoPba: { select: { versao: true, documentoId: true,
+          itens: { where: { tipoEquipamentoId }, select: { tipoEquipamentoId: true, aprovado: true } } } },
+        setores: { where: { ativo: true }, select: { pbaOficialId: true, foraPbaDocumentoId: true,
+          itensPba: { where: { tipoEquipamentoId }, select: { tipoEquipamentoId: true, quantidade: true } } } },
+      },
     }),
     db.equipamento.count({ where: equipamentosNaUnidade }),
     db.solicitacao.aggregate({
@@ -58,13 +66,17 @@ export async function conferirLayout(db: Prisma.TransactionClient, s: DadosLayou
     s.tipo === 'SUBSTITUICAO' && s.equipamentoId
       ? db.equipamento.count({ where: { ...equipamentosNaUnidade, id: s.equipamentoId } }) : 0,
   ]);
-  const aprovado = padrao?.itens[0]?.aprovado ?? null;
+  const padrao = unidade?.padraoPba ?? null;
+  const documentoPbaId = unidade?.documentosGestao.find(doc => doc.referencia?.trim())?.id ?? padrao?.documentoId;
+  const planta = consolidarPba(documentoPbaId, unidade?.setores ?? [], padrao);
+  const aprovado = planta.completo ? planta.itens.get(tipoEquipamentoId) ?? null : null;
   const comprometido = estoqueComprometido._sum.quantidade ?? 0;
   const projetado = inventario + comprometido + s.quantidade - substituido;
   return {
-    layout, aprovado, inventario, comprometido, projetado, temPba: Boolean(padrao),
+    layout, aprovado, inventario, comprometido, projetado, temPba: Boolean(documentoPbaId),
     exigeExcecao: aprovado === null || (projetado > aprovado && s.quantidade > substituido),
-    versaoPba: padrao?.versao ?? null, documentoPbaId: padrao?.documentoId ?? null,
+    versaoPba: planta.legado ? padrao?.versao ?? null : null, documentoPbaId: documentoPbaId ?? null,
+    setoresConferidosPba: planta.setoresConferidos, totalSetoresPba: planta.totalSetores,
   };
 }
 

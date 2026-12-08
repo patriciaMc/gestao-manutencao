@@ -41,7 +41,10 @@ interface Props {
   fotos: File[];
   onFotos: (fotos: File[]) => void;
   fotoObrigatoria?: boolean;
+  tituloSecao?: string;
+  rotuloCategoria?: string;
   rotuloDescricao?: string;
+  rotuloFotos?: string;
   exemploDescricao?: string;
 }
 
@@ -105,7 +108,8 @@ export function CampoFotos({ id, fotos, onFotos, rotulo = 'Fotos' }: { id: strin
 }
 
 // Campos da abertura de manutenção civil: problema na unidade, sala ou instalação, sem equipamento com patrimônio
-export function CamposManutencaoCivil({ setores, categorias, categoriaFixa, abertos, acrescentarEm, onAcrescentar, valor, onChange, fotos, onFotos, fotoObrigatoria, rotuloDescricao = 'Descrição do problema', exemploDescricao }: Props) {
+export function CamposManutencaoCivil({ setores, categorias, categoriaFixa, abertos, acrescentarEm, onAcrescentar, valor, onChange, fotos, onFotos,
+  fotoObrigatoria, tituloSecao, rotuloCategoria = 'Tipo de Problema', rotuloDescricao = 'Descrição do Problema', rotuloFotos, exemploDescricao }: Props) {
   const categoria = categoriaDoChamado(categorias, valor.categoriaCivilId);
   const acrescentando = acrescentarEm !== null;
 
@@ -121,11 +125,11 @@ export function CamposManutencaoCivil({ setores, categorias, categoriaFixa, aber
 
   return (
     <div className="form-secao">
-      <div className="form-secao-titulo">{categoria?.nome ?? 'Problema na unidade'}</div>
+      <div className="form-secao-titulo">{tituloSecao ?? categoria?.nome ?? 'Problema na Unidade'}</div>
 
       {acrescentando ? (
         <div className="aviso-manutencao" role="status">
-          <strong>Acrescentando ao chamado <NumeroChamado codigo={codigoManutencao(acrescentarEm.numero)} para={`/manutencoes/${acrescentarEm.id}`} /></strong>
+          <strong>Acrescentando ao Chamado <NumeroChamado codigo={codigoManutencao(acrescentarEm.numero)} para={`/manutencoes/${acrescentarEm.id}`} /></strong>
           <p>
             O problema abaixo será somado a esse chamado, que continua na triagem.
           </p>
@@ -159,7 +163,7 @@ export function CamposManutencaoCivil({ setores, categorias, categoriaFixa, aber
             )}
           </div>
           <div className="field">
-            <label htmlFor="civil-categoria">Tipo de Problema *</label>
+            <label htmlFor="civil-categoria">{rotuloCategoria} *</label>
             {categoriaFixa ? <input id="civil-categoria" readOnly value={categoria?.nome ?? 'Confecção de Placas'} /> :
             <select id="civil-categoria" value={valor.categoriaCivilId} onChange={(e) => trocarCategoria(e.target.value)} required>
               <option value="">Selecione...</option>
@@ -177,7 +181,7 @@ export function CamposManutencaoCivil({ setores, categorias, categoriaFixa, aber
           {abertos.length > 0 && (
             <section className="civil-parecidos" role="status" aria-labelledby="civil-abertos-titulo">
               <h4 id="civil-abertos-titulo">
-                Já Há Chamados Abertos Deste Tipo na Sua Unidade <span className="civil-parecidos-total">{abertos.length}</span>
+                Já Há Chamados Abertos deste Tipo na Sua Unidade <span className="civil-parecidos-total">{abertos.length}</span>
               </h4>
               <p>Se for o mesmo assunto, acrescente o seu problema a um deles em vez de abrir outro chamado.</p>
               <ul>
@@ -236,7 +240,7 @@ export function CamposManutencaoCivil({ setores, categorias, categoriaFixa, aber
         />
       </div>
       <CampoFotos id="civil-fotos" fotos={fotos} onFotos={onFotos}
-        rotulo={fotoObrigatoria === false ? 'Fotos (Opcionais para Entupimento)' : fotoObrigatoria ? 'Fotos do Problema *' : 'Fotos'} />
+        rotulo={rotuloFotos ?? (fotoObrigatoria === false ? 'Fotos (Opcionais para Entupimento)' : fotoObrigatoria ? 'Fotos do Problema *' : 'Fotos')} />
 
       {valor.extras.map((p, i) => (
         <div key={i} className="problema-extra" role="group" aria-label={`Problema adicional ${i + 1}`}>

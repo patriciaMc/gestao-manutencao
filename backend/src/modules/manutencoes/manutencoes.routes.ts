@@ -23,7 +23,7 @@ import * as os from './manutencoes.os';
 import * as orcamento from './manutencoes.orcamento';
 import { MAX_ARQUIVOS_ORCAMENTO } from './manutencoes.orcamento';
 
-import { conferenciaMedicaoRouter } from './conferencia-medicao.routes';
+import { conferenciaMedicaoRouter, decisaoMedicaoSchema } from './conferencia-medicao.routes';
 
 export const manutencoesRouter = Router();
 
@@ -54,7 +54,7 @@ type ComValores = {
 function paraPerfil<T extends ComValores>(perfil: Perfil, manutencao: T): T {
   // As cotações do orçamento são do prestador, do fiscal e da avaliação; a Unidade não as vê, nem o valor aprovado no civil
   if (perfil === Perfil.UNIDADE) {
-    return { ...manutencao, cotacoes: [], ...(manutencao.tipo === 'CIVIL' && { orcamentoValor: null }) } as T;
+    return { ...manutencao, cotacoes: [], valorMedicaoAprovado: null, ...(manutencao.tipo === 'CIVIL' && { orcamentoValor: null }) } as T;
   }
   if (perfil !== Perfil.TERCEIRIZADA) return manutencao;
   const unidade = { ...manutencao.unidade };
@@ -70,7 +70,7 @@ function paraPerfil<T extends ComValores>(perfil: Perfil, manutencao: T): T {
     for (const campo of ['valorUnitario', 'precoSinapi', 'descontoPercentual', 'bdiPercentual']) delete sem[campo];
     return sem;
   });
-  return { ...manutencao, unidade, custoFinal: null, orcamentoValor: null, contratoItem, linhasRelatorio } as T;
+  return { ...manutencao, unidade, custoFinal: null, valorMedicaoAprovado: null, orcamentoValor: null, contratoItem, linhasRelatorio } as T;
 }
 
 const STATUS_MANUTENCAO = new Set<string>(Object.values(StatusManutencao));
@@ -686,8 +686,8 @@ manutencoesRouter.post(
 );
 
 // Civil — aprovação final do Administrador, depois da confirmação da Unidade (autoriza a medição)
-manutencoesRouter.post('/:id/autorizar-medicao', permitirCom('MANUTENCAO_FISCALIZAR'), async (req, res) => {
-  res.json(await service.autorizarMedicao(req.usuario!, req.params.id));
+manutencoesRouter.post('/:id/autorizar-medicao', permitirCom('MANUTENCAO_FISCALIZAR'), validarBody(decisaoMedicaoSchema), async (req, res) => {
+  res.json(await service.autorizarMedicao(req.usuario!, req.params.id, 'CIVIL', req.body));
 });
 
 // Reencaminhamento — a Terceirizada do contrato pede para passar o chamado adiante, só com o motivo; o Administrador só age depois

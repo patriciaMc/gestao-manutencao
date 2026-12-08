@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { App } from '../App';
 import { mockFetch } from './mock-fetch';
 
-function entrarComo(perfil: string) {
+function entrarComo(perfil: string, vinculo = perfil === 'GALPAO' ? galpao : null) {
   localStorage.setItem('sgp_token', 'token-teste');
   window.history.replaceState(null, '', '/estoque');
   return {
@@ -15,8 +15,8 @@ function entrarComo(perfil: string) {
         email: 'samuel@joinville.sc.gov.br',
         matricula: '10001',
         perfil,
-        unidadeId: null,
-        unidadeNome: null,
+        unidadeId: vinculo?.id ?? null,
+        unidadeNome: vinculo?.nome ?? null,
       },
     },
   };
@@ -48,17 +48,36 @@ describe('Estoque', () => {
     });
     render(<App />);
 
-    expect(await screen.findByText('Autoclave 21l')).toBeInTheDocument();
+    expect(await screen.findByText('Autoclave 21L')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Estoque' })).toBeInTheDocument();
-    expect(screen.getByText('Estoque coberto')).toBeInTheDocument();
-    expect(screen.getAllByText('Estoque baixo').length).toBeGreaterThan(0);
-    expect(screen.getByText('Estoque zero')).toBeInTheDocument();
+    expect(screen.getByText('Estoque Coberto')).toBeInTheDocument();
+    expect(screen.getAllByText('Estoque Baixo').length).toBeGreaterThan(0);
+    expect(screen.getByText('Estoque Zero')).toBeInTheDocument();
     expect(screen.getByText('3 equipamentos')).toBeInTheDocument();
 
     await abrirFiltroPorStatus('Zero');
     expect(screen.getByText('Centrífuga')).toBeInTheDocument();
-    expect(screen.queryByText('Autoclave 21l')).not.toBeInTheDocument();
+    expect(screen.queryByText('Autoclave 21L')).not.toBeInTheDocument();
     expect(screen.getByText('1 equipamento')).toBeInTheDocument();
+  });
+
+  it('mostra o estoque do galpão vinculado e mantém o vínculo na movimentação', async () => {
+    const guanabara = { id: 'g2', nome: 'Galpão Guanabara', tipo: 'GALPAO' };
+    const chamadas = mockFetch({
+      ...entrarComo('GALPAO', guanabara),
+      '/unidades': { body: [galpao, guanabara] },
+      '/categorias': { body: [] },
+      '/estoque': { body: [] },
+    });
+    render(<App />);
+    await waitFor(() => expect(chamadas.some(({ url }) => url.endsWith('/estoque?unidadeId=g2'))).toBe(true));
+    expect(screen.getByRole('combobox', { name: 'Galpão' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Galpão' })).toHaveValue('g2');
+    expect(screen.queryByRole('option', { name: galpao.nome })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Movimentar' }));
+    await userEvent.selectOptions(await screen.findByLabelText('Tipo'), 'entrada');
+    await waitFor(() => expect(screen.getByLabelText('Galpão')).toHaveValue('g2'));
+    expect(screen.getByLabelText('Galpão')).toBeDisabled();
   });
 
   it('oferece nova tentativa quando o carregamento falha', async () => {
@@ -74,7 +93,7 @@ describe('Estoque', () => {
     expect(screen.queryByText('Nenhum item cadastrado no estoque')).not.toBeInTheDocument();
     falhar = false;
     await userEvent.click(screen.getByRole('button', { name: 'Tentar Novamente' }));
-    expect(await screen.findByText('Autoclave 21l')).toBeInTheDocument();
+    expect(await screen.findByText('Autoclave 21L')).toBeInTheDocument();
   });
 
   it('movimenta como entrada em página própria e volta à lista com a confirmação', async () => {
@@ -89,7 +108,7 @@ describe('Estoque', () => {
     });
     render(<App />);
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Movimentar Autoclave 21l' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Movimentar Autoclave 21L' }));
     expect(await screen.findByRole('heading', { name: 'Movimentar Estoque' })).toBeInTheDocument();
     // O formulário só aparece depois de escolher o tipo da movimentação
     expect(screen.queryByLabelText('Quantidade')).not.toBeInTheDocument();
@@ -128,7 +147,7 @@ describe('Estoque', () => {
     });
     render(<App />);
 
-    await userEvent.click(await screen.findByRole('link', { name: 'Movimentar Autoclave 21l' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Movimentar Autoclave 21L' }));
     expect(await screen.findByRole('heading', { name: 'Movimentar Estoque' })).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tipo' }), 'saida');
     await waitFor(() => expect(screen.getByLabelText('Unidade de Destino')).toBeEnabled());

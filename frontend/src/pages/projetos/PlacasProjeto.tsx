@@ -39,7 +39,7 @@ export function PlacasProjeto() {
 
   return <section className="equipamento-secao projeto-secao">
     <header className="projeto-secao-topo"><h3>Modelos de Placas e Manuais</h3>
-      {!adicionando && <button type="button" className="btn btn-primary" onClick={() => { setMensagem(''); setAdicionando(true); }}>Cadastrar modelo ou manual</button>}
+      {!adicionando && <button type="button" className="btn btn-primary" onClick={() => { setMensagem(''); setAdicionando(true); }}>Cadastrar Modelo ou Manual</button>}
     </header>
     {mensagem && <p role="status">{mensagem}</p>}
     {adicionando && <form className="projeto-formulario" onSubmit={salvar}>

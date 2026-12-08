@@ -23,7 +23,7 @@ describe('Importação CSV (UC01, RF05, FA06)', () => {
       { id: 'u-2', nome: 'UBS Norte' },
     ] as never);
     prismaMock.tipoEquipamento.findMany.mockResolvedValue([
-      { id: 't-1', codigo: 'AUT-V21' },
+      { id: 't-1', codigo: 'AUT-V21', nome: 'Autoclave Vertical 21 L' },
     ] as never);
     prismaMock.equipamento.findMany.mockResolvedValue([] as never);
     prismaMock.equipamento.create.mockResolvedValue({ id: 'novo', unidadeId: 'u-1' } as never);
@@ -110,22 +110,28 @@ describe('Importação com catálogo patrimonial', () => {
   beforeEach(() => {
     prismaMock.unidade.findMany.mockResolvedValue([]);
     prismaMock.setor.findMany.mockResolvedValue([]);
-    prismaMock.categoria.findMany.mockResolvedValue([]);
-    prismaMock.tipoEquipamento.findMany.mockResolvedValue([]);
+    prismaMock.categoria.findMany.mockResolvedValue([
+      { id: 'c1', nome: 'Periféricos Odontológicos' },
+      { id: 'c2', nome: 'Compressores Odontológicos' },
+    ] as never);
+    prismaMock.tipoEquipamento.findMany.mockResolvedValue([
+      { id: 't1', codigo: 'ANG', nome: 'Contra-ângulo Odontológico', categoriaId: 'c1', nomesAlternativos: ['Contra-ângulo'], grupoChamado: 'PERIFERICO' },
+      { id: 't2', codigo: 'CMP', nome: 'Compressor Odontológico', categoriaId: 'c2', nomesAlternativos: ['Compressor'], grupoChamado: 'EQUIPAMENTO' },
+    ] as never);
     prismaMock.equipamento.findMany.mockResolvedValue([]);
   });
 
   it('confere as famílias e reutiliza unidade e setor da própria planilha antes de gravar', async () => {
     const previa = await enviar(csv);
     expect(previa.status).toBe(200);
-    expect(previa.body).toMatchObject({ bens: 2, unidades: 1, setores: 1, familias: 2, tipos: 2, totalErros: 0 });
+    expect(previa.body).toMatchObject({ bens: 2, unidades: 1, setores: 1, familias: 0, tipos: 0, totalErros: 0 });
     expect(prismaMock.equipamento.createMany).not.toHaveBeenCalled();
 
     const confirmado = await enviar(csv, true);
     expect(confirmado.status).toBe(200);
     const bens = prismaMock.equipamento.createMany.mock.calls[0][0]?.data;
     expect(bens).toEqual([
-      expect.objectContaining({ tombamento: '0001', setorId: expect.any(String) }),
+      expect.objectContaining({ tombamento: '0001', descricao: 'Contra-ângulo Odontológico', setorId: expect.any(String) }),
       expect.objectContaining({ tombamento: '0002', setorId: expect.any(String) }),
     ]);
     expect(prismaMock.logAuditoria.create).toHaveBeenCalled();

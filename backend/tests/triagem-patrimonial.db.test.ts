@@ -76,7 +76,15 @@ rodar('Triagem patrimonial no PostgreSQL', () => {
 
     const [id] = legal.body.ids;
     const detalhe = await api.get(`/solicitacoes/${id}`).set(unidade);
-    expect(detalhe.body.prioridadeTriagem).toBeUndefined();
+    expect(detalhe.body.prioridadeTriagem).toBe(1);
+    const listaUnidade = await api.get('/solicitacoes').set(unidade);
+    expect(listaUnidade.status).toBe(200);
+    expect(listaUnidade.body.map((item: { prioridadeTriagem: number }) => item.prioridadeTriagem).sort())
+      .toEqual([1, 1, 2, 2, 3, 3]);
+    const outraUnidade = auth('UNIDADE', { unidadeId: randomUUID() });
+    expect((await api.get(`/solicitacoes?unidadeOrigemId=${unidadeId}`).set(outraUnidade)).body).toEqual([]);
+    expect((await api.get(`/solicitacoes/${id}`).set(outraUnidade)).status).toBe(403);
+    expect((await api.get(`/solicitacoes/${id}`).set(auth('UNIDADE'))).status).toBe(403);
     const comprovante = detalhe.body.documentoExigenciaUrl;
     expect((await api.get(comprovante).set(unidade)).status).toBe(200);
     expect((await api.get(comprovante).set(auth('UNIDADE', { unidadeId: 'outra' }))).status).toBe(403);

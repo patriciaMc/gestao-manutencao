@@ -14,7 +14,7 @@ import { useAuth } from '../auth/AuthContext';
 import { correspondeOpcao } from '../utils/buscaOpcao';
 import { useCarga } from '../hooks/useCarga';
 import { codigoManutencao, formatarData } from '../utils/format';
-import { baixarMedicao, type ChamadoMedicao, type DocumentoMedicao, type EmpresaMedicao, type LinhaMedicao } from './MedicaoPrestadorArquivos';
+import { baixarMedicao, origemMedicao, type ChamadoMedicao, type DocumentoMedicao, type EmpresaMedicao, type LinhaMedicao } from './MedicaoPrestadorArquivos';
 import './MedicaoPrestador.css';
 import { MedicaoEmitidaDetalhes } from './MedicaoEmitidaDetalhes';
 
@@ -34,7 +34,7 @@ export function MedicaoPrestador() {
   if (usuario?.perfil !== 'TERCEIRIZADA') return <Navigate to="/" replace />;
   if (params.get('modalidade') !== 'EQUIPAMENTO' && params.get('codigosSinapi') === '1') return <CadastroSinapiMaisUsados />;
   if (params.get('modalidade') === 'EQUIPAMENTO' && params.has('catalogo')) return <main className="gestao-page medicao-prestador-pagina">
-    <header className="page-header"><h2>Medição de Equipamentos</h2><Link className="btn btn-outline" to="/medicao/prestador?modalidade=EQUIPAMENTO">Voltar à medição</Link></header>
+    <header className="page-header"><h2>Medição de Equipamentos</h2><Link className="btn btn-outline" to="/medicao/prestador?modalidade=EQUIPAMENTO">Voltar à Medição</Link></header>
     <CatalogoEquipamentos />
   </main>;
   return <FilaMedicaoPrestador key={key} equipamento={params.get('modalidade') === 'EQUIPAMENTO'} chamadoId={refazerId ?? prepararId ?? undefined} refazer={Boolean(refazerId)} />;
@@ -211,18 +211,23 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
   const [rascunho, setRascunho] = useState<LinhaMedicao[]>();
   const [editando, setEditando] = useState<number>();
   const [buscaAlterada, setBuscaAlterada] = useState(false);
+  const regimeMedicao = dados?.chamados.find(chamado => chamado.id === chamadoId)?.regimeMedicao;
+  const itensLicitados = regimeMedicao === 'ITENS_LICITADOS';
   useEffect(() => {
     if (!chamadoId || !buscaCodigo.trim() || item || (editando !== undefined && !buscaAlterada)) return;
     let ativo = true;
     const busca = encodeURIComponent(buscaCodigo.trim());
-    const consulta = equipamento
+    const id = encodeURIComponent(chamadoId);
+    const consulta = itensLicitados
+      ? api.get<ItemSinapi[]>(`/medicao-prestador/chamado/${id}/itens-licitados?busca=${busca}`)
+      : equipamento
       ? api.get<DadosCatalogoEquipamentos>(`${rotaCatalogoEquipamentos}?chamado=${encodeURIComponent(chamadoId)}&busca=${busca}`).then(dados => dados.itens)
-      : api.get<ItemSinapi[]>(`/sinapi?manutencaoId=${encodeURIComponent(chamadoId)}&busca=${busca}`);
+      : api.get<ItemSinapi[]>(`/sinapi?manutencaoId=${id}&busca=${busca}${regimeMedicao === 'SINAPI_SC_ANUAL' ? '&medicao=1' : ''}`);
     consulta
       .then((resultado) => { if (ativo) setCatalogo(resultado); })
-      .catch(() => { if (ativo) setErro('Não foi possível consultar a tabela de preços.'); });
+      .catch(falha => { if (ativo) setErro(falha instanceof Error ? falha.message : 'Não foi possível consultar a tabela de preços.'); });
     return () => { ativo = false; };
-  }, [chamadoId, buscaCodigo, item, editando, buscaAlterada, equipamento]);
+  }, [chamadoId, buscaCodigo, item, editando, buscaAlterada, equipamento, itensLicitados, regimeMedicao]);
 
   const [numeroDigitado, setNumero] = useState<string>();
   const [numeroRecusado, setNumeroRecusado] = useState<string>();
@@ -319,7 +324,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
         itemSinapiId: item.id,
       } : { ...atual!, quantidade: qtd, total: Math.round(qtd * atual!.unitario * 100) / 100 };
       setRascunho(editando === undefined ? [...linhas, linha] : linhas.map((anterior, indice) => indice === editando ? linha : anterior));
-      if (!equipamento && item && item.tabelaPreco?.origem !== 'ORCAMENTO') {
+      if (!equipamento && item && (!item.tabelaPreco || item.tabelaPreco.origem === 'SINAPI')) {
         const prestador = usuario?.prestadorId || usuario?.id;
         if (prestador && contrato) {
           try { salvarMaisUsados(chaveMaisUsados(prestador, contrato), item, true); }
@@ -421,8 +426,8 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
         <Link className="btn btn-outline" to={`${rotaMedicao}${emitidas ? '' : `${equipamento ? '&' : '?'}emitidas=1`}`}>{emitidas ? 'Voltar à Fila' : 'Histórico de Medições'}</Link>
       </div>}
       {historicoChamado && <div className="actions-row">
-        <Link className="btn btn-outline" to={rotaMedicao}>Voltar à medição</Link>
-        {historico && <Link className="btn btn-outline" to={`/manutencoes/${historicoChamado}`}>Abrir chamado</Link>}
+        <Link className="btn btn-outline" to={rotaMedicao}>Voltar à Medição</Link>
+        {historico && <Link className="btn btn-outline" to={`/manutencoes/${historicoChamado}`}>Abrir Chamado</Link>}
       </div>}
     </header>}
     {refazer && !inline && <header className="page-header"><div><h2 id="medicao-prestador">Refazer Medição</h2>{dados?.chamados[0] && <><NumeroChamado codigo={codigoManutencao(dados.chamados[0].numero)} para={`/manutencoes/${dados.chamados[0].id}`} /><p>{dados.chamados[0].titulo} · {dados.chamados[0].unidade}</p></>}</div><Link className="btn btn-outline" to={`/manutencoes/${chamadoId}`}>Voltar ao Chamado</Link></header>}
@@ -463,7 +468,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
             const temHistorico = medicoesPorChamado.has(chamado.id);
             return <tr key={chamado.id}>
               <td><NumeroChamado codigo={codigoManutencao(chamado.numero)}
-                para={item && item.osExecutada !== false ? `${rotaMedicao}${equipamento ? '&' : '?'}preparar=${encodeURIComponent(item.id)}`
+                para={item && equipamento ? `/manutencoes/${item.id}#medicao-prestador-chamado` : item && item.osExecutada !== false ? `${rotaMedicao}?preparar=${encodeURIComponent(item.id)}`
                   : temHistorico && !novaMedicao ? rotaHistorico(chamado.id) : `/manutencoes/${chamado.id}`} />
                 {chamado.titulo && ` · ${chamado.titulo}`}</td>
               <td>{chamado.unidade}</td><td>{chamadosPorId.get(chamado.id)?.contrato || '—'}
@@ -473,7 +478,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
                 {temHistorico && !novaMedicao && <Link className="btn btn-outline" to={rotaHistorico(chamado.id)}>
                   Ver Histórico
                 </Link>}
-                {item && (equipamento ? <Link className="btn btn-primary" to={`/medicao/prestador?modalidade=EQUIPAMENTO&preparar=${encodeURIComponent(item.id)}`}>Iniciar medição</Link> : novaMedicao ? <Link className="btn btn-outline" to={`/manutencoes/${item.id}`}>Abrir Chamado</Link> : item.osExecutada === false ? <span>Sem execução registrada na OS</span> : item.osAssinada === false || !item.linhas.length ? <div><Link className="btn btn-primary" to={`/medicao/prestador?preparar=${encodeURIComponent(item.id)}`}>Preparar Medição</Link>{item.osAssinada === false && <small> OS assinada pendente</small>}</div> : item.linhas.length ? <button type="button" className={`btn ${incluido || escolhidos.length ? 'btn-outline' : 'btn-primary'}`}
+                {item && (equipamento ? <Link className="btn btn-outline" to={`/manutencoes/${item.id}#medicao-prestador-chamado`}>Abrir Chamado</Link> : novaMedicao ? <Link className="btn btn-outline" to={`/manutencoes/${item.id}`}>Abrir Chamado</Link> : item.osExecutada === false ? <span>Sem execução registrada na OS</span> : item.osAssinada === false || !item.linhas.length ? <div><Link className="btn btn-primary" to={`/medicao/prestador?preparar=${encodeURIComponent(item.id)}`}>Preparar Medição</Link>{item.osAssinada === false && <small> OS assinada pendente</small>}</div> : item.linhas.length ? <button type="button" className={`btn ${incluido || escolhidos.length ? 'btn-outline' : 'btn-primary'}`}
                 onClick={() => setSelecionados((atuais) => incluido ? atuais.filter((id) => id !== item.id) : [...atuais, item.id])}
                 disabled={ocupado || (!incluido && (Boolean(contrato && (contrato !== item.contrato || periodo?.id !== item.periodo?.id)) || escolhidos.length >= 50))}>
                 {incluido ? 'Remover da Medição' : escolhidos.length ? 'Incluir na Medição' : 'Iniciar Medição'}
@@ -504,8 +509,10 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
           <button type="button" className="btn btn-outline" onClick={() => setNumero(numeroSugerido)}>Usar Nº {numeroSugerido}</button>
         </div>}
         </>}
-        {chamadoId && equipamento && <p>Contrato {contrato} · <Link to="/medicao/prestador?modalidade=EQUIPAMENTO&catalogo=1" target="_blank" rel="noopener">Abrir catálogo de peças</Link></p>}
-        {chamadoId && !equipamento && <section className="medicao-regra-contrato"><h3>Regra do Contrato para SINAPI</h3>
+        {chamadoId && itensLicitados && <p>Contrato {contrato} · Itens licitados com preço vigente na data da execução.</p>}
+        {chamadoId && equipamento && !itensLicitados && <p>Contrato {contrato} · <Link to="/medicao/prestador?modalidade=EQUIPAMENTO&catalogo=1" target="_blank" rel="noopener">Abrir Catálogo de Peças</Link></p>}
+        {chamadoId && !equipamento && regimeMedicao === 'ORCAMENTOS' && <p>Contrato {contrato} · Orçamentos aprovados.</p>}
+        {chamadoId && !equipamento && !itensLicitados && regimeMedicao !== 'ORCAMENTOS' && <section className="medicao-regra-contrato"><h3>{regimeMedicao === 'SINAPI_SC_ANUAL' ? 'SINAPI de Santa Catarina · Referência Anual' : 'Regra do Contrato para SINAPI'}</h3>
           <p>{escolhidos[0]?.regraSinapi === 'COMPOSICOES' ? 'Somente Composições' : escolhidos[0]?.regraSinapi === 'ITENS_SEPARADOS' ? 'Somente Itens Separados' : 'Conferir a cláusula do contrato: composição ou itens separados conforme o serviço contratado.'}</p>
           {escolhidos[0]?.orientacaoSinapi && <p>{escolhidos[0].orientacaoSinapi}</p>}
           <p><strong>Instrução:</strong> Confira a regra do contrato antes de medir. Não duplique materiais ou mão de obra já incluídos na composição.</p>
@@ -527,7 +534,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
             {editando !== undefined && <button type="button" className="btn btn-outline" onClick={limparItem}>Cancelar Edição</button>}
           </div>
         </div>}
-        {chamadoId && !equipamento && contratoId && contrato && <SinapiMaisUsados chamadoId={chamadoId}
+        {chamadoId && !equipamento && !itensLicitados && regimeMedicao !== 'ORCAMENTOS' && contratoId && contrato && <SinapiMaisUsados chamadoId={chamadoId}
           contratoId={contratoId} contrato={contrato} item={item} selecionar={selecionado => {
             setItem(selecionado);
             setBuscaCodigo(rotuloSinapi(selecionado));
@@ -538,7 +545,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
           <thead><tr>{[...(chamadoId ? [] : ['Chamado', 'Localização']), 'Origem', 'Código', 'Qtd.', 'Descrição', 'Valor de Tabela', 'Valor Aplicado', 'Total'].map((texto) => <th key={texto} scope="col">{texto}</th>)}</tr></thead>
           <tbody>{linhasEscolhidas.flatMap((item) => item.linhas.map((linha, i) => <tr key={`${item.id}-${i}`}>
             {!chamadoId && <><td><NumeroChamado codigo={codigoManutencao(item.numero)} para={`/manutencoes/${item.id}`} /></td><td>{item.unidade}{item.local && ` · ${item.local}`}</td></>}
-            <td>{linha.origem === 'ORCAMENTO' ? 'Orçamento' : linha.origem || '—'}</td><td>{linha.codigo || '—'}</td>
+            <td>{origemMedicao(linha.origem) || '—'}</td><td>{linha.codigo || '—'}</td>
             <td>{linha.quantidade.toLocaleString('pt-BR')} {linha.unidade}</td><td>{linha.descricao}</td>
             <td>{reais(linha.precoBase)}</td><td>{reais(linha.unitario)}</td><td>{reais(linha.total)}
               {chamadoId && <span className="medicao-acoes-item">

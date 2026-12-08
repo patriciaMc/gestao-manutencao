@@ -30,7 +30,7 @@ const schema = z.object({
 
 tabelasContratoRouter.get<{ id: string }>('/', async (req, res) => {
   res.json(await prisma.tabelaPrecoContrato.findMany({
-    where: { contratoId: req.params.id },
+    where: { contratoId: req.params.id, origem: { not: 'LICITACAO' } },
     orderBy: [{ dataBase: 'desc' }, { criadoEm: 'desc' }],
     include: { _count: { select: { itens: true } } },
   }));

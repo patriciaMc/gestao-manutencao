@@ -29,7 +29,7 @@ export function SelectEquipamento({
   for (const eq of equipamentos) {
     if (excluidos.has(eq.id) && eq.id !== value) continue;
     const categoria = eq.tipoEquipamento.categoria?.nome ?? 'Outros';
-    if (eq.id !== value && !correspondeOpcao(`${categoria} ${eq.tipoEquipamento.nome} ${eq.tombamento}`, busca)) continue;
+    if (eq.id !== value && !correspondeOpcao(`${categoria} ${eq.tipoEquipamento.nome} ${eq.tombamento} ${(eq.tipoEquipamento.nomesAlternativos ?? []).join(' ')}`, busca)) continue;
     if (!grupos.has(categoria)) grupos.set(categoria, []);
     grupos.get(categoria)!.push(eq);
   }
@@ -62,6 +62,7 @@ interface SelectTipoEquipamentoProps {
   required?: boolean;
   idsExcluidos?: string[];
   placeholder?: string;
+  disabled?: boolean;
 }
 
 export function SelectTipoEquipamento({
@@ -72,18 +73,19 @@ export function SelectTipoEquipamento({
   required,
   idsExcluidos = [],
   placeholder = 'Selecione...',
+  disabled,
 }: SelectTipoEquipamentoProps) {
   const [busca, setBusca] = useState('');
   const excluidos = new Set(idsExcluidos);
 
   return (<>
-    <input type="search" aria-label={`Buscar opções de ${label}`} placeholder="Digite para buscar"
+    <input type="search" disabled={disabled} aria-label={`Buscar opções de ${label}`} placeholder="Digite para buscar"
       value={busca} onChange={(e) => setBusca(e.target.value)} />
-    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} required={required}>
+    <select disabled={disabled} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} required={required}>
       <option value="">{placeholder}</option>
       {categorias.map((categoria) => {
         const tipos = categoria.tipos.filter((t) => t.id === value ||
-          (!excluidos.has(t.id) && correspondeOpcao(`${categoria.nome} ${t.nome} ${t.codigo}`, busca)));
+          (!excluidos.has(t.id) && correspondeOpcao(`${categoria.nome} ${t.nome} ${t.codigo} ${(t.nomesAlternativos ?? []).join(' ')}`, busca)));
         if (tipos.length === 0) return null;
         return (
           <optgroup key={categoria.id} label={categoria.nome}>

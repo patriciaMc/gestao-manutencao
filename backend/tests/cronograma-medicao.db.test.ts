@@ -43,6 +43,7 @@ rodar('Cronograma de medição no PostgreSQL', () => {
 
   async function atendimento(executadoEm: string) {
     const chave = randomUUID();
+    const execucao = new Date(executadoEm);
     const equipamento = await prisma.equipamento.create({ data: {
       tombamento: chave, descricao: 'Equipamento fictício', estadoConservacao: 'BOM',
       unidade: { connect: { id: unidadeId } },
@@ -51,8 +52,13 @@ rodar('Cronograma de medição no PostgreSQL', () => {
     return prisma.manutencao.create({ data: {
       titulo: 'Reparo fictício', descricaoProblema: 'Reparo fictício', unidadeId, contratoId,
       solicitanteId: gestorId, equipamentoId: equipamento.id, tipo: 'EQUIPAMENTO', status: 'AGUARDANDO_RETORNO',
-      aguardandoRetornoEm: new Date(executadoEm),
+      aguardandoRetornoEm: execucao,
       linhasRelatorio: { create: { tipo: 'SERVICO', descricao: 'Troca de peça', quantidade: 1, valorUnitario: 30 } },
+      ordemServico: { create: {
+        geradaPorId: gestorId, equipe: 'Equipe de teste', escopo: 'Executar reparo', dataPrevista: execucao,
+        executadaEm: execucao, saidaEm: execucao, relatorioExecucao: 'Reparo concluído.',
+        documentos: { create: { tipo: 'OS_ASSINADA', enviadoPorId: gestorId, arquivo: '/uploads/laudos/teste.pdf' } },
+      } },
     } });
   }
 

@@ -5,74 +5,61 @@ import { LinkArquivoProtegido } from '../../components/ArquivoProtegido';
 import { useCarga } from '../../hooks/useCarga';
 import { correspondeOpcao } from '../../utils/buscaOpcao';
 import { ROTA_PROJETOS_UNIDADES } from '../../utils/rotasGestaoUnidades';
-import { arquivoPba, type Quantitativo, type TipoItem, type UnidadeProjeto } from './dados';
+import { arquivoPba, type LinhaComparacao, type TipoItem, type UnidadeProjeto } from './dados';
 
-type Linha = { tipoEquipamentoId: string; minimo: string; aprovado: string };
+type Linha = { tipoEquipamentoId: string; minimo: string; maximo: string };
 
-function situacao(item: Quantitativo) {
-  if (item.inventario > item.aprovado) return { tipo: 'excesso', texto: `Acima do aprovado · +${item.inventario - item.aprovado}` } as const;
-  if (item.inventario < item.minimo) return { tipo: 'falta', texto: `Abaixo do mínimo · faltam ${item.minimo - item.inventario}` } as const;
-  return { tipo: 'regular', texto: 'Dentro do previsto' } as const;
+function sinais({ minimo, maximo, planta, inventario }: LinhaComparacao, plantaCompleta: boolean) {
+  const falta = minimo !== null && inventario < minimo ? minimo - inventario : 0;
+  const acimaPadrao = maximo !== null && inventario > maximo ? inventario - maximo : 0;
+  const acimaPba = plantaCompleta && planta !== null && inventario > planta ? inventario - planta : 0;
+  return { falta, acimaPadrao, acimaPba };
 }
-
-const SITUACOES = [
-  { tipo: 'falta', rotulo: 'Abaixo do Mínimo' },
-  { tipo: 'regular', rotulo: 'Dentro do Previsto' },
-  { tipo: 'excesso', rotulo: 'Acima do Aprovado' },
-] as const;
 
 export function QuantitativosPba({ unidade, editavel, atualizar, podeAcessarProjetos }: {
   unidade: UnidadeProjeto; editavel: boolean; atualizar: () => void; podeAcessarProjetos: boolean;
 }) {
-  const padrao = unidade.padraoPba;
   const [editando, setEditando] = useState(false);
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState('');
   const [mensagem, setMensagem] = useState('');
-  const cadastra = editavel && unidade.documentosGestao.some(pba => Boolean(pba.referencia));
-  const itens = (padrao?.itens ?? []).map(item => ({ ...item, sinal: situacao(item) }));
-  const linhas = itens.filter(item => {
+  const padronizacao = unidade.padronizacaoPatrimonial;
+  const pba = unidade.pba;
+  const itens = unidade.comparacao ?? [];
+  const linhas = itens.map(item => ({ ...item, ...sinais(item, Boolean(pba?.completo)) })).filter(item => {
     const { nome, codigo, categoria } = item.tipoEquipamento;
-    return (!filtro || item.sinal.tipo === filtro) && correspondeOpcao(`${nome} ${codigo} ${categoria.nome}`, busca);
+    const inclui = filtro === 'falta' ? item.falta > 0 : filtro === 'excesso' ? item.acimaPadrao > 0 || item.acimaPba > 0 : true;
+    return inclui && correspondeOpcao(`${nome} ${codigo} ${categoria.nome}`, busca);
   });
-  const caminhoProjetos = `${ROTA_PROJETOS_UNIDADES}?unidade=${encodeURIComponent(unidade.id)}`;
-  const caminhoPbas = `${ROTA_PROJETOS_UNIDADES}/pbas?unidade=${encodeURIComponent(unidade.id)}`;
 
   return <section className="equipamento-secao projeto-secao">
     <header className="projeto-secao-topo">
       <div>
-        <h3>{editavel ? 'Quantitativos da PBA' : 'Comparação com o Inventário'}</h3>
+        <h3>Comparação com o Inventário</h3>
         <p className="projeto-texto-auxiliar">{unidade.nome}</p>
       </div>
-      {cadastra && !editando && <button className="btn btn-primary" type="button" onClick={() => { setMensagem(''); setEditando(true); }}>
-        {padrao ? 'Editar Quantitativos' : 'Cadastrar Quantitativos'}
-      </button>}
-      {!editavel && podeAcessarProjetos && <Link className="btn btn-outline" to={caminhoProjetos}>Abrir em Projetos</Link>}
-      {editavel && !cadastra && <Link className="btn btn-outline" to={caminhoPbas}>Abrir PBAs da Unidade</Link>}
+      <div className="actions-row">
+        {podeAcessarProjetos && <Link className="btn btn-outline"
+          to={`${ROTA_PROJETOS_UNIDADES}?unidade=${encodeURIComponent(unidade.id)}`}>Conferir PBA em Projetos</Link>}
+        {editavel && !editando && <button className="btn btn-primary" type="button" onClick={() => { setMensagem(''); setEditando(true); }}>
+          {padronizacao ? 'Editar Padronização' : 'Definir Padronização'}
+        </button>}
+      </div>
     </header>
-    {padrao && <p className="projeto-texto-auxiliar">
-      <LinkArquivoProtegido caminho={arquivoPba(unidade.id, padrao.documento.id)}>
-        Abrir PBA Aprovada · {padrao.documento.referencia}
-      </LinkArquivoProtegido>
-    </p>}
     {mensagem && <p role="status">{mensagem}</p>}
-    {!padrao && !editando && <div className="projeto-estado">
-      <h4>Quantitativos Pendentes</h4>
-      <p>{cadastra
-        ? 'Cadastre o mínimo e a quantidade aprovada de cada tipo de item com base na PBA da unidade.'
-        : editavel
-          ? 'Anexe a PBA com a referência de aprovação em PBAs da Unidade. Depois, volte para cadastrar os quantitativos.'
-          : 'A comparação ficará disponível quando Projetos registrar os quantitativos da PBA aprovada desta unidade.'}</p>
-    </div>}
-    {editando && <EditorQuantitativos unidade={unidade} cancelar={() => setEditando(false)}
-      salvo={() => { setEditando(false); setMensagem('Quantitativos salvos.'); atualizar(); }} />}
+    {!padronizacao && !editando && <p className="projeto-texto-auxiliar">Padronização patrimonial pendente nesta unidade.</p>}
+    {editando && <EditorPadronizacao unidade={unidade} cancelar={() => setEditando(false)}
+      salvo={() => { setEditando(false); setMensagem('Padronização salva.'); atualizar(); }} />}
+    <p className="projeto-texto-auxiliar">{pba?.documento ? <>
+      <LinkArquivoProtegido caminho={arquivoPba(unidade.id, pba.documento.id)}>
+        Abrir PBA · {pba.documento.referencia || pba.documento.titulo}
+      </LinkArquivoProtegido>
+      {pba.legado ? ' · Quantitativos do registro anterior.'
+        : ` · ${pba.setoresConferidos} de ${pba.totalSetores} setores conferidos.`}
+      {Boolean(pba.setoresFora) && ` · ${pba.setoresFora} fora da planta.`}
+      {!pba.completo && ' Os totais da planta são parciais.'}
+    </> : 'PBA aprovada pendente.'}</p>
     {itens.length > 0 && <>
-      <dl className="projeto-resumo">
-        {SITUACOES.map(({ tipo, rotulo }) => <div key={tipo}>
-          <dt>{rotulo}</dt>
-          <dd>{itens.filter(item => item.sinal.tipo === tipo).length}</dd>
-        </div>)}
-      </dl>
       <div className="projeto-campos">
         <label className="field">Buscar Item
           <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Nome, código ou categoria" />
@@ -80,41 +67,39 @@ export function QuantitativosPba({ unidade, editavel, atualizar, podeAcessarProj
         <label className="field">Situação
           <select value={filtro} onChange={e => setFiltro(e.target.value)}>
             <option value="">Todas as Situações</option>
-            {SITUACOES.map(({ tipo, rotulo }) => <option key={tipo} value={tipo}>{rotulo}</option>)}
+            <option value="falta">Abaixo do Mínimo</option>
+            <option value="excesso">Com Excedente</option>
           </select>
         </label>
       </div>
       {linhas.length > 0 ? <div className="projeto-tabela">
-        <table aria-label="Comparação da PBA com o inventário">
-          <thead><tr><th scope="col">Tipo de Item</th><th scope="col">Mínimo</th><th scope="col">Aprovado na PBA</th>
+        <table aria-label="Comparação da padronização, PBA e inventário">
+          <thead><tr><th scope="col">Tipo de Item</th><th scope="col">Padrão do Patrimônio</th><th scope="col">Na Planta</th>
             <th scope="col">Inventário</th><th scope="col">Situação</th></tr></thead>
           <tbody>{linhas.map(item => <tr key={item.tipoEquipamento.id}>
-              <th scope="row">{item.tipoEquipamento.nome}
-                <small>{[item.tipoEquipamento.codigo, item.tipoEquipamento.categoria.nome].filter(Boolean).join(' · ')}</small>
-              </th>
-              <td>{item.minimo}</td><td>{item.aprovado}</td><td>{item.inventario}</td>
-              <td><span className={`projeto-situacao projeto-situacao--${item.sinal.tipo}`}>{item.sinal.texto}</span></td>
-            </tr>)}</tbody>
+            <th scope="row">{item.tipoEquipamento.nome}
+              <small>{[item.tipoEquipamento.codigo, item.tipoEquipamento.categoria.nome].filter(Boolean).join(' · ')}</small>
+            </th>
+            <td>{item.minimo === null ? '—' : `Mín. ${item.minimo}${item.maximo === null ? '' : ` · Máx. ${item.maximo}`}`}</td>
+            <td>{item.planta ?? '—'}{item.planta !== null && !pba?.completo && <small>Parcial</small>}</td>
+            <td>{item.inventario}</td>
+            <td>
+              {item.falta > 0 && <small className="projeto-situacao projeto-situacao--falta">Abaixo do mínimo · faltam {item.falta}</small>}
+              {item.acimaPadrao > 0 && <small className="projeto-situacao projeto-situacao--excesso">{item.acimaPadrao} acima do padrão</small>}
+              {item.acimaPba > 0 && <small className="projeto-situacao projeto-situacao--excesso">{item.acimaPba} acima da PBA</small>}
+              {!item.falta && !item.acimaPadrao && !item.acimaPba && <small>{item.minimo === null ? 'Sem Padrão' : 'Dentro do Padrão'}</small>}
+            </td>
+          </tr>)}</tbody>
         </table>
       </div> : <p role="status">Nenhum item corresponde aos filtros.</p>}
     </>}
-    {unidade.tiposSemPadrao > 0 && <p className="projeto-texto-auxiliar">
-      {unidade.tiposSemPadrao} {unidade.tiposSemPadrao === 1
-        ? 'tipo de item do inventário está sem quantitativo cadastrado.'
-        : 'tipos de item do inventário estão sem quantitativo cadastrado.'}
-    </p>}
-    {itens.length > 0 && <details className="projeto-como-conta">
-      <summary>Como o Inventário é Contado</summary>
-      <p>O sistema soma, por tipo de item, os bens ativos ou em manutenção da unidade e os empréstimos recebidos. Há falta abaixo do mínimo e sobra acima da quantidade aprovada.</p>
-    </details>}
   </section>;
 }
 
-function EditorQuantitativos({ unidade, cancelar, salvo }: { unidade: UnidadeProjeto; cancelar: () => void; salvo: () => void }) {
-  const padrao = unidade.padraoPba;
-  const [documento, setDocumento] = useState(padrao?.documento.id ?? '');
+function EditorPadronizacao({ unidade, cancelar, salvo }: { unidade: UnidadeProjeto; cancelar: () => void; salvo: () => void }) {
+  const padrao = unidade.padronizacaoPatrimonial;
   const [linhas, setLinhas] = useState<Linha[]>(() =>
-    padrao?.itens.map(item => ({ tipoEquipamentoId: item.tipoEquipamento.id, minimo: String(item.minimo), aprovado: String(item.aprovado) })) ?? []);
+    padrao?.itens.map(item => ({ tipoEquipamentoId: item.tipoEquipamento.id, minimo: String(item.minimo), maximo: item.maximo == null ? '' : String(item.maximo) })) ?? []);
   const [tipo, setTipo] = useState('');
   const [busca, setBusca] = useState('');
   const [erro, setErro] = useState('');
@@ -124,26 +109,28 @@ function EditorQuantitativos({ unidade, cancelar, salvo }: { unidade: UnidadePro
   const opcoes = [...tipos.values()].filter(item => !linhas.some(linha => linha.tipoEquipamentoId === item.id) &&
     correspondeOpcao(`${item.nome} ${item.codigo} ${item.categoria.nome}`, busca));
 
-  function editar(id: string, campo: 'minimo' | 'aprovado', valor: string) {
+  const itensDaPlanta = (unidade.comparacao ?? []).filter(item =>
+    item.planta !== null && !linhas.some(linha => linha.tipoEquipamentoId === item.tipoEquipamento.id));
+
+  function editar(id: string, campo: 'minimo' | 'maximo', valor: string) {
     setLinhas(atuais => atuais.map(linha => linha.tipoEquipamentoId === id ? { ...linha, [campo]: valor } : linha));
   }
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
-    if (!documento || !linhas.length || gravando) return;
+    if (!linhas.length || gravando) return;
     setErro('');
     setGravando(true);
     try {
       await api.put(`/projetos/unidades/${unidade.id}/padronizacao`, {
-        documentoId: documento, versao: padrao?.versao ?? 0,
+        versao: padrao?.versao ?? 0,
         itens: linhas.map(item => ({
-          tipoEquipamentoId: item.tipoEquipamentoId, aprovado: Number(item.aprovado),
-          minimo: Number(item.minimo || item.aprovado),
+          tipoEquipamentoId: item.tipoEquipamentoId, minimo: Number(item.minimo), maximo: item.maximo === '' ? null : Number(item.maximo),
         })),
       });
       salvo();
     } catch (falha) {
-      setErro(falha instanceof Error ? falha.message : 'Não foi possível salvar os quantitativos.');
+      setErro(falha instanceof Error ? falha.message : 'Não foi possível salvar a padronização.');
     } finally {
       setGravando(false);
     }
@@ -152,13 +139,7 @@ function EditorQuantitativos({ unidade, cancelar, salvo }: { unidade: UnidadePro
   return <form className="projeto-formulario" onSubmit={salvar}>
     <fieldset disabled={gravando}>
       <legend>Editar Padronização</legend>
-      <label className="field">PBA Aprovada de Referência
-        <select required value={documento} onChange={e => setDocumento(e.target.value)}>
-          <option value="">Selecione o documento</option>
-          {unidade.documentosGestao.filter(pba => pba.referencia).map(pba =>
-            <option key={pba.id} value={pba.id}>{pba.titulo} · {pba.referencia}</option>)}
-        </select>
-      </label>
+      <p>Defina o mínimo e, quando houver, o máximo de cada tipo de item para esta unidade.</p>
       <div className="projeto-campos">
         <label className="field">Filtrar Catálogo
           <input type="search" value={busca} onChange={e => { setBusca(e.target.value); setTipo(''); }} placeholder="Ex. cadeira, longarina ou periférico" />
@@ -170,19 +151,29 @@ function EditorQuantitativos({ unidade, cancelar, salvo }: { unidade: UnidadePro
           </select>
         </label>
         <button className="btn btn-outline" type="button" disabled={!tipo || linhas.length >= 1000}
-          onClick={() => { setLinhas([...linhas, { tipoEquipamentoId: tipo, minimo: '', aprovado: '' }]); setTipo(''); }}>Adicionar Item</button>
+          onClick={() => { setLinhas([...linhas, { tipoEquipamentoId: tipo, minimo: '', maximo: '' }]); setTipo(''); }}>Adicionar Item</button>
       </div>
-      {catalogo.falha && <p role="alert">{catalogo.falha} <button type="button" className="btn btn-outline" onClick={catalogo.recarregar}>Tentar novamente</button></p>}
-      {!!linhas.length && <p>Com o mínimo em branco, vale a quantidade aprovada.</p>}
+      {itensDaPlanta.length > 0 && <div className="projeto-itens-inventario">
+        <button type="button" className="btn btn-outline"
+          disabled={catalogo.carregando || Boolean(catalogo.falha) || linhas.length + itensDaPlanta.length > 1000}
+          onClick={() => {
+            setLinhas(atuais => [...atuais, ...itensDaPlanta.map(item => ({
+              tipoEquipamentoId: item.tipoEquipamento.id, minimo: '', maximo: '',
+            }))]);
+            setTipo('');
+          }}>Trazer Itens da PBA ({itensDaPlanta.length})</button>
+        <p>Os limites patrimoniais serão preenchidos pela equipe responsável.</p>
+      </div>}
+      {catalogo.falha && <p role="alert">{catalogo.falha} <button type="button" className="btn btn-outline" onClick={catalogo.recarregar}>Tentar Novamente</button></p>}
       {!!linhas.length && <div className="projeto-tabela"><table>
-        <thead><tr><th scope="col">Item</th><th scope="col">Mínimo</th><th scope="col">Aprovado na PBA</th><th scope="col">Ações</th></tr></thead>
+        <thead><tr><th scope="col">Item</th><th scope="col">Mínimo</th><th scope="col">Máximo (Opcional)</th><th scope="col">Ações</th></tr></thead>
         <tbody>{linhas.map(linha => {
           const nome = tipos.get(linha.tipoEquipamentoId)?.nome ?? 'Item';
           return <tr key={linha.tipoEquipamentoId}><th scope="row">{nome}</th>
-            <td><input aria-label={`Mínimo de ${nome}`} type="number" min="0" max={linha.aprovado || 1000000} step="1"
+            <td><input aria-label={`Mínimo de ${nome}`} type="number" min="0" max={linha.maximo || 1000000} step="1" required
               value={linha.minimo} onChange={e => editar(linha.tipoEquipamentoId, 'minimo', e.target.value)} /></td>
-            <td><input aria-label={`Aprovado na PBA para ${nome}`} type="number" min="0" max="1000000" step="1" required
-              value={linha.aprovado} onChange={e => editar(linha.tipoEquipamentoId, 'aprovado', e.target.value)} /></td>
+            <td><input aria-label={`Máximo de ${nome}`} type="number" min={linha.minimo || 0} max="1000000" step="1"
+              value={linha.maximo} onChange={e => editar(linha.tipoEquipamentoId, 'maximo', e.target.value)} /></td>
             <td><button className="btn btn-outline" type="button" aria-label={`Remover parâmetro de ${nome}`}
               onClick={() => setLinhas(linhas.filter(item => item.tipoEquipamentoId !== linha.tipoEquipamentoId))}>Remover</button></td>
           </tr>;
@@ -190,8 +181,8 @@ function EditorQuantitativos({ unidade, cancelar, salvo }: { unidade: UnidadePro
       </table></div>}
       {erro && <p role="alert">{erro}</p>}
       <div className="actions-row">
-        <button className="btn btn-primary" type="submit" disabled={!documento || !linhas.length}>Salvar quantitativos</button>
         <button className="btn btn-outline" type="button" onClick={cancelar}>Cancelar</button>
+        <button className="btn btn-primary" type="submit" disabled={!linhas.length}>Salvar Padronização</button>
       </div>
     </fieldset>
   </form>;

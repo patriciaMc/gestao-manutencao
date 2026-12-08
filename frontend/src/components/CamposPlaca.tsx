@@ -66,7 +66,7 @@ export function CamposPlaca({ dados, alterar, vila, consultando, falha }: {
     </fieldset>
 
     {!!aplicaveis.length && <div className="placa-manuais">
-      <strong>Manuais e modelos</strong>
+      <strong>Manuais e Modelos</strong>
       {aplicaveis.map(manual => <LinkArquivoProtegido key={manual.id} caminho={`/projetos/placas/${manual.id}/pdf`}>
         {manual.titulo} (PDF)
       </LinkArquivoProtegido>)}

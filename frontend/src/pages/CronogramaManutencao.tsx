@@ -565,7 +565,7 @@ Segue o calendário de ${nomeCalendario} de ${mesCalendario}.
         {!!item.servicosLayout?.length && <p><strong>Serviços</strong> · {item.servicosLayout.join(', ')}</p>}
         {!!item.prestadoresPrevistos?.length && <p><strong>Prestadores Envolvidos</strong> · {item.prestadoresPrevistos.join(', ')}</p>}
         {item.processoSei && <p><strong>Processo SEI</strong> · {item.processoSei}</p>}
-        {item.equipamentoInstalacao && <p><strong>Instalação de item do Patrimônio</strong> ·{' '}
+        {item.equipamentoInstalacao && <p><strong>Instalação de Item do Patrimônio</strong> ·{' '}
           <Link to={`/inventario/${item.equipamentoInstalacao.id}`}>{item.equipamentoInstalacao.tombamento} · {item.equipamentoInstalacao.descricao}</Link>
         </p>}
         {item.pbaFormato && <button className="btn btn-outline" type="button" onClick={() => void baixarPba(item)}>{item.titulo === tituloHidrantes ? 'Baixar Laudo' : 'Baixar Planta ou Foto'}</button>}
@@ -983,7 +983,7 @@ export function NovaProgramacaoManutencao({ tipo }: { tipo: TipoProgramacao }) {
         ids={prestadoresIds} selecionar={setPrestadoresIds}
         aviso={prestadores.falha || (prestadores.carregando ? 'Carregando prestadores…' : prestadores.dados?.length === 0 ? 'Nenhum prestador cadastrado.' : undefined)} />}
       {anual && <div>
-        <p><strong>Periodicidade anual</strong> · Uma vez por ano</p>
+        <p><strong>Periodicidade Anual</strong> · Uma vez por ano</p>
         {avisoAnual && <p role="status">{avisoAnual}</p>}
         {sugestaoAnual && <button type="button" className="btn btn-outline"
           onClick={() => setForm((atual) => ({ ...atual, dataPrevista: sugestaoAnual }))}>

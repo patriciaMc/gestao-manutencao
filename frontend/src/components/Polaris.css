@@ -1318,39 +1318,6 @@ a.trajetoria-numero:focus-visible { outline: 2px solid #005bd3; outline-offset: 
 
 /* Permissões do operador (cadastro de usuário): mesma escala, divisórias e rótulos dos demais formulários. */
 .novo-equipamento .equipamento-secao + .equipamento-secao { margin-top: 16px; }
-.permissoes-cabecalho { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
-.permissoes-cabecalho h3 { margin: 0; }
-.permissoes-contagem { color: var(--text-secondary); font-size: var(--fonte-secundaria); white-space: nowrap; }
-.permissoes-secao > .permissoes-apoio { margin: 0 0 16px; color: var(--text-secondary); font-size: var(--fonte-secundaria); line-height: 1.5; }
-.permissoes-modulos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 8px;
-  min-width: 0;
-  margin: 0 0 16px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.permissoes-modulos legend { padding: 0 4px; font-weight: 600; }
-.novo-equipamento .permissoes-modulo {
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-.novo-equipamento .permissoes-modulo:has(input:checked) { border-color: var(--primary); }
-.permissoes-funcoes h4 { margin: 0 0 8px; }
-.permissoes-atalhos { margin-bottom: 12px; flex-wrap: wrap; }
-.permissoes-grupo {
-  display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  gap: 8px 24px;
-  padding: 12px 0;
-  border-top: 1px solid var(--border);
-}
-.permissoes-grupo-nome { color: var(--text-secondary); font-size: var(--fonte-legenda); line-height: 20px; }
-.permissoes-opcoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 8px 24px; }
 .novo-equipamento .permissoes-opcao {
   display: flex;
   align-items: center;
@@ -1373,11 +1340,6 @@ a.trajetoria-numero:focus-visible { outline: 2px solid #005bd3; outline-offset: 
   cursor: pointer;
 }
 .novo-equipamento .permissoes-opcao input[type='checkbox']:disabled { cursor: default; }
-@media (max-width: 760px) {
-  .permissoes-grupo { grid-template-columns: 1fr; gap: 6px; }
-  .permissoes-cabecalho { flex-direction: column; align-items: flex-start; gap: 2px; }
-}
-
 /* Avaliação técnica do chamado: edição compacta dos próprios dados da página */
 .equipamento-dados--edicao > div { padding: 8px 0; }
 .equipamento-dados--edicao dd { font-weight: 400; display: grid; gap: 6px; }

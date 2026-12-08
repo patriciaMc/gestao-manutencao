@@ -399,7 +399,7 @@ describe('Manutenção civil', () => {
       ] } },
     });
     render(<App />);
-    await userEvent.click(await screen.findByRole('button', { name: 'Refazer medição' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Refazer Medição' }));
     expect(await screen.findByRole('heading', { name: 'Medição em Preparação' })).toBeVisible();
     expect(screen.getAllByText('MAN-0012').some((item) => !item.closest('[hidden]'))).toBe(true);
     expect(screen.queryByRole('heading', { name: 'Escolher chamado' })).not.toBeInTheDocument();
@@ -440,9 +440,9 @@ describe('Manutenção civil', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar Chamado' }), 'MAN-0012');
     await userEvent.click(screen.getByRole('button', { name: 'Buscar' }));
     expect(screen.queryByRole('link', { name: 'MAN-0013' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Número da medição')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Número da Medição')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Iniciar Medição' }));
-    const numero = screen.getByLabelText('Número da medição');
+    const numero = screen.getByLabelText('Número da Medição');
     expect(numero).toHaveValue('2');
     await userEvent.clear(numero);
     await userEvent.type(numero, '1');
@@ -744,7 +744,7 @@ describe('Manutenção civil', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Acrescentar a Este' }));
 
       // o título e as perguntas deixam de valer: são os do chamado existente
-      expect(screen.getByText('Acrescentando ao chamado MAN-0009')).toBeInTheDocument();
+      expect(screen.getByText('Acrescentando ao Chamado MAN-0009')).toBeInTheDocument();
       expect(screen.queryByLabelText('Título')).not.toBeInTheDocument();
       expect(screen.queryByLabelText('A infiltração é contínua? *')).not.toBeInTheDocument();
       const enviar = screen.getByRole('button', { name: 'Enviar' });

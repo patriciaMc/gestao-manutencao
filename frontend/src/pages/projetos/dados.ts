@@ -2,6 +2,9 @@ export type Pba = { id: string; titulo: string; referencia: string | null; data:
 export type TipoItem = { id: string; codigo: string; nome: string; categoria: { nome: string } };
 export type Quantitativo = { tipoEquipamento: TipoItem; minimo: number; aprovado: number; inventario: number };
 export type PadraoPba = { documento: Pba; versao: number; itens: Quantitativo[] };
+export type ItemPatrimonial = { tipoEquipamento: TipoItem; minimo: number; maximo: number | null };
+export type LinhaComparacao = { tipoEquipamento: TipoItem; minimo: number | null; maximo: number | null; planta: number | null; inventario: number };
+export type PbaConsolidada = { documento: Pba | null; completo: boolean; legado: boolean; totalSetores: number; setoresConferidos: number; setoresFora?: number };
 export const SITUACOES_LAYOUT = { EM_ESTUDO: 'Em estudo', EM_REVISAO: 'Em revisão', CONCLUIDO: 'Concluído' };
 export type LayoutProjeto = {
   id: string; titulo: string; descricao: string; processoSei: string | null; pba: Pba | null;
@@ -9,7 +12,11 @@ export type LayoutProjeto = {
 };
 export type UnidadeProjeto = {
   id: string; nome: string; endereco: string | null; padraoPba: PadraoPba | null;
-  documentosGestao: Pba[]; tiposSemPadrao: number; registrosLayout?: LayoutProjeto[];
+  documentosGestao: Pba[];
+  padronizacaoPatrimonial?: { versao: number; itens: ItemPatrimonial[] } | null;
+  pba?: PbaConsolidada;
+  comparacao?: LinhaComparacao[];
+  tiposSemPadrao: number; registrosLayout?: LayoutProjeto[];
   programacoesManutencao?: {
     id: string; titulo: string; processoSei: string | null; modalidade: string | null;
     dataPrevista: string; concluidaEm: string | null; canceladaEm: string | null;

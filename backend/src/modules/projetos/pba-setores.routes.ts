@@ -10,7 +10,7 @@ import { registrarAuditoria } from '../../services/auditoria.service';
 export const pbaSetoresRouter = Router();
 
 export const permissoesConsultaPba = [
-  'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR',
+  'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR',
 ] as const;
 
 const tipoItem = { id: true, nome: true, codigo: true } as const;
@@ -19,23 +19,29 @@ const fotosDoChamado = (arquivos: string[]) => arquivos.filter(arquivo => !arqui
 type PedidoPlaca = { nomeSolicitado?: string; conferidaEm?: string };
 const setorSelect = {
   id: true, nome: true, nomeLevantamento: true, ambienteReferencia: true, versaoPba: true,
-  processoSeiPba: true, chamadoPlacaPbaId: true, pbaOficial: { select: pba },
+  processoSeiPba: true, chamadoPlacaPbaId: true, foraPbaDocumentoId: true, pbaOficial: { select: pba },
   itensPba: { select: { quantidade: true, itemReferencia: true, tipoEquipamento: { select: tipoItem } } },
 } as const;
 
 pbaSetoresRouter.get('/conferencia-unidades', permitirCom('PROJETOS_GERENCIAR'), async (_req, res) => {
-  const [unidades, conferidos, pbas] = await Promise.all([
-    prisma.unidade.findMany({
-      where: { ativo: true }, select: { id: true, nome: true, distrito: true, tipo: true,
-        _count: { select: { setores: { where: { ativo: true } } } } }, orderBy: { nome: 'asc' },
-    }),
-    prisma.setor.groupBy({ by: ['unidadeId'], where: { ativo: true, pbaOficialId: { not: null } }, _count: { _all: true } }),
-    prisma.documentoGestaoUnidade.groupBy({ by: ['unidadeId'], where: { tipo: 'PBA', referencia: { not: null } } }),
-  ]);
-  const contagem = new Map(conferidos.map(grupo => [grupo.unidadeId, grupo._count._all]));
-  const comPba = new Set(pbas.map(grupo => grupo.unidadeId));
-  res.json(unidades.map(({ _count, ...unidade }) => ({ ...unidade, setores: _count.setores,
-    conferidos: contagem.get(unidade.id) ?? 0, temPba: comPba.has(unidade.id) })));
+  const unidades = await prisma.unidade.findMany({
+    where: { ativo: true }, orderBy: { nome: 'asc' },
+    select: {
+      id: true, nome: true, distrito: true, tipo: true,
+      setores: { where: { ativo: true }, select: { pbaOficialId: true, foraPbaDocumentoId: true } },
+      documentosGestao: {
+        where: { tipo: 'PBA', referencia: { not: null, notIn: [''] } }, select: { id: true },
+        orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }, { id: 'desc' }], take: 1,
+      },
+    },
+  });
+  res.json(unidades.map(({ setores, documentosGestao, ...unidade }) => {
+    const documento = documentosGestao[0];
+    return { ...unidade, setores: setores.length,
+      conferidos: documento ? setores.filter(setor => setor.pbaOficialId === documento.id && setor.foraPbaDocumentoId !== documento.id).length : 0,
+      fora: documento ? setores.filter(setor => setor.foraPbaDocumentoId === documento.id).length : 0,
+      temPba: Boolean(documento) };
+  }));
 });
 
 pbaSetoresRouter.get('/unidades/:id/conferencia-setores', permitirCom([...permissoesConsultaPba]), async (req, res) => {
@@ -44,7 +50,7 @@ pbaSetoresRouter.get('/unidades/:id/conferencia-setores', permitirCom([...permis
     where: { id }, select: {
       id: true, nome: true, tipo: true,
       setores: { where: { ativo: true }, select: setorSelect, orderBy: { nome: 'asc' } },
-      documentosGestao: { where: { tipo: 'PBA', referencia: { not: null } }, select: pba, orderBy: { data: 'desc' } },
+      documentosGestao: { where: { tipo: 'PBA', referencia: { not: null } }, select: pba, orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }, { id: 'desc' }] },
     },
   });
   if (!unidade) throw new AppError('Unidade não encontrada.', 404);
@@ -82,6 +88,44 @@ pbaSetoresRouter.get('/unidades/:id/conferencia-setores', permitirCom([...permis
     .map(chamado => ({ ...chamado, fotos: fotosDoChamado(chamado.fotos) })) });
 });
 
+const entradaForaDaPlanta = z.object({
+  documentoId: z.uuid(),
+  setores: z.array(z.object({ id: z.uuid(), versao: z.number().int().nonnegative() })).min(1).max(100)
+    .refine(setores => new Set(setores.map(setor => setor.id)).size === setores.length, 'Selecione cada setor uma única vez.'),
+}).strict();
+
+pbaSetoresRouter.put('/unidades/:id/setores-fora-pba', permitirCom('PROJETOS_GERENCIAR'),
+  validarBody(entradaForaDaPlanta), async (req, res) => {
+    const id = z.uuid().parse(req.params.id);
+    const { documentoId, setores } = req.body as z.infer<typeof entradaForaDaPlanta>;
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM unidade WHERE id = ${id} FOR UPDATE`;
+      const documento = await tx.documentoGestaoUnidade.findFirst({
+        where: { unidadeId: id, tipo: 'PBA', referencia: { not: null, notIn: [''] } },
+        orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }, { id: 'desc' }], select: { id: true },
+      });
+      if (documento?.id !== documentoId) throw new AppError('A PBA atual mudou. Recarregue a unidade antes de salvar.', 409);
+      const anteriores = await tx.setor.findMany({
+        where: { id: { in: setores.map(setor => setor.id) }, unidadeId: id, ativo: true },
+        select: { id: true, nome: true, pbaOficialId: true, foraPbaDocumentoId: true, versaoPba: true },
+      });
+      if (anteriores.length !== setores.length) throw new AppError('Selecione os setores ativos desta unidade.', 422);
+      if (anteriores.some(setor => setor.pbaOficialId === documentoId || setor.foraPbaDocumentoId === documentoId)) {
+        throw new AppError('Selecione apenas setores que ainda aguardam conferência na planta atual.', 409);
+      }
+      const atualizados = await tx.setor.updateMany({
+        where: { unidadeId: id, ativo: true, OR: setores.map(setor => ({ id: setor.id, versaoPba: setor.versao })) },
+        data: { foraPbaDocumentoId: documentoId, versaoPba: { increment: 1 } },
+      });
+      if (atualizados.count !== setores.length) throw new AppError('A conferência mudou. Recarregue a unidade antes de salvar.', 409);
+      await registrarAuditoria({
+        usuarioId: req.usuario!.sub, acao: 'REGISTRAR_SETORES_FORA_PBA', entidade: 'unidade', entidadeId: id,
+        dadosAntes: anteriores, dadosDepois: { documentoId, setores },
+      }, tx);
+    });
+    res.status(204).end();
+  });
+
 const entradaSetorPba = z.object({
   documentoId: z.uuid(),
   nome: z.string().trim().min(2).max(80),
@@ -90,16 +134,19 @@ const entradaSetorPba = z.object({
   processoSei: z.string().trim().min(5).max(100).nullable(),
   chamadoId: z.uuid().nullable(),
   confirmouAprovacao: z.boolean().default(false),
+  semItensNaPlanta: z.boolean().default(false),
   itens: z.array(z.object({
     tipoEquipamentoId: z.uuid(), quantidade: z.number().int().min(0).max(1000000),
     itemReferencia: z.string().trim().min(1).max(300).nullable(),
   })).max(500).refine(itens => new Set(itens.map(i => i.tipoEquipamentoId)).size === itens.length, 'Cada tipo só pode aparecer uma vez no setor.'),
-}).strict();
+}).strict().refine(dados => dados.itens.length ? !dados.semItensNaPlanta : dados.semItensNaPlanta,
+  'Registre os itens ou confirme que a planta deste setor não prevê bens.');
 
 pbaSetoresRouter.put('/unidades/:id/setores/:setorId/pba', permitirCom('PROJETOS_GERENCIAR'), validarBody(entradaSetorPba), async (req, res) => {
   const { id, setorId } = z.object({ id: z.uuid(), setorId: z.uuid() }).parse(req.params);
   const dados: z.infer<typeof entradaSetorPba> = req.body;
   await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM unidade WHERE id = ${id} FOR UPDATE`;
     const atual = await tx.setor.findFirst({ where: { id: setorId, unidadeId: id, ativo: true }, select: {
       ...setorSelect, pbaOficialId: true,
     } });
@@ -137,6 +184,7 @@ pbaSetoresRouter.put('/unidades/:id/setores/:setorId/pba', permitirCom('PROJETOS
       data: {
         nome: dados.nome, nomeLevantamento: atual.nomeLevantamento ?? atual.nome,
         pbaOficialId: dados.documentoId, ambienteReferencia: dados.ambienteReferencia, versaoPba: { increment: 1 },
+        ...(atual.foraPbaDocumentoId === dados.documentoId && { foraPbaDocumentoId: null }),
         ...(mudouNomeOficial && { processoSeiPba: dados.processoSei, chamadoPlacaPbaId: dados.chamadoId }),
       },
     });

@@ -71,7 +71,7 @@ export function OrcamentoCivil({
           <dl className="equipamento-dados equipamento-dados--lateral">
             {m.instrucoesOrcamento && (
               <div>
-                <dt>O Que Orçar</dt>
+                <dt>O que Orçar</dt>
                 <dd className="avaliacao-texto">{m.instrucoesOrcamento}</dd>
               </div>
             )}

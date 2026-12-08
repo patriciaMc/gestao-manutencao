@@ -72,8 +72,8 @@ export function CatalogoEquipamentos() {
           <label className="field">Código<input required maxLength={20} value={codigo} onChange={e => setCodigo(e.target.value)} /></label>
           <label className="field">Descrição<input required maxLength={500} value={descricao} onChange={e => setDescricao(e.target.value)} /></label>
           <label className="field">Unidade<input required maxLength={20} placeholder="un" value={unidade} onChange={e => setUnidade(e.target.value)} /></label>
-          <label className="field">Valor unitário (R$)<input required type="number" min=".01" step=".01" value={valor} onChange={e => setValor(e.target.value)} /></label>
-          <button type="submit" className="btn btn-primary">Salvar peça</button>
+          <label className="field">Valor Unitário (R$)<input required type="number" min=".01" step=".01" value={valor} onChange={e => setValor(e.target.value)} /></label>
+          <button type="submit" className="btn btn-primary">Salvar Peça</button>
         </fieldset>
       </form>
       <div className="actions-row">

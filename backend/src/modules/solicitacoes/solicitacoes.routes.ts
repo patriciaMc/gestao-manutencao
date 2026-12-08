@@ -211,7 +211,6 @@ solicitacoesRouter.post(
         .array(
           z.object({
             tombamento: z.string().min(1),
-            descricao: z.string().min(2),
             dataAquisicao: z.coerce.date().optional(),
           }),
         )

@@ -2,13 +2,11 @@ import { parse } from 'csv-parse/sync';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/AppError';
 import { registrarAuditoria } from '../../services/auditoria.service';
-import { inferirCategoria } from './categorizacao';
+import { travarCatalogo } from '../categorias/catalogo-patrimonial';
 
 // Importação do relatório de estoque consolidado (Branet). Diferente da
 // importação de equipamentos (e-Pública/tombamento — módulo `importacao`),
-// aqui cada linha é uma "mercadoria" agregada por código: gera/atualiza um
-// TipoEquipamento e o saldo correspondente em EstoqueGalpao, não um
-// Equipamento individual com tombamento.
+// Cada linha atualiza o saldo em EstoqueGalpao de um tipo já cadastrado.
 const COLUNAS_OBRIGATORIAS = ['mercadoriacodigocliente', 'mercadorianome', 'quantidadeestoque'];
 
 interface LinhaCsv {
@@ -72,32 +70,25 @@ export async function importarEstoqueCsv(usuarioId: string, conteudo: Buffer, un
     porCodigo.set(codigo, linha);
   }
 
-  let tiposCriados = 0;
+  const tiposCriados = 0;
   let itensAtualizados = 0;
   let ajustes = 0;
 
   // Importação atômica: ou tudo é processado, ou nada é alterado
   await prisma.$transaction(async (tx) => {
-    for (const linha of porCodigo.values()) {
-      const codigo = linha.mercadoriacodigocliente.trim();
-      const nome = linha.mercadorianome.trim().replace(/\s+/g, ' ');
+    await travarCatalogo(tx);
+    const codigos = [...porCodigo.keys()];
+    const tipos = await tx.tipoEquipamento.findMany({
+      where: { codigo: { in: codigos } }, select: { codigo: true, id: true },
+    });
+    const tipoPorCodigo = new Map(tipos.map((tipo) => [tipo.codigo, tipo]));
+    const faltantes = codigos.filter((codigo) => !tipoPorCodigo.has(codigo));
+    if (faltantes.length) {
+      throw new AppError(`Códigos ausentes no Catálogo Patrimonial: ${faltantes.slice(0, 10).join(', ')}${faltantes.length > 10 ? ` e outros ${faltantes.length - 10}` : ''}.`, 422);
+    }
+    for (const [codigo, linha] of porCodigo) {
+      const tipo = tipoPorCodigo.get(codigo)!;
       const quantidade = Math.max(0, Number.parseInt(linha.quantidadeestoque, 10) || 0);
-
-      let tipo = await tx.tipoEquipamento.findUnique({ where: { codigo } });
-      if (!tipo) {
-        // Item novo: categoriza por heurística. Itens já cadastrados mantêm
-        // nome/categoria atuais — só o saldo é atualizado pela importação.
-        const { nome: nomeCategoria, cor } = inferirCategoria(nome);
-        const categoria = await tx.categoria.upsert({
-          where: { nome: nomeCategoria },
-          update: {},
-          create: { nome: nomeCategoria, cor },
-        });
-        tipo = await tx.tipoEquipamento.create({
-          data: { codigo, nome, categoriaId: categoria.id },
-        });
-        tiposCriados += 1;
-      }
 
       const estoqueAtual = await tx.estoqueGalpao.findUnique({
         where: { tipoEquipamentoId_unidadeId: { tipoEquipamentoId: tipo.id, unidadeId } },

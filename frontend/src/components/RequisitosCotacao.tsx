@@ -1,6 +1,6 @@
 export function RequisitosCotacao() {
   return <div className="itens-aviso">
-    <strong>Requisitos das cotações</strong>
+    <strong>Requisitos das Cotações</strong>
     <ul>
       <li>Propostas de empresas com CNPJ ativo e independentes entre si. A prestadora do chamado e empresas do mesmo grupo econômico ficam excluídas.</li>
       <li>PDF em papel timbrado, com razão social, CNPJ, endereço, e-mail, telefone e data de emissão.</li>

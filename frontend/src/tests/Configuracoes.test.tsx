@@ -364,7 +364,7 @@ describe('Configurações — cadastros em páginas', () => {
 });
 
 describe('Prestadores de serviço e serviços de contrato', () => {
-  it('cadastro do prestador cria conta pelo e-mail com tipo Terceiros fixo', async () => {
+  it('cadastro na ficha do prestador cria a conta com o modelo escolhido', async () => {
     const chamadas = mockFetch({
       ...usuarioLogado('OPERADOR'),
       '/usuarios/prestador/pr1': (init) => init?.method === 'POST' ? { status: 201, body: { id: 'u3' } } : { body: [] },
@@ -376,15 +376,16 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     expect(window.location.pathname).toBe('/contratos/prestadores/pr1');
     expect(screen.queryByLabelText('E-mail do Usuário')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Cadastrar Usuário' }));
-    expect(await screen.findByLabelText('Tipo da Conta')).toHaveValue('Terceiros');
-    expect(screen.getByLabelText('Tipo da Conta')).toHaveAttribute('readonly');
+    await userEvent.selectOptions(await screen.findByLabelText('Tipo da Conta'), 'PRESTADOR_CIVIL');
     await userEvent.type(screen.getByLabelText('Nome do Usuário'), 'Técnico Exemplo');
     await userEvent.type(screen.getByLabelText('Senha Provisória'), 'Senha-ficticia-exemplo');
     await userEvent.type(screen.getByLabelText('E-mail do Usuário'), 'tecnico@exemplo.org');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar Usuário' }));
     expect(await screen.findByText('Conta de terceiros cadastrada.')).toBeVisible();
     const post = chamadas.find((item) => item.url.endsWith('/usuarios/prestador/pr1') && item.init?.method === 'POST');
-    expect(JSON.parse(String(post?.init?.body))).toEqual({ email: 'tecnico@exemplo.org', nome: 'Técnico Exemplo', senha: 'Senha-ficticia-exemplo' });
+    expect(JSON.parse(String(post?.init?.body))).toEqual({
+      email: 'tecnico@exemplo.org', nome: 'Técnico Exemplo', senha: 'Senha-ficticia-exemplo', tipoConta: 'PRESTADOR_CIVIL',
+    });
   });
 
   it('abre a área de contratos sem mostrar os dados contratuais na ficha do prestador', async () => {
@@ -532,20 +533,20 @@ describe('Prestadores de serviço e serviços de contrato', () => {
     const chamadas = mockFetch({
       ...usuarioLogado('OPERADOR'),
       '/unidades': { body: [] },
-      '/usuarios': (init) => (init?.method === 'POST' ? { status: 201, body: {} } : { body: [] }),
-      '/prestadores': {
-        body: [{ id: 'pr1', nome: 'TecSaúde', cnpj: null, telefone: null, email: null, _count: { contratos: 1 } }],
+      '/usuarios/prestadores-vinculo': {
+        body: [{ id: 'pr1', nome: 'TecSaúde', cnpj: null, telefone: null, email: null, modalidades: ['CIVIL'] }],
       },
+      '/usuarios': (init) => (init?.method === 'POST' ? { status: 201, body: {} } : { body: [] }),
       '/dashboard/alertas': { body: [] },
     });
     window.history.replaceState(null, '', '/configuracoes/usuarios/novo');
     render(<App />);
 
     await userEvent.type(await screen.findByLabelText('E-mail'), 'tec@tecsaude.com.br');
-    expect(screen.queryByLabelText('Prestador de Serviço')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Empresa Conforme o Contrato')).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), 'TERCEIRIZADA');
     await screen.findByRole('option', { name: 'TecSaúde' });
-    await userEvent.selectOptions(screen.getByLabelText('Prestador de Serviço'), 'pr1');
+    await userEvent.selectOptions(screen.getByLabelText('Empresa Conforme o Contrato'), 'pr1');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => {

@@ -55,17 +55,17 @@ export function CronogramaDeMedicao({ contratoId, podeEditar = false }: { contra
     <div className="cronograma-medicao-topo">
       <h3 id="titulo-cronograma-medicao">Cronograma de Medição</h3>
       <div className="actions-row">
-        <label className="field">Ano de referência
+        <label className="field">Ano de Referência
           <select value={ano} onChange={e => setAno(e.target.value)}>
             {anos.map(a => <option key={a}>{a}</option>)}
           </select>
         </label>
-        {podeEditar && !campos && <button className="btn btn-outline" type="button" onClick={() => abrir()}>Adicionar período</button>}
+        {podeEditar && !campos && <button className="btn btn-outline" type="button" onClick={() => abrir()}>Adicionar Período</button>}
       </div>
     </div>
     {podeEditar && <p>A data de execução do chamado determina o número da medição. O dia do fechamento faz parte do período.</p>}
     {carregando && <p role="status">Carregando cronograma…</p>}
-    {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar novamente</button></p>}
+    {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar Novamente</button></p>}
     {mensagem && <p role="status">{mensagem}</p>}
     {dados && !periodos.length && <p>Nenhum período cadastrado para {ano}.</p>}
     {!!periodos.length && <div className="medicao-prestador-tabela"><table>
@@ -84,14 +84,14 @@ export function CronogramaDeMedicao({ contratoId, podeEditar = false }: { contra
           <input type="month" value={campos.competencia} readOnly={editando} required
             onChange={e => setCampos({ ...campos, competencia: e.target.value })} />
         </label>
-        <label className="field">Número da medição
+        <label className="field">Número da Medição
           <input type="number" min="1" max="999999" value={campos.numero} required
             onChange={e => setCampos({ ...campos, numero: e.target.value })} />
         </label>
-        <label className="field">Data de início
+        <label className="field">Data de Início
           <input type="date" value={campos.inicio} required onChange={e => setCampos({ ...campos, inicio: e.target.value })} />
         </label>
-        <label className="field">Data de fechamento
+        <label className="field">Data de Fechamento
           <input type="date" value={campos.fechamento} min={campos.inicio || undefined} required
             onChange={e => setCampos({ ...campos, fechamento: e.target.value })} />
         </label>

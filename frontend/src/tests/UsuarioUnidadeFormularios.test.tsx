@@ -75,6 +75,67 @@ afterEach(() => {
 });
 
 describe('Formulário de usuário', () => {
+  it('o modelo Técnico permite abrir chamados e conserva suas permissões de avaliação e vistoria', async () => {
+    const chamadas = rotas();
+    abrir('/configuracoes/usuarios/novo');
+    await userEvent.selectOptions(await campo('Perfil de Acesso'), 'TECNICO');
+    await userEvent.type(screen.getByLabelText('E-mail'), 'tecnico@example.invalid');
+    await userEvent.click(screen.getByRole('button', { name: /^Salvar$/ }));
+    await waitFor(() => expect(chamadas.some(({ init }) => init?.method === 'POST')).toBe(true));
+    const post = chamadas.find(({ init }) => init?.method === 'POST')!;
+    expect(JSON.parse(String(post.init?.body))).toMatchObject({
+      tipoConta: 'TECNICO', perfil: 'OPERADOR', permissoes: [
+        'MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_MEDICAO_PREPARAR',
+      ],
+    });
+  });
+
+  it('aplica as permissões do modelo de triagem escolhido por setor', async () => {
+    const chamadas = rotas();
+    abrir('/configuracoes/usuarios/novo');
+    const perfil = await campo('Perfil de Acesso');
+    await userEvent.selectOptions(perfil, 'TRIAGEM_CIVIL');
+    await userEvent.selectOptions(perfil, 'TRIAGEM_EQUIPAMENTOS');
+    await userEvent.selectOptions(perfil, 'TRIAGEM_PATRIMONIO');
+    await userEvent.type(screen.getByLabelText('E-mail'), 'triagem@example.invalid');
+    await userEvent.click(screen.getByRole('button', { name: /^Salvar$/ }));
+    await waitFor(() => expect(chamadas.some(({ init }) => init?.method === 'POST')).toBe(true));
+    const post = chamadas.find(({ init }) => init?.method === 'POST')!;
+    expect(JSON.parse(String(post.init?.body))).toMatchObject({
+      tipoConta: 'TRIAGEM_PATRIMONIO', perfil: 'OPERADOR', permissoes: ['SOLICITACOES_GERENCIAR'],
+    });
+  });
+
+  it('o modelo Projetos e PBA habilita Projetos para uma conta interna', async () => {
+    const chamadas = rotas({ '/usuarios/modelos-permissoes': { body: [] } });
+    abrir('/configuracoes/usuarios/novo');
+    await userEvent.selectOptions(await campo('Perfil de Acesso'), 'PROJETOS_PBA');
+    await userEvent.type(screen.getByLabelText('E-mail'), 'projetos@example.invalid');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(chamadas.some(({ init }) => init?.method === 'POST')).toBe(true));
+    const post = chamadas.find(({ init }) => init?.method === 'POST')!;
+    expect(JSON.parse(String(post.init?.body))).toMatchObject({
+      perfil: 'OPERADOR', tipoConta: 'PROJETOS_PBA', permissoes: ['PROJETOS_GERENCIAR'],
+    });
+  });
+
+  it('filtra a empresa pelo modelo de prestador e limpa o vínculo incompatível', async () => {
+    rotas({ '/usuarios/prestadores-vinculo': { body: [
+      { id: 'civil', nome: 'Civil Fictícia', modalidades: ['CIVIL'] },
+      { id: 'equip', nome: 'Equipamentos Fictícia', modalidades: ['EQUIPAMENTO'] },
+    ] } });
+    abrir('/configuracoes/usuarios/novo');
+    const perfil = await campo('Perfil de Acesso');
+    await userEvent.selectOptions(perfil, 'PRESTADOR_CIVIL');
+    const empresa = screen.getByLabelText('Empresa Conforme o Contrato');
+    expect(screen.queryByRole('option', { name: 'Equipamentos Fictícia' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(empresa, 'civil');
+    await userEvent.selectOptions(perfil, 'PRESTADOR_EQUIPAMENTOS');
+    expect(empresa).toHaveValue('');
+    expect(screen.getByRole('option', { name: 'Equipamentos Fictícia' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Civil Fictícia' })).not.toBeInTheDocument();
+  });
+
   it('o cadastro permite definir a senha inicial; a unidade aparece quando o perfil exige', async () => {
     const chamadas = rotas({ '/setores?unidadeId=un1': { body: [{ id: 's1', nome: 'Recepção', unidadeId: 'un1', ativo: true }] } });
     abrir('/configuracoes/usuarios/novo');
@@ -88,7 +149,7 @@ describe('Formulário de usuário', () => {
 
     await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), 'UNIDADE');
     expect(screen.getByLabelText('Unidade')).toBeRequired();
-    await userEvent.selectOptions(screen.getByLabelText('Atribuição na unidade'), 'APOIO');
+    await userEvent.selectOptions(screen.getByLabelText('Atribuição na Unidade'), 'APOIO');
     await userEvent.selectOptions(screen.getByLabelText('Unidade'), 'un1');
     await userEvent.selectOptions(await screen.findByLabelText('Setor'), 's1');
     await userEvent.type(screen.getByLabelText('Número de Usuário da Prefeitura'), '000123');
@@ -278,7 +339,7 @@ describe('Formulário de unidade', () => {
     expect(screen.getByRole('option', { name: /Rodrigo Unidade/ })).toBeVisible();
     expect(screen.queryByRole('option', { name: /Apoio Local|Coordenação Vizinha/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('link', { name: 'Cadastrar Coordenação' }));
-    expect(await campo('Atribuição na unidade')).toHaveValue('COORDENACAO');
+    expect(await campo('Atribuição na Unidade')).toHaveValue('COORDENACAO');
     expect(screen.getByLabelText('Unidade', { exact: true })).toHaveValue('un1');
   });
 

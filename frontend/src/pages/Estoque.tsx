@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
+import { useAuth } from '../auth/AuthContext';
 import { IconeBusca, IconeCheck, IconeChevron, IconeFiltros } from '../components/icons';
 import type { EstoqueItem, Unidade } from '../types';
 import { capitalizarPalavras } from '../utils/format';
@@ -44,11 +45,15 @@ const VISUALIZACOES: Array<{ valor: '' | StatusItem; rotulo: string }> = [
 ];
 
 export function Estoque() {
+  const { usuario } = useAuth();
+  const contaGalpao = usuario?.perfil === 'GALPAO';
+  const galpaoVinculado = contaGalpao ? usuario.unidadeId ?? '' : '';
   const location = useLocation();
   const navigate = useNavigate();
   const [itens, setItens] = useState<EstoqueItem[]>([]);
   const [galpoes, setGalpoes] = useState<Unidade[]>([]);
-  const [galpaoId, setGalpaoId] = useState('');
+  const [galpaoSelecionado, setGalpaoId] = useState('');
+  const galpaoId = contaGalpao ? galpaoVinculado : galpaoSelecionado;
   const [busca, setBusca] = useState('');
   const [filtroCategoria, setFiltroCategoria] = useState('');
   const [filtroStatus, setFiltroStatus] = useState<'' | StatusItem>('');
@@ -69,20 +74,24 @@ export function Estoque() {
   useEffect(() => {
     const estado = location.state as { galpaoId?: string } | null;
     if (!estado?.galpaoId) return;
-    setGalpaoId(estado.galpaoId);
+    if (!contaGalpao) setGalpaoId(estado.galpaoId);
     void navigate(location.pathname, { replace: true, state: null });
-  }, [location, navigate]);
+  }, [contaGalpao, location, navigate]);
 
   useEffect(() => {
     api
       .get<Unidade[]>('/unidades')
       .then((us) => {
-        const soGalpoes = us.filter((u) => u.tipo === 'GALPAO');
+        const soGalpoes = us.filter((u) => u.tipo === 'GALPAO' && (!contaGalpao || u.id === galpaoVinculado));
         setGalpoes(soGalpoes);
-        setGalpaoId((atual) => atual || soGalpoes[0]?.id || '');
+        setGalpaoId((atual) => soGalpoes.some((galpao) => galpao.id === atual) ? atual : soGalpoes[0]?.id ?? '');
+        if (!soGalpoes.length) setCarregando(false);
       })
-      .catch((e) => setErro(e instanceof Error ? e.message : 'Não foi possível carregar os galpões.'));
-  }, []);
+      .catch((e) => {
+        setErro(e instanceof Error ? e.message : 'Não foi possível carregar os galpões.');
+        setCarregando(false);
+      });
+  }, [contaGalpao, galpaoVinculado]);
 
   const carregar = useCallback(() => {
     if (!galpaoId) return;
@@ -207,12 +216,16 @@ export function Estoque() {
           <h2 id="estoque-titulo">Estoque</h2>
         </div>
         <div className="inventario-lista-acoes">
+          {contaGalpao && (!galpaoVinculado || (galpoes.length === 0 && !carregando)) && !usuario?.unidadeNome &&
+            <span role="status">Galpão indisponível para esta conta.</span>}
           <select
             className="estoque-galpao"
+            disabled={contaGalpao}
             value={galpaoId}
             onChange={(e) => setGalpaoId(e.target.value)}
             aria-label="Galpão"
           >
+            {contaGalpao && galpoes.length === 0 && <option value={galpaoId}>{usuario?.unidadeNome ?? 'Galpão'}</option>}
             {galpoes.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.nome}

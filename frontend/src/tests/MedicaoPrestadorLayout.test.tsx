@@ -135,13 +135,13 @@ it('lista uma vez o chamado disponível para medir mesmo com várias emissões e
   render(<MemoryRouter initialEntries={['/medicao/prestador?modalidade=EQUIPAMENTO']}><MedicaoPrestador /></MemoryRouter>);
   const link = await screen.findByRole('link', { name: 'Número do chamado MAN-0015' });
   const linhaChamado = within(link.closest('tr')!);
-  expect(linhaChamado.getByRole('link', { name: 'Iniciar medição' })).toBeVisible();
+  expect(linhaChamado.getByRole('link', { name: 'Abrir Chamado' })).toBeVisible();
   expect(linhaChamado.getByRole('link', { name: 'Ver Histórico' })).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'Medições Emitidas' })).not.toBeInTheDocument();
   expect(screen.queryByText('Mais Detalhes')).not.toBeInTheDocument();
   expect(screen.queryByText('MAN-0016')).not.toBeInTheDocument();
 
-  expect(link).toHaveAttribute('href', '/medicao/prestador?modalidade=EQUIPAMENTO&preparar=m1');
+  expect(link).toHaveAttribute('href', '/manutencoes/m1#medicao-prestador-chamado');
   await userEvent.click(linhaChamado.getByRole('link', { name: 'Ver Histórico' }));
   const lista = await screen.findByRole('list');
   const [maisRecente, anterior] = within(lista).getAllByRole('listitem');

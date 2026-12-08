@@ -121,6 +121,7 @@ export function AtaFormulario() {
           <h2 id="ata-titulo">{editando ? `Ata ${ata?.numero ?? ''}`.trim() : 'Nova Ata'}</h2>
         </div>
         <div className="novo-equipamento-acoes">
+          {ata && <Link className="btn btn-outline" to={`/monitoramento/atas/${ata.id}`}>Monitoramento</Link>}
           <button type="button" className="btn btn-outline" onClick={voltar}>
             Cancelar
           </button>

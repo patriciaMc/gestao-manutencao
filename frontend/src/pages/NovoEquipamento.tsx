@@ -2,6 +2,7 @@ import { pode } from '../utils/permissoes';
 import { FormEvent, useEffect, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
+import { SelectTipoEquipamento } from '../components/SelectItem';
 import { useAuth } from '../auth/AuthContext';
 import { useMensagemTemporaria } from '../hooks/useMensagemTemporaria';
 import { semAlteracoes } from '../utils/form';
@@ -11,7 +12,6 @@ import { useAlertaNativo } from '../hooks/useAlertaNativo';
 
 const inicial = {
   tombamento: '',
-  descricao: '',
   nomenclaturaEpublica: '',
   setorId: '',
   tipoEquipamentoId: '',
@@ -115,7 +115,7 @@ export function NovoEquipamento() {
             type="submit"
             form="form-novo-equipamento"
             className="btn btn-primary"
-            disabled={enviando || bloqueado || semAlteracoes(inicial, form)}
+            disabled={enviando || bloqueado || !form.tipoEquipamentoId || semAlteracoes(inicial, form)}
           >
             {enviando ? 'Salvando…' : 'Salvar'}
           </button>
@@ -136,25 +136,10 @@ export function NovoEquipamento() {
               <h3>Informações do Equipamento</h3>
               <div className="novo-equipamento-grade">
                 <div className="field">
-                  <label htmlFor="ne-tipo">Tipo de Equipamento *</label>
-                  <select
-                    id="ne-tipo"
-                    value={form.tipoEquipamentoId}
-                    onChange={(e) => setForm({ ...form, tipoEquipamentoId: e.target.value })}
-                    required
-                    disabled={bloqueado}
-                  >
-                    <option value="">Selecione…</option>
-                    {categorias.map((c) => (
-                      <optgroup key={c.id} label={c.nome}>
-                        {c.tipos.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.nome}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
+                  <span className="rotulo-campo">Tipo de Equipamento *</span>
+                  <SelectTipoEquipamento categorias={categorias} value={form.tipoEquipamentoId}
+                    label="Tipo de Equipamento" required disabled={bloqueado}
+                    onChange={(tipoEquipamentoId) => setForm({ ...form, tipoEquipamentoId })} />
                 </div>
                 <div className="field">
                   <label htmlFor="ne-tombamento">Número de Tombamento *</label>
@@ -162,16 +147,6 @@ export function NovoEquipamento() {
                     id="ne-tombamento"
                     value={form.tombamento}
                     onChange={(e) => setForm({ ...form, tombamento: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="field novo-equipamento-largura-total">
-                  <label htmlFor="ne-descricao">Descrição *</label>
-                  <textarea
-                    id="ne-descricao"
-                    rows={3}
-                    value={form.descricao}
-                    onChange={(e) => setForm({ ...form, descricao: e.target.value })}
                     required
                   />
                 </div>

@@ -42,8 +42,7 @@ async function validarGalpao(unidadeId: string) {
   return galpao;
 }
 
-// Importação do relatório de estoque consolidado (Branet) — cria/atualiza
-// tipos de equipamento e saldo de estoque em lote, para um galpão específico
+// A importação do Branet atualiza o saldo em lote dos tipos já cadastrados no catálogo.
 estoqueRouter.post(
   '/importar-csv',
   (req, res, next) => (env.rateLimitAtivo ? limiteImportacao(req, res, next) : next()),
@@ -85,8 +84,9 @@ async function calcularReservadoPorTipo(tipoEquipamentoIds: string[]) {
 
 estoqueRouter.get('/', async (req, res) => {
   // Galpão enxerga apenas o próprio estoque; o Administrador pode filtrar por qualquer galpão.
-  const unidadeId =
-    req.usuario!.perfil === Perfil.GALPAO ? (req.usuario!.unidadeId ?? '') : (req.query.unidadeId as string | undefined);
+  const { perfil, unidadeId: vinculo } = req.usuario!;
+  if (perfil === Perfil.GALPAO && !vinculo) throw new AppError('Sua conta precisa estar vinculada a um galpão.', 403);
+  const unidadeId = perfil === Perfil.GALPAO ? vinculo : req.query.unidadeId as string | undefined;
   const itens = await prisma.estoqueGalpao.findMany({
     where: unidadeId ? { unidadeId } : undefined,
     include: {

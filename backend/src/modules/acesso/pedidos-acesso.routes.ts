@@ -15,7 +15,11 @@ const catalogo = [
     { id: 'UNIDADE_APOIO', nome: 'Apoio', campos: ['unidade'] },
     { id: 'UNIDADE_COORDENACAO', nome: 'Coordenação', campos: ['unidade'] },
   ] },
-  { area: 'Prestador', funcoes: [{ id: 'PRESTADOR', nome: 'Prestador', campos: ['empresa', 'contrato'] }] },
+  { area: 'Prestador', funcoes: [
+    { id: 'PRESTADOR_CIVIL', nome: 'Civil', campos: ['empresa', 'contrato'] },
+    { id: 'PRESTADOR_EQUIPAMENTOS', nome: 'Equipamentos', campos: ['empresa', 'contrato'] },
+    { id: 'PRESTADOR', nome: 'Prestador', campos: ['empresa', 'contrato'] },
+  ] },
   { area: 'Patrimônio', funcoes: [
     { id: 'PATRIMONIO_ADM', nome: 'Administrador', campos: [] },
     { id: 'PATRIMONIO_TRIAGEM', nome: 'Triagem', campos: [] },

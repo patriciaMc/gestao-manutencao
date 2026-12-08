@@ -30,7 +30,7 @@ async function contratoDoPrestador(id: string, prestadorId: string | null) {
 function regraDoContrato(regra?: string, permiteOrcamento = true): Prisma.ItemSinapiWhereInput {
   if (regra !== 'COMPOSICOES' && regra !== 'ITENS_SEPARADOS') return {};
   const tipo: Prisma.ItemSinapiWhereInput = { tipo: regra === 'COMPOSICOES' ? 'COMPOSICAO' : { not: 'COMPOSICAO' } };
-  return permiteOrcamento ? { OR: [tipo, { tabelaPreco: { origem: 'ORCAMENTO' } }] } : tipo;
+  return permiteOrcamento ? { OR: [tipo, { tabelaPreco: { origem: { in: ['ORCAMENTO', 'LICITACAO'] } } }] } : tipo;
 }
 
 sinapiRouter.get('/', permitirCom(['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR', 'CONTRATOS_GERENCIAR'], Perfil.TERCEIRIZADA), async (req, res) => {
@@ -42,7 +42,8 @@ sinapiRouter.get('/', permitirCom(['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR',
     ? await contratoDoPrestador(contratoIdSchema.parse(req.query.contratoId), req.usuario!.prestadorId) : null;
   const chamado = manutencaoId ? await buscarPorId(req.usuario!, manutencaoId) : null;
   if (chamado && chamado.tipo !== 'CIVIL') throw new AppError('Tabela de preços disponível apenas para chamados civis.', 422);
-  const tabelas = await tabelasParaChamado(chamado?.contratoItem?.contratoId ?? chamado?.contratoId ?? contratoDireto?.id);
+  const execucao = req.query.medicao === '1' ? chamado?.ordemServico?.saidaEm ?? chamado?.ordemServico?.executadaEm ?? chamado?.aguardandoRetornoEm ?? chamado?.dataConclusao : null;
+  const tabelas = await tabelasParaChamado(chamado?.contratoItem?.contratoId ?? chamado?.contratoId ?? contratoDireto?.id, execucao ?? undefined);
   const contratoId = chamado?.contrato?.id ?? chamado?.contratoId;
   const regra = contratoId ? (await prisma.contrato.findUnique({ where: { id: contratoId }, select: { regraSinapi: true } }))?.regraSinapi : contratoDireto?.regraSinapi;
   const itens = await prisma.itemSinapi.findMany({

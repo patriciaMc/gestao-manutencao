@@ -8,14 +8,14 @@
   const usuario = {
     id: 'operador-demo', nome: 'Patricia Maciel · Teste', email, matricula: 'DEMO',
     perfil: 'OPERADOR', unidadeId: unidade.id, unidadeNome: unidade.nome,
-    permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_FISCALIZAR', 'INVENTARIO_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'USUARIOS_ADMINISTRAR', 'CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'SOLICITACOES_GERENCIAR', 'RELATORIOS_VISUALIZAR', 'PROJETOS_GERENCIAR'],
+    permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_FISCALIZAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'ESTOQUE_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'USUARIOS_ADMINISTRAR', 'CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'SOLICITACOES_GERENCIAR', 'RELATORIOS_VISUALIZAR', 'PROJETOS_GERENCIAR'],
   };
   const perfilUnidade = { ...usuario, id: 'usuario-unidade-demo', nome: 'Unidade · Teste', email: 'unidade@exemplo.org', perfil: 'UNIDADE', permissoes: [] };
   const colegaUnidade = { ...perfilUnidade, id: 'colega-unidade-demo', nome: 'Colega da unidade · Teste', email: 'colega@exemplo.org' };
   const perfilOutraUnidade = { ...perfilUnidade, id: 'unidade-vale-demo', nome: 'UBSF Vila do Ipê · Teste',
     email: 'unidade-vale@exemplo.org', unidadeId: 'unidade-vale', unidadeNome: 'UBSF Vila do Ipê' };
-  const perfilTecnico = { ...usuario, id: 'tecnico-demo', nome: 'Técnico · Teste', email: 'tecnico@exemplo.org',
-    permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'] };
+  const perfilTecnico = { ...usuario, id: 'tecnico-demo', nome: 'Técnico · Teste', email: 'tecnico@exemplo.org', tipoConta: 'TECNICO',
+    permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_MEDICAO_PREPARAR'] };
   const tokenPrestador = 'sessao-ficticia-prestador';
   const perfilPrestador = {
     id: 'usuario-prestador-demo', nome: 'Prestador · Teste', email: 'prestador@exemplo.org',
@@ -82,6 +82,10 @@
     { id: 'unidade-central', nome: 'UPA Horizonte de Papel', tipo: 'UPA' },
     { id: 'unidade-lagoa', nome: 'UPA Parque Âmbar', tipo: 'UPA' },
   ].map((item, indice) => ({ ...item, ativo: true, endereco: `Via Cenário, ${100 + indice}`, emailBase: `unidade${indice + 1}@exemplo.invalid` }));
+  const galpoesDemo = [
+    { id: 'galpao-ciad-demo', nome: 'Galpão CIAD/Branet', email: 'galpao-ciad@exemplo.org' },
+    { id: 'galpao-guanabara-demo', nome: 'Galpão Guanabara', email: 'galpao-guanabara@exemplo.org' },
+  ];
   const setoresIniciais = unidadesIniciais.flatMap((item) =>
     (item.tipo === 'UPA' ? ['Recepção', 'Classificação de risco', 'Sala vermelha', 'Observação adulta', 'Raio X']
       : ['Recepção', 'Consultório médico', 'Sala de vacinação', 'Farmácia', 'Sala de curativos'])
@@ -139,6 +143,22 @@
   catalogoInicial.push(...familiasManutencao);
   const carregarInventario = (chave, padrao) => JSON.parse(localStorage.getItem('sgp-previa-inventario-' + chave) || 'null') ?? padrao;
   const salvarInventario = (chave, dados) => localStorage.setItem('sgp-previa-inventario-' + chave, JSON.stringify(dados));
+  const galpoesCadastrados = [...carregarInventario('unidades', unidadesIniciais)];
+  let incluiuGalpao = false;
+  for (const { id, nome, email } of galpoesDemo) {
+    let galpao = galpoesCadastrados.find((item) => item.nome.trim().toLowerCase() === nome.toLowerCase());
+    if (!galpao) {
+      galpao = { id, nome, tipo: 'GALPAO', ativo: true };
+      galpoesCadastrados.push(galpao);
+      incluiuGalpao = true;
+    }
+    if (galpao.tipo !== 'GALPAO' || !galpao.ativo) continue;
+    perfis.set('sessao-ficticia-' + id, {
+      id: 'usuario-' + id, nome: nome + ' · Teste', email, perfil: 'GALPAO', matricula: id,
+      unidadeId: galpao.id, unidadeNome: galpao.nome, permissoes: [],
+    });
+  }
+  if (incluiuGalpao) salvarInventario('unidades', galpoesCadastrados);
   const inventarioFicticio = window.sgpInventarioFicticio;
   if (inventarioFicticio && !carregarInventario('inventario-ficticio-v1', false)) {
     const unidades = carregarInventario('unidades', unidadesIniciais);
@@ -190,10 +210,13 @@
     }
     salvarInventario('categorias-manutencao-v2', true);
   }
-  function registroSolicitanteDaSessao(autor) {
+  function registroSolicitanteDaSessao(autor, unidadeRepresentada) {
     return { id:autor.id,nome:autor.nome,perfil:autor.perfil,
       origem:autor.perfil==='OPERADOR'?'SETOR_MANUTENCAO':autor.perfil==='UNIDADE'?'UNIDADE':'OUTRA',
-      unidadeId:autor.unidadeId||null,unidadeNome:autor.perfil==='UNIDADE'?(autor.unidadeNome||null):null };
+      unidadeId:autor.unidadeId||null,unidadeNome:autor.perfil==='UNIDADE'?(autor.unidadeNome||null):null,
+      ...(autor.perfil === 'OPERADOR' && unidadeRepresentada && {
+        unidadeRepresentada: { id: unidadeRepresentada.id, nome: unidadeRepresentada.nome },
+      }) };
   }
   const campos = {
     unidade, solicitante: { id:usuario.id,nome:usuario.nome,perfil:usuario.perfil }, solicitanteRegistro:registroSolicitanteDaSessao(usuario), localAfetado: 'Recepção',
@@ -218,6 +241,65 @@
     itens: [{ ...contratoDemo.itens[0], id: 'item-equipamentos-demo', modalidade: 'EQUIPAMENTO',
       categoriaEquipamentoId: equipamentos[0].tipoEquipamento.categoriaId }],
   };
+  const prestadoresModelo = [
+    {
+      id: 'empresa-civil-ficticia', nome: 'Aurora Manutenção Predial (Fictícia)', cnpj: '00000000000001',
+      telefone: null, email: 'aurora-predial@example.invalid', manutencaoPredial: true,
+      categoriasCivisIds: [categorias[0].id], categoriasEquipamentosIds: [],
+    },
+    {
+      id: 'empresa-equipamentos-ficticia', nome: 'Horizonte Equipamentos (Fictícia)', cnpj: '00000000000002',
+      telefone: null, email: 'horizonte-equipamentos@example.invalid', manutencaoPredial: false,
+      categoriasCivisIds: [], categoriasEquipamentosIds: [equipamentos[0].tipoEquipamento.categoriaId],
+    },
+  ];
+  const prestadoresIniciais = [
+    { ...contratoDemo.prestador, cnpj: null, telefone: null, email: null }, ...prestadoresModelo,
+  ];
+  function prestadoresCadastrados() {
+    const lista = carregarInventario('prestadores', prestadoresIniciais);
+    return [...lista, ...prestadoresModelo.filter(empresa => !lista.some(p => p.id === empresa.id))];
+  }
+  function modalidadesPrestador(empresa) {
+    const modalidades = new Set(contratosCadastrados().filter(c => c.prestadorId === empresa.id)
+      .flatMap(c => c.itens.map(item => item.modalidade).filter(Boolean)));
+    if (empresa.manutencaoPredial || empresa.categoriasCivisIds?.length) modalidades.add('CIVIL');
+    if (empresa.categoriasEquipamentosIds?.length) modalidades.add('EQUIPAMENTO');
+    return [...modalidades];
+  }
+  const contratosModelo = [
+    [contratoEmpenhosDemo, prestadoresModelo[0], 'DEMO-PREDIAL', 'Manutenção hidráulica predial', 'DEMO.2026/005'],
+    [contratoEquipamentosDemo, prestadoresModelo[1], 'DEMO-CLIMATIZACAO', 'Manutenção de equipamentos de climatização', 'DEMO.2026/006'],
+  ].map(([base, empresa, numero, objeto, processoSei]) => ({
+    ...base, id: 'contrato-' + empresa.id, numero, objeto, processoSei,
+    prestadorId: empresa.id, prestador: empresa, valorTotal: '5000',
+    itens: [{ ...base.itens[0], id: 'item-' + empresa.id, valor: '5000', saldo: 5000 }],
+  }));
+  const permissoesTriagem = ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR'];
+  const perfisModelo = [
+    { tipoConta: 'TRIAGEM_PATRIMONIO', nome: 'Triagem Patrimonial', email: 'triagem-patrimonio@example.invalid',
+      perfil: 'OPERADOR', permissoes: ['SOLICITACOES_GERENCIAR'] },
+    { tipoConta: 'TRIAGEM_CIVIL', nome: 'Triagem Civil', email: 'triagem-civil@example.invalid',
+      perfil: 'OPERADOR', permissoes: [...permissoesTriagem, 'CONVERSAS_CIVIL_RECEBER'] },
+    { tipoConta: 'TRIAGEM_EQUIPAMENTOS', nome: 'Triagem de Equipamentos', email: 'triagem-equipamentos@example.invalid',
+      perfil: 'OPERADOR', permissoes: [...permissoesTriagem, 'CONVERSAS_EQUIPAMENTOS_RECEBER'] },
+    { tipoConta: 'PROJETOS_PBA', nome: 'Projetos e PBA', email: 'projetos-pba@example.invalid',
+      perfil: 'OPERADOR', permissoes: ['PROJETOS_GERENCIAR'] },
+    { tipoConta: 'GESTOR_PATRIMONIO', nome: 'Gestor de Patrimônio', email: 'gestor-patrimonio@example.invalid',
+      perfil: 'OPERADOR', permissoes: ['INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'SOLICITACOES_GERENCIAR'] },
+    { tipoConta: 'ADMINISTRATIVO', nome: 'Administrativo', email: 'administrativo@example.invalid',
+      perfil: 'OPERADOR', permissoes: ['MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_FINANCEIRO_CONSULTAR',
+        'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'RELATORIOS_VISUALIZAR'] },
+    ...prestadoresModelo.map((empresa, indice) => ({
+      tipoConta: indice === 0 ? 'PRESTADOR_CIVIL' : 'PRESTADOR_EQUIPAMENTOS',
+      nome: indice === 0 ? 'Prestador Civil' : 'Prestador de Equipamentos',
+      email: indice === 0 ? 'prestador-civil@example.invalid' : 'prestador-equipamentos@example.invalid',
+      perfil: 'TERCEIRIZADA', prestadorId: empresa.id, prestadorNome: empresa.nome, permissoes: [],
+    })),
+  ].map((modelo) => ({ id: modelo.tipoConta.toLowerCase() + '-demo', matricula: 'DEMO-' + modelo.tipoConta,
+    unidadeId: null, ativo: true, usuarioTeste: true, ...modelo, nome: modelo.nome + ' · Teste' }));
+  for (const conta of perfisModelo) perfis.set('sessao-ficticia-' + conta.id, conta);
+
   const movimentosDemo = [
     { id: 'dot-1', tipo: 'DOTACAO', codigo: '1111', valor: 4500 },
     { id: 'dot-2', tipo: 'DOTACAO', codigo: '2222', valor: 4500 },
@@ -229,8 +311,28 @@
   ];
   function contratosCadastrados() {
     const lista = carregarInventario('contratos', [contratoDemo, contratoEmpenhosDemo]);
-    return [...lista, ...[contratoEmpenhosDemo, contratoEquipamentosDemo].filter((demo) => !lista.some((c) => c.id === demo.id))];
+    return [...lista, ...[contratoEmpenhosDemo, contratoEquipamentosDemo, ...contratosModelo].filter((demo) => !lista.some((c) => c.id === demo.id))];
   }
+  function atasCadastradas() {
+    return carregarInventario('atas', [{
+      id: 'ata-demo', numero: 'DEMO-04', prestadorId: contratoDemo.prestadorId,
+      fornecedor: contratoDemo.prestador.nome, descricao: 'Registro de preços de equipamentos',
+      processoSei: 'DEMO.2026/004', valorTotal: '12000', saldo: '8500', vencimento: '2027-02-28', ativo: true,
+    }]);
+  }
+  const acompanhamentoDemo = {
+    versao: 1, arquivo: null, criadoEm: '2026-12-08T12:00:00.000Z', autorNome: 'Administrativo · Teste',
+    dados: {
+      itens: [{ campos: { periodo: 'CTR', item: '01', descricao: 'Reparo hidráulico de demonstração',
+        unidade: 'h', quantidade: '20', unitario: '60' } }],
+      empenhos: [{ campos: { periodo: 'CTR', dotacao: 'DEMO', numero: 'DEMO-EMP-01', item: '01',
+        quantidade: '10', unitario: '60' } }],
+      notas: [{ campos: { empenho: 'DEMO-EMP-01', item: '01', nota: 'DEMO-NF-01', quantidade: '5', unitario: '60' } }],
+      certificacoes: [{ campos: { unidade: unidade.nome, descricao: 'Reparo hidráulico de demonstração',
+        mes: 'Novembro', ano: '2026', total: '300' } }],
+      observacoes: 'Acompanhamento fictício para simular a conferência pelo administrativo.',
+    },
+  };
   const exemplos = [
     ['Vazamento no corredor', 'A torneira apresenta vazamento contínuo.', 0, 'PENDENTE_APROVACAO'],
     ['Baixa pressão nas torneiras', 'A água chega com pouca pressão.', 0, 'PENDENTE_APROVACAO'],
@@ -291,6 +393,12 @@
       linhasRelatorio: execucaoMedicaoDemo.linhasRelatorio.map((linha) => ({
         ...linha, id: 'linha-medicao-demo-15', descricao: 'Revisão da vedação da torneira',
       })) },
+  );
+  exemplos.push(
+    { ...exemplos[0], id: 'modelo-chamado-civil', numero: 17, status: 'AGUARDANDO_EXECUCAO',
+      titulo: 'Verificar vazamento na recepção', contrato: contratosModelo[0], contratoItem: contratosModelo[0].itens[0] },
+    { ...exemplos[4], id: 'modelo-chamado-equipamentos', numero: 18, status: 'AGUARDANDO_ORCAMENTO',
+      titulo: 'Diagnóstico do ar-condicionado', contrato: contratosModelo[1], contratoItem: contratosModelo[1].itens[0] },
   );
   const chave = 'sgp-chamados-ficticios-v1';
   const chaveReinicioMedicao = 'sgp-previa-reinicio-exemplos-medicao-20261207';
@@ -456,6 +564,97 @@
     ['/dashboard/alertas', []],
   ]);
 
+  async function responderEstoqueDemo(rota, metodo, url, opcoes, atual, unidades, catalogo) {
+    const contaGalpao = atual.perfil === 'GALPAO';
+    if (!contaGalpao && !atual.permissoes.includes('ESTOQUE_GERENCIAR')) return erro('Acesso restrito.', 403);
+    if (contaGalpao && !atual.unidadeId) return erro('Sua conta precisa estar vinculada a um galpão.', 403);
+
+    const tipos = catalogo.flatMap(({ tipos, id, nome, cor }) =>
+      tipos.map((tipo) => ({ ...tipo, categoria: { id, nome, cor } })));
+    const porTipo = new Map(tipos.map((tipo) => [tipo.id, tipo]));
+    const galpoes = unidades.filter((u) => u.tipo === 'GALPAO');
+    const tiposComCodigo = tipos.filter((tipo) => tipo.codigo);
+    const saldoInicial = galpoesDemo.flatMap(({ nome }, indice) => {
+      const galpao = galpoes.find((u) => u.nome.trim().toLowerCase() === nome.toLowerCase());
+      if (!galpao) return [];
+      return tiposComCodigo.slice(indice * 2, indice * 2 + 2).map((tipo, posicao) => ({
+        id: `estoque-${galpao.id}-${tipo.id}`, unidadeId: galpao.id, tipoEquipamentoId: tipo.id,
+        quantidade: 6 + indice * 3 + posicao, ultimaEntradaEm: null,
+      }));
+    });
+    if (metodo === 'GET' && rota === '/estoque') {
+      const id = contaGalpao ? atual.unidadeId : url.searchParams.get('unidadeId');
+      return json(carregarInventario('estoque-galpoes', saldoInicial)
+        .filter((item) => (!id || item.unidadeId === id) && porTipo.has(item.tipoEquipamentoId))
+        .map((item) => ({ ...item, reservado: 0, tipoEquipamento: porTipo.get(item.tipoEquipamentoId),
+          unidade: galpoes.find((u) => u.id === item.unidadeId) })));
+    }
+    if (metodo !== 'POST') return erro('Ação de estoque indisponível na prévia.', 404);
+    const importando = rota === '/estoque/importar-csv';
+    if (!importando && !['/estoque/entrada', '/estoque/saida'].includes(rota)) {
+      return erro('Ação de estoque indisponível na prévia.', 404);
+    }
+    const dados = importando ? opcoes.body : JSON.parse(opcoes.body);
+    const galpaoId = contaGalpao ? atual.unidadeId : importando ? dados.get('unidadeId') : dados.unidadeId;
+    if (!galpoes.some((item) => item.id === galpaoId && item.ativo)) return erro('Selecione um galpão ativo.', 422);
+    const alteracoes = new Map();
+    const duplicados = new Set();
+    let totalLinhas = 1;
+
+    if (importando) {
+      const arquivo = dados.get('arquivo');
+      if (!(arquivo instanceof Blob) || arquivo.size > 5 * 1024 * 1024) return erro('Selecione um CSV de até 5 MB.', 422);
+      let linhas;
+      try {
+        const csv = await arquivo.text();
+        const primeiraLinha = csv.split(/\r?\n/, 1)[0];
+        linhas = window.csv_parse_sync.parse(csv, {
+          bom: true, trim: true, skip_empty_lines: true, delimiter: primeiraLinha.includes(';') ? ';' : ',',
+          columns: (colunas) => colunas.map((coluna) => coluna.toLowerCase()),
+        });
+      } catch { return erro('Não foi possível ler o relatório de estoque.', 422); }
+      if (!linhas.length || linhas.length > 10000) return erro('Use um CSV com até 10.000 linhas de dados.', 422);
+      totalLinhas = linhas.length;
+      const porCodigo = new Map(tiposComCodigo.map((tipo) => [tipo.codigo, tipo.id]));
+      for (const linha of linhas) {
+        const codigo = linha.mercadoriacodigocliente;
+        const tipoId = porCodigo.get(codigo);
+        if (!tipoId) return erro(`Código ausente no Catálogo Patrimonial: ${codigo || 'não informado'}.`, 422);
+        if (!linha.mercadorianome || !Object.hasOwn(linha, 'quantidadeestoque')) return erro('Confira as colunas do relatório.', 422);
+        if (alteracoes.has(tipoId)) duplicados.add(codigo);
+        alteracoes.set(tipoId, Math.max(0, Number.parseInt(linha.quantidadeestoque, 10) || 0));
+      }
+    } else {
+      if (!porTipo.has(dados.tipoEquipamentoId)) return erro('Selecione um item cadastrado.', 422);
+      if (!Number.isSafeInteger(dados.quantidade) || dados.quantidade < 1) return erro('Informe uma quantidade inteira positiva.', 422);
+      const saida = rota === '/estoque/saida';
+      if (saida && !unidades.some((item) => item.id === dados.unidadeDestinoId)) return erro('Selecione a unidade de destino.', 422);
+      alteracoes.set(dados.tipoEquipamentoId, saida ? -dados.quantidade : dados.quantidade);
+    }
+
+    const saldos = carregarInventario('estoque-galpoes', saldoInicial);
+    let ajustes = 0;
+    let atualizado;
+    for (const [tipoEquipamentoId, valor] of alteracoes) {
+      const registro = saldos.find((item) => item.unidadeId === galpaoId && item.tipoEquipamentoId === tipoEquipamentoId);
+      const anterior = registro?.quantidade ?? 0;
+      const quantidade = importando ? valor : anterior + valor;
+      if (quantidade < 0) return erro('Quantidade indisponível no estoque.', 422);
+      if (quantidade !== anterior) ajustes += 1;
+      atualizado = {
+        id: registro?.id ?? crypto.randomUUID(), unidadeId: galpaoId, tipoEquipamentoId, quantidade,
+        ultimaEntradaEm: quantidade > anterior ? new Date().toISOString() : registro?.ultimaEntradaEm ?? null,
+      };
+      if (registro) Object.assign(registro, atualizado);
+      else saldos.push(atualizado);
+    }
+    try { salvarInventario('estoque-galpoes', saldos); }
+    catch { return erro('Não foi possível salvar o estoque no navegador.', 422); }
+    return importando ? json({ totalLinhas, itensUnicos: alteracoes.size, tiposCriados: 0,
+      itensAtualizados: alteracoes.size, ajustes, duplicados: [...duplicados] })
+      : json(atualizado, rota === '/estoque/entrada' ? 201 : 200);
+  }
+
   window.fetch = async (entrada, opcoes = {}) => {
     const url = new URL(typeof entrada === 'string' ? entrada : entrada.url, location.origin);
     if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) return requisicaoOriginal(entrada, opcoes);
@@ -466,6 +665,9 @@
       const emailInformado = dados.email.trim().toLowerCase();
       if (dados.senha === senha && emailInformado === perfilUnidade.email) return json({ token: tokenUnidade, usuario: perfilUnidade });
       if (dados.senha === senha && emailInformado === perfilPrestador.email) return json({ token: tokenPrestador, usuario: perfilPrestador });
+      const perfilDeTeste = [...perfis].find(([, conta]) =>
+        conta.email === emailInformado && (conta.perfil === 'GALPAO' || conta === perfilTecnico || perfisModelo.includes(conta)));
+      if (perfilDeTeste && dados.senha === senha) return json({ token: perfilDeTeste[0], usuario: perfilDeTeste[1] });
       return emailInformado === email && dados.senha === senha
         ? json({ token, usuario })
         : erro('Use uma conta de demonstração e a senha indicada na página.', 401);
@@ -473,13 +675,70 @@
     const autorizacao = new Headers(opcoes.headers).get('Authorization');
     const atual = autorizacao?.startsWith('Bearer ') ? perfis.get(autorizacao.slice(7)) : null;
     if (!atual) return erro('Sessão expirada.', 401);
+    const rotaMonitoramento = rota.match(/^\/monitoramento\/(contratos|atas)(?:\/([^/]+))?$/);
+    if (rotaMonitoramento) {
+      const [, tipo, id] = rotaMonitoramento;
+      const ata = tipo === 'atas';
+      const editores = ['MONITORAMENTO_CONTRATUAL_EDITAR', ...(ata
+        ? ['ATAS_GERENCIAR'] : ['CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR'])];
+      const leitores = ata ? editores : [...editores, 'CONTRATOS_FINANCEIRO_CONSULTAR'];
+      if (atual.perfil !== 'OPERADOR' || !(metodo === 'GET' ? leitores : editores).some(p => atual.permissoes.includes(p))) {
+        return erro('Acesso restrito.', 403);
+      }
+      const instrumentos = ata ? atasCadastradas() : contratosCadastrados();
+      const historicos = carregarInventario('monitoramento-instrumentos', { [contratoDemo.id]: [acompanhamentoDemo] });
+      const resumo = (i) => {
+        const fim = (ata ? i.vencimento : i.vigenciaFim).slice(0, 10);
+        const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+        return { id: i.id, numero: i.numero, processoSei: i.processoSei,
+          fornecedor: ata ? i.fornecedor : i.prestador.nome, inicio: ata ? null : i.vigenciaInicio.slice(0, 10),
+          fim, saldoOficial: ata ? i.saldo : null, valorOficial: i.valorTotal,
+          situacao: !i.ativo ? 'INATIVO' : fim < hoje || i.status === 'EXPIRADO' ? 'VENCIDO' : 'ATIVO' };
+      };
+      if (metodo === 'GET' && !id) {
+        const busca = (url.searchParams.get('busca') || '').toLowerCase();
+        const inicio = (Math.max(1, Number(url.searchParams.get('pagina')) || 1) - 1) * 20;
+        const registros = instrumentos.map(resumo)
+          .filter(i => [i.numero, i.fornecedor, i.processoSei].some(v => v?.toLowerCase().includes(busca)))
+          .sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR'));
+        return json({ mais: registros.length > inicio + 20, registros: registros.slice(inicio, inicio + 20)
+          .map(i => ({ ...i, versao: historicos[i.id]?.[0]?.versao ?? null })) });
+      }
+      const instrumento = instrumentos.find(i => i.id === id);
+      if (!instrumento) return erro('Registro de monitoramento não encontrado.', 404);
+      const historico = historicos[id] ?? [];
+      if (metodo === 'GET') {
+        const versao = url.searchParams.get('versao');
+        const registro = versao ? historico.find(r => r.versao === Number(versao)) : historico[0];
+        if (versao && !registro) return erro('Versão não encontrada.', 404);
+        return json({ instrumento: resumo(instrumento), registro: registro ?? null, historico: historico.slice(0, 30)
+          .map(({ versao, arquivo, criadoEm, autorNome }) => ({ versao, arquivo, criadoEm, autorNome })) });
+      }
+      if (metodo === 'PUT') {
+        const { dados, arquivo, versaoBase } = JSON.parse(opcoes.body);
+        const anterior = historico[0];
+        if (anterior?.arquivo === arquivo && JSON.stringify(anterior?.dados) === JSON.stringify(dados)) return json(anterior);
+        if (versaoBase !== (anterior?.versao ?? 0)) return erro('Outra pessoa salvou uma versão mais recente.', 409);
+        if (!dados || !['itens', 'empenhos', 'notas', 'certificacoes'].every(aba => Array.isArray(dados[aba]) && dados[aba].length <= 500)) {
+          return erro('Confira as linhas de acompanhamento.', 422);
+        }
+        const registro = { versao: versaoBase + 1, arquivo, criadoEm: new Date().toISOString(), autorNome: atual.nome, dados };
+        try { salvarInventario('monitoramento-instrumentos', { ...historicos, [id]: [registro, ...historico] }); }
+        catch { return erro('O navegador não tem espaço para guardar outra versão da demonstração.', 507); }
+        return json(registro);
+      }
+    }
     if (rota === '/pedidos-acesso' || rota.startsWith('/pedidos-acesso/administracao')) {
       const catalogo = [
       { area: 'Unidade', funcoes: [
         { id: 'UNIDADE_APOIO', nome: 'Apoio', campos: ['unidade'] },
         { id: 'UNIDADE_COORDENACAO', nome: 'Coordenação', campos: ['unidade'] },
       ] },
-      { area: 'Prestador', funcoes: [{ id: 'PRESTADOR', nome: 'Prestador', campos: ['empresa', 'contrato'] }] },
+      { area: 'Prestador', funcoes: [
+        { id: 'PRESTADOR_CIVIL', nome: 'Civil', campos: ['empresa', 'contrato'] },
+        { id: 'PRESTADOR_EQUIPAMENTOS', nome: 'Equipamentos', campos: ['empresa', 'contrato'] },
+        { id: 'PRESTADOR', nome: 'Prestador', campos: ['empresa', 'contrato'] },
+      ] },
       { area: 'Patrimônio', funcoes: [
         { id: 'PATRIMONIO_ADM', nome: 'Administrador', campos: [] },
         { id: 'PATRIMONIO_TRIAGEM', nome: 'Triagem', campos: [] },
@@ -686,7 +945,7 @@
     }
     if (rota === '/medicao-prestador' || rota.startsWith('/medicao-prestador/')) {
       if (atual.perfil !== 'TERCEIRIZADA' || !atual.prestadorId) return erro('Acesso restrito.', 403);
-      const empresaBase = carregarInventario('prestadores', [contratoDemo.prestador]).find((p) => p.id === atual.prestadorId)
+      const empresaBase = prestadoresCadastrados().find((p) => p.id === atual.prestadorId)
         ?? (contratoDemo.prestador.id === atual.prestadorId ? contratoDemo.prestador : null);
       if (!empresaBase) return erro('Conta sem empresa vinculada.', 403);
       const contratos = contratosCadastrados().filter(c => c.prestadorId === atual.prestadorId &&
@@ -1015,6 +1274,38 @@
         return erro(falha.message, 422);
       }
     }
+    const rotaModeloPermissoes = rota.match(/^\/usuarios\/modelos-permissoes(?:\/([^/]+))?$/);
+    if (rotaModeloPermissoes) {
+      if (atual.perfil !== 'OPERADOR' || !atual.permissoes.includes('USUARIOS_ADMINISTRAR')) {
+        return erro('Acesso restrito.', 403);
+      }
+      const [, id] = rotaModeloPermissoes;
+      const modelos = carregarInventario('modelos-permissoes', []);
+      if (!id && metodo === 'GET') return json(modelos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')));
+      if ((!id && metodo === 'POST') || (id && metodo === 'PATCH')) {
+        const { nome: entrada, permissoes } = JSON.parse(opcoes.body);
+        const nome = typeof entrada === 'string' ? entrada.trim().replace(/\s+/g, ' ') : '';
+        const permissoesConhecidas = new Set([
+          ...usuario.permissoes, 'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR',
+          'CONTRATOS_FINANCEIRO_CONSULTAR', 'MONITORAMENTO_CONTRATUAL_EDITAR',
+          'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER',
+        ]);
+        if (nome.length < 3 || nome.length > 80 || !Array.isArray(permissoes) || !permissoes.length ||
+          permissoes.length > permissoesConhecidas.size || !permissoes.every(item => permissoesConhecidas.has(item))) {
+          return erro('Informe um nome de 3 a 80 caracteres e selecione pelo menos uma permissão válida.', 422);
+        }
+        const chave = valor => valor.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+        if (id && !modelos.some(modelo => modelo.id === id)) return erro('Modelo de permissões não encontrado.', 404);
+        if (modelos.some(modelo => modelo.id !== id && chave(modelo.nome) === chave(nome))) {
+          return erro('Já existe um modelo de permissões com esse nome.', 409);
+        }
+        const modelo = { id: id || crypto.randomUUID(), nome, permissoes: [...new Set(permissoes)],
+          atualizadoEm: new Date().toISOString() };
+        salvarInventario('modelos-permissoes', [...modelos.filter(obsoleto => obsoleto.id !== id), modelo]);
+        return json(modelo, id ? 200 : 201);
+      }
+      return erro('Operação indisponível.', 404);
+    }
     const rotaUsuario = rota.match(/^\/usuarios(?:\/prestador\/([^/]+)|\/([^/]+))?$/);
     if (rotaUsuario) {
       if (!atual.permissoes.includes('USUARIOS_ADMINISTRAR')) return erro('Acesso restrito.', 403);
@@ -1023,8 +1314,21 @@
       const tiposConta = {
         SAP: 'OPERADOR', GESTOR: 'OPERADOR', ADMINISTRADOR: 'OPERADOR', TECNICO: 'OPERADOR', APOIO: 'UNIDADE', COORDENACAO: 'UNIDADE',
         TRIAGEM_CIVIL: 'OPERADOR', TRIAGEM_EQUIPAMENTOS: 'OPERADOR', GESTOR_MANUTENCAO: 'OPERADOR',
-        GESTOR_PATRIMONIO: 'OPERADOR', TRIAGEM_PATRIMONIO: 'OPERADOR', ADMINISTRATIVO: 'OPERADOR',
+        GESTOR_PATRIMONIO: 'OPERADOR', TRIAGEM_PATRIMONIO: 'OPERADOR', PROJETOS_PBA: 'OPERADOR', ADMINISTRATIVO: 'OPERADOR', DESENVOLVEDOR: 'OPERADOR',
+        PRESTADOR_CIVIL: 'TERCEIRIZADA', PRESTADOR_EQUIPAMENTOS: 'TERCEIRIZADA',
       };
+      if (id === 'prestadores-vinculo' && metodo === 'GET') return json(prestadoresCadastrados()
+        .map(({ id, nome, cnpj, email, telefone, ...empresa }) => ({
+          id, nome, cnpj, email, telefone, modalidades: modalidadesPrestador({ id, ...empresa }),
+        })));
+      function erroVinculoEmpresa(empresaId, tipoConta) {
+        const empresa = prestadoresCadastrados().find(p => p.id === empresaId);
+        if (!empresa) return erro('Prestador de serviço não encontrado.', 422);
+        const modalidade = { PRESTADOR_CIVIL: 'CIVIL', PRESTADOR_EQUIPAMENTOS: 'EQUIPAMENTO' }[tipoConta];
+        if (modalidade && !modalidadesPrestador(empresa).includes(modalidade)) {
+          return erro('Selecione uma empresa com atuação cadastrada na modalidade do modelo.', 422);
+        }
+      }
       const galpaoAtivo = unidadeId => carregarInventario('unidades', unidadesIniciais)
         .some(unidade => unidade.id === unidadeId && unidade.tipo === 'GALPAO' && unidade.ativo);
       function ipValido(ip) {
@@ -1049,10 +1353,9 @@
         if (perfil === 'GALPAO' && !galpaoAtivo(dados.unidadeId)) return erro('Selecione um galpão ativo para vincular o usuário.', 422);
         if (!email || !tipos.includes(perfil)) return erro('Informe o e-mail e o perfil.', 422);
         if (contas.some((conta) => conta.email === email) || [...perfis.values()].some((conta) => conta.email === email)) return erro('E-mail já cadastrado.', 409);
-        if (perfil === 'TERCEIRIZADA' && !carregarInventario('prestadores', [contratoDemo.prestador]).some((p) => p.id === empresa)) {
-          return erro('Prestador de serviço não encontrado.', 422);
-        }
-        const { senha: _senha, ...campos } = prestadorId ? {} : dados;
+        const falhaVinculo = perfil === 'TERCEIRIZADA' && erroVinculoEmpresa(empresa, dados.tipoConta);
+        if (falhaVinculo) return falhaVinculo;
+        const { senha: _senha, ...campos } = prestadorId ? { tipoConta: dados.tipoConta } : dados;
         const novo = { ...campos, id: crypto.randomUUID(), nome: dados.nome?.trim() || email.split('@')[0],
           matricula: dados.matricula?.trim() || email, email, perfil, ativo: true, permissoes: perfil === 'OPERADOR' ? dados.permissoes ?? [] : [], prestadorId: perfil === 'TERCEIRIZADA' ? empresa : null,
           unidadeId: perfil === 'TERCEIRIZADA' ? null : dados.unidadeId ?? null };
@@ -1068,6 +1371,11 @@
         if (!ipValido(dados.ipFixo)) return erro('Informe um endereço IPv4 ou IPv6 válido.', 422);
         const tipoConta = dados.tipoConta === undefined ? perfil === anterior.perfil ? anterior.tipoConta : null : dados.tipoConta;
         if (tipoConta && tiposConta[tipoConta] !== perfil) return erro('O tipo de conta não corresponde ao perfil.', 422);
+        const prestadorFinal = dados.prestadorId === undefined ? anterior.prestadorId : dados.prestadorId;
+        if (perfil === 'TERCEIRIZADA' && (prestadorFinal !== anterior.prestadorId || tipoConta !== anterior.tipoConta)) {
+          const falhaVinculo = erroVinculoEmpresa(prestadorFinal, tipoConta);
+          if (falhaVinculo) return falhaVinculo;
+        }
         const unidadeFinal = dados.unidadeId === undefined ? anterior.unidadeId : dados.unidadeId;
         if (['UNIDADE', 'GALPAO'].includes(perfil) && !unidadeFinal) {
           return erro('Vincule o usuário à unidade correspondente.', 422);
@@ -1188,7 +1496,7 @@
       categoriasCivisAtuais.push(categorias.find((c) => c.id === 'categoria-40'));
     }
     const veManutencao = (chamado) => atual.perfil === 'TERCEIRIZADA' ? doPrestador(chamado)
-      : atual.perfil !== 'UNIDADE' || chamado.unidade.id === atual.unidadeId;
+      : atual.perfil !== 'GALPAO' && (atual.perfil !== 'UNIDADE' || chamado.unidade.id === atual.unidadeId);
     const veSolicitacao = atual.perfil !== 'UNIDADE' ||
       [solicitacaoChatDemo.unidadeOrigem.id, solicitacaoChatDemo.unidadeDestino?.id].includes(atual.unidadeId);
     const rotaPrecos = rota.match(/^\/contratos\/([^/]+)\/precos(?:\/([^/]+)(\/itens)?)?$/);
@@ -1241,7 +1549,7 @@
           const { lerItensPreco, calcularVigencia, numeroPreco, itemPrecoSchema } = await import('/importar-precos.js?v=composicao');
           const nome = campos.nome?.trim();
           const origem = campos.origem;
-          if (origem === 'SINAPI' && carregarInventario('prestadores', [contratoDemo.prestador])
+          if (origem === 'SINAPI' && prestadoresCadastrados()
             .find((prestador) => prestador.id === contrato.prestadorId)?.manutencaoPredial === false) {
             return erro('O prestador não está configurado para manutenção predial civil.', 422);
           }
@@ -1343,12 +1651,8 @@
     if (rotaCadastro) {
       const [, cadastro, id] = rotaCadastro;
       const contratos = contratosCadastrados();
-      const atas = carregarInventario('atas', [{
-        id: 'ata-demo', numero: 'DEMO-04', prestadorId: contratoDemo.prestadorId,
-        fornecedor: contratoDemo.prestador.nome, descricao: 'Registro de preços de equipamentos',
-        processoSei: 'DEMO.2026/004', valorTotal: '12000', saldo: '8500', vencimento: '2027-02-28', ativo: true,
-      }]);
-      const prestadores = carregarInventario('prestadores', [{ ...contratoDemo.prestador, cnpj: null, telefone: null, email: null }]);
+      const atas = atasCadastradas();
+      const prestadores = prestadoresCadastrados();
       const servicos = carregarInventario('servicos-contrato', [servicoDemo]);
       const gerenciaContratos = atual.permissoes.includes('CONTRATOS_GERENCIAR');
       const gerenciaAtas = atual.permissoes.includes('ATAS_GERENCIAR');
@@ -1447,6 +1751,9 @@
         return json(completar(novo), id ? 200 : 201);
       }
       if (metodo === 'DELETE' && anterior) {
+        if (cadastro === 'contratos' && carregarInventario('monitoramento-instrumentos', { [contratoDemo.id]: [acompanhamentoDemo] })[id]?.length) {
+          return erro('O contrato possui histórico de monitoramento. Desative-o para preservar os registros.', 422);
+        }
         if (cadastro === 'prestadores' && carregarInventario('contas-ficticias', []).some((conta) => conta.prestadorId === id)) {
           return erro('O prestador tem contas de terceiros vinculadas e não pode ser excluído.', 422);
         }
@@ -1533,7 +1840,7 @@
           titulo: 'Redistribuição dos aparelhos', unidade, dataPrevista: '2026-12-10', concluidaEm: null },
       ];
       const programacoes = carregarInventario('programacoes', exemplosProgramacao);
-      const prestadorDoCronograma = (id) => carregarInventario('prestadores', [contratoDemo.prestador]).find((p) => p.id === id);
+      const prestadorDoCronograma = (id) => prestadoresCadastrados().find((p) => p.id === id);
       exemplosProgramacao.forEach((exemplo) => {
         const salvo = programacoes.find((item) => item.id === exemplo.id);
         if (!salvo) programacoes.push(exemplo);
@@ -1639,7 +1946,7 @@
           }), url);
       }
       if (rota === '/programacoes-manutencao/prestadores-preventiva' && metodo === 'GET') {
-        return json(carregarInventario('prestadores', [contratoDemo.prestador])
+        return json(prestadoresCadastrados()
           .map(({ id, nome }) => ({ id, nome })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')));
       }
       if (rota === '/programacoes-manutencao/equipamentos-preventiva' && metodo === 'GET') {
@@ -1884,7 +2191,7 @@
           catch { return erro('Não foi possível armazenar o PBA neste navegador.', 422); }
         }
         const prestadoresIds = new Set(dados.prestadoresIds ?? []);
-        const prestadoresPrevistos = carregarInventario('prestadores', [contratoDemo.prestador])
+        const prestadoresPrevistos = prestadoresCadastrados()
           .filter((prestador) => prestadoresIds.has(prestador.id)).map(({ nome }) => nome).sort((a, b) => a.localeCompare(b, 'pt-BR'));
         if (prestadoresPrevistos.length !== prestadoresIds.size) {
           return erro('Confira os prestadores selecionados.', 422);
@@ -2111,6 +2418,11 @@
     const unidadePorId = new Map(unidadesCadastradas.map((item) => [item.id, item]));
     const setores = setoresCadastrados();
     const setorPorId = new Map(setores.map((item) => [item.id, item]));
+    if (rota === '/estoque' || rota.startsWith('/estoque/')) {
+      return responderEstoqueDemo(rota, metodo, url, opcoes, atual, unidadesCadastradas, catalogo);
+    }
+    const veBem = (bem) => !['UNIDADE', 'GALPAO'].includes(atual.perfil)
+      || [bem.unidade.id, bem.unidadeTemporaria?.id ?? bem.unidadeTemporariaId].includes(atual.unidadeId);
     const bens = carregarInventario('bens', bensIniciais).map((item) => {
       const setor = setorPorId.get(item.setorId ?? item.setor?.id);
       const categoria = catalogo.find((cadastro) => cadastro.tipos.some((tipo) => tipo.id === item.tipoEquipamento.id));
@@ -2125,7 +2437,7 @@
       const propria = atual.perfil === 'UNIDADE';
       const idUnidade = propria && unidadePedida === 'minha' ? atual.unidadeId : unidadePedida;
       if ((propria && idUnidade !== atual.unidadeId) || (!propria && !atual.permissoes.some((p) =>
-        ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR', 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR'].includes(p)))) return erro('Acesso restrito à unidade.', 403);
+        ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR', 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR'].includes(p)))) return erro('Acesso restrito à unidade.', 403);
       const daUnidade = unidadePorId.get(idUnidade);
       if (!daUnidade) return erro('Unidade não encontrada.', 404);
       const fichas = carregarInventario('gestao-unidades', {});
@@ -2135,9 +2447,12 @@
         emailBase: daUnidade.emailBase ?? `unidade${unidadesCadastradas.findIndex((item) => item.id === idUnidade) + 1}@exemplo.invalid`,
         responsavel: daUnidade.responsavel ?? { nome: 'Responsável da unidade' },
         setores: setoresCadastrados().filter((s) => s.ativo && s.unidadeId === idUnidade), ...ficha });
-      if (metodo !== 'GET' && (atual.perfil !== 'OPERADOR' || !atual.permissoes.some((p) =>
-        ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].includes(p)) && !(metodo === 'POST' && rota.endsWith('/documentos') &&
-        atual.permissoes.includes('PROJETOS_GERENCIAR') && opcoes.body.get('tipo') === 'PBA'))) return erro('Acesso restrito à edição da unidade.', 403);
+      const enviandoPba = metodo === 'POST' && rota.endsWith('/documentos') && opcoes.body.get('tipo') === 'PBA';
+      if (metodo !== 'GET' && (atual.perfil !== 'OPERADOR' ||
+        !(enviandoPba ? atual.permissoes.includes('PROJETOS_GERENCIAR')
+          : atual.permissoes.some(p => ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].includes(p))))) {
+        return erro('Acesso restrito à edição da unidade.', 403);
+      }
       if (metodo === 'PATCH') {
         const { regraCronograma, ...alteracoes } = JSON.parse(opcoes.body);
         if ((regraCronograma || 'regrasCronograma' in alteracoes) && !atual.permissoes.includes('CONFIGURACOES_GERENCIAR')) return erro('Acesso restrito.', 403);
@@ -2160,7 +2475,8 @@
         salvarInventario('gestao-unidades', { ...fichas, [idUnidade]: { ...ficha, documentosGestao: [documento, ...ficha.documentosGestao] } });
         return json(documento, 201);
       }
-      if (metodo === 'GET' && ficha.documentosGestao.some((item) => item.id === documentoId)) {
+      if (metodo === 'GET' && ficha.documentosGestao.some(item => item.id === documentoId &&
+        (propria || item.tipo === 'PBA' || atual.permissoes.some(p => ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].includes(p))))) {
         const arquivo = await pbaLocal('gestao-' + documentoId).catch(() => null);
         if (arquivo) return new Response(arquivo);
       }
@@ -2317,7 +2633,11 @@
       return json(atualizada);
     }
     if (metodo === 'POST' && ['/unidades', '/categorias', '/categorias/tipos', '/equipamentos'].includes(rota)) {
-      if (atual.perfil !== 'OPERADOR') return erro('Cadastro reservado ao operador de teste.', 403);
+      const podeCadastrarBem = rota === '/equipamentos' &&
+        (atual.perfil === 'GALPAO' || atual.permissoes.includes('INVENTARIO_GERENCIAR'));
+      if (rota === '/equipamentos' ? !podeCadastrarBem : atual.perfil !== 'OPERADOR') {
+        return erro('Acesso restrito.', 403);
+      }
       const dados = JSON.parse(opcoes.body);
       const id = crypto.randomUUID();
       if (rota === '/unidades') {
@@ -2358,7 +2678,7 @@
       if (bens.some((item) => item.tombamento === dados.tombamento)) return erro('Tombamento já cadastrado.', 409);
       const setor = dados.setorId && setoresCadastrados().find((item) => item.id === dados.setorId && item.unidadeId === proprietaria.id && item.ativo);
       if (dados.setorId && !setor) return erro('Selecione um setor ativo da unidade.', 422);
-      const novo = { ...dados, id, status: 'ATIVO', unidade: proprietaria, setor: setor || null, tipoEquipamento: { ...tipo, categoria: { id: categoria.id, nome: categoria.nome } } };
+      const novo = { ...dados, id, descricao: tipo.nome, status: 'ATIVO', unidade: proprietaria, setor: setor || null, tipoEquipamento: { ...tipo, categoria: { id: categoria.id, nome: categoria.nome } } };
       salvarInventario('bens', [...bens, novo]);
       return json(novo, 201);
     }
@@ -2435,7 +2755,7 @@
     if (metodo === 'GET' && ['/equipamentos/painel', '/equipamentos'].includes(rota)) {
       const busca = (url.searchParams.get('busca') ?? '').toLowerCase();
       const filtrados = bens.filter((item) => {
-        if (atual.perfil === 'UNIDADE' && item.unidade.id !== atual.unidadeId) return false;
+        if (!veBem(item)) return false;
         const valores = {
           unidadeId: item.unidade.id, categoriaId: item.tipoEquipamento.categoriaId,
           tipoEquipamentoId: item.tipoEquipamentoId, status: item.status,
@@ -2466,6 +2786,7 @@
       if (atual.perfil !== 'GALPAO' && !atual.permissoes.includes('INVENTARIO_GERENCIAR')) return erro('Acesso restrito.', 403);
       const item = bens.find((bem) => rota.endsWith('/' + bem.id));
       if (!item) return erro('Equipamento não encontrado.', 404);
+      if (!veBem(item)) return erro('Este equipamento não pertence à sua unidade.', 403);
       const { valorAquisicao } = JSON.parse(opcoes.body);
       if (valorAquisicao !== null && (typeof valorAquisicao !== 'number' || valorAquisicao < 0 ||
         valorAquisicao > 9999999999.99 || Number(valorAquisicao.toFixed(2)) !== valorAquisicao)) {
@@ -2476,7 +2797,7 @@
       return json(atualizado);
     }
     if (metodo === 'GET' && /^\/equipamentos\/[^/]+$/.test(rota)) {
-      const item = bens.find((bem) => rota.endsWith('/' + bem.id) && (atual.perfil !== 'UNIDADE' || bem.unidade.id === atual.unidadeId));
+      const item = bens.find((bem) => rota.endsWith('/' + bem.id) && veBem(bem));
       if (!item) return erro('Equipamento não encontrado.', 404);
       const manutencoes = carregar().filter((chamado) => chamado.equipamento?.id === item.id &&
         (atual.perfil === 'OPERADOR' || chamado.unidade.id === atual.unidadeId))
@@ -2547,7 +2868,7 @@
     }
     if (metodo === 'GET' && rota === '/manutencoes/contratos-abertura') {
       if (!atual.permissoes.some((p) => ['MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR'].includes(p))) return erro('Acesso restrito.', 403);
-      const cadastrados = carregarInventario('prestadores', [contratoDemo.prestador]);
+      const cadastrados = prestadoresCadastrados();
       return json(contratosCadastrados().flatMap(({ id, numero, ativo, status, vigenciaInicio, vigenciaFim, prestador, prestadorId, itens }) => {
         const empresa = prestador?.id ? prestador : cadastrados.find((p) => p.id === prestadorId);
         if (!empresa) return [];
@@ -2598,6 +2919,7 @@
       const unidadeChamado = atual.perfil === 'UNIDADE' ? unidadesCadastradas.find((item) => item.id === atual.unidadeId)
         : unidadesCadastradas.find((item) => item.id === dados.unidadeId) ?? equipamento?.unidade;
       if (!unidadeChamado || (equipamento && equipamento.unidade.id !== unidadeChamado.id)) return erro('Selecione um equipamento da unidade.', 422);
+      if (unidadeChamado.ativo === false) return erro('Selecione uma unidade ativa.', 422);
       const setores = civil ? setoresCadastrados().filter((item) => item.unidadeId === unidadeChamado.id && item.ativo) : [];
       const idsSetores = civil ? [...new Set(opcoes.body.getAll('setorIds'))] : [];
       const escolhidos = civil ? setores.filter((item) => idsSetores.includes(item.id)) : equipamento?.setor ? [equipamento.setor] : [];
@@ -2659,7 +2981,7 @@
         ...(itemEscolhido && { contratoItem: itemEscolhido }),
         ...(civil && dados.prioridadeCivil && { prioridadeCivil: dados.prioridadeCivil }),
         ...((arteUrl || caminhosFotos.length) && { fotos: [...caminhosFotos, ...(arteUrl ? [arteUrl] : [])] }),
-        solicitante: { id: atual.id, nome: atual.nome, perfil: atual.perfil }, solicitanteRegistro:registroSolicitanteDaSessao(atual),
+        solicitante: { id: atual.id, nome: atual.nome, perfil: atual.perfil }, solicitanteRegistro:registroSolicitanteDaSessao(atual, unidadeChamado),
         localAfetado: escolhidos.length ? escolhidos.map((item) => item.nome).join(', ') : dados.localAfetado,
         setores: escolhidos.map((setor) => ({ setor })),
         categoriaCivil: categoria ?? null, categoriaCivilId: categoria?.id ?? null,
@@ -2920,7 +3242,7 @@
     try { painel.open = localStorage.getItem('sgp-aviso-demo-recolhido') !== 'sim'; } catch { painel.open = true; }
     painel.addEventListener('toggle',()=>{try {localStorage.setItem('sgp-aviso-demo-recolhido',painel.open?'nao':'sim')} catch { /* Preferência não disponível neste navegador. */ }});
     painel.className = 'sgp-previa';
-    painel.innerHTML = '<summary title="Mostrar ou ocultar os dados da demonstração">Demonstração · dados fictícios</summary><span>Operador <code>demo@exemplo.org</code> · Unidade <code>unidade@exemplo.org</code> · Prestador <code>prestador@exemplo.org</code></span><span>Senha <code>triagem-demonstracao</code></span><span><a href="/atualizacoes.html">Acompanhamento das entregas</a></span>';
+    painel.innerHTML = '<summary title="Mostrar ou ocultar os dados da demonstração">Demonstração · dados fictícios</summary><span>Operador <code>demo@exemplo.org</code> · Unidade <code>unidade@exemplo.org</code> · Prestador <code>prestador@exemplo.org</code></span><span>Galpão CIAD/Branet <code>galpao-ciad@exemplo.org</code> · Galpão Guanabara <code>galpao-guanabara@exemplo.org</code></span><span>Triagem <code>triagem-patrimonio@example.invalid</code> · <code>triagem-civil@example.invalid</code> · <code>triagem-equipamentos@example.invalid</code></span><span>Prestadores <code>prestador-civil@example.invalid</code> · <code>prestador-equipamentos@example.invalid</code></span><span>Administrativo <code>administrativo@example.invalid</code></span><span>Senha <code>triagem-demonstracao</code></span><span><a href="/atualizacoes.html">Acompanhamento das entregas</a></span>';
     document.body.prepend(painel);
   });
 })();

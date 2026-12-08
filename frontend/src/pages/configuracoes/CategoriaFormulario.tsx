@@ -1,3 +1,5 @@
+import { useAuth } from '../../auth/AuthContext';
+import { podeGerenciarCatalogo } from '../../utils/permissoes';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -10,6 +12,8 @@ import { semAlteracoes } from '../../utils/form';
 const VAZIO = { nome: '', descricao: '', perguntasChamado: '' };
 
 export function CategoriaFormulario() {
+  const { usuario } = useAuth();
+  const gerenciaCatalogo = podeGerenciarCatalogo(usuario);
   const { id } = useParams();
   const editando = Boolean(id);
   const navigate = useNavigate();
@@ -60,7 +64,7 @@ export function CategoriaFormulario() {
     if (enviando) return;
     setErro(null);
     setEnviando(true);
-    const payload = { nome: form.nome, descricao: form.descricao || null,
+    const payload = { ...(gerenciaCatalogo && { nome: form.nome }), descricao: form.descricao || null,
       ...(form.perguntasChamado !== inicial.perguntasChamado && {
         perguntasChamado: [...new Set(form.perguntasChamado.split('\n').map((linha) => linha.trim()).filter(Boolean))],
       }),
@@ -105,7 +109,7 @@ export function CategoriaFormulario() {
       carregando={carregando}
       falha={falha ?? (naoEncontrada ? 'Categoria não encontrada.' : null)}
       acoesExtras={
-        categoria && (
+        gerenciaCatalogo && categoria && (
           <button type="button" className="btn btn-outline" disabled={enviando} onClick={excluir}>
             Excluir
           </button>
@@ -122,6 +126,7 @@ export function CategoriaFormulario() {
               placeholder="Ex.: Esterilização"
               value={form.nome}
               onChange={(e) => setForm({ ...form, nome: e.target.value })}
+              readOnly={!gerenciaCatalogo}
               disabled={bloqueado}
               required
             />
@@ -160,9 +165,9 @@ export function CategoriaFormulario() {
                 </small>}
               </li>
             ))}</ul>
-            <Link className="btn btn-outline" to={`/configuracoes/itens/tipos/novo?categoriaId=${encodeURIComponent(categoria.id)}&grupo=${grupo}&voltarCategoria=${encodeURIComponent(categoria.id)}${emChamados ? '&origem=chamados' : ''}`}>
+            {gerenciaCatalogo && <Link className="btn btn-outline" to={`/configuracoes/itens/tipos/novo?categoriaId=${encodeURIComponent(categoria.id)}&grupo=${grupo}&voltarCategoria=${encodeURIComponent(categoria.id)}${emChamados ? '&origem=chamados' : ''}`}>
               Adicionar {grupo === 'PERIFERICO' ? 'Periférico' : 'Equipamento'}
-            </Link>
+            </Link>}
           </div>
         ))}
       </section>}

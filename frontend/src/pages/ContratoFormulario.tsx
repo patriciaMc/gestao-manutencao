@@ -444,6 +444,8 @@ export function ContratoFormulario() {
           </div>
         </div>
         <div className="novo-equipamento-acoes">
+          {contrato && pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') &&
+            <Link className="btn btn-outline" to={`/monitoramento/contratos/${contrato.id}`}>Monitoramento</Link>}
           {contrato && pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') && (
             <Link className="btn contrato-financeiro-destaque" to={`/contratos/${contrato.id}/financeiro`}>Empenhos e Aditivos</Link>
           )}
@@ -453,6 +455,8 @@ export function ContratoFormulario() {
               to={`/medicao/${tipo === 'CIVIL' ? 'civil' : 'equipamentos'}?contratoId=${contrato.id}`}>
               {tipo === 'CIVIL' ? 'Medição Civil' : 'Medição de Equipamentos'}
             </Link>)}
+          {contrato && pode(usuario, 'CONTRATOS_GERENCIAR') &&
+            <Link className="btn btn-outline" to={`/contratos/${contrato.id}/configuracao-medicao`}>Configurar Medição</Link>}
           {contrato && <a className="btn btn-outline" href="#cronograma-medicao">Cronograma de medição</a>}
           {editando && podeExcluir && contrato && (
             <button type="button" className="btn btn-outline" disabled={enviando} onClick={excluir}>
@@ -715,7 +719,7 @@ export function ContratoFormulario() {
                   </select>
                 </label>}
                 <div className="itens-celula" data-rotulo="Tipo de serviço">
-                  {item.somenteCobertura ? <strong>Cobertura por categoria</strong> : item.manual ? <input aria-label="Tipo de serviço" placeholder="Nome do serviço no contrato"
+                  {item.somenteCobertura ? <strong>Cobertura por Categoria</strong> : item.manual ? <input aria-label="Tipo de serviço" placeholder="Nome do serviço no contrato"
                     value={item.nomeServicoManual ?? ''} onChange={(e) => editarItem(i, { nomeServicoManual: e.target.value })}
                     disabled={bloqueado || Boolean(item.id)} required minLength={2} maxLength={160} /> : <select
                     aria-label="Tipo de serviço"

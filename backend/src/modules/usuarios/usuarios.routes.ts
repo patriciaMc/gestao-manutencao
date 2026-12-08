@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 import { Request, Response, Router } from 'express';
 import { z } from 'zod';
-import { Perfil, Prisma, TipoUnidade } from '@prisma/client';
+import { Perfil, Prisma, TipoManutencao, TipoUnidade } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -48,7 +48,74 @@ usuariosRouter.get('/', async (_req, res) => {
   res.json(usuarios);
 });
 
+const prestadorVinculoSelect = {
+  id: true, nome: true, cnpj: true, email: true, telefone: true,
+  manutencaoPredial: true, categoriasCivisIds: true, categoriasEquipamentosIds: true,
+  contratos: { select: { itens: { select: { modalidade: true } } } },
+} satisfies Prisma.PrestadorServicoSelect;
+
+function modalidadesPrestador(prestador: Prisma.PrestadorServicoGetPayload<{ select: typeof prestadorVinculoSelect }>) {
+  const modalidades = new Set<TipoManutencao>();
+  if (prestador.manutencaoPredial || prestador.categoriasCivisIds.length) modalidades.add(TipoManutencao.CIVIL);
+  if (prestador.categoriasEquipamentosIds.length) modalidades.add(TipoManutencao.EQUIPAMENTO);
+  for (const contrato of prestador.contratos) {
+    for (const { modalidade } of contrato.itens) {
+      if (modalidade) modalidades.add(modalidade);
+    }
+  }
+  return [...modalidades];
+}
+
+usuariosRouter.get('/prestadores-vinculo', async (_req, res) => {
+  const empresas = await prisma.prestadorServico.findMany({ select: prestadorVinculoSelect, orderBy: { nome: 'asc' } });
+  res.json(empresas.map(empresa => ({
+    id: empresa.id, nome: empresa.nome, cnpj: empresa.cnpj, email: empresa.email, telefone: empresa.telefone,
+    modalidades: modalidadesPrestador(empresa),
+  })));
+});
+
 const permissoesSchema = z.array(z.enum(TODAS_PERMISSOES)).transform((l) => [...new Set(l)]);
+const modeloPermissoesSchema = z.object({
+  nome: z.string().trim().min(3).max(80).transform(nome => nome.replace(/\s+/g, ' ')),
+  permissoes: z.array(z.enum(TODAS_PERMISSOES)).min(1).max(TODAS_PERMISSOES.length),
+});
+const modeloPermissoesSelect = { id: true, nome: true, permissoes: true, atualizadoEm: true } as const;
+
+usuariosRouter.get('/modelos-permissoes', async (_req, res) => {
+  res.json(await prisma.modeloPermissoes.findMany({ select: modeloPermissoesSelect, orderBy: { nome: 'asc' } }));
+});
+
+async function salvarModeloPermissoes(req: Request, res: Response) {
+  const id = req.params.modeloId ? z.string().uuid().parse(req.params.modeloId) : undefined;
+  const { nome, permissoes } = req.body as z.infer<typeof modeloPermissoesSchema>;
+  const chave = nome.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+  const dados = { nome, chave, permissoes: TODAS_PERMISSOES.filter(permissao => permissoes.includes(permissao)) };
+  try {
+    const modelo = await prisma.$transaction(async tx => {
+      if (id) await tx.$queryRaw`SELECT id FROM modelo_permissoes WHERE id = ${id} FOR UPDATE`;
+      const anterior = id ? await tx.modeloPermissoes.findUnique({ where: { id }, select: modeloPermissoesSelect }) : null;
+      if (id && !anterior) throw new AppError('Modelo de permissões não encontrado.', 404);
+      const salvo = id
+        ? await tx.modeloPermissoes.update({ where: { id }, data: dados, select: modeloPermissoesSelect })
+        : await tx.modeloPermissoes.create({ data: dados, select: modeloPermissoesSelect });
+      await registrarAuditoria({
+        usuarioId: req.usuario!.sub, entidade: 'modelo_permissoes', entidadeId: salvo.id,
+        acao: id ? 'ATUALIZAR_MODELO_PERMISSOES' : 'CRIAR_MODELO_PERMISSOES',
+        dadosAntes: anterior, dadosDepois: salvo,
+      }, tx);
+      return salvo;
+    });
+    res.status(id ? 200 : 201).json(modelo);
+  } catch (erro) {
+    if (erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === 'P2002') {
+      throw new AppError('Já existe um modelo de permissões com esse nome.', 409);
+    }
+    throw erro;
+  }
+}
+
+usuariosRouter.post('/modelos-permissoes', validarBody(modeloPermissoesSchema), salvarModeloPermissoes);
+usuariosRouter.patch('/modelos-permissoes/:modeloId', validarBody(modeloPermissoesSchema), salvarModeloPermissoes);
 
 const textoFuncional = (max: number) => z.string().trim().min(1).max(max).nullable().optional();
 const cadastroFuncional = {
@@ -74,12 +141,21 @@ async function conferirSetorDoUsuario(setorId: string, unidadeId: string | null 
 const tipoContaSchema = z.enum([
   'SAP', 'GESTOR', 'ADMINISTRADOR', 'TECNICO', 'APOIO', 'COORDENACAO',
   'TRIAGEM_CIVIL', 'TRIAGEM_EQUIPAMENTOS', 'GESTOR_MANUTENCAO',
-  'GESTOR_PATRIMONIO', 'TRIAGEM_PATRIMONIO', 'ADMINISTRATIVO',
+  'GESTOR_PATRIMONIO', 'TRIAGEM_PATRIMONIO', 'ADMINISTRATIVO', 'DESENVOLVEDOR', 'PROJETOS_PBA',
+  'PRESTADOR_CIVIL', 'PRESTADOR_EQUIPAMENTOS',
 ]).nullable().optional();
+
+function modalidadeModeloPrestador(tipo: string | null | undefined) {
+  if (tipo === 'PRESTADOR_CIVIL') return TipoManutencao.CIVIL;
+  if (tipo === 'PRESTADOR_EQUIPAMENTOS') return TipoManutencao.EQUIPAMENTO;
+  return null;
+}
 
 function conferirTipoConta(perfil: Perfil, tipo: z.infer<typeof tipoContaSchema>) {
   if (!tipo) return;
-  const perfilEsperado = tipo === 'APOIO' || tipo === 'COORDENACAO' ? Perfil.UNIDADE : Perfil.OPERADOR;
+  let perfilEsperado: Perfil = Perfil.OPERADOR;
+  if (tipo === 'APOIO' || tipo === 'COORDENACAO') perfilEsperado = Perfil.UNIDADE;
+  if (modalidadeModeloPrestador(tipo)) perfilEsperado = Perfil.TERCEIRIZADA;
   if (perfilEsperado !== perfil) throw new AppError('O tipo de conta não corresponde ao perfil selecionado.', 422);
 }
 
@@ -108,11 +184,15 @@ const criarSchema = z.object({
 });
 
 // Terceirizada representa um prestador de serviço; os demais perfis não têm prestador
-async function validarPrestador(perfil: Perfil, prestadorId: string | null | undefined) {
+async function validarPrestador(perfil: Perfil, prestadorId: string | null | undefined, tipoConta?: string | null) {
   if (perfil === Perfil.TERCEIRIZADA) {
     if (!prestadorId) throw new AppError('Usuários terceirizados devem estar vinculados a um prestador de serviço.', 422);
-    const existe = await prisma.prestadorServico.findUnique({ where: { id: prestadorId }, select: { id: true } });
-    if (!existe) throw new AppError('Prestador de serviço não encontrado.', 422);
+    const modalidade = modalidadeModeloPrestador(tipoConta);
+    const empresa = await prisma.prestadorServico.findUnique({ where: { id: prestadorId }, select: prestadorVinculoSelect });
+    if (!empresa) throw new AppError('Prestador de serviço não encontrado.', 422);
+    if (modalidade && !modalidadesPrestador(empresa).includes(modalidade)) {
+      throw new AppError('Selecione uma empresa com atuação cadastrada na modalidade do modelo.', 422);
+    }
   } else if (prestadorId) {
     throw new AppError('Somente usuários terceirizados podem ser vinculados a um prestador de serviço.', 422);
   }
@@ -135,7 +215,7 @@ async function criarUsuario(req: Request, res: Response) {
     throw new AppError('Usuários de unidade ou galpão devem estar vinculados a uma unidade.', 422);
   }
   if (perfil === Perfil.GALPAO) await conferirVinculoGalpao(unidadeId);
-  await validarPrestador(perfil, prestadorId);
+  await validarPrestador(perfil, prestadorId, tipoConta);
   const { numeroUsuarioPrefeitura, setorId, funcao, usuarioSei } = req.body;
   if (perfil !== Perfil.TERCEIRIZADA && setorId) await conferirSetorDoUsuario(setorId, unidadeId);
   const usuario = await prisma.usuario.create({
@@ -171,12 +251,14 @@ usuariosRouter.get('/prestador/:prestadorId', async (req, res) => {
   const prestadorId = z.string().uuid().parse(req.params.prestadorId);
   res.json(await prisma.usuario.findMany({
     where: { perfil: Perfil.TERCEIRIZADA, prestadorId },
-    select: { id: true, nome: true, email: true, ativo: true, perfil: true },
+    select: { id: true, nome: true, email: true, ativo: true, perfil: true, tipoConta: true },
     orderBy: { email: 'asc' },
   }));
 });
 
-usuariosRouter.post('/prestador/:prestadorId', validarBody(criarSchema.pick({ nome: true, email: true, senha: true })), async (req, res) => {
+usuariosRouter.post('/prestador/:prestadorId', validarBody(criarSchema.pick({
+  nome: true, email: true, senha: true, tipoConta: true,
+})), async (req, res) => {
   const prestadorId = z.string().uuid().parse(req.params.prestadorId);
   req.body = { ...req.body, perfil: Perfil.TERCEIRIZADA, prestadorId };
   await criarUsuario(req, res);
@@ -219,7 +301,10 @@ usuariosRouter.patch('/:id', validarBody(atualizarSchema), async (req, res) => {
     throw new AppError('Uma conta de terceiros deve ser cadastrada no prestador e mantém seu tipo de acesso.', 422);
   }
   if (perfilFinal === Perfil.TERCEIRIZADA) {
-    await validarPrestador(perfilFinal, dados.prestadorId !== undefined ? dados.prestadorId : antes.prestadorId);
+    const prestadorFinal = dados.prestadorId === undefined ? antes.prestadorId : dados.prestadorId;
+    const tipoFinal = dados.tipoConta === undefined ? antes.tipoConta : dados.tipoConta;
+    const alterandoVinculo = prestadorFinal !== antes.prestadorId || tipoFinal !== antes.tipoConta;
+    await validarPrestador(perfilFinal, prestadorFinal, alterandoVinculo ? tipoFinal : null);
     dados.unidadeId = null;
     delete dados.numeroUsuarioPrefeitura;
     delete dados.setorId;

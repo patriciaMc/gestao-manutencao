@@ -19,9 +19,10 @@ it.each(['UNIDADE', 'TERCEIRIZADA', 'GALPAO'] as const)('não libera documentos 
 });
 it('consulta somente a medição vinculada ao chamado e omite o binário no JSON', async () => {
   const documento = { numero: '2', total: 10, chamados: [] };
-  prismaMock.medicaoPrestadorChamado.findUnique.mockResolvedValue({ medicao: { documento, pdfAssinado: Buffer.from('%PDF-1.4\nassinado') } } as never);
+  prismaMock.medicaoPrestadorChamado.findUnique.mockResolvedValue({ manutencao: { certificacaoMedicao: null },
+    medicao: { id: 'medicao', documento, pdfAssinado: Buffer.from('%PDF-1.4\nassinado') } } as never);
   const r = await request(app).get(url).set(autorizado());expect(r.status).toBe(200);
-  expect(r.body).toEqual({ documento, temPdfAssinado: true });
+  expect(r.body).toEqual({ documento, medicaoId: 'medicao', temPdfAssinado: true, historico: [], certificacao: null });
   expect(prismaMock.medicaoPrestadorChamado.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { manutencaoId: MAN } }));
 });
 it('informa ausência de medição sem tratar como erro', async () => {

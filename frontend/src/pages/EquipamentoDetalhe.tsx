@@ -98,7 +98,7 @@ export function EquipamentoDetalhe() {
               key={equipamento.id}
               equipamentoId={equipamento.id}
               tombamento={equipamento.tombamento}
-              descricao={equipamento.descricao ?? equipamento.tipoEquipamento.nome}
+              descricao={equipamento.tipoEquipamento.nome}
               unidade={localEtiqueta.unidade}
               setor={localEtiqueta.setor}
             />
@@ -135,7 +135,7 @@ export function EquipamentoDetalhe() {
               {equipamento.nomenclaturaEpublica && <div><dt>Nomenclatura do EPública</dt><dd>{equipamento.nomenclaturaEpublica}</dd></div>}
               {equipamento.descricao && equipamento.descricao !== equipamento.tipoEquipamento.nome && (
                 <div>
-                  <dt>Descrição</dt>
+                  <dt>Descrição do Cadastro Anterior</dt>
                   <dd>{equipamento.descricao}</dd>
                 </div>
               )}
@@ -197,8 +197,8 @@ export function EquipamentoDetalhe() {
           )}
 
           <section className="equipamento-secao" aria-labelledby="fluxo-patrimonio-titulo">
-            <h3 id="fluxo-patrimonio-titulo">Chamados e Substituição Deste Patrimônio</h3>
-            {requisitos.length > 0 && <p><strong>Infraestrutura de instalação</strong> · {requisitos.join(', ')}</p>}
+            <h3 id="fluxo-patrimonio-titulo">Chamados e Substituição deste Patrimônio</h3>
+            {requisitos.length > 0 && <p><strong>Infraestrutura de Instalação</strong> · {requisitos.join(', ')}</p>}
             {requisitos.length > 0 && equipamento.status === 'ATIVO' && !equipamento.unidadeTemporaria &&
               pode(usuario, 'MANUTENCAO_TRIAR') && <p>
                 <Link className="btn btn-outline"
@@ -215,20 +215,20 @@ export function EquipamentoDetalhe() {
               </li>)}
             </ul>}
             {fluxo?.origem && <p>
-              <strong>Recebido por substituição</strong>{' · '}
+              <strong>Recebido por Substituição</strong>{' · '}
               <Link to={`/solicitacoes/${fluxo.origem.id}`}>{codigoSolicitacao(fluxo.origem.numero)}</Link>
               {fluxo.origem.anterior && <> · Bem anterior{' '}
                 <Link to={`/inventario/${fluxo.origem.anterior.id}`}>{fluxo.origem.anterior.tombamento} · {fluxo.origem.anterior.descricao}</Link>
               </>}
             </p>}
             {fluxo?.substituicoes.map((pedido) => <div key={pedido.id}>
-              <p><strong>Solicitação de substituição</strong> · <Link to={`/solicitacoes/${pedido.id}`}>{codigoSolicitacao(pedido.numero)}</Link></p>
+              <p><strong>Solicitação de Substituição</strong> · <Link to={`/solicitacoes/${pedido.id}`}>{codigoSolicitacao(pedido.numero)}</Link></p>
               {pedido.itensGerados.map((bem) => <p key={bem.id}>Bem substituto{' '}
                 <Link to={`/inventario/${bem.id}`}>{bem.tombamento} · {bem.descricao}</Link>
               </p>)}
             </div>)}
             {fluxo?.instalacoesLayout?.map((item) => <p key={item.id}>
-              <strong>Preparação para instalação</strong> · <Link to={`/programacoes/layout?modalidade=${item.modalidade ?? 'CIVIL'}&programacaoId=${item.id}`}>{item.titulo}</Link>
+              <strong>Preparação para Instalação</strong> · <Link to={`/programacoes/layout?modalidade=${item.modalidade ?? 'CIVIL'}&programacaoId=${item.id}`}>{item.titulo}</Link>
               {' · '}{item.concluidaEm ? 'Concluída' : 'Programada'}
             </p>)}
             {!manutencoes.length && !fluxo?.origem && !fluxo?.substituicoes.length && !fluxo?.instalacoesLayout?.length &&

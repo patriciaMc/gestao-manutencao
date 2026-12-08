@@ -1,0 +1,22 @@
+.nomenclatura-filtros {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.nomenclatura-filtros > p,
+.nomenclatura-filtros > .field {
+  margin: 0;
+}
+
+.nomenclatura-filtros > .field {
+  width: min(100%, 26rem);
+  min-width: 0;
+}
+
+.nomenclatura-filtros select {
+  width: 100%;
+  max-width: 100%;
+}

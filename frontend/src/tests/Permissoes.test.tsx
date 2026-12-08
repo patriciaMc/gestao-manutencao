@@ -69,6 +69,7 @@ describe('Menu e rotas conforme as permissões do operador', () => {
 describe('Cadastro de usuário: permissões do operador', () => {
   const base = {
     ...operador(['USUARIOS_ADMINISTRAR']),
+    '/usuarios/modelos-permissoes': { body: [] },
     '/usuarios': { body: [] },
     '/unidades': { body: [] },
     '/prestadores': { body: [] },
@@ -79,34 +80,26 @@ describe('Cadastro de usuário: permissões do operador', () => {
     abrir('/configuracoes/usuarios/novo');
     const perfil = await screen.findByLabelText('Perfil de Acesso');
     await waitFor(() => expect(perfil).toBeEnabled());
-    expect(screen.queryByText('Módulos e Funções')).not.toBeInTheDocument();
+    expect(screen.queryByText('Permissões de Acesso')).not.toBeInTheDocument();
     await userEvent.selectOptions(perfil, 'GALPAO');
-    expect(screen.queryByText('Módulos e Funções')).not.toBeInTheDocument();
+    expect(screen.queryByText('Permissões de Acesso')).not.toBeInTheDocument();
     await userEvent.selectOptions(perfil, 'OPERADOR');
-    expect(screen.getByText('Módulos e Funções')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Consultar chamados' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Manutenção' }));
-    const manutencoes = screen.getByRole('region', { name: 'Funções de Manutenção' });
-    for (const rotulo of [
-      'Consultar chamados',
-      'Escrever chamados',
-      'Triar chamados',
-      'Realizar avaliação técnica',
-      'Registrar vistorias',
-      'Preparar medições',
-      'Conferir medições',
-      'Fiscalizar',
-    ]) {
-      expect(within(manutencoes).getByRole('checkbox', { name: rotulo })).not.toBeChecked();
+    expect(screen.getByText('Permissões de Acesso')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Manutenção · Chamados'));
+    for (const rotulo of ['Consultar Chamados', 'Abrir Chamados']) {
+      expect(screen.getByRole('checkbox', { name: rotulo })).not.toBeChecked();
     }
-    for (const [modulo, funcao] of [
-      ['Contratos', 'Gerenciar contratos'],
-      ['Atas', 'Gerenciar atas'],
-      ['Estoque', 'Gerenciar estoque'],
-      ['Relatórios', 'Visualizar relatórios'],
+    for (const [categoria, funcao] of [
+      ['Manutenção · Triagem e Cronogramas', 'Triar Chamados'],
+      ['Contratos', 'Gerenciar Contratos'],
+      ['Atas', 'Gerenciar Atas'],
+      ['Estoque', 'Gerenciar Estoque'],
+      ['Relatórios', 'Visualizar Relatórios'],
     ]) {
-      expect(screen.queryByRole('checkbox', { name: funcao })).not.toBeInTheDocument();
-      await userEvent.click(screen.getByRole('checkbox', { name: modulo }));
+      const titulo = screen.getByText(categoria, { selector: 'summary strong' });
+      expect(titulo.closest('details')).not.toHaveAttribute('open');
+      await userEvent.click(titulo);
+      expect(titulo.closest('details')).toHaveAttribute('open');
       expect(screen.getByRole('checkbox', { name: funcao })).not.toBeChecked();
     }
   });
@@ -117,22 +110,21 @@ describe('Cadastro de usuário: permissões do operador', () => {
     const perfil = await screen.findByLabelText('Perfil de Acesso');
     await waitFor(() => expect(perfil).toBeEnabled());
     await userEvent.selectOptions(perfil, 'TECNICO');
-    expect(screen.getByText('0 permissões selecionadas')).toBeVisible();
-    await userEvent.click(screen.getByRole('button', { name: 'Adicionar Sugestões de Técnico' }));
-    const avaliar = screen.getByRole('checkbox', { name: 'Realizar avaliação técnica' });
+    await userEvent.click(screen.getByText('Manutenção · Avaliação Técnica e Vistorias'));
+    const avaliar = screen.getByRole('checkbox', { name: 'Realizar Avaliação Técnica' });
     expect(avaliar).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Usuários' })).not.toBeChecked();
     await userEvent.click(avaliar);
     expect(avaliar).not.toBeChecked();
     await userEvent.selectOptions(perfil, 'GESTOR');
-    expect(screen.getByRole('checkbox', { name: 'Registrar vistorias' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Conferir medições' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Registrar Vistorias' })).toBeChecked();
+    await userEvent.click(screen.getByText('Manutenção · Medição e Gestão'));
+    expect(screen.getByRole('checkbox', { name: 'Conferir Medições' })).not.toBeChecked();
     await userEvent.selectOptions(perfil, 'UNIDADE');
-    const atribuicao = screen.getByLabelText('Atribuição na unidade');
+    const atribuicao = screen.getByLabelText('Atribuição na Unidade');
     await userEvent.selectOptions(atribuicao, 'COORDENACAO');
     expect(atribuicao).toHaveValue('COORDENACAO');
     expect(within(atribuicao).getByRole('option', { name: 'Apoio' })).toBeInTheDocument();
-    expect(screen.queryByText('Módulos e Funções')).not.toBeInTheDocument();
+    expect(screen.queryByText('Permissões de Acesso')).not.toBeInTheDocument();
   });
 
   it('cadastra o perfil SAP com os dados de identificação e acesso à fila de aprovação', async () => {
@@ -146,7 +138,7 @@ describe('Cadastro de usuário: permissões do operador', () => {
     await userEvent.type(screen.getByLabelText('Matrícula'), '00027');
     await userEvent.type(screen.getByLabelText('IP Fixo para a Intranet'), '192.0.2.20');
     await userEvent.type(screen.getByLabelText('Número de Usuário da Prefeitura'), 'sap.pessoa');
-    expect(screen.getByRole('link', { name: 'Solicitações de perfil' })).toHaveAttribute('href', '/configuracoes/usuarios/pedidos-acesso');
+    expect(screen.getByRole('link', { name: 'Solicitações de Perfil' })).toHaveAttribute('href', '/configuracoes/usuarios/pedidos-acesso');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(chamadas.some(c => c.init?.method === 'POST' && c.url.endsWith('/usuarios'))).toBe(true));
     const envio = chamadas.find(c => c.init?.method === 'POST' && c.url.endsWith('/usuarios'));
@@ -163,15 +155,18 @@ describe('Cadastro de usuário: permissões do operador', () => {
     await waitFor(() => expect(email).toBeEnabled());
     await userEvent.type(email, 'nova@joinville.sc.gov.br');
     await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), 'OPERADOR');
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Manutenção' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Triar chamados' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Relatórios' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Visualizar relatórios' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Relatórios' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Atas' }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Gerenciar atas' }));
-    expect(screen.getByText('2 permissões selecionadas')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /Salvar|Cadastrar|Criar/ }));
+    await userEvent.click(screen.getByText('Manutenção · Triagem e Cronogramas'));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Triar Chamados' }));
+    await userEvent.click(screen.getByText('Relatórios', { selector: 'summary strong' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Visualizar Relatórios' }));
+    await userEvent.click(screen.getByText('Relatórios', { selector: 'summary strong' }));
+    expect(screen.getByText('2 de 22 selecionadas')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('Relatórios', { selector: 'summary strong' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Visualizar Relatórios' }));
+    await userEvent.click(screen.getByText('Atas', { selector: 'summary strong' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Gerenciar Atas' }));
+    expect(screen.getByText('2 de 22 selecionadas')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(chamadas.some((c) => c.init?.method === 'POST' && c.url.includes('/usuarios'))).toBe(true));
     const envio = chamadas.find((c) => c.init?.method === 'POST' && c.url.includes('/usuarios'))!;
     expect(JSON.parse(String(envio.init?.body))).toMatchObject({
@@ -180,14 +175,59 @@ describe('Cadastro de usuário: permissões do operador', () => {
     });
   });
 
+  it('salva, aplica e atualiza um modelo personalizado a partir da mesma tela', async () => {
+    const chamadas = mockFetch({
+      '/usuarios/modelos-permissoes/modelo-1': init => ({
+        body: { id: 'modelo-1', ...JSON.parse(String(init?.body)) },
+      }),
+      ...base,
+      '/usuarios/modelos-permissoes': init => init?.method === 'POST'
+        ? { status: 201, body: { id: 'modelo-1', ...JSON.parse(String(init.body)) } }
+        : { body: [] },
+    });
+    abrir('/configuracoes/usuarios/novo');
+    const perfil = await screen.findByLabelText('Perfil de Acesso');
+    await waitFor(() => expect(perfil).toBeEnabled());
+    await userEvent.selectOptions(perfil, 'OPERADOR');
+    await userEvent.click(screen.getByText('Manutenção · Chamados'));
+    const chamados = within(screen.getByRole('group', { name: 'Manutenção · Chamados' }));
+    await userEvent.click(chamados.getByRole('button', { name: 'Marcar Categoria' }));
+    await userEvent.click(screen.getByText('Relatórios', { selector: 'summary strong' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Visualizar Relatórios' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar como Modelo' }));
+    await userEvent.type(screen.getByLabelText('Nome do Modelo'), 'Chamados e Relatórios');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar Modelo' }));
+    expect(await screen.findByText('Modelo Chamados e Relatórios salvo.')).toBeVisible();
+    const criacao = chamadas.find(chamada => chamada.init?.method === 'POST')!;
+    expect(criacao.url).toMatch(/modelos-permissoes$/);
+    expect(JSON.parse(String(criacao.init?.body))).toEqual({
+      nome: 'Chamados e Relatórios',
+      permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'RELATORIOS_VISUALIZAR'],
+    });
+
+    await userEvent.click(chamados.getByRole('button', { name: 'Limpar Categoria' }));
+    expect(screen.getByRole('checkbox', { name: 'Visualizar Relatórios' })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Aplicar Modelo' }));
+    expect(screen.getByRole('checkbox', { name: 'Consultar Chamados' })).toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Abrir Chamados' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Atualizar com a Seleção' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Atualizar Modelo' }));
+    expect(await screen.findByText('Modelo Chamados e Relatórios salvo.')).toBeVisible();
+    const atualizacao = chamadas.find(chamada => chamada.init?.method === 'PATCH')!;
+    expect(atualizacao.url).toMatch(/modelos-permissoes\/modelo-1$/);
+    expect(JSON.parse(String(atualizacao.init?.body)).permissoes).toEqual(['MANUTENCAO_CONSULTAR', 'RELATORIOS_VISUALIZAR']);
+    expect(chamadas.some(chamada => chamada.init?.method === 'POST' && chamada.url.endsWith('/usuarios'))).toBe(false);
+  });
+
   it('na edição carrega as permissões do operador e não as envia para outros perfis', async () => {
     const op = { id: 'u9', nome: 'Op Nove', email: 'nove@j.sc.gov.br', matricula: '9', perfil: 'OPERADOR', unidadeId: null, ativo: true, permissoes: ['ESTOQUE_GERENCIAR'] };
     const gal = { id: 'u8', nome: 'Gal Oito', email: 'oito@j.sc.gov.br', matricula: '8', perfil: 'GALPAO', unidadeId: 'un1', ativo: true, permissoes: [] };
     mockFetch({ ...base, '/usuarios': { body: [op, gal] }, '/unidades': { body: [{ id: 'un1', nome: 'UBS', tipo: 'UBSF', ativo: true }] } });
     abrir('/configuracoes/usuarios/u9');
-    const caixa = await screen.findByRole('checkbox', { name: 'Gerenciar estoque' });
-    expect(caixa).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Atas' })).not.toBeChecked();
+    await userEvent.click(await screen.findByText('Estoque', { selector: 'summary strong' }));
+    expect(screen.getByRole('checkbox', { name: 'Gerenciar Estoque' })).toBeChecked();
+    await userEvent.click(screen.getByText('Atas', { selector: 'summary strong' }));
+    expect(screen.getByRole('checkbox', { name: 'Gerenciar Atas' })).not.toBeChecked();
   });
 });
 

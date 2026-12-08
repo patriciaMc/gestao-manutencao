@@ -87,10 +87,10 @@ export async function importarCsv(usuarioId: string, conteudo: Buffer) {
   // Resolve unidades e tipos
   const [unidades, tipos] = await Promise.all([
     prisma.unidade.findMany({ select: { id: true, nome: true } }),
-    prisma.tipoEquipamento.findMany({ select: { id: true, codigo: true } }),
+    prisma.tipoEquipamento.findMany({ select: { id: true, codigo: true, nome: true } }),
   ]);
   const unidadePorNome = new Map(unidades.map((u) => [u.nome.toLowerCase(), u.id]));
-  const tipoPorCodigo = new Map(tipos.map((t) => [t.codigo.toLowerCase(), t.id]));
+  const tipoPorCodigo = new Map(tipos.map((t) => [t.codigo.toLowerCase(), t]));
 
   const setoresInformados = linhas.some((linha) => linha.setor);
   const setores = setoresInformados ? await prisma.setor.findMany({
@@ -131,13 +131,14 @@ export async function importarCsv(usuarioId: string, conteudo: Buffer) {
   // Importação atômica: ou tudo é processado, ou nada é alterado
   await prisma.$transaction(async (tx) => {
     for (const linha of paraImportar) {
+      const tipo = tipoPorCodigo.get(linha.tipo_codigo.toLowerCase())!;
       const equipamento = await tx.equipamento.create({
         data: {
           tombamento: linha.tombamento,
-          descricao: linha.descricao,
+          descricao: tipo.nome,
           ...(linha.setor && { setorId: setorDaLinha(linha) }),
-          ...(linha.nomenclatura_epublica && { nomenclaturaEpublica: linha.nomenclatura_epublica }),
-          tipoEquipamentoId: tipoPorCodigo.get(linha.tipo_codigo.toLowerCase())!,
+          nomenclaturaEpublica: linha.nomenclatura_epublica || (linha.descricao !== tipo.nome ? linha.descricao.slice(0, 200) : undefined),
+          tipoEquipamentoId: tipo.id,
           unidadeId: unidadePorNome.get(linha.unidade.toLowerCase())!,
           estadoConservacao: ESTADOS[linha.estado_conservacao.toUpperCase()],
           emendaParlamentar: ['sim', 'true', '1', 'x'].includes(

@@ -70,8 +70,8 @@ function comTipo(tipo: Record<string, unknown>) {
   };
 }
 
-function abrirEquipamento(dados: Record<string, unknown>): Test {
-  const envio = request(app).post('/manutencoes').set(auth('UNIDADE', { unidadeId: 'unidade-1' }));
+function abrirEquipamento(dados: Record<string, unknown>, sessao = auth('UNIDADE', { unidadeId: 'unidade-1' })): Test {
+  const envio = request(app).post('/manutencoes').set(sessao);
   for (const [campo, valor] of Object.entries(dados)) envio.field(campo, typeof valor === 'string' ? valor : JSON.stringify(valor));
   return envio.attach('fotos', fotoTestePng, { filename: 'equipamento.png', contentType: 'image/png' });
 }
@@ -119,6 +119,28 @@ describe('Fluxo de manutenção (UC05-UC09, RF11-RF19)', () => {
     expect(resposta.status).toBe(422);
     expect(resposta.body.mensagem).toContain('Anexe pelo menos uma foto');
     expect(prismaMock.manutencao.create).not.toHaveBeenCalled();
+  });
+
+  it('abre em nome da unidade do equipamento e registra quem fez a abertura', async () => {
+    const unidadeRepresentada = { id: '11111111-1111-4111-8111-111111111111', nome: 'UBSF Centro' };
+    prismaMock.equipamento.findUnique.mockResolvedValue({
+      ...equipamentoAtivo, unidadeId: unidadeRepresentada.id, unidade: { ...unidadeRepresentada, ativo: true },
+    } as never);
+    prismaMock.manutencao.create.mockResolvedValue(manutencaoBase as never);
+    const sessao = auth('OPERADOR', { sub: 'triador', permissoes: ['MANUTENCAO_ESCREVER'] });
+    const dados = {
+      equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6',
+      titulo: 'Falha na autoclave', descricaoProblema: 'Não inicia o ciclo.',
+    };
+
+    expect((await abrirEquipamento({ ...dados, unidadeEsperadaId: ITEM }, sessao)).status).toBe(409);
+    expect(prismaMock.manutencao.create).not.toHaveBeenCalled();
+    expect((await abrirEquipamento({ ...dados, unidadeEsperadaId: unidadeRepresentada.id }, sessao)).status).toBe(201);
+    expect(prismaMock.manutencao.create.mock.calls[0][0].data).toMatchObject({
+      unidadeId: unidadeRepresentada.id,
+      solicitanteId: 'triador',
+      solicitanteRegistro: { id: 'triador', origem: 'SETOR_MANUTENCAO', unidadeRepresentada },
+    });
   });
 
   it('o título é obrigatório: grava aparado e recusa ausente ou em branco', async () => {
@@ -446,6 +468,9 @@ describe('Fluxo de manutenção (UC05-UC09, RF11-RF19)', () => {
   });
 
   it('confirmação dupla: só conclui com Unidade + Gestor (RN11/RF18)', async () => {
+    prismaMock.manutencao.findUniqueOrThrow
+      .mockResolvedValueOnce({ status: 'AGUARDANDO_RETORNO', confirmadoUnidade: false, confirmadoGestor: false } as never)
+      .mockResolvedValueOnce({ status: 'AGUARDANDO_RETORNO', confirmadoUnidade: true, confirmadoGestor: false } as never);
     // 1ª confirmação: unidade — não conclui
     prismaMock.manutencao.findUnique.mockResolvedValue({
       ...manutencaoBase,
@@ -586,6 +611,7 @@ describe('Histórico e auditoria da manutenção', () => {
       orcamentoValor: '1000',
       contrato: contratoDoPrestador,
     } as never);
+    prismaMock.manutencao.findUniqueOrThrow.mockResolvedValue({ status: 'EM_EXECUCAO', ordemServico: { id: 'os-retorno' } } as never);
     res = await request(app).post(`/manutencoes/${MAN_ID}/registrar-retorno`).set(terc()).send({});
     expect(res.status).toBe(200);
     expect(prismaMock.logAuditoria.create).toHaveBeenCalledWith(
@@ -595,6 +621,7 @@ describe('Histórico e auditoria da manutenção', () => {
 
   it('cada confirmação de retorno é auditada com o perfil de quem confirmou', async () => {
     prismaMock.manutencao.findUnique.mockResolvedValue({ ...manutencaoBase, status: 'AGUARDANDO_RETORNO' } as never);
+    prismaMock.manutencao.findUniqueOrThrow.mockResolvedValue({ status: 'AGUARDANDO_RETORNO', confirmadoUnidade: false, confirmadoGestor: false } as never);
     prismaMock.manutencao.update.mockResolvedValue({ ...manutencaoBase, status: 'AGUARDANDO_RETORNO', confirmadoGestor: true } as never);
     const res = await request(app).post('/manutencoes/man-1/confirmar-retorno').set(auth('OPERADOR')).send({});
     expect(res.status).toBe(200);
@@ -720,6 +747,7 @@ describe('Terceirizada (prestador de serviço)', () => {
     prismaMock.manutencao.update.mockResolvedValue({ ...manutencaoBase, status: 'AGUARDANDO_RETORNO' } as never);
     const acima = await request(app).post(`/manutencoes/${MAN}/registrar-retorno`).set(terceirizada()).send({ custoFinal: 1500 });
     expect(acima.status).toBe(422);
+    prismaMock.manutencao.findUniqueOrThrow.mockResolvedValue({ status: 'EM_EXECUCAO', ordemServico: { id: 'os-retorno' } } as never);
     const ok = await request(app).post(`/manutencoes/${MAN}/registrar-retorno`).set(terceirizada()).send({ custoFinal: 900 });
     expect(ok.status).toBe(200);
     expect(prismaMock.manutencao.update.mock.calls[0][0].data).toMatchObject({ status: 'AGUARDANDO_RETORNO' });

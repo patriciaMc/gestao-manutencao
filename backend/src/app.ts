@@ -17,6 +17,7 @@ import { solicitacoesRouter } from './modules/solicitacoes/solicitacoes.routes';
 import { atasRouter } from './modules/atas/atas.routes';
 import { sinapiRouter } from './modules/sinapi/sinapi.routes';
 import { financeiroContratoRouter } from './modules/contratos/financeiro.routes';
+import { monitoramentoRouter } from './modules/contratos/monitoramento.routes';
 import { contratosRouter } from './modules/contratos/contratos.routes';
 import { prestadoresRouter } from './modules/prestadores/prestadores.routes';
 import { setoresRouter } from './modules/setores/setores.routes';
@@ -108,6 +109,7 @@ export function criarApp() {
   app.use('/atas', atasRouter);
   app.use('/contratos', financeiroContratoRouter);
   app.use('/contratos', contratosRouter);
+  app.use('/monitoramento', monitoramentoRouter);
   app.use('/sinapi', sinapiRouter);
   app.use('/prestadores', prestadoresRouter);
   app.use('/servicos-contrato', servicosContratoRouter);

@@ -40,17 +40,34 @@ rodar('Projetos e quantitativos no PostgreSQL', () => {
 
   afterAll(async () => { await prisma?.$disconnect(); });
 
-  it('reutiliza a PBA aprovada e compara a guarda atual do inventário em modo de consulta', async () => {
+  it('separa a edição dos limites patrimoniais do cadastro da PBA e conta a guarda atual', async () => {
     const projetos = auth('OPERADOR', { sub: usuarioId, permissoes: ['PROJETOS_GERENCIAR'] });
     const patrimonio = auth('OPERADOR', { sub: usuarioId, permissoes: ['INVENTARIO_GERENCIAR'] });
-    const anexarPba = (id: string, tipo: string) => api.post(`/unidades/${id}/gestao/documentos`).set(projetos)
+    const gestor = auth('OPERADOR', { sub: usuarioId, permissoes: ['PADRONIZACAO_GERENCIAR'] });
+    const rota = `/projetos/unidades/${unidadeId}`;
+    const dados = { versao: 0, itens: [
+      { tipoEquipamentoId: tipoId, minimo: 1, maximo: 4 },
+      { tipoEquipamentoId: perifericoId, minimo: 1, maximo: null },
+    ] };
+    expect((await api.put(`${rota}/padronizacao`).set(patrimonio).send(dados)).status).toBe(403);
+    expect((await api.put(`${rota}/padronizacao`).set(projetos).send(dados)).status).toBe(403);
+    expect((await api.put(`${rota}/padronizacao`).set(gestor).send({ ...dados, itens: [
+      { tipoEquipamentoId: tipoId, minimo: 3, maximo: 2 },
+    ] })).status).toBe(422);
+    const resultados = await Promise.all([1, 2].map(() => api.put(`${rota}/padronizacao`).set(gestor).send(dados)));
+    expect(resultados.map(r => r.status).sort()).toEqual([204, 409]);
+    expect((await api.get('/projetos/catalogo').set(gestor)).status).toBe(200);
+    const anexarPba = (id: string, tipo: string, credencial = projetos) => api.post(`/unidades/${id}/gestao/documentos`).set(credencial)
       .field('tipo', tipo).field('titulo', 'Planta aprovada').field('referencia', 'PBA 2026/123').field('data', '2026-12-07')
       .attach('arquivo', pdf, { filename: 'pba.pdf', contentType: 'application/pdf' });
+    const triagem = auth('OPERADOR', { sub: usuarioId, permissoes: ['MANUTENCAO_TRIAR'] });
+    expect((await anexarPba(unidadeId, 'PBA', gestor)).status).toBe(403);
+    expect((await anexarPba(unidadeId, 'PBA', triagem)).status).toBe(403);
     expect((await anexarPba(unidadeId, 'LAUDO')).status).toBe(403);
+    expect((await anexarPba(unidadeId, 'LAUDO', triagem)).status).toBe(201);
     const pba = await anexarPba(unidadeId, 'PBA');
-    const pbaOutra = await anexarPba(outraId, 'PBA');
     expect(pba.status).toBe(201);
-    expect(pbaOutra.status).toBe(201);
+    expect((await anexarPba(outraId, 'PBA')).status).toBe(201);
 
     await prisma.equipamento.createMany({ data: [
       { unidadeId, status: 'ATIVO' as const },
@@ -61,21 +78,17 @@ rodar('Projetos e quantitativos no PostgreSQL', () => {
       { unidadeId, status: 'CEDIDO' as const },
     ].map(item => ({ ...item, tombamento: randomUUID(), tipoEquipamentoId: tipoId,
       descricao: 'Cadeira fictícia', estadoConservacao: 'BOM' })) });
-    const rota = `/projetos/unidades/${unidadeId}`;
-    const dados = { documentoId: pba.body.id, versao: 0, itens: [
-      { tipoEquipamentoId: tipoId, minimo: 1, aprovado: 2 },
-      { tipoEquipamentoId: perifericoId, minimo: 1, aprovado: 2 },
-    ] };
-    expect((await api.put(`${rota}/padronizacao`).set(patrimonio).send(dados)).status).toBe(403);
-    expect((await api.put(`${rota}/padronizacao`).set(projetos).send({ ...dados, documentoId: pbaOutra.body.id })).status).toBe(422);
-    expect((await api.put(`${rota}/padronizacao`).set(projetos).send(dados)).status).toBe(204);
-    expect((await api.put(`${rota}/padronizacao`).set(projetos).send(dados)).status).toBe(409);
     const consulta = await api.get(rota).set(patrimonio);
     expect(consulta.status).toBe(200);
     expect(consulta.body.registrosLayout).toBeUndefined();
-    expect(consulta.body.padraoPba.itens.map((item: { inventario: number }) => item.inventario)).toEqual([3, 0]);
+    expect(consulta.body.comparacao).toMatchObject([
+      { inventario: 3, minimo: 1, maximo: 4, planta: null },
+      { inventario: 0, minimo: 1, maximo: null, planta: null },
+    ]);
+    expect(consulta.body.pba).toMatchObject({ completo: false, setoresConferidos: 0, documento: { id: pba.body.id } });
     expect((await api.get(`/unidades/${unidadeId}/gestao/documentos/${pba.body.id}`).set(patrimonio)).status).toBe(200);
-    expect(await prisma.equipamento.count()).toBe(6);
+    expect(await prisma.equipamento.count({ where: { tipoEquipamentoId: tipoId } })).toBe(6);
+    expect(await prisma.logAuditoria.count({ where: { entidadeId: unidadeId, acao: 'SALVAR_PADRONIZACAO_PATRIMONIAL' } })).toBe(1);
   });
 
   it('registra alterações de layout e restringe o upload de revisionamentos de placa ao setor de Projetos', async () => {
@@ -156,4 +169,52 @@ rodar('Projetos e quantitativos no PostgreSQL', () => {
     expect(depois.body.chamados).not.toContainEqual(expect.objectContaining({ id: certo.body.id }));
     expect(await prisma.logAuditoria.count({ where: { entidadeId: setorId, acao: 'CONFERIR_PBA_SETOR' } })).toBe(2);
   });
+  it('consolida os setores do mesmo documento e marca parciais quando sai uma nova planta', async () => {
+    const projetos = auth('OPERADOR', { sub: usuarioId, permissoes: ['PROJETOS_GERENCIAR'] });
+    const gestor = auth('OPERADOR', { sub: usuarioId, permissoes: ['PADRONIZACAO_GERENCIAR'] });
+    const rota = `/projetos/unidades/${unidadeId}`;
+    const documento = await prisma.documentoGestaoUnidade.create({ data: {
+      unidadeId, tipo: 'PBA', titulo: 'PBA nova', data: new Date('2026-12-08'), referencia: 'PBA 2026/124',
+      formato: 'pdf', arquivo: pdf,
+    } });
+    const setores = await prisma.setor.findMany({ where: { unidadeId, ativo: true }, orderBy: { nome: 'asc' } });
+    const salvar = (setor: typeof setores[number], quantidade: number, credencial = projetos) =>
+      api.put(`${rota}/setores/${setor.id}/pba`).set(credencial).send({
+        documentoId: documento.id, nome: setor.nome, versao: setor.versaoPba, ambienteReferencia: null,
+        processoSei: null, chamadoId: null, itens: [{ tipoEquipamentoId: tipoId, quantidade, itemReferencia: null }],
+      });
+    const antes = await api.get(rota).set(gestor);
+    expect(antes.body.pba).toMatchObject({ documento: { id: documento.id }, setoresConferidos: 0, completo: false });
+    expect((await salvar(setores[0], 2, gestor)).status).toBe(403);
+    expect((await api.put(`${rota}/setores/${setores[0].id}/pba`).set(projetos).send({
+      documentoId: documento.id, nome: setores[0].nome, versao: setores[0].versaoPba,
+      ambienteReferencia: null, processoSei: null, chamadoId: null, itens: [],
+    })).status).toBe(422);
+    expect((await salvar(setores[0], 2)).status).toBe(204);
+    const parcial = await api.get(rota).set(gestor);
+    expect(parcial.body.pba).toMatchObject({ setoresConferidos: 1, totalSetores: setores.length, completo: false });
+    expect(parcial.body.comparacao[0]).toMatchObject({ minimo: 1, maximo: 4, planta: 2 });
+    expect((await salvar(setores[1], 3)).status).toBe(204);
+    const fora = setores.slice(2).map(setor => ({ id: setor.id, versao: setor.versaoPba }));
+    const rotaFora = `${rota}/setores-fora-pba`;
+    expect((await api.put(rotaFora).set(gestor).send({ documentoId: documento.id, setores: fora })).status).toBe(403);
+    expect((await api.put(rotaFora).set(projetos).send({
+      documentoId: documento.id, setores: [...fora.slice(0, 1), { ...fora[1], versao: fora[1].versao + 1 }],
+    })).status).toBe(409);
+    expect((await api.put(rotaFora).set(projetos).send({ documentoId: documento.id, setores: fora })).status).toBe(204);
+    expect(await prisma.setor.count({ where: { unidadeId, ativo: true } })).toBe(setores.length);
+    const final = await api.get(rota).set(gestor);
+    expect(final.body.pba).toMatchObject({ setoresConferidos: 2, totalSetores: setores.length, setoresFora: fora.length, completo: true });
+    expect(final.body.comparacao[0]).toMatchObject({ minimo: 1, maximo: 4, planta: 5 });
+    const setorVazio = setores[2];
+    expect((await api.put(`${rota}/setores/${setorVazio.id}/pba`).set(projetos).send({
+      documentoId: documento.id, nome: setorVazio.nome, versao: setorVazio.versaoPba + 1,
+      ambienteReferencia: null, processoSei: null, chamadoId: null, itens: [], semItensNaPlanta: true,
+    })).status).toBe(204);
+    expect((await api.get(rota).set(gestor)).body.pba).toMatchObject({
+      setoresConferidos: 3, setoresFora: fora.length - 1, completo: true,
+    });
+
+  });
+
 });

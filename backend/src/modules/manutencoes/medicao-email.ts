@@ -6,10 +6,11 @@ export type MedicaoEmail = {
   emitidaEm: string;
   total: number;
   chamados: {
-    numero: number; titulo: string | null; unidade: string; local: string | null; contrato: string;
+    id?: string; numero: number; titulo: string | null; unidade: string; local: string | null; contrato: string;
     relatorioExecucao?: string | null; os: number | null; encerradoEm: string | null;
     linhas: { descricao: string; codigo: string | null; origem: string | null; unidade: string | null;
-      quantidade: number; precoBase: number | null; unitario: number; total: number }[];
+      quantidade: number; precoBase: number | null; unitario: number; total: number;
+      quantidadeContratada?: number; vigenciaPreco?: string; referenciaPreco?: string }[];
   }[];
 };
 const codigo = (prefixo: string, numero: number) => `${prefixo}-${String(numero).padStart(4, '0')}`;
@@ -18,14 +19,16 @@ const data = (iso: string | null) => iso ? new Intl.DateTimeFormat('pt-BR', { ti
 
 export function csvMedicao(documento: MedicaoEmail) {
   const colunas = ['Medição', 'Empresa', 'CNPJ', 'Contrato', 'Fechamento', 'Chamado', 'OS', 'Localização',
-    'Origem', 'Código', 'Qtd.', 'Un.', 'Descrição', 'Vlr. tabela', 'Vlr. aplicado', 'Total (R$)', 'Responsável Técnico', 'CREA'];
+    'Origem', 'Código', 'Qtd.', 'Un.', 'Descrição', 'Vlr. tabela', 'Vlr. aplicado', 'Total (R$)', 'Responsável Técnico', 'CREA',
+    'Quantidade Contratada', 'Vigência do Preço', 'Referência do Preço no SEI'];
   const { empresa } = documento;
   const linhas = documento.chamados.flatMap(c => c.linhas.map(l => [
     documento.numero, empresa.nome, empresa.cnpj ?? '', c.contrato, data(c.encerradoEm), codigo('MAN', c.numero),
     c.os == null ? '' : codigo('OS', c.os), [c.unidade, c.local].filter(Boolean).join(' / '),
-    l.origem === 'ORCAMENTO' ? 'Orçamento' : l.origem ?? '', l.codigo ?? '', l.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
+    l.origem === 'ORCAMENTO' ? 'Orçamento' : l.origem === 'LICITACAO' ? 'Licitação' : l.origem ?? '', l.codigo ?? '', l.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
     l.unidade ?? '', l.descricao, decimal(l.precoBase), decimal(l.unitario), decimal(l.total),
     empresa.responsavelMedicao ?? '', empresa.creaMedicao ?? '',
+    l.quantidadeContratada?.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) ?? '', l.vigenciaPreco ?? '', l.referenciaPreco ?? '',
   ]));
   return '\uFEFF' + [colunas, ...linhas, [...Array<string>(14).fill(''), 'Total da medição', decimal(documento.total)]]
     .map(linha => linha.map(valor => {

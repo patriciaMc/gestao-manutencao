@@ -16,11 +16,11 @@ export function EscolhaAberturaPatrimonio({ podePatrimonio, podeManutencao }: {
 }) {
   return <section className="gestao-page abertura-manutencao" aria-labelledby="abertura-patrimonio">
     <header className="page-header">
-      <h2 id="abertura-patrimonio">Abrir Chamado de Patrimônio</h2>
+      <h2 id="abertura-patrimonio">Nova Solicitação Patrimonial</h2>
       <Link className="btn btn-outline" to="/inventario">Voltar ao Inventário</Link>
     </header>
     {podePatrimonio && <section className="equipamento-secao">
-      <h3>Solicitações Patrimoniais</h3>
+      <h3>Tipo de Solicitação</h3>
       <div className="abertura-manutencao-opcoes">
         {FORMULARIOS_PATRIMONIO.map(({ tipo, nome, ajuda }) =>
           <Link key={tipo} className="cronograma-tipo-card" to={`?modulo=patrimonio&tipo=${tipo}`}>

@@ -8,6 +8,7 @@ import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { ExportarRelatorio } from '../components/ExportarRelatorio';
 import { StatusPill } from '../components/StatusPill';
+import { chavePrioridadePatrimonial, PrioridadePatrimonial, PrioridadesPatrimoniais } from '../components/PrioridadesPatrimoniais';
 import {
   IconeBusca,
   IconeCheck,
@@ -46,12 +47,12 @@ const OPCOES_STATUS_EXTRA: Array<{ valor: string; texto: string; statusBackend: 
   },
   {
     valor: 'AGUARDANDO_RECOLHA_PATRIMONIO',
-    texto: 'Aguardando Recolha (Patrimônio)',
+    texto: 'Aguardando Recolhimento (Patrimônio)',
     statusBackend: 'AGUARDANDO_ENTREGA',
   },
   {
     valor: 'AGUARDANDO_RECOLHA_BRANET',
-    texto: 'Aguardando Recolha (Branet)',
+    texto: 'Aguardando Recolhimento (Branet)',
     statusBackend: 'AGUARDANDO_ENTREGA',
   },
 ];
@@ -144,6 +145,7 @@ interface LinhaLista extends ChamadoMapa {
   automatica: boolean;
   semCoberturaContrato?: boolean;
   destaque?: ReturnType<typeof destaqueTriagem>;
+  prioridadePatrimonial?: number | null;
 }
 
 const daSolicitacao = (s: Solicitacao): LinhaLista => ({
@@ -156,6 +158,7 @@ const daSolicitacao = (s: Solicitacao): LinhaLista => ({
   unidade: s.unidadeOrigem.nome,
   unidadeId: s.unidadeOrigem.id,
   categoria: 'Patrimônio',
+  prioridadePatrimonial: s.prioridadeTriagem,
   servico: ROTULO_TIPO_SOLICITACAO[s.tipo],
   termosExtras: [s.justificativa, s.equipamento?.tombamento, s.equipamento?.descricao, s.tipoEquipamento?.nome],
   statusValor: statusExibido(s).valor,
@@ -259,6 +262,8 @@ export function Solicitacoes() {
   const [busca, setBusca] = useState('');
   const modulo = params.get('modulo');
   const patrimonial = modulo === 'patrimonio';
+  const prioridadesDaUnidade = patrimonial && perfilUnidade;
+  const [filtroPrioridadePatrimonial, setFiltroPrioridadePatrimonial] = useState('');
   useEffect(() => setSelecaoMapa(null), [modulo]);
   const modalidadeModulo = modulo === 'civil' ? 'CIVIL' : modulo === 'equipamentos' ? 'EQUIPAMENTO' : '';
   const tipoDaUrl = modalidadeModulo ? TIPO_MANUTENCAO : params.get('tipo') ?? '';
@@ -378,7 +383,8 @@ export function Solicitacoes() {
     setFiltroSla('');
     setFiltroPrestador('');
     setFiltroSituacao('');
-      setFiltroUnidade('');
+    setFiltroUnidade('');
+    setFiltroPrioridadePatrimonial('');
     setSemInteracao(false);
   }, [modulo, tipoDaUrl, statusDaUrl, podeTriar]);
 
@@ -441,7 +447,10 @@ export function Solicitacoes() {
   }] : indicadoresBase;
   const selecao = filtroSla ? selecaoBase.filter((linha) => (filtroSla === 'critico' ? linha.slaCritico : situacaoSla(linha) === filtroSla)) : selecaoBase;
   const incluiSituacao = indicadores.find(({ id }) => id === filtroSituacao)?.inclui;
-  const solicitacoesFiltradas = incluiSituacao ? selecao.filter(incluiSituacao) : selecao;
+  const selecaoPorSituacao = incluiSituacao ? selecao.filter(incluiSituacao) : selecao;
+  const solicitacoesFiltradas = prioridadesDaUnidade && filtroPrioridadePatrimonial
+    ? selecaoPorSituacao.filter(linha => chavePrioridadePatrimonial(linha.prioridadePatrimonial) === filtroPrioridadePatrimonial)
+    : selecaoPorSituacao;
   const prioridadePrestador = (linha: LinhaLista) => linha.slaCritico && linha.prazoCivil &&
     ['AGUARDANDO_EXECUCAO', 'EM_EXECUCAO'].includes(linha.statusValor) ? Date.parse(linha.prazoCivil) : Infinity;
   const chamadasDoMapa = perfilPrestador && mapaAberto && selecaoMapa
@@ -471,6 +480,7 @@ export function Solicitacoes() {
     setFiltroSla('');
     setFiltroPrestador('');
     setFiltroSituacao('');
+    setFiltroPrioridadePatrimonial('');
     setSemInteracao(false);
   }
 
@@ -540,6 +550,10 @@ export function Solicitacoes() {
           to={`/solicitacoes?tipo=${filtroTipo}&status=DEVOLUTIVAS`}>
           Devolutivas da Avaliação Técnica
         </Link>}
+        {naTriagem && pode(usuario, 'MANUTENCAO_ESCREVER') && <Link className="btn btn-primary"
+          to={`/solicitacoes/nova?modulo=${tipoTriagem === 'CIVIL' ? 'civil' : 'equipamentos'}&tipo=MANUTENCAO&natureza=${tipoTriagem}`}>
+          Abrir Chamado
+        </Link>}
         {!naTriagem && podeCriarPatrimonio && <Link to={patrimonial ? '/solicitacoes/nova?modulo=patrimonio' : '/solicitacoes/nova'}
           className="btn btn-primary">Nova Solicitação Patrimonial</Link>}
         {perfilPrestador && <button type="button" className={mapaAberto ? 'btn btn-primary' : 'btn btn-outline'}
@@ -579,6 +593,10 @@ export function Solicitacoes() {
       />}
 
       <div className="gestao-lista inventario-lista">
+        {prioridadesDaUnidade && <PrioridadesPatrimoniais
+          prioridades={selecaoPorSituacao.map(linha => linha.prioridadePatrimonial)}
+          selecionada={filtroPrioridadePatrimonial} indisponivel={carregando || falhaCarregamento}
+          selecionar={(chave) => { setFiltroPrioridadePatrimonial(chave); setPagina(1); }} />}
         <div className="inventario-controles" ref={controles}>
           <div className="inventario-indexbar">
             <div
@@ -633,7 +651,7 @@ export function Solicitacoes() {
                 <input
                   id="buscar-chamados"
                   ref={campoBusca}
-                  aria-label={naTriagem ? "Buscar chamados" : "Buscar solicitações"}
+                  aria-label={naTriagem ? "Buscar Chamados" : "Buscar Solicitações"}
                   placeholder="Número, título, unidade, serviço ou prestador"
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
@@ -696,7 +714,7 @@ export function Solicitacoes() {
                     value={periodoInicio} onChange={(evento) => setPeriodoInicio(evento.target.value)} />
                 </div>
                 <div className="field">
-                  <label htmlFor="chamados-abertura-fim">Abertura Até</label>
+                  <label htmlFor="chamados-abertura-fim">Abertura até</label>
                   <input id="chamados-abertura-fim" type="date" min={periodoInicio || undefined}
                     value={periodoFim} onChange={(evento) => setPeriodoFim(evento.target.value)} />
                 </div>
@@ -823,7 +841,10 @@ export function Solicitacoes() {
                       <strong>{l.unidade}</strong>
                     </td>
                     <td className="cartao-status">
-                      <StatusPill valor={l.statusValor}>{l.statusTexto}</StatusPill>
+                      {prioridadesDaUnidade ? <div className="solicitacoes-status-patrimonial">
+                        <StatusPill valor={l.statusValor}>{l.statusTexto}</StatusPill>
+                        <PrioridadePatrimonial prioridade={l.prioridadePatrimonial} />
+                      </div> : <StatusPill valor={l.statusValor}>{l.statusTexto}</StatusPill>}
                       {situacaoSla(l) === 'tolerancia' && <span className="triagem-fase triagem-fase--pendente">Em Tolerância · 30 min</span>}
                       {l.slaCritico && <strong className="chamados-sla-critico">SLA Crítico · 2 h</strong>}
                     </td>
@@ -846,13 +867,14 @@ export function Solicitacoes() {
                   Tentar Novamente
                 </button>
               ) : (
-                (busca || filtroTipo || filtroStatus) && (
+                (busca || filtroTipo || filtroStatus || filtroPrioridadePatrimonial) && (
                   <button
                     className="btn btn-primary inventario-vazio-acao"
                     onClick={() => {
                       setBusca('');
                       setFiltroTipo('');
                       selecionarStatus('');
+                      setFiltroPrioridadePatrimonial('');
                     }}
                   >
                     Limpar Filtros

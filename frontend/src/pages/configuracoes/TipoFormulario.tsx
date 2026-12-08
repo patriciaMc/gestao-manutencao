@@ -1,3 +1,5 @@
+import { useAuth } from '../../auth/AuthContext';
+import { podeGerenciarCatalogo } from '../../utils/permissoes';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, urlArquivo } from '../../api/client';
@@ -13,6 +15,7 @@ const VAZIO = {
   grupoChamado: 'EQUIPAMENTO' as NonNullable<TipoEquipamento['grupoChamado']>,
   codigo: '',
   nome: '',
+  nomesAlternativos: '',
   categoriaId: '',
   descricao: '',
   preco: '',
@@ -25,6 +28,8 @@ const VAZIO = {
 };
 
 export function TipoFormulario() {
+  const { usuario } = useAuth();
+  const gerenciaCatalogo = podeGerenciarCatalogo(usuario);
   const { id } = useParams();
   const editando = Boolean(id);
   const navigate = useNavigate();
@@ -71,6 +76,7 @@ export function TipoFormulario() {
       grupoChamado: encontrado.grupoChamado ?? 'EQUIPAMENTO',
       codigo: encontrado.codigo,
       nome: encontrado.nome,
+      nomesAlternativos: (encontrado.nomesAlternativos ?? []).join('\n'),
       categoriaId: encontrado.categoriaId,
       descricao: encontrado.descricao ?? '',
       preco: encontrado.preco ?? '',
@@ -106,8 +112,15 @@ export function TipoFormulario() {
     if (enviando) return;
     setErro(null);
     setEnviando(true);
+    const { nome, codigo, categoriaId, grupoChamado, nomesAlternativos, ...metadados } = form;
     const payload = {
-      ...form,
+      ...metadados,
+      ...(gerenciaCatalogo && {
+        nome, codigo, categoriaId, grupoChamado,
+        ...((!editando || nomesAlternativos !== inicial.nomesAlternativos) && {
+          nomesAlternativos: [...new Set(nomesAlternativos.split('\n').map((linha) => linha.trim()).filter(Boolean))],
+        }),
+      }),
       descricao: form.descricao || null,
       preco: form.preco === '' ? null : Number(form.preco),
     };
@@ -157,7 +170,7 @@ export function TipoFormulario() {
       carregando={carregando}
       falha={falha ?? (naoEncontrado ? 'Tipo não encontrado.' : null)}
       acoesExtras={
-        tipo && (
+        gerenciaCatalogo && tipo && (
           <button type="button" className="btn btn-outline" disabled={enviando} onClick={excluir}>
             Excluir
           </button>
@@ -207,6 +220,7 @@ export function TipoFormulario() {
               placeholder="Ex.: AUT-V50"
               value={form.codigo}
               onChange={(e) => setForm({ ...form, codigo: e.target.value })}
+              readOnly={!gerenciaCatalogo}
               disabled={bloqueado}
               required
             />
@@ -218,9 +232,16 @@ export function TipoFormulario() {
               placeholder="Ex.: Autoclave vertical 50L"
               value={form.nome}
               onChange={(e) => setForm({ ...form, nome: e.target.value })}
+              readOnly={!gerenciaCatalogo}
               disabled={bloqueado}
               required
             />
+          </div>
+          <div className="field">
+            <label htmlFor="tipo-alternativos">Variações para Busca</label>
+            <textarea id="tipo-alternativos" rows={2} value={form.nomesAlternativos} readOnly={!gerenciaCatalogo}
+              onChange={(e) => setForm({ ...form, nomesAlternativos: e.target.value })} aria-describedby="tipo-alternativos-ajuda" />
+            <small id="tipo-alternativos-ajuda">Informe um nome antigo ou abreviação por linha. O cadastro usa o nome do item.</small>
           </div>
           <div className="field">
             <label htmlFor="tipo-categoria">Categoria</label>
@@ -228,7 +249,7 @@ export function TipoFormulario() {
               id="tipo-categoria"
               value={form.categoriaId}
               onChange={(e) => setForm({ ...form, categoriaId: e.target.value })}
-              disabled={bloqueado}
+              disabled={bloqueado || !gerenciaCatalogo}
               required
             >
               <option value="">Selecione…</option>
@@ -240,7 +261,7 @@ export function TipoFormulario() {
             </select>
           </div>
           <label className="field">Subdivisão
-            <select value={form.grupoChamado} disabled={bloqueado} onChange={(e) =>
+            <select value={form.grupoChamado} disabled={bloqueado || !gerenciaCatalogo} onChange={(e) =>
               setForm({ ...form, grupoChamado: e.target.value === 'PERIFERICO' ? 'PERIFERICO' : 'EQUIPAMENTO' })}>
               <option value="EQUIPAMENTO">Equipamento</option>
               <option value="PERIFERICO">Periférico</option>

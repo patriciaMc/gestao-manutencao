@@ -199,7 +199,7 @@ export function Inventario({ modoRelatorio = false }: { modoRelatorio?: boolean 
           </button>}
           {!modoRelatorio && <ExportarEtiquetasInventario itens={equipamentosOrdenados} desabilitado={carregando || falhaCarregamento} />}
           {modoRelatorio && <Link to="/inventario" className="btn btn-outline">Voltar ao Inventário</Link>}
-          {modoRelatorio && !modoDashboard && <ExportarRelatorio titulo="Relatório de inventário" nome="patrimonio-inventario"
+          {modoRelatorio && !modoDashboard && <ExportarRelatorio titulo="Relatório de Inventário" nome="patrimonio-inventario"
             colunas={['Patrimônio', 'Descrição', 'Categoria', 'Tipo de item', 'Unidade proprietária', 'Unidade temporária', 'Setor', 'Status', 'Conservação', 'Aquisição']}
             desabilitado={carregando || falhaCarregamento || !equipamentosOrdenados.length}
             obterLinhas={() => equipamentosOrdenados.map((eq) => [eq.tombamento, eq.descricao, eq.tipoEquipamento.categoria?.nome ?? null,

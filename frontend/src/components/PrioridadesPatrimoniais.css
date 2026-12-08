@@ -1,0 +1,49 @@
+.triagem-patrimonial-filas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.625rem;
+  padding: 12px 12px 0;
+}
+
+.triagem-patrimonial-fila {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: start;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--borda-prioridade, var(--border));
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.triagem-patrimonial-fila:hover { background: var(--surface-subtle); }
+.triagem-patrimonial-fila[aria-pressed='true'] { outline: 2px solid var(--primary); outline-offset: -2px; }
+.triagem-patrimonial-fila:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.triagem-patrimonial-fila strong { align-self: end; font-size: 1.5rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.triagem-patrimonial-fila small { color: var(--text-secondary); font-size: var(--fonte-legenda); }
+.triagem-patrimonial-fila.prioridade-1 { --borda-prioridade: #b7454b; }
+.triagem-patrimonial-fila.prioridade-2 { --borda-prioridade: #aa7c17; }
+.triagem-patrimonial-fila.prioridade-3 { --borda-prioridade: #287a71; }
+.triagem-patrimonial-fila .triagem-patrimonial-prioridade { white-space: normal; }
+
+.triagem-patrimonial-prioridade {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: var(--fonte-legenda);
+  line-height: 1.35;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #384558;
+  background: #edf0f4;
+}
+
+.triagem-patrimonial-prioridade.prioridade-1 { color: #9d1a20; background: #fbe4e5; }
+.triagem-patrimonial-prioridade.prioridade-2 { color: #644300; background: #fff0c2; }
+.triagem-patrimonial-prioridade.prioridade-3 { color: #145650; background: #d8efeb; }

@@ -50,13 +50,37 @@
       unidades, categorias, bens, setores, chamados, salvarChamados, exemplo } = ctx;
     const pode = permissao => atual.perfil === 'OPERADOR' && atual.permissoes.includes(permissao);
     const projetos = pode('PROJETOS_GERENCIAR');
+    const editaPadrao = pode('PADRONIZACAO_GERENCIAR');
     const patrimonio = pode('SOLICITACOES_GERENCIAR');
     const agora = () => new Date().toISOString();
     const selecao = new Map(unidades.map(item => [item.id, vinculada(item, unidades)]));
     const catalogo = categorias.flatMap(categoria => categoria.tipos.map(tipo =>
       ({ ...tipo, categoria: { id: categoria.id, nome: categoria.nome } })));
     const pedidos = carregar('solicitacoes-patrimoniais', [exemplo]);
+    const envolveUnidade = pedido => Boolean(atual.unidadeId) &&
+      [pedido.unidadeOrigem.id, pedido.unidadeDestino?.id].includes(atual.unidadeId);
     const padroes = carregar('padroes-pba', {});
+    const padronizacoes = carregar('padronizacao-patrimonial', {});
+    const fichas = carregar('gestao-unidades', {});
+    const pbasAprovadas = id => (fichas[id]?.documentosGestao ?? [])
+      .filter(doc => doc.tipo === 'PBA' && doc.referencia?.trim()).sort((a, b) => b.data.localeCompare(a.data));
+    const setoresAtivos = id => setores.filter(item => item.unidadeId === id && item.ativo);
+    function consolidarPlanta(id) {
+      const anterior = padroes[id];
+      const documento = pbasAprovadas(id)[0] ?? anterior?.documento ?? null;
+      const salas = setoresAtivos(id);
+      const conferidos = documento ? salas.filter(sala => sala.pbaOficialId === documento.id && sala.foraPbaDocumentoId !== documento.id) : [];
+      const setoresFora = documento ? salas.filter(sala => sala.foraPbaDocumentoId === documento.id).length : 0;
+      const legado = Boolean(anterior && !setoresFora && !conferidos.length && documento?.id === anterior.documento.id);
+      const itens = new Map();
+      for (const item of conferidos.flatMap(sala => sala.itensPba ?? [])) {
+        itens.set(item.tipoEquipamento.id, (itens.get(item.tipoEquipamento.id) ?? 0) + item.quantidade);
+      }
+      if (legado) anterior.itens.forEach(item => itens.set(item.tipoEquipamento.id, item.aprovado));
+      return { documento, itens, totalSetores: salas.length, setoresConferidos: conferidos.length, setoresFora,
+        completo: legado || (conferidos.length > 0 && conferidos.length + setoresFora === salas.length), legado };
+    }
+
     const layouts = carregar('layouts-projetos', []);
     const cronogramas = carregar('programacoes', []);
     const normSei = valor => valor.replace(/[.\-/\s]/g, '');
@@ -83,10 +107,10 @@
       const comprometido = pedidos.filter(item => item.id !== pedido.id && item.unidadeOrigem.id === id
         && item.tipoEquipamento?.id === tipo && ['RESERVADO', 'AGUARDANDO_DISPONIBILIDADE'].includes(item.status))
         .reduce((total, item) => total + item.quantidade, 0);
-      const padrao = padroes[id];
-      const aprovado = padrao?.itens.find(item => item.tipoEquipamento.id === tipo)?.aprovado ?? null;
+      const planta = consolidarPlanta(id);
+      const aprovado = planta.completo ? planta.itens.get(tipo) ?? null : null;
       const projetado = existentes.length + comprometido + pedido.quantidade - substituido;
-      return { layout, aprovado, inventario: existentes.length, comprometido, projetado, temPba: Boolean(padrao),
+      return { layout, aprovado, inventario: existentes.length, comprometido, projetado, temPba: Boolean(planta.documento),
         exigeExcecao: aprovado === null || (projetado > aprovado && pedido.quantidade > substituido) };
     }
 
@@ -104,7 +128,7 @@
         const tipo = url.searchParams.get('tipo');
         const status = url.searchParams.get('status');
         return json(pedidos.filter(item => (!tipo || item.tipo === tipo) && (!status || item.status === status)
-          && (patrimonio || [item.unidadeOrigem.id, item.unidadeDestino?.id].includes(atual.unidadeId))));
+          && (patrimonio || envolveUnidade(item))));
       }
       if (metodo !== 'POST' || (!patrimonio && atual.perfil !== 'UNIDADE')) return erro('Acesso restrito.', 403);
       const multipart = opcoes.body instanceof FormData;
@@ -168,7 +192,7 @@
     if (pedidoRota) {
       const [, id, acao] = pedidoRota;
       const pedido = pedidos.find(item => item.id === id);
-      if (!pedido || (!patrimonio && ![pedido.unidadeOrigem.id, pedido.unidadeDestino?.id].includes(atual.unidadeId))) return erro('Solicitação não encontrada.', 404);
+      if (!pedido || (!patrimonio && !envolveUnidade(pedido))) return erro('Solicitação não encontrada.', 404);
       if (metodo === 'GET' && !acao) return json(pedido);
       if (metodo === 'GET' && acao === 'historico') return json([
         { id: 'abertura', acao: 'ABRIR_SOLICITACAO', usuario: pedido.criadoPor?.nome, criadoEm: pedido.criadoEm }, ...(pedido.historico ?? []),
@@ -215,22 +239,37 @@
       const arquivo = await arquivoLocal(arquivoRota[1]);
       return arquivo ? new Response(arquivo, { headers: { 'Content-Type': arquivo.type } }) : erro('Arquivo não encontrado.', 404);
     }
-    if (rota === '/projetos/catalogo' && metodo === 'GET') return projetos ? json(catalogo) : erro('Acesso restrito.', 403);
-    const fichas = carregar('gestao-unidades', {});
-    const pbasAprovadas = id => (fichas[id]?.documentosGestao ?? []).filter(doc => doc.tipo === 'PBA' && doc.referencia?.trim());
-    const setoresAtivos = id => setores.filter(item => item.unidadeId === id && item.ativo);
+    if (rota === '/projetos/catalogo' && metodo === 'GET') return projetos || editaPadrao ? json(catalogo) : erro('Acesso restrito.', 403);
     if (rota === '/projetos/conferencia-unidades' && metodo === 'GET') {
       if (!projetos) return erro('Acesso restrito.', 403);
       return json([...selecao.values()].filter(unidade => unidade.ativo).map(({ id, nome, tipo, distrito }) => {
-        const salas = setoresAtivos(id);
-        return { id, nome, tipo, distrito, setores: salas.length, conferidos: salas.filter(sala => sala.pbaOficialId).length,
-          temPba: pbasAprovadas(id).length > 0 };
+        const { totalSetores, setoresConferidos, setoresFora, documento } = consolidarPlanta(id);
+        return { id, nome, tipo, distrito, setores: totalSetores, conferidos: setoresConferidos, fora: setoresFora, temPba: Boolean(documento) };
       }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')));
+    }
+    const setoresForaPba = /^\/projetos\/unidades\/([^/]+)\/setores-fora-pba$/.exec(rota);
+    if (setoresForaPba && metodo === 'PUT') {
+      if (!projetos) return erro('Acesso restrito.', 403);
+      const [, id] = setoresForaPba;
+      const { documentoId, setores: selecionados } = JSON.parse(opcoes.body);
+      if (documentoId !== pbasAprovadas(id)[0]?.id || !documentoId) return erro('A PBA atual mudou. Recarregue a unidade.', 409);
+      if (!Array.isArray(selecionados) || !selecionados.length || selecionados.length > 100 ||
+        new Set(selecionados.map(item => item.id)).size !== selecionados.length) return erro('Confira os setores selecionados.', 422);
+      const salas = setoresAtivos(id);
+      if (selecionados.some(item => !salas.some(sala => sala.id === item.id))) return erro('Selecione setores da unidade.', 422);
+      if (selecionados.some(item => {
+        const sala = salas.find(local => local.id === item.id);
+        return (sala.versaoPba ?? 0) !== item.versao || sala.pbaOficialId === documentoId || sala.foraPbaDocumentoId === documentoId;
+      })) return erro('A conferência mudou. Recarregue a unidade.', 409);
+      const ids = new Set(selecionados.map(item => item.id));
+      salvar('setores-demo', setores.map(sala => ids.has(sala.id)
+        ? { ...sala, foraPbaDocumentoId: documentoId, versaoPba: (sala.versaoPba ?? 0) + 1 } : sala));
+      return new Response(null, { status: 204 });
     }
     const conferencia = /^\/projetos\/unidades\/([^/]+)\/(?:conferencia-setores|setores\/([^/]+)\/pba)$/.exec(rota);
     if (conferencia) {
       const [, id, setorId] = conferencia;
-      if (!projetos && !(metodo === 'GET' && ['INVENTARIO_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].some(pode))) {
+      if (!projetos && !(metodo === 'GET' && ['INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].some(pode))) {
         return erro('Acesso restrito.', 403);
       }
       const unidade = selecao.get(id);
@@ -272,11 +311,12 @@
         if (mudouNome && (!chamado || !dados.confirmouAprovacao || (dados.processoSei?.trim().length ?? 0) < 5)) {
           return erro('Vincule o chamado com foto e confirme a aprovação no SEI.', 422);
         }
-        if (!Array.isArray(dados.itens) || new Set(dados.itens.map(item => item.tipoEquipamentoId)).size !== dados.itens.length ||
+        if (!Array.isArray(dados.itens) || dados.itens.length > 500 || Boolean(dados.semItensNaPlanta) === Boolean(dados.itens.length) || new Set(dados.itens.map(item => item.tipoEquipamentoId)).size !== dados.itens.length ||
           dados.itens.some(item => !catalogo.some(tipo => tipo.id === item.tipoEquipamentoId) || !Number.isInteger(item.quantidade) ||
             item.quantidade < 0 || item.quantidade > 1000000)) return erro('Confira os itens e as quantidades.', 422);
         const atualizada = { ...sala, nome, nomeLevantamento: sala.nomeLevantamento ?? sala.nome,
-          pbaOficialId: dados.documentoId, versaoPba: dados.versao + 1, ambienteReferencia: dados.ambienteReferencia,
+          pbaOficialId: dados.documentoId, versaoPba: dados.versao + 1,
+          ...(sala.foraPbaDocumentoId === dados.documentoId && { foraPbaDocumentoId: null }), ambienteReferencia: dados.ambienteReferencia,
           ...(mudouNome && { processoSeiPba: dados.processoSei.trim(), chamadoPlacaPbaId: chamado.id }),
           itensPba: dados.itens.map(item => ({ quantidade: item.quantidade, itemReferencia: item.itemReferencia,
             tipoEquipamento: catalogo.find(tipo => tipo.id === item.tipoEquipamentoId) })),
@@ -292,27 +332,47 @@
       const [, id, acao, registro] = unidadeRota;
       const unidade = selecao.get(id);
       if (!unidade) return erro('Unidade não encontrada.', 404);
-      if (!projetos && !(metodo === 'GET' && pode('INVENTARIO_GERENCIAR'))) return erro('Acesso restrito.', 403);
-      const documentosGestao = (carregar('gestao-unidades', {})[id]?.documentosGestao ?? []).filter(doc => doc.tipo === 'PBA');
-      const padrao = padroes[id];
-      if (metodo === 'GET' && !acao) {
-        const emUso = new Set(inventario(id).map(bem => bem.tipoEquipamento.id));
-        return json({ ...unidade, documentosGestao, registrosLayout: layouts.filter(item => item.unidadeId === id),
-          programacoesManutencao: cronogramas.filter(item => item.unidadeId === id && item.tipo === 'ALTERACAO_LAYOUT'),
-          tiposSemPadrao: [...emUso].filter(tipo => !padrao?.itens.some(item => item.tipoEquipamento.id === tipo)).length,
-          padraoPba: padrao ? { ...padrao, itens: padrao.itens.map(item =>
-            ({ ...item, inventario: inventario(id, item.tipoEquipamento.id).length })) } : null });
+      const editandoPadrao = metodo === 'PUT' && acao === 'padronizacao' && !registro;
+      const consultando = metodo === 'GET' && !acao;
+      if (editandoPadrao ? !editaPadrao : !(projetos || (consultando && (editaPadrao || pode('INVENTARIO_GERENCIAR'))))) {
+        return erro('Acesso restrito.', 403);
       }
-      const dados = JSON.parse(opcoes.body);
-      if (metodo === 'PUT' && acao === 'padronizacao') {
-        const documento = documentosGestao.find(doc => doc.id === dados.documentoId);
-        if (!documento || !dados.itens?.length || dados.itens.some(item => !catalogo.some(tipo => tipo.id === item.tipoEquipamentoId)
-          || !Number.isInteger(item.minimo) || !Number.isInteger(item.aprovado) || item.minimo < 0 || item.aprovado < item.minimo)) return erro('Confira os quantitativos e selecione a PBA.', 422);
+      const documentosGestao = (fichas[id]?.documentosGestao ?? []).filter(doc => doc.tipo === 'PBA');
+      const legado = padroes[id];
+      const padrao = padronizacoes[id] ?? (legado ? { versao: 1, itens: legado.itens.map(({ tipoEquipamento, minimo }) => ({
+        tipoEquipamento, minimo, maximo: null,
+      })) } : null);
+      if (consultando) {
+        const { itens: planta, ...pba } = consolidarPlanta(id);
+        const inventarioLocal = new Map();
+        for (const bem of inventario(id)) {
+          const tipo = bem.tipoEquipamento.id;
+          inventarioLocal.set(tipo, (inventarioLocal.get(tipo) ?? 0) + 1);
+        }
+        const itensPadrao = new Map(padrao?.itens.map(item => [item.tipoEquipamento.id, item]));
+        const comparacao = catalogo.filter(tipo => inventarioLocal.has(tipo.id) || planta.has(tipo.id) || itensPadrao.has(tipo.id))
+          .map(tipoEquipamento => ({ tipoEquipamento, minimo: itensPadrao.get(tipoEquipamento.id)?.minimo ?? null,
+            maximo: itensPadrao.get(tipoEquipamento.id)?.maximo ?? null, planta: planta.get(tipoEquipamento.id) ?? null,
+            inventario: inventarioLocal.get(tipoEquipamento.id) ?? 0 }))
+          .sort((a, b) => a.tipoEquipamento.nome.localeCompare(b.tipoEquipamento.nome, 'pt-BR'));
+        return json({ ...unidade, documentosGestao, padronizacaoPatrimonial: padrao, pba, comparacao, padraoPba: legado ?? null,
+          ...(projetos && { registrosLayout: layouts.filter(item => item.unidadeId === id),
+            programacoesManutencao: cronogramas.filter(item => item.unidadeId === id && item.tipo === 'ALTERACAO_LAYOUT') }),
+          tiposSemPadrao: comparacao.filter(item => item.inventario && item.minimo === null).length });
+      }
+      const dados = JSON.parse(opcoes.body || '{}');
+      if (editandoPadrao) {
+        if (!Array.isArray(dados.itens) || !dados.itens.length || dados.itens.length > 1000 ||
+          new Set(dados.itens.map(item => item.tipoEquipamentoId)).size !== dados.itens.length ||
+          dados.itens.some(item => !catalogo.some(tipo => tipo.id === item.tipoEquipamentoId) ||
+            !Number.isInteger(item.minimo) || item.minimo < 0 || item.minimo > 1000000 ||
+            (item.maximo !== null && (!Number.isInteger(item.maximo) || item.maximo < item.minimo || item.maximo > 1000000)) ||
+            'aprovado' in item) || 'documentoId' in dados) return erro('Confira os itens e os limites patrimoniais.', 422);
         if (dados.versao !== (padrao?.versao ?? 0)) return erro('O padrão foi atualizado. Recarregue o cadastro.', 409);
-        const atualizado = { documento, versao: dados.versao + 1, itens: dados.itens.map(({ minimo, aprovado, tipoEquipamentoId }) =>
-          ({ minimo, aprovado, tipoEquipamento: catalogo.find(tipo => tipo.id === tipoEquipamentoId) })) };
-        salvar('padroes-pba', { ...padroes, [id]: atualizado });
-        return json(atualizado);
+        const atualizado = { versao: dados.versao + 1, itens: dados.itens.map(({ minimo, maximo, tipoEquipamentoId }) =>
+          ({ minimo, maximo, tipoEquipamento: catalogo.find(tipo => tipo.id === tipoEquipamentoId) })) };
+        salvar('padronizacao-patrimonial', { ...padronizacoes, [id]: atualizado });
+        return new Response(null, { status: 204 });
       }
       if (acao === 'layout' && ['POST', 'PATCH'].includes(metodo)) {
         const anterior = layouts.find(item => item.id === registro && item.unidadeId === id);

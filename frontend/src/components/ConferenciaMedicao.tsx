@@ -3,10 +3,11 @@ import { useState, type ReactNode } from 'react';
 import { api } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import { LinkArquivoProtegido } from './ArquivoProtegido';
-import type { Manutencao, Usuario } from '../types';
+import type { DocumentoOS, Manutencao, Usuario } from '../types';
 import { podeConsultarMedicao } from '../utils/permissoes';
 import { formatarDataHora, formatarMoeda } from '../utils/format';
-import { baixarMedicao, type DocumentoMedicao } from '../pages/MedicaoPrestadorArquivos';
+import { baixarMedicao, origemMedicao, type DocumentoMedicao, type LinhaMedicao } from '../pages/MedicaoPrestadorArquivos';
+import { CertificacaoMedicao, type Certificacao } from './CertificacaoMedicao';
 import './ConferenciaMedicao.css';
 
 export function emConferenciaMedicao(usuario: Pick<Usuario, 'perfil' | 'permissoes'> | null | undefined, m: Manutencao, search: string) {
@@ -14,20 +15,54 @@ export function emConferenciaMedicao(usuario: Pick<Usuario, 'perfil' | 'permisso
     new URLSearchParams(search).get('visao') === 'medicao' && ['AGUARDANDO_MEDICAO', 'CONCLUIDA'].includes(m.status));
 }
 
-type Conferencia = { documento: DocumentoMedicao | null; temPdfAssinado: boolean };
-export function ConferenciaMedicao({ m, children, aoConferir }: { m: Manutencao; children?: ReactNode; aoConferir?: () => void }) {
+type Conferencia = {
+  documento: DocumentoMedicao | null; temPdfAssinado: boolean; medicaoId?: string; certificacao?: Certificacao | null;
+  revisaoDocumentos?: string; relatorioExecucao?: string | null; osAssinada?: DocumentoOS;
+  historico?: { id: string; numero: string; emissao: number | null; emitidaEm: string; linhas: LinhaMedicao[] }[];
+};
+
+function ItensMedidos({ linhas }: { linhas: LinhaMedicao[] }) {
+  return <div className="medicao-prestador-tabela"><table>
+    <thead><tr>{['Origem', 'Código', 'Descrição', 'Quantidade', 'Valor unitário aplicado', 'Total'].map(coluna =>
+      <th key={coluna} scope="col">{coluna}</th>)}</tr></thead>
+    <tbody>{linhas.map((linha, indice) => <tr key={`${linha.id ?? linha.codigo}-${indice}`}>
+      <td>{origemMedicao(linha.origem) || '—'}</td>
+      <td>{linha.codigo || '—'}</td><td>{linha.descricao}
+        {(linha.vigenciaPreco || linha.referenciaPreco) && <small className="conferencia-linha-referencia">
+          {[linha.vigenciaPreco && `Vigência de ${linha.vigenciaPreco.split('-').reverse().join('/')}`, linha.referenciaPreco && `SEI ${linha.referenciaPreco}`].filter(Boolean).join(' · ')}
+        </small>}
+      </td>
+      <td>{linha.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {linha.unidade}</td>
+      <td>{formatarMoeda(linha.unitario)}</td><td>{formatarMoeda(linha.total)}</td>
+    </tr>)}</tbody>
+    <tfoot><tr><th scope="row" colSpan={5}>Total deste Chamado</th><td>{formatarMoeda(linhas.reduce((soma, linha) => soma + Math.round(linha.total * 100), 0) / 100)}</td></tr></tfoot>
+  </table></div>;
+}
+export function ConferenciaMedicao({ m, children, aoConferir, podeEnviarCopia }: { m: Manutencao; children?: ReactNode; aoConferir?: () => void; podeEnviarCopia?: boolean }) {
   const { dados, carregando, falha, recarregar } = useCarga(() => api.get<Conferencia>(`/manutencoes/${m.id}/conferencia-medicao`), true, 'Não foi possível consultar os arquivos da medição.');
+  const [justificativa, setJustificativa] = useState('');
   const [confirmando, setConfirmando] = useState(false);
   const [baixando, setBaixando] = useState(false);
+  const [erroDecisao, setErroDecisao] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [mensagem, setMensagem] = useState('');
   const docs = m.ordemServico?.documentos ?? [];
-  const os = docs.find(d => d.tipo === 'OS_ASSINADA' && !d.recusadoEm);
+  const os = dados?.osAssinada;
   const medicaoLegada = docs.find(d => d.tipo === 'RELATORIO' && !d.recusadoEm);
   const documento = dados?.documento;
   const chamadoMedido = documento?.chamados.find(chamado => chamado.id === m.id);
-  const relatorio = chamadoMedido?.relatorioExecucao || m.ordemServico?.relatorioExecucao || m.ordemServico?.observacaoExecucao;
+  const relatorioRegistrado = dados?.relatorioExecucao?.trim();
+  const relatorio = relatorioRegistrado || chamadoMedido?.relatorioExecucao || m.ordemServico?.observacaoExecucao;
+  const centavosMedicao = chamadoMedido?.linhas.length
+    ? chamadoMedido.linhas.reduce((soma, linha) => soma + Math.round(linha.total * 100), 0) : null;
+  const custoExecucao = m.custoFinal == null ? null : Number(m.custoFinal);
+  const diverge = centavosMedicao !== null && (custoExecucao === null || Math.round(custoExecucao * 100) !== centavosMedicao);
+  const pendencias = [
+    !os && 'OS assinada',
+    !dados?.medicaoId && 'medição emitida',
+    !relatorioRegistrado && 'relatório de execução preenchido no sistema',
+  ].filter(Boolean);
   async function baixar(formato: 'pdf' | 'csv') {
     if (!dados?.documento || baixando) return;
     setBaixando(true);setErro('');
@@ -68,18 +103,20 @@ export function ConferenciaMedicao({ m, children, aoConferir }: { m: Manutencao;
     } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível enviar a cópia da medição.'); }
     finally { setEnviando(false); }
   }
-  async function confirmarEquipamento() {
+  async function confirmar() {
+    if (!dados?.medicaoId || !dados.revisaoDocumentos) return;
     setConfirmando(true);
-    setErro('');
+    setErroDecisao('');
     try {
-      await api.post(`/manutencoes/${m.id}/conferencia-medicao/confirmar-equipamento`, {});
+      const acao = m.tipo === 'CIVIL' ? 'autorizar-medicao' : 'conferencia-medicao/confirmar-equipamento';
+      await api.post(`/manutencoes/${m.id}/${acao}`, { medicaoId: dados.medicaoId, revisaoDocumentos: dados.revisaoDocumentos, justificativa: justificativa.trim() });
       aoConferir?.();
-    } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível confirmar a medição.'); }
+    } catch (e) { setErroDecisao(e instanceof Error ? e.message : 'Não foi possível confirmar a medição.'); }
     finally { setConfirmando(false); }
   }
   return <section className="equipamento-secao conferencia-medicao" aria-labelledby="conferencia-medicao-titulo">
-    <header className="conferencia-cabecalho"><div><span className="conferencia-sobrancelha">Conferência do setor</span><h2 id="conferencia-medicao-titulo">Medição do Serviço</h2><p>Confira os documentos, os valores e o serviço executado.</p></div><span className="conferencia-situacao">{m.conferidoMedicaoEm ? 'Conferência concluída' : 'Aguardando conferência'}</span></header>
-    <dl className="conferencia-resumo"><div><dt>Medição</dt><dd>{carregando ? 'Consultando…' : dados?.documento ? `Nº ${dados.documento.numero}${dados.documento.periodo ? ` · ${mesMedicao(dados.documento.periodo.competencia)}` : ''}` : 'Ainda não emitida'}</dd></div><div><dt>Valor da Medição</dt><dd>{dados?.documento ? new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(dados.documento.total) : '—'}</dd></div><div><dt>OS em PDF</dt><dd>{m.tipo === 'EQUIPAMENTO' && !os ? '—' : os ? 'Anexada' : 'Pendente'}</dd></div><div><dt>PDF da Medição</dt><dd>{carregando ? 'Consultando…' : dados?.temPdfAssinado || medicaoLegada ? 'Anexado' : 'Pendente de envio'}</dd></div></dl>
+    <header className="conferencia-cabecalho"><div><h2 id="conferencia-medicao-titulo">Medição do Serviço</h2><p>Confira os documentos, os valores e o serviço executado.</p></div><span className="conferencia-situacao">{m.conferidoMedicaoEm ? 'Conferência concluída' : 'Aguardando conferência'}</span></header>
+    <dl className="conferencia-resumo"><div><dt>Medição</dt><dd>{carregando ? 'Consultando…' : dados?.documento ? `Nº ${dados.documento.numero}${dados.documento.periodo ? ` · ${mesMedicao(dados.documento.periodo.competencia)}` : ''}` : 'Ainda não emitida'}</dd></div><div><dt>Valor deste Chamado</dt><dd>{centavosMedicao === null ? '—' : formatarMoeda(centavosMedicao / 100)}</dd></div><div><dt>OS em PDF</dt><dd>{os ? 'Anexada' : 'Pendente'}</dd></div><div><dt>PDF da Medição</dt><dd>{carregando ? 'Consultando…' : dados?.temPdfAssinado || medicaoLegada ? 'Anexado' : 'Pendente de envio'}</dd></div></dl>
     <h3 className="conferencia-subtitulo">Documentos para Conferência da Medição</h3>
     <p className="conferencia-medicao-ajuda">Abra o PDF anexado original para conferir a assinatura digital. O recebimento do arquivo não valida a assinatura. O CSV permite conferir os itens e valores e não comprova assinatura.</p>
     <div className="conferencia-documentos-grade"><div className="conferencia-documento">
@@ -98,7 +135,7 @@ export function ConferenciaMedicao({ m, children, aoConferir }: { m: Manutencao;
     {dados?.documento ? <div className="conferencia-documento conferencia-arquivos">
       <div><h4>Medição {dados.documento.numero} · Arquivos de Conferência</h4><p>Emitida em {formatarDataHora(dados.documento.emitidaEm)}. O PDF gerado abaixo é uma cópia de conferência, sem a assinatura do arquivo anexado.</p></div>
       <div className="actions-row"><button type="button" className="btn btn-outline" disabled={baixando} onClick={() => void baixar('pdf')}>Baixar PDF de Conferência</button><button type="button" className="btn btn-outline" disabled={baixando} onClick={() => void baixar('csv')}>Baixar CSV da Medição</button>
-        {aoConferir && <button type="button" className="btn btn-primary" disabled={enviando} onClick={() => void enviarCopia()}>
+        {podeEnviarCopia && <button type="button" className="btn btn-primary" disabled={enviando} onClick={() => void enviarCopia()}>
           {enviando ? 'Enviando…' : 'Enviar PDF e CSV por e-mail'}
         </button>}
       </div>
@@ -115,24 +152,40 @@ export function ConferenciaMedicao({ m, children, aoConferir }: { m: Manutencao;
     {chamadoMedido && chamadoMedido.linhas.length > 0 && <section className="conferencia-itens-internos">
       <h3>Itens Lançados pelo Prestador</h3>
       <p className="cadastro-sub">Dados registrados no sistema por {documento?.emitidoPor || documento?.empresa.nome} para conferência do relatório de execução.</p>
-      <div className="medicao-prestador-tabela"><table>
-        <thead><tr>{['Origem', 'Código', 'Descrição', 'Quantidade', 'Valor unitário aplicado', 'Total'].map(coluna =>
-          <th key={coluna} scope="col">{coluna}</th>)}</tr></thead>
-        <tbody>{chamadoMedido.linhas.map((linha, indice) => <tr key={`${linha.id ?? linha.codigo}-${indice}`}>
-          <td>{linha.origem === 'ORCAMENTO' ? 'Orçamento' : linha.origem || '—'}</td>
-          <td>{linha.codigo || '—'}</td><td>{linha.descricao}</td>
-          <td>{linha.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {linha.unidade}</td>
-          <td>{formatarMoeda(linha.unitario)}</td><td>{formatarMoeda(linha.total)}</td>
-        </tr>)}</tbody>
-        <tfoot><tr><th scope="row" colSpan={5}>Total deste chamado</th><td>{formatarMoeda(chamadoMedido.linhas.reduce((soma, linha) => soma + linha.total, 0))}</td></tr></tfoot>
-      </table></div>
+      <ItensMedidos linhas={chamadoMedido.linhas} />
     </section>}
-    {m.tipo === 'EQUIPAMENTO' && chamadoMedido && !m.conferidoMedicaoEm && aoConferir &&
-      <div className="conferencia-itens-internos">
-        <button type="button" className="btn btn-primary" disabled={confirmando} onClick={() => void confirmarEquipamento()}>
-          {confirmando ? 'Confirmando…' : 'Confirmar medição'}
-        </button>
-      </div>}
+    {Boolean(dados?.historico?.length) && <details className="conferencia-itens-internos">
+      <summary>Histórico de Medições do Chamado</summary>
+      {dados?.historico?.map(emissao => <details key={emissao.id}>
+        <summary>Medição {emissao.numero}{emissao.emissao && ` · Emissão ${emissao.emissao}`} · {formatarDataHora(emissao.emitidaEm)}</summary>
+        <ItensMedidos linhas={emissao.linhas} />
+      </details>)}
+    </details>}
+    {m.conferidoMedicaoEm && dados?.medicaoId && chamadoMedido && <CertificacaoMedicao key={dados.medicaoId}
+      chamadoId={m.id} medicaoId={dados.medicaoId} dados={dados.certificacao} editavel={Boolean(podeEnviarCopia)}
+      totalCentavos={chamadoMedido.linhas.reduce((soma, linha) => soma + Math.round(linha.total * 100), 0)} aoSalvar={recarregar} />}
+    {m.valorMedicaoAprovado != null && <div className="conferencia-itens-internos">
+      <strong>Valor Aprovado · {formatarMoeda(m.valorMedicaoAprovado)}</strong>
+    </div>}
+    {aoConferir && !m.conferidoMedicaoEm && <form id="decisao-medicao" className="conferencia-itens-internos conferencia-decisao"
+      onSubmit={evento => { evento.preventDefault(); void confirmar(); }}>
+      <h3 tabIndex={-1} id="decisao-medicao-titulo">Aprovar Medição</h3>
+      <dl className="conferencia-resumo">
+        <div><dt>Custo da Execução</dt><dd>{custoExecucao === null ? 'Não informado' : formatarMoeda(custoExecucao)}</dd></div>
+        <div><dt>Valor a Aprovar</dt><dd>{centavosMedicao === null ? '—' : formatarMoeda(centavosMedicao / 100)}</dd></div>
+      </dl>
+      {!carregando && pendencias.length > 0 && <p role="status" className="conferencia-pendencias">Pendências para aprovação · {pendencias.join(', ')}.</p>}
+      {diverge && <label className="field">
+        Justificativa da Diferença
+        <textarea rows={3} maxLength={1000} required value={justificativa}
+          onChange={evento => setJustificativa(evento.target.value)} />
+      </label>}
+      {erroDecisao && <div role="alert"><p>{erroDecisao}</p><button type="button" className="btn btn-outline" onClick={() => { setErroDecisao(''); recarregar(); }}>Atualizar Conferência</button></div>}
+      <button type="submit" className="btn btn-primary" disabled={confirmando || carregando ||
+        !dados?.revisaoDocumentos || pendencias.length > 0 || centavosMedicao === null || diverge && !justificativa.trim()}>
+        {confirmando ? 'Aprovando…' : 'Aprovar Medição'}
+      </button>
+    </form>}
     {children && <div className="conferencia-itens-internos">{children}</div>}
   </section>;
 }

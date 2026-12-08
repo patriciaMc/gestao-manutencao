@@ -1,12 +1,15 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Perfil } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
-import { permitirCom } from '../../middlewares/rbac';
 import { validarBody } from '../../middlewares/validate';
 import { AppError } from '../../errors/AppError';
 import { registrarAuditoria } from '../../services/auditoria.service';
+import {
+  aplicarReferenciaPatrimonial, conferirNomeFamilia, conferirNomeTipo,
+  consultarReferenciaPatrimonial, exigirEdicaoComplementar, exigirGestaoCatalogo, travarCatalogo,
+  verificarEdicaoComplementar, verificarGestaoCatalogo,
+} from './catalogo-patrimonial';
 import { assinaturaImagem, uploadImagemTipo, removerImagemTipo } from '../../lib/uploads';
 
 // Taxonomia de grupos/subgrupos espelhando o e-Pública
@@ -37,9 +40,25 @@ categoriasRouter.get('/tipos', async (_req, res) => {
   );
 });
 
+categoriasRouter.get('/padrao-patrimonial', exigirGestaoCatalogo, async (_req, res) => {
+  res.json(await consultarReferenciaPatrimonial());
+});
+
+categoriasRouter.post(
+  '/padrao-patrimonial',
+  exigirGestaoCatalogo,
+  validarBody(z.object({ confirmar: z.literal(true) })),
+  async (req, res) => {
+    res.json(await aplicarReferenciaPatrimonial(req.usuario!.sub));
+  },
+);
+
+const nomeTecnico = z.string().trim().min(2).max(250).transform((nome) => nome.replace(/\s+/g, ' '))
+  .refine((nome) => /\p{L}/u.test(nome), 'Informe um nome técnico com letras.');
+
 const categoriaSchema = z.object({
   perguntasChamado: z.array(z.string().trim().min(3).max(200)).max(20).transform((perguntas) => [...new Set(perguntas)]).optional(),
-  nome: z.string().min(2),
+  nome: nomeTecnico,
   descricao: z.string().nullable().optional(),
   cor: z
     .string()
@@ -50,35 +69,40 @@ const categoriaSchema = z.object({
 
 categoriasRouter.post(
   '/',
-  permitirCom('CONFIGURACOES_GERENCIAR', Perfil.GALPAO),
+  exigirGestaoCatalogo,
   validarBody(categoriaSchema),
   async (req, res) => {
-    const existe = await prisma.categoria.findUnique({ where: { nome: req.body.nome } });
-    if (existe) throw new AppError('Já existe categoria com este nome.', 409);
-    const categoria = await prisma.categoria.create({ data: req.body });
+    const categoria = await prisma.$transaction(async (tx) => {
+      await travarCatalogo(tx);
+      await conferirNomeFamilia(tx, req.body.nome);
+      const criada = await tx.categoria.create({ data: req.body });
+      await registrarAuditoria({ usuarioId: req.usuario!.sub, acao: 'CADASTRAR_CATEGORIA', entidade: 'categoria', entidadeId: criada.id, dadosDepois: req.body }, tx);
+      return criada;
+    });
     res.status(201).json(categoria);
   },
 );
 
 categoriasRouter.patch(
   '/:id',
-  permitirCom('CONFIGURACOES_GERENCIAR', Perfil.GALPAO),
   validarBody(categoriaSchema.partial()),
   async (req, res) => {
-    const antes = await prisma.categoria.findUnique({ where: { id: req.params.id } });
-    if (!antes) throw new AppError('Categoria não encontrada.', 404);
-    if (req.body.nome && req.body.nome !== antes.nome) {
-      const duplicada = await prisma.categoria.findUnique({ where: { nome: req.body.nome } });
-      if (duplicada) throw new AppError('Já existe categoria com este nome.', 409);
-    }
-    const categoria = await prisma.categoria.update({ where: { id: req.params.id }, data: req.body });
-    await registrarAuditoria({
-      usuarioId: req.usuario!.sub,
-      acao: 'ATUALIZAR_CATEGORIA',
-      entidade: 'categoria',
-      entidadeId: categoria.id,
-      dadosAntes: antes,
-      dadosDepois: req.body,
+    const categoria = await prisma.$transaction(async (tx) => {
+      await travarCatalogo(tx);
+      const antes = await tx.categoria.findUnique({ where: { id: req.params.id } });
+      if (!antes) throw new AppError('Categoria não encontrada.', 404);
+      if (req.body.nome && req.body.nome !== antes.nome) {
+        await verificarGestaoCatalogo(req, tx);
+        await conferirNomeFamilia(tx, req.body.nome, antes.id);
+      } else {
+        await verificarEdicaoComplementar(req, tx);
+      }
+      const alterada = await tx.categoria.update({ where: { id: req.params.id }, data: req.body });
+      await registrarAuditoria({
+        usuarioId: req.usuario!.sub, acao: 'ATUALIZAR_CATEGORIA', entidade: 'categoria',
+        entidadeId: alterada.id, dadosAntes: antes, dadosDepois: req.body,
+      }, tx);
+      return alterada;
     });
     res.json(categoria);
   },
@@ -86,7 +110,7 @@ categoriasRouter.patch(
 
 categoriasRouter.delete(
   '/:id',
-  permitirCom('CONFIGURACOES_GERENCIAR'),
+  exigirGestaoCatalogo,
   async (req, res) => {
     const categoria = await prisma.categoria.findUnique({
       where: { id: req.params.id },
@@ -113,8 +137,9 @@ categoriasRouter.delete(
 
 const tipoSchema = z.object({
   grupoChamado: z.enum(['EQUIPAMENTO', 'PERIFERICO']).optional(),
-  codigo: z.string().min(1),
-  nome: z.string().min(2),
+  codigo: z.string().trim().min(1),
+  nomesAlternativos: z.array(nomeTecnico).max(30).optional(),
+  nome: nomeTecnico,
   descricao: z.string().nullable().optional(),
   preco: z.number().positive().nullable().optional(),
   permitePreventiva: z.boolean().default(true),
@@ -129,43 +154,57 @@ const tipoSchema = z.object({
 
 categoriasRouter.post(
   '/tipos',
-  permitirCom('CONFIGURACOES_GERENCIAR', Perfil.GALPAO),
+  exigirGestaoCatalogo,
   validarBody(tipoSchema),
   async (req, res) => {
-    const existe = await prisma.tipoEquipamento.findUnique({
-      where: { codigo: req.body.codigo },
+    const tipo = await prisma.$transaction(async (tx) => {
+      await travarCatalogo(tx);
+      const nomesAlternativos = req.body.nomesAlternativos ?? [];
+      await conferirNomeTipo(tx, { nome: req.body.nome, nomesAlternativos });
+      const existe = await tx.tipoEquipamento.findFirst({
+        where: { codigo: { equals: req.body.codigo, mode: 'insensitive' } }, select: { id: true },
+      });
+      if (existe) throw new AppError('Já existe tipo de equipamento com este código.', 409);
+      const criado = await tx.tipoEquipamento.create({ data: req.body });
+      await registrarAuditoria({ usuarioId: req.usuario!.sub, acao: 'CADASTRAR_TIPO_EQUIPAMENTO', entidade: 'tipo_equipamento', entidadeId: criado.id, dadosDepois: req.body }, tx);
+      return criado;
     });
-    if (existe) throw new AppError('Já existe tipo de equipamento com este código.', 409);
-    const tipo = await prisma.tipoEquipamento.create({ data: req.body });
     res.status(201).json(tipo);
   },
 );
 
 categoriasRouter.patch(
   '/tipos/:id',
-  permitirCom('CONFIGURACOES_GERENCIAR', Perfil.GALPAO),
   // `default(true)` não vale na edição: campo ausente mantém o valor atual
   validarBody(tipoSchema.partial().extend({ permitePreventiva: z.boolean().optional(), permiteCorretiva: z.boolean().optional() })),
   async (req, res) => {
-    const antes = await prisma.tipoEquipamento.findUnique({ where: { id: req.params.id } });
-    if (!antes) throw new AppError('Tipo de equipamento não encontrado.', 404);
-    if (req.body.codigo && req.body.codigo !== antes.codigo) {
-      const duplicado = await prisma.tipoEquipamento.findUnique({
-        where: { codigo: req.body.codigo },
-      });
-      if (duplicado) throw new AppError('Já existe tipo de equipamento com este código.', 409);
-    }
-    const tipo = await prisma.tipoEquipamento.update({
-      where: { id: req.params.id },
-      data: req.body,
-    });
-    await registrarAuditoria({
-      usuarioId: req.usuario!.sub,
-      acao: 'ATUALIZAR_TIPO_EQUIPAMENTO',
-      entidade: 'tipo_equipamento',
-      entidadeId: tipo.id,
-      dadosAntes: antes,
-      dadosDepois: req.body,
+    const tipo = await prisma.$transaction(async (tx) => {
+      await travarCatalogo(tx);
+      const antes = await tx.tipoEquipamento.findUnique({ where: { id: req.params.id } });
+      if (!antes) throw new AppError('Tipo de equipamento não encontrado.', 404);
+      const camposProtegidos = ['nome', 'codigo', 'categoriaId', 'grupoChamado'] as const;
+      const alterouNomenclatura = req.body.nomesAlternativos !== undefined
+        || camposProtegidos.some((campo) => req.body[campo] !== undefined && req.body[campo] !== antes[campo]);
+      if (alterouNomenclatura) await verificarGestaoCatalogo(req, tx);
+      else await verificarEdicaoComplementar(req, tx);
+      if ((req.body.nome && req.body.nome !== antes.nome) || req.body.nomesAlternativos) {
+        await conferirNomeTipo(tx, {
+          nome: req.body.nome ?? antes.nome,
+          nomesAlternativos: req.body.nomesAlternativos ?? antes.nomesAlternativos,
+        }, antes.id);
+      }
+      if (req.body.codigo && req.body.codigo !== antes.codigo) {
+        const duplicado = await tx.tipoEquipamento.findFirst({
+          where: { id: { not: antes.id }, codigo: { equals: req.body.codigo, mode: 'insensitive' } },
+        });
+        if (duplicado) throw new AppError('Já existe tipo de equipamento com este código.', 409);
+      }
+      const alterado = await tx.tipoEquipamento.update({ where: { id: antes.id }, data: req.body });
+      await registrarAuditoria({
+        usuarioId: req.usuario!.sub, acao: 'ATUALIZAR_TIPO_EQUIPAMENTO', entidade: 'tipo_equipamento',
+        entidadeId: alterado.id, dadosAntes: antes, dadosDepois: req.body,
+      }, tx);
+      return alterado;
     });
     res.json(tipo);
   },
@@ -173,7 +212,7 @@ categoriasRouter.patch(
 
 categoriasRouter.post(
   '/tipos/:id/imagem',
-  permitirCom('CONFIGURACOES_GERENCIAR', Perfil.GALPAO),
+  exigirEdicaoComplementar,
   uploadImagemTipo.single('imagem'),
   assinaturaImagem,
   async (req, res) => {
@@ -203,7 +242,7 @@ categoriasRouter.post(
 
 categoriasRouter.delete(
   '/tipos/:id/imagem',
-  permitirCom('CONFIGURACOES_GERENCIAR', Perfil.GALPAO),
+  exigirEdicaoComplementar,
   async (req, res) => {
     const antes = await prisma.tipoEquipamento.findUnique({ where: { id: req.params.id } });
     if (!antes) throw new AppError('Tipo de equipamento não encontrado.', 404);
@@ -227,7 +266,7 @@ categoriasRouter.delete(
 
 categoriasRouter.delete(
   '/tipos/:id',
-  permitirCom('CONFIGURACOES_GERENCIAR'),
+  exigirGestaoCatalogo,
   async (req, res) => {
     const tipo = await prisma.tipoEquipamento.findUnique({
       where: { id: req.params.id },

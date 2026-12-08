@@ -34,6 +34,7 @@ function gerarSessao(usuario: UsuarioComUnidade, impersonadoPor?: ImpersonadoPor
       nome: usuario.nome,
       email: usuario.email,
       matricula: usuario.matricula,
+      tipoConta: usuario.tipoConta,
       perfil: usuario.perfil,
       unidadeId: usuario.unidadeId,
       unidadeNome: usuario.unidade?.nome ?? null,

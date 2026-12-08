@@ -56,11 +56,12 @@ export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }
     acoes={<>
       <ExportarRelatorio titulo={civil ? 'Fila de Medição Civil' : 'Fila de Medição de Equipamentos'}
         nome={`fila-medicao-${modulo}`} usarCsv desabilitado={!lista.length || carregando || Boolean(falha)}
-        colunas={['Chamado', 'Descrição', 'Unidade', 'Contrato', 'Prestador', 'Custo final (R$)', 'Situação']}
+        colunas={['Chamado', 'Descrição', 'Unidade', 'Contrato', 'Prestador', 'Custo da execução (R$)', 'Valor aprovado (R$)', 'Situação']}
         obterLinhas={() => lista.map((chamado) => [
           codigoManutencao(chamado.numero), chamado.titulo || chamado.descricaoProblema, chamado.unidade.nome,
           chamado.contrato?.numero ?? null, chamado.contrato?.prestador.nome ?? null,
-          chamado.custoFinal == null ? null : Number(chamado.custoFinal), statusManutencaoExibido(chamado).texto,
+          chamado.custoFinal == null ? null : Number(chamado.custoFinal),
+          chamado.valorMedicaoAprovado == null ? null : Number(chamado.valorMedicaoAprovado), statusManutencaoExibido(chamado).texto,
         ])} />
       <Link to={contratoId ? `/contratos/${encodeURIComponent(contratoId)}` : `/contratos?modalidade=${modalidade}`} className="btn btn-outline">
         {contratoId ? 'Voltar ao Contrato' : 'Ver Contratos'}
@@ -86,7 +87,7 @@ export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }
       </label>
       <label className="field">Unidade
         <select value={unidadeId} disabled={!unidades.size} onChange={e => alterarFiltro('unidadeId', e.target.value)}>
-          <option value="">Todas as unidades</option>
+          <option value="">Todas as Unidades</option>
           {[...unidades].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([id, nome]) =>
             <option value={id} key={id}>{nome}</option>)}
         </select>
@@ -99,7 +100,7 @@ export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }
           {opcao.rotulo} <span className="medicao-filtros-contagem">{opcao.total}</span>
         </button>)}
         {(unidadeId || situacao || contratoId) && <button type="button" className="btn btn-outline"
-          onClick={() => setParams(civil && prestadorId ? { prestadorId } : {})}>Limpar filtros</button>}
+          onClick={() => setParams(civil && prestadorId ? { prestadorId } : {})}>Limpar Filtros</button>}
       </div>
     </div>}
     itens={lista}
@@ -117,7 +118,8 @@ export function MedicaoContratual({ modalidade }: { modalidade: TipoManutencao }
       { titulo: 'Unidade', celula: (chamado) => chamado.unidade.nome },
       { titulo: 'Contrato / prestador', celula: (chamado) => <>{chamado.contrato?.numero}
         <div className="cadastro-sub">{chamado.contrato?.prestador.nome}</div></> },
-      { titulo: 'Custo final', celula: (chamado) => formatarMoeda(chamado.custoFinal) },
+      { titulo: 'Custo da execução', celula: (chamado) => formatarMoeda(chamado.custoFinal) },
+      { titulo: 'Valor aprovado', celula: (chamado) => formatarMoeda(chamado.valorMedicaoAprovado) },
       { titulo: 'Situação do chamado', celula: (chamado) => {
         const status = statusManutencaoExibido(chamado);
         return <span className={chamado.status === 'AGUARDANDO_MEDICAO' ? 'medicao-aguardando' : undefined}>

@@ -152,7 +152,7 @@ export function LocalizarEquipamentoChamado({ atendimento, parametros }: { atend
         <label htmlFor="localizar-item">Item</label>
         <select id="localizar-item" value={itemId} disabled={consultando || !dados?.itens.length} onChange={(e) => setItem(e.target.value)}>
           <option value="">{consultando ? 'Carregando Itens…' : 'Selecione o Equipamento'}</option>
-          {dados?.itens.map((item) => <option key={item.id} value={item.id}>{item.tombamento} · {item.descricao}</option>)}
+          {dados?.itens.map((item) => <option key={item.id} value={item.id}>{item.tombamento} · {item.tipoEquipamento.nome}</option>)}
         </select>
       </div>
       {itemId && dados?.itens.some((item) => item.id === itemId) &&
@@ -167,8 +167,7 @@ export function LocalizarEquipamentoChamado({ atendimento, parametros }: { atend
           {consultando ? <EsqueletoTabela colunas={4} /> : dados?.itens.map((item) => <tr key={item.id}>
             <td className="cartao-larga">
               <span className="req-numero">{item.tombamento}</span>
-              <strong className="localizar-equipamento-descricao">{item.descricao}</strong>
-              {item.tipoEquipamento.nome !== item.descricao && <small>{item.tipoEquipamento.nome}</small>}
+              <strong className="localizar-equipamento-descricao">{item.tipoEquipamento.nome}</strong>
             </td>
             <td data-label="Setor">{item.setor?.nome ?? 'Sem setor cadastrado'}</td>
             <td data-label="Categoria">{item.tipoEquipamento.categoria?.nome ?? '—'}</td>

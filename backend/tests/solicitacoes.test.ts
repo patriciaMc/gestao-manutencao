@@ -63,6 +63,13 @@ const solicitacaoBase = {
 };
 
 describe('Solicitações — criação (UC10/UC13/UC16, RN02, RN05)', () => {
+  beforeEach(() => {
+    prismaMock.tipoEquipamento.count.mockImplementation(async (consulta) => {
+      const ids = consulta?.where?.id;
+      return typeof ids === 'object' && Array.isArray(ids.in) ? ids.in.length : 0;
+    });
+  });
+
   it('Gestor cria cessão de uso reservando 1 unidade do estoque de galpão por item', async () => {
     prismaMock.estoqueGalpao.findMany.mockResolvedValue([
       { id: 'est-1', unidadeId: 'galpao-1', quantidade: 5 },
@@ -1182,6 +1189,7 @@ describe('Solicitações — Gestor lança no Branet (tombamento + nº do pedido
     equipamentoId: null,
     equipamento: null,
     tipoEquipamentoId: 'tipo-1',
+    tipoEquipamento: { id: 'tipo-1', nome: 'Autoclave', codigo: 'AUT' },
     quantidade: 1,
   };
 
@@ -1205,7 +1213,7 @@ describe('Solicitações — Gestor lança no Branet (tombamento + nº do pedido
     expect(res.body.status).toBe('AGUARDANDO_ENTREGA');
     expect(prismaMock.equipamento.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ tombamento: '20001/2026', criadoPorSolicitacaoId: 'sol-1' }),
+        data: expect.objectContaining({ tombamento: '20001/2026', descricao: 'Autoclave', criadoPorSolicitacaoId: 'sol-1' }),
       }),
     );
     expect(prismaMock.solicitacao.update).toHaveBeenCalledWith(
@@ -1755,6 +1763,7 @@ describe('Solicitações — proteção contra corrida em estoque e saldo de ata
       ...ampliacao,
       status: 'RESERVADO',
       ataId: 'ata-1',
+      tipoEquipamento: { id: 'tipo-1', nome: 'Autoclave', codigo: 'AUT' },
       valorVinculado: new Prisma.Decimal(5000),
     } as never);
     prismaMock.equipamento.findMany.mockResolvedValue([] as never);

@@ -47,7 +47,7 @@ export function ResumoAvaliacaoTecnica({ m }: { m: Manutencao }) {
           <div>
             <dt>Itens Previstos</dt>
             <dd>
-              <TabelaItens linhas={previstos} rotulo="Itens previstos" encaixada />
+              <TabelaItens linhas={previstos} rotulo="Itens Previstos" encaixada />
             </dd>
           </div>
         )}
@@ -326,7 +326,7 @@ export function AvaliacaoTecnica({
           {linhas.length > 0 && (
             <TabelaItens
               linhas={linhas}
-              rotulo="Itens previstos"
+              rotulo="Itens Previstos"
               encaixada
               ocupado={ocupado}
               onRemover={(l) => executar(() => api.delete(`/manutencoes/${m.id}/materiais/${l.id}`))}

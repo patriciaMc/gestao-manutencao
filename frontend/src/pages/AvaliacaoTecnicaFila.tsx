@@ -148,7 +148,7 @@ function ListaAvaliacaoTecnica({ visao, modalidade }: { visao: Visao; modalidade
           {visao === 'agenda' && <>
             <p>{chamado.vistoriaAgendadaEm ? formatarDataHora(chamado.vistoriaAgendadaEm) : 'Sem data agendada'}{chamado.vistoriaResponsavel ? ` · ${chamado.vistoriaResponsavel}` : ''}</p>
             {chamado.status === 'AGUARDANDO_VISTORIA' && <Agendamento chamado={chamado} aoGravar={recarregar} />}
-            {chamado.parecerVistoria && <p><strong>Parecer da vistoria</strong><br />{chamado.parecerVistoria}</p>}
+            {chamado.parecerVistoria && <p><strong>Parecer da Vistoria</strong><br />{chamado.parecerVistoria}</p>}
             <AnotacoesChamado chamadoId={chamado.id} />
           </>}
         </article>;

@@ -104,11 +104,11 @@ export function InventarioPainel({ filtros, selecionar, versao = 0, unidadesPain
     {!carregando && resumo && <>
       {compacto && <div className="inventario-painel-contexto" role="status"><span><b>{numero(resumo.total)}</b> itens correspondem à seleção atual.</span><span>{numero(resumo.ativos)} ativos · {numero(resumo.emManutencao)} em manutenção</span></div>}
       {compacto ? <div className="inventario-graficos">
-        <Distribuicao titulo="Itens por unidade" grupos={resumo.porUnidade} selecionar={(id) => selecionar('unidadeId', id)} />
-        <Distribuicao titulo="Itens por categoria" grupos={resumo.porCategoria} selecionar={(id) => selecionar('categoriaId', id)} />
-        <Distribuicao titulo="Itens por tipo de item" grupos={resumo.porFamilia} selecionar={(id) => selecionar('tipoEquipamentoId', id)} />
+        <Distribuicao titulo="Itens por Unidade" grupos={resumo.porUnidade} selecionar={(id) => selecionar('unidadeId', id)} />
+        <Distribuicao titulo="Itens por Categoria" grupos={resumo.porCategoria} selecionar={(id) => selecionar('categoriaId', id)} />
+        <Distribuicao titulo="Itens por Tipo de Item" grupos={resumo.porFamilia} selecionar={(id) => selecionar('tipoEquipamentoId', id)} />
       </div> : <div className="inventario-graficos">
-        <Distribuicao titulo="Itens por categoria" grupos={resumo.porCategoria} selecionar={(id) => selecionar('categoriaId', id)} />
+        <Distribuicao titulo="Itens por Categoria" grupos={resumo.porCategoria} selecionar={(id) => selecionar('categoriaId', id)} />
         <RankingUnidades grupos={resumo.porUnidade} selecionar={(id) => selecionar('unidadeId', id)} />
         <section className="inventario-distribuicao inventario-cobertura" aria-label="Presença no inventário">
           <h3>Presença no Inventário</h3>
@@ -118,7 +118,7 @@ export function InventarioPainel({ filtros, selecionar, versao = 0, unidadesPain
           <dl><div><dt>Com Itens</dt><dd>{numero(unidadesComDados)}</dd></div><div><dt>Sem Itens</dt><dd>{numero(semDados.length)}</dd></div></dl>
           {semDados.length > 0 && <details><summary>Ver Unidades sem Itens</summary><ul>{semDados.map((unidade) => <li key={unidade.id}>{unidade.nome}</li>)}</ul></details>}
         </section>
-        <Distribuicao titulo="Itens por tipo de item" grupos={resumo.porFamilia} selecionar={(id) => selecionar('tipoEquipamentoId', id)} />
+        <Distribuicao titulo="Itens por Tipo de Item" grupos={resumo.porFamilia} selecionar={(id) => selecionar('tipoEquipamentoId', id)} />
       </div>}
     </>}
     <p className="inventario-painel-nota">Contagem por unidade proprietária. Empréstimos mantêm a origem e não duplicam tombamentos.</p>

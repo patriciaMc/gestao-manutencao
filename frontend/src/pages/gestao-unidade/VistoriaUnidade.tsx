@@ -30,7 +30,7 @@ type LayoutAgendado = {
   iniciadaEm?: string | null; pbaFormato?: string; observacoes?: string;
 };
 type TipoVistoria = 'PREVENTIVA' | 'ALTERACAO_LAYOUT';
-const rotulosTipo = { PREVENTIVA: 'Preventiva', ALTERACAO_LAYOUT: 'Alteração de layout' };
+const rotulosTipo = { PREVENTIVA: 'Preventiva', ALTERACAO_LAYOUT: 'Alteração de Layout' };
 const categorias = [
   { id: 'alvenaria', nome: 'Alvenaria, piso e esquadrias', colunas: ['Fissuras', 'Juntas', 'Reboco', 'Pintura', 'Piso', 'Portas', 'Fechaduras', 'Janelas', 'Teto e infiltração'] },
   { id: 'hidraulica', nome: 'Hidráulica', colunas: ['Ralos', 'Sifões', 'Torneiras', 'Tampas', 'Descarga', 'Válvulas de pia', 'Louças', 'Drenos'] },
@@ -224,14 +224,14 @@ export function useEmitirVistoria(rota: string, contexto: string, tipoInicial: T
   const modal = <dialog ref={dialogo} className="equipamento-secao configuracao-caderno" aria-labelledby={tituloId}>
     <h3 id={tituloId}>Gerar Caderno de Vistoria</h3>
     <p>{unidade?.nome}</p>
-    <label className="field">Tipo de vistoria<select value={tipo} disabled={carregando} onChange={e => {
+    <label className="field">Tipo de Vistoria<select value={tipo} disabled={carregando} onChange={e => {
       const escolhido = e.target.value as TipoVistoria;
       setTipo(escolhido);
       setDocumentos(documentosPorTipo[escolhido]);
     }}>{Object.entries(rotulosTipo).map(([id, nome]) => <option value={id} key={id}>{nome}</option>)}</select></label>
     <fieldset disabled={carregando}>
       <legend>Ambientes · {ambientesSelecionados.length}</legend>
-      <label><input type="checkbox" checked={todos} onChange={e => setTodos(e.target.checked)} /> Todos os ambientes cadastrados</label>
+      <label><input type="checkbox" checked={todos} onChange={e => setTodos(e.target.checked)} /> Todos os Ambientes Cadastrados</label>
       {!todos && <div className="configuracao-caderno-opcoes">
         {unidade?.setores.map(s => <label key={s.id}><input type="checkbox" checked={ambientes.includes(s.id)}
           onChange={() => setAmbientes(atual => alternar(atual, s.id))} />{s.nome}</label>)}
@@ -239,7 +239,7 @@ export function useEmitirVistoria(rota: string, contexto: string, tipoInicial: T
       {unidade?.setores.length === 0 && <p>Nenhum ambiente cadastrado. Você ainda pode gerar as verificações gerais e documentais.</p>}
     </fieldset>
     <fieldset disabled={carregando}>
-      <legend>Categorias da vistoria</legend>
+      <legend>Categorias da Vistoria</legend>
       <div className="configuracao-caderno-opcoes">
         {categorias.filter(c => !c.odonto || unidade?.setores.some(s => ehOdonto(s.nome))).map(c =>
           <label key={c.id}><input type="checkbox" checked={categoriasIds.includes(c.id)}
@@ -247,7 +247,7 @@ export function useEmitirVistoria(rota: string, contexto: string, tipoInicial: T
       </div>
     </fieldset>
     <fieldset disabled={carregando}>
-      <legend>Documentos a conferir · {rotulosTipo[tipo]}</legend>
+      <legend>Documentos a Conferir · {rotulosTipo[tipo]}</legend>
       <div className="configuracao-caderno-opcoes">
         {documentosPorTipo[tipo].map(doc => <label key={doc}><input type="checkbox" checked={documentos.includes(doc)}
           onChange={() => setDocumentos(atual => alternar(atual, doc))} />{doc}</label>)}

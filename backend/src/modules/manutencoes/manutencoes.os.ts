@@ -6,28 +6,29 @@ import * as avisos from '../../services/avisos.eventos';
 import { AuthPayload } from '../../middlewares/auth';
 import { buscarPorId, includePadrao } from './manutencoes.service';
 
-// Ordem de serviço do chamado civil. O prestador a gera (o chamado passa a "em rota"), executa, marca "Executado" e envia
-// depois a OS assinada em papel (PDF). Depois de enviado o documento não se edita: se o fiscal o recusar, o prestador envia
-// outro. Com a OS assinada válida o chamado segue para a confirmação da Unidade.
+// A OS registra a equipe e a execução nas duas modalidades. No Civil, a documentação válida
+// libera a confirmação da unidade. Em Equipamentos, a devolução segue o fluxo do patrimônio.
 
 const vigente = (docs: Array<{ tipo: TipoDocumentoOS; recusadoEm: Date | null }>, tipo: TipoDocumentoOS) =>
   docs.some((d) => d.tipo === tipo && !d.recusadoEm);
 
-function exigirCivil(tipo: string) {
-  if (tipo !== 'CIVIL') throw new AppError('A ordem de serviço só existe na manutenção civil.', 422);
-}
+const STATUS_OS_EQUIPAMENTO_EXECUTADA = ['AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO', 'CONCLUIDA'];
 
 export async function gerarOS(usuario: AuthPayload, id: string, dados: { equipe: string; dataPrevista: Date; escopo: string; anotacaoEquipe?: string }) {
   const manutencao = await buscarPorId(usuario, id);
-  exigirCivil(manutencao.tipo);
   return prisma.$transaction(async (tx) => {
     // Trava o chamado: duas OS ao mesmo tempo não passam (e a OS é única por chamado, também no banco)
     await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
-    const atual = await tx.manutencao.findUniqueOrThrow({ where: { id }, select: { status: true, ordemServico: { select: { id: true } } } });
+    const atual = await tx.manutencao.findUniqueOrThrow({ where: { id }, select: {
+      status: true, confirmadoUnidade: true, confirmadoGestor: true, conferidoMedicaoEm: true,
+      aguardandoRetornoEm: true, dataConclusao: true, ordemServico: { select: { id: true } },
+    } });
     // Chamados que já estavam em execução antes da OS existir também podem gerá-la, uma vez
     const aguardando = atual.status === 'AGUARDANDO_EXECUCAO';
-    const legado = atual.status === 'EM_EXECUCAO' && !atual.ordemServico;
-    if (!aguardando && !legado) {
+    const jaExecutado = manutencao.tipo === 'EQUIPAMENTO' && !atual.conferidoMedicaoEm &&
+      STATUS_OS_EQUIPAMENTO_EXECUTADA.includes(atual.status) &&
+      (atual.status !== 'CONCLUIDA' || atual.confirmadoUnidade && atual.confirmadoGestor);
+    if (atual.ordemServico || (!aguardando && atual.status !== 'EM_EXECUCAO' && !jaExecutado)) {
       throw new AppError(
         atual.ordemServico ? 'Este chamado já tem ordem de serviço.' : 'Só é possível gerar a ordem de serviço de um chamado aguardando execução.',
         422,
@@ -37,7 +38,8 @@ export async function gerarOS(usuario: AuthPayload, id: string, dados: { equipe:
       const mudou = await tx.manutencao.updateMany({ where: { id, status: 'AGUARDANDO_EXECUCAO' }, data: { status: 'EM_EXECUCAO' } });
       if (mudou.count === 0) throw new AppError('O chamado mudou de situação. Atualize a página.', 409);
     }
-    const os = await tx.ordemServico.create({ data: { manutencaoId: id, geradaPorId: usuario.sub, ...dados } });
+    const executadaEm = jaExecutado ? atual.aguardandoRetornoEm ?? atual.dataConclusao : null;
+    const os = await tx.ordemServico.create({ data: { manutencaoId: id, geradaPorId: usuario.sub, ...dados, executadaEm } });
     await registrarAuditoria(
       {
         usuarioId: usuario.sub,
@@ -45,7 +47,7 @@ export async function gerarOS(usuario: AuthPayload, id: string, dados: { equipe:
         entidade: 'manutencao',
         entidadeId: id,
         dadosAntes: { status: atual.status },
-        dadosDepois: { status: 'EM_EXECUCAO', osNumero: os.numero, dataPrevista: dados.dataPrevista },
+        dadosDepois: { status: aguardando ? 'EM_EXECUCAO' : atual.status, osNumero: os.numero, dataPrevista: dados.dataPrevista },
       },
       tx,
     );
@@ -56,21 +58,23 @@ export async function gerarOS(usuario: AuthPayload, id: string, dados: { equipe:
 // O prestador envia a OS assinada. Com ela válida, o chamado segue para a Unidade confirmar.
 export async function enviarDocumento(usuario: AuthPayload, id: string, dados: { tipo: TipoDocumentoOS; arquivo: string }) {
   const manutencao = await buscarPorId(usuario, id);
-  exigirCivil(manutencao.tipo);
+  const civil = manutencao.tipo === 'CIVIL';
   const { atualizada, completos } = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
-    const atual = await tx.manutencao.findUniqueOrThrow({ where: { id }, select: { status: true, ordemServico: { include: { documentos: true } } } });
+    const atual = await tx.manutencao.findUniqueOrThrow({ where: { id }, select: { status: true, conferidoMedicaoEm: true, ordemServico: { include: { documentos: true } } } });
     const relatorio = dados.tipo === 'RELATORIO';
     const aposExecucao = ['AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'].includes(atual.status);
     const podeCompletarOS = dados.tipo === 'OS_ASSINADA' && aposExecucao && Boolean(atual.ordemServico?.executadaEm);
-    if ((atual.status !== 'EXECUTADO' && !(relatorio && aposExecucao) && !podeCompletarOS) || !atual.ordemServico) {
+    const equipamentoExecutado = dados.tipo === 'OS_ASSINADA' && STATUS_OS_EQUIPAMENTO_EXECUTADA.includes(atual.status);
+    const podeEnviar = civil ? atual.status === 'EXECUTADO' || relatorio && aposExecucao || podeCompletarOS : equipamentoExecutado;
+    if (!podeEnviar || !atual.ordemServico || atual.conferidoMedicaoEm) {
       throw new AppError('Os documentos são enviados depois de marcar o serviço como executado.', 422);
     }
     const documentos = atual.ordemServico.documentos;
     if (relatorio && !vigente(documentos, 'OS_ASSINADA')) {
       throw new AppError('Anexe a OS assinada antes de enviar a medição.', 422);
     }
-    const limpeza = await tx.programacaoManutencao.findFirst({
+    const limpeza = civil && await tx.programacaoManutencao.findFirst({
       where: { chamadoPreventivaId: id, titulo: 'Limpeza de Reservatórios de Água' },
       select: { id: true },
     });
@@ -82,7 +86,7 @@ export async function enviarDocumento(usuario: AuthPayload, id: string, dados: {
       throw new AppError('Este documento já foi enviado e não pode ser alterado. Só é possível enviar outro se o fiscal o recusar.', 422);
     }
     await tx.documentoOS.create({ data: { ordemServicoId: atual.ordemServico.id, tipo: dados.tipo, arquivo: dados.arquivo, enviadoPorId: usuario.sub } });
-    const completos = atual.status === 'EXECUTADO' && exigidos.every((tipo) => tipo === dados.tipo || vigente(documentos, tipo));
+    const completos = civil && !relatorio && atual.status === 'EXECUTADO' && exigidos.every((tipo) => tipo === dados.tipo || vigente(documentos, tipo));
     if (completos) await tx.manutencao.update({ where: { id }, data: { status: 'AGUARDANDO_RETORNO', aguardandoRetornoEm: new Date() } });
     await registrarAuditoria(
       {
@@ -103,19 +107,20 @@ export async function enviarDocumento(usuario: AuthPayload, id: string, dados: {
 // O fiscal recusa um documento enviado: o prestador precisa enviar outro. O chamado volta a "executado" (documentação pendente).
 export async function recusarDocumento(usuario: AuthPayload, id: string, documentoId: string, motivo: string) {
   const manutencao = await buscarPorId(usuario, id);
-  exigirCivil(manutencao.tipo);
+  const civil = manutencao.tipo === 'CIVIL';
   const atualizada = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
-    const atual = await tx.manutencao.findUniqueOrThrow({ where: { id }, select: { status: true, ordemServico: { select: { id: true } } } });
-    if (!['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'].includes(atual.status) || !atual.ordemServico) {
+    const atual = await tx.manutencao.findUniqueOrThrow({ where: { id }, select: { status: true, conferidoMedicaoEm: true, ordemServico: { select: { id: true } } } });
+    const aceitos = civil ? ['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'] : STATUS_OS_EQUIPAMENTO_EXECUTADA;
+    if (!aceitos.includes(atual.status) || !atual.ordemServico || atual.conferidoMedicaoEm) {
       throw new AppError('Os documentos só podem ser recusados antes da aprovação final.', 422);
     }
     const recusou = await tx.documentoOS.updateMany({
-      where: { id: documentoId, ordemServicoId: atual.ordemServico.id, recusadoEm: null },
+      where: { id: documentoId, ordemServicoId: atual.ordemServico.id, recusadoEm: null, ...(civil ? {} : { tipo: 'OS_ASSINADA' }) },
       data: { recusadoEm: new Date(), motivoRecusa: motivo },
     });
     if (recusou.count === 0) throw new AppError('Documento não encontrado ou já recusado.', 404);
-    if (atual.status !== 'EXECUTADO') {
+    if (civil && atual.status !== 'EXECUTADO') {
       // A Unidade confirmou com base em documentos que mudaram: confirma de novo quando o prestador reenviar
       await tx.manutencao.update({ where: { id }, data: { status: 'EXECUTADO', aguardandoRetornoEm: null, confirmadoUnidade: false } });
     }
@@ -126,7 +131,7 @@ export async function recusarDocumento(usuario: AuthPayload, id: string, documen
         entidade: 'manutencao',
         entidadeId: id,
         dadosAntes: { status: atual.status },
-        dadosDepois: { status: 'EXECUTADO', documentoId, motivo },
+        dadosDepois: { status: civil ? 'EXECUTADO' : atual.status, documentoId, motivo },
       },
       tx,
     );
@@ -139,8 +144,8 @@ export async function recusarDocumento(usuario: AuthPayload, id: string, documen
 /** Declaração da unidade/fiscal: não substitui a etapa formal de confirmação do retorno. */
 export async function conferirExecucaoOS(usuario: AuthPayload, id: string, dados: { ordemServicoId: string; concorda: boolean; observacao: string }) {
   if (!['UNIDADE', 'OPERADOR'].includes(usuario.perfil)) throw new AppError('Somente a unidade ou equipe interna pode conferir a execução.', 403);
-  const chamado = await buscarPorId(usuario, id); // aplica isolamento por unidade e permissões
-  exigirCivil(chamado.tipo);
+  const chamado = await buscarPorId(usuario, id);
+  if (chamado.tipo !== 'CIVIL') throw new AppError('A declaração de execução da OS se aplica ao chamado civil.', 422);
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
     const ordem = await tx.ordemServico.findUnique({ where: { manutencaoId: id }, select: { id: true, numero: true } });
@@ -159,8 +164,7 @@ export async function conferirExecucaoOS(usuario: AuthPayload, id: string, dados
 
 /** Identifica a equipe antes da execução, preservando o número e o QR da OS. */
 export async function prepararOS(usuario: AuthPayload, id: string, dados: { equipe: string; anotacaoEquipe: string }) {
-  const chamado = await buscarPorId(usuario, id);
-  exigirCivil(chamado.tipo);
+  await buscarPorId(usuario, id);
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
     const atual = await tx.manutencao.findUniqueOrThrow({ where: { id }, select: { status: true, ordemServico: { include: { documentos: true } } } });

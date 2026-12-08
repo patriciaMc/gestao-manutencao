@@ -69,7 +69,8 @@ unidadesRouter.post('/gestao/sci/importar', permitirCom('CONFIGURACOES_GERENCIAR
   });
 
 const permissoesGestao = ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'] as const;
-const acessoGestao = permitirCom([...permissoesGestao, 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR'], 'UNIDADE');
+const acessoGestao = permitirCom([...permissoesGestao, 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR'], 'UNIDADE');
+const editarPba = permitirCom('PROJETOS_GERENCIAR');
 const editarGestao = permitirCom([...permissoesGestao]);
 const capacidadeReservatorio = z.number().positive().max(10_000_000);
 const reservatorio = z.object({
@@ -120,7 +121,12 @@ unidadesRouter.get('/:id/gestao', acessoGestao, async (req, res) => {
   if (!unidade) throw new AppError('Unidade não encontrada.', 404);
   const { predioCompartilhado, ...dados } = unidade;
   dados.endereco ??= predioCompartilhado?.endereco ?? null;
-  res.json(req.usuario!.perfil === 'UNIDADE' ? { ...dados, dadosGestao: dadosVisiveisUnidade(dados.dadosGestao) } : dados);
+  const usuario = req.usuario!;
+  const consultaApenasPadronizacao = usuario.perfil === 'OPERADOR' &&
+    !([...permissoesGestao, 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR'] as const).some(permissao => usuario.permissoes.includes(permissao));
+  if (consultaApenasPadronizacao) dados.documentosGestao = dados.documentosGestao.filter(doc => doc.tipo === 'PBA');
+  res.json(usuario.perfil === 'UNIDADE' || consultaApenasPadronizacao
+    ? { ...dados, dadosGestao: dadosVisiveisUnidade(dados.dadosGestao) } : dados);
 });
 
 unidadesRouter.patch('/:id/gestao', editarGestao, async (req, res) => {
@@ -153,7 +159,7 @@ unidadesRouter.patch('/:id/gestao', editarGestao, async (req, res) => {
 unidadesRouter.post('/:id/gestao/documentos', permitirCom([...permissoesGestao, 'PROJETOS_GERENCIAR']), anexoGestao.single('arquivo'), validarBody(entradaDocumento), async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
   const dados = req.body as z.infer<typeof entradaDocumento>;
-  if (dados.tipo !== 'PBA') editarGestao(req, res, () => {});
+  (dados.tipo === 'PBA' ? editarPba : editarGestao)(req, res, () => {});
   if (dados.tipo === 'PBA' && !dados.referencia) {
     throw new AppError('Informe a referência da aprovação do PBA.', 422);
   }
@@ -172,7 +178,7 @@ unidadesRouter.post('/:id/gestao/documentos', permitirCom([...permissoesGestao, 
   res.status(201).json(salvo);
 });
 
-unidadesRouter.get('/:id/gestao/documentos/:documentoId', permitirCom([...permissoesGestao, 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR'], 'UNIDADE'), async (req, res) => {
+unidadesRouter.get('/:id/gestao/documentos/:documentoId', permitirCom([...permissoesGestao, 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR'], 'UNIDADE'), async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
   const documento = await prisma.documentoGestaoUnidade.findFirst({
     where: {

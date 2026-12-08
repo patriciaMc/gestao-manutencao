@@ -1,5 +1,6 @@
 import { mesMedicao, type PeriodoMedicao, type ReferenciaMedicao } from '../utils/periodosMedicao';
 import { codigoManutencao } from '../utils/format';
+import type { RegimeMedicao } from '../types';
 
 export type EmpresaMedicao = {
   nome: string; cnpj?: string | null; responsavelMedicao: string | null; creaMedicao: string | null; logoMedicao: string | null;
@@ -7,9 +8,11 @@ export type EmpresaMedicao = {
 export type LinhaMedicao = {
   id?: string; itemSinapiId?: string; codigo: string | null; descricao: string; quantidade: number; unidade: string | null; origem: string | null;
   precoBase: number | null; desconto: number | null; unitario: number; total: number;
+  quantidadeContratada?: number | null; referenciaPreco?: string | null; vigenciaPreco?: string | null;
 };
 export type ChamadoMedicao = {
   cronogramaConfigurado?: boolean; periodo?: PeriodoMedicao | null;
+  regimeMedicao?: RegimeMedicao;
   regraSinapi?: string; orientacaoSinapi?: string | null; contratoId?: string;
   id: string; numero: number; titulo: string | null; medido?: boolean; osExecutada?: boolean; osAssinada?: boolean; contrato: string; unidade: string; local: string | null;
   os: number | null; relatorioExecucao?: string | null; encerradoEm: string | null; aprovada?: boolean; linhas: LinhaMedicao[];
@@ -21,6 +24,7 @@ export type DocumentoMedicao = {
 const dinheiroArquivo = (valor: number | null) => valor === null ? '—' : valor.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const data = (iso: string | null) => iso ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso)) : '';
 const codigo = (prefixo: string, numero: number | null) => numero === null ? '' : `${prefixo}-${String(numero).padStart(4, '0')}`;
+export const origemMedicao = (origem: string | null) => origem === 'ORCAMENTO' ? 'Orçamento' : origem === 'LICITACAO' ? 'Licitação' : origem ?? '';
 
 function baixar(nome: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -41,13 +45,15 @@ function campoCsv(valor: string) {
 function linhasArquivo(documento: DocumentoMedicao) {
   return documento.chamados.flatMap((chamado) => chamado.linhas.map((linha) => [
     data(chamado.encerradoEm), codigoManutencao(chamado.numero), codigo('OS', chamado.os),
-    [chamado.unidade, chamado.local].filter(Boolean).join(' / '), linha.origem === 'ORCAMENTO' ? 'Orçamento' : linha.origem ?? '',
+    [chamado.unidade, chamado.local].filter(Boolean).join(' / '), origemMedicao(linha.origem),
     linha.codigo ?? '', linha.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 }), linha.unidade ?? '',
     linha.descricao, dinheiroArquivo(linha.precoBase), dinheiroArquivo(linha.unitario), dinheiroArquivo(linha.total),
+    linha.quantidadeContratada?.toLocaleString('pt-BR') ?? '', linha.vigenciaPreco ?? '', linha.referenciaPreco ?? '',
   ]));
 }
 
-const colunas = ['Fechamento', 'Chamado', 'OS', 'Localização', 'Origem', 'Código', 'Qtd.', 'Un.', 'Descrição', 'Vlr. tabela', 'Vlr. aplicado', 'Total (R$)'];
+const colunas = ['Fechamento', 'Chamado', 'OS', 'Localização', 'Origem', 'Código', 'Qtd.', 'Un.', 'Descrição', 'Vlr. tabela', 'Vlr. aplicado', 'Total (R$)',
+  'Qtd. contratada', 'Início da vigência do preço', 'Referência do preço no SEI'];
 export async function baixarMedicao(documento: DocumentoMedicao, formato: 'pdf' | 'csv' | 'ambos') {
   const nomeSeguro = (valor: string) => valor.replace(/[^\p{L}\p{N}_.-]/gu, '-');
   const complemento = documento.periodo

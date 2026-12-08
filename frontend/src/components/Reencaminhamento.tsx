@@ -221,7 +221,7 @@ export function AcoesReencaminhamento({
         <div className="actions-box">
           <div className="actions-title">Decidir o destino do chamado</div>
           <div className="field">
-            <label htmlFor="reenc-destino">O Que Fazer *</label>
+            <label htmlFor="reenc-destino">O que Fazer *</label>
             <select id="reenc-destino" value={destino} onChange={(e) => setDestino(e.target.value as Destino)}>
               <option value="manutencao">Abrir Novo Chamado de Manutenção</option>
               <option value="baixa" disabled={!baixaPossivel}>

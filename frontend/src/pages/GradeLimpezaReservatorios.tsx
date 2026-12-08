@@ -277,8 +277,8 @@ export function GradeLimpezaReservatorios({ unidades }: { unidades: Unidade[] })
               </label>
               {fechadas.includes(chaveLinha(campos)) ? 'Unidade fechada' : conferir(campos) || (campos[7] ? 'Data e período conferidos' : 'Sem data prevista')}
               {regrasReservatorios(unidadesPorNome.get(normalizar(campos[0])))?.abastecimento && <div>Requer abastecimento de água</div>}
-            {campos[5]?.trim() && <div className="grade-reservatorios-anotacao"><strong>Anotação anterior</strong> · {campos[5]}</div>}
-            {campos[9]?.trim() && <div className="grade-reservatorios-anotacao"><strong>Anotação do agendamento</strong> · {campos[9]}</div>}
+            {campos[5]?.trim() && <div className="grade-reservatorios-anotacao"><strong>Anotação Anterior</strong> · {campos[5]}</div>}
+            {campos[9]?.trim() && <div className="grade-reservatorios-anotacao"><strong>Anotação do Agendamento</strong> · {campos[9]}</div>}
             <div className="grade-reservatorios-acoes">
             {campos[0] && <button type="button" className="btn btn-outline" aria-expanded={historico === normalizar(campos[0])}
               onClick={() => setHistorico(historico === normalizar(campos[0]) ? undefined : normalizar(campos[0]))}>Histórico da Unidade</button>}

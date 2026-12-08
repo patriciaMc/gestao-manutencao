@@ -477,3 +477,9 @@
 .solicitacao-informacoes .manutencao-solicitante dd { font-weight:700; }
 
 .solicitacao-informacoes dl.equipamento-dados > .manutencao-tipo-evidente { padding:14px 16px; }
+.solicitacoes-status-patrimonial {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}

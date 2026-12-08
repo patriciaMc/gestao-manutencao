@@ -12,6 +12,7 @@ const gestor = {
       email: 'gestora@joinville.sc.gov.br',
       matricula: '10001',
       perfil: 'OPERADOR',
+      tipoConta: 'GESTOR_PATRIMONIO',
       unidadeId: null,
       unidadeNome: null,
     },

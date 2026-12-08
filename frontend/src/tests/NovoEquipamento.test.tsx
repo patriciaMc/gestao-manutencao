@@ -1,6 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../App';
 import { mockFetch } from './mock-fetch';
 
@@ -24,23 +24,22 @@ function autenticarComo(perfil: string) {
 const rotasBase = {
   '/unidades': { body: [{ id: 'u1', nome: 'UBS Centro' }] },
   '/categorias': {
-    body: [{ id: 'c1', nome: 'Mobiliário', tipos: [{ id: 't1', nome: 'Cadeira' }] }],
+    body: [{ id: 'c1', nome: 'Mobiliário', tipos: [{ id: 't1', nome: 'Cadeira', codigo: 'CAD-1', nomesAlternativos: ['Assento de teste'] }] }],
   },
   '/dashboard/alertas': { body: [] },
 };
 
-async function abrirInventario() {
+function abrirCadastro() {
+  window.history.replaceState(null, '', '/inventario/novo');
   render(<App />);
-  await waitFor(() => {
-    expect(screen.getByRole('heading', { name: /^Bem-vindo,/ })).toBeInTheDocument();
-  });
-  await userEvent.click(
-    within(screen.getByRole('navigation')).getByRole('link', { name: /inventário/i }),
-  );
-  await screen.findByRole('heading', { name: 'Inventário' });
 }
 
 describe('Novo equipamento (UC02)', () => {
+  afterEach(() => {
+    localStorage.clear();
+    window.history.replaceState(null, '', '/');
+  });
+
   it('abre uma página própria, cadastra e volta ao inventário com confirmação', async () => {
     const chamadas = mockFetch({
       ...autenticarComo('OPERADOR'),
@@ -48,9 +47,7 @@ describe('Novo equipamento (UC02)', () => {
       '/equipamentos': (init) =>
         init?.method === 'POST' ? { status: 201, body: { id: 'eq-9' } } : { body: [] },
     });
-    await abrirInventario();
-
-    await userEvent.click(screen.getByRole('link', { name: /novo equipamento/i }));
+    abrirCadastro();
     expect(await screen.findByRole('heading', { name: 'Novo Equipamento' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
@@ -59,9 +56,10 @@ describe('Novo equipamento (UC02)', () => {
 
     await waitFor(() => expect(screen.getByLabelText(/unidade de destino/i)).toBeEnabled());
     await userEvent.type(screen.getByLabelText(/número de tombamento/i), '999/2026');
-    await userEvent.selectOptions(screen.getByLabelText(/tipo de equipamento/i), 't1');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar opções de Tipo de Equipamento' }), 'Assento de teste');
+    expect(screen.getByRole('option', { name: 'Cadeira (CAD-1)' })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tipo de Equipamento' }), 't1');
     await userEvent.selectOptions(screen.getByLabelText(/unidade de destino/i), 'u1');
-    await userEvent.type(screen.getByLabelText(/descrição/i), 'Cadeira nova');
     await userEvent.type(screen.getByLabelText('Valor de Aquisição (R$)'), '1500.25');
     await userEvent.click(cadastrar);
 
@@ -86,13 +84,12 @@ describe('Novo equipamento (UC02)', () => {
           ? { status: 409, body: { mensagem: 'Tombamento já cadastrado.' } }
           : { body: [] },
     });
-    await abrirInventario();
-    await userEvent.click(screen.getByRole('link', { name: /novo equipamento/i }));
+    abrirCadastro();
+    await screen.findByRole('heading', { name: 'Novo Equipamento' });
     await waitFor(() => expect(screen.getByLabelText(/unidade de destino/i)).toBeEnabled());
     await userEvent.type(screen.getByLabelText(/número de tombamento/i), '1/2026');
-    await userEvent.selectOptions(screen.getByLabelText(/tipo de equipamento/i), 't1');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tipo de Equipamento' }), 't1');
     await userEvent.selectOptions(screen.getByLabelText(/unidade de destino/i), 'u1');
-    await userEvent.type(screen.getByLabelText(/descrição/i), 'Cadeira');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Tombamento já cadastrado.'));

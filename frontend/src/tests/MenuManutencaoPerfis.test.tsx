@@ -43,16 +43,17 @@ describe('Menu de Manutenção e modelos de acesso', () => {
     expect(menu.getByRole('group', { name: 'Chamados' })).toHaveTextContent('Triagem');
   });
 
-  it('aplica um modelo por ação explícita e salva as permissões personalizadas', async () => {
+  it('ajusta as permissões iniciais de um modelo de triagem', async () => {
     const chamadas = abrir('/configuracoes/usuarios/novo');
     const email = await screen.findByLabelText('E-mail');
     await waitFor(() => expect(email).toBeEnabled());
     await userEvent.type(email, 'triagem@example.org');
     await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), 'TRIAGEM_EQUIPAMENTOS');
-    expect(screen.getByRole('checkbox', { name: 'Manutenção' })).not.toBeChecked();
-    await userEvent.click(screen.getByRole('button', { name: 'Adicionar Sugestões de Triagem de Equipamentos' }));
-    expect(screen.getByRole('checkbox', { name: 'Receber mensagens de Manutenção Civil' })).not.toBeChecked();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Escrever chamados' }));
+    await userEvent.click(screen.getByText('Manutenção · Chamados'));
+    expect(screen.getByRole('checkbox', { name: 'Abrir Chamados' })).toBeChecked();
+    await userEvent.click(screen.getByText('Conversas', { selector: 'summary strong' }));
+    expect(screen.getByRole('checkbox', { name: 'Receber Mensagens de Manutenção Civil' })).not.toBeChecked();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Abrir Chamados' }));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => {
       const envio = chamadas.find(chamada => chamada.url.endsWith('/usuarios') && chamada.init?.method === 'POST');
@@ -73,6 +74,6 @@ describe('Menu de Manutenção e modelos de acesso', () => {
     expect(campo.getByRole('option', { name: 'Galpão de Teste' })).toBeInTheDocument();
     expect(campo.queryByRole('option', { name: 'Galpão Desativado' })).not.toBeInTheDocument();
     expect(campo.queryByRole('option', { name: 'Unidade de Teste' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Módulos e Funções' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Permissões de Acesso' })).not.toBeInTheDocument();
   });
 });

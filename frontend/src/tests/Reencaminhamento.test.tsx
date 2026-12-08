@@ -132,7 +132,7 @@ describe('Reencaminhamento de chamados', () => {
     render(<App />);
 
     expect(await screen.findByText(MOTIVO)).toBeInTheDocument();
-    expect(screen.queryByLabelText('O Que Fazer *')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('O que Fazer *')).not.toBeInTheDocument();
     await acao('Confirmar reencaminhamento');
     await waitFor(() => expect(chamadas.some((c) => c.url.endsWith('/manutencoes/m1/confirmar-reencaminhamento'))).toBe(true));
   });
@@ -186,7 +186,7 @@ describe('Reencaminhamento de chamados', () => {
     render(<App />);
 
     await acao('Decidir destino do chamado');
-    await userEvent.selectOptions(await screen.findByLabelText('O Que Fazer *'), 'baixa');
+    await userEvent.selectOptions(await screen.findByLabelText('O que Fazer *'), 'baixa');
     expect(screen.getByRole('button', { name: 'Confirmar Baixa' })).toBeDisabled();
     expect(screen.getByText('Laudo de baixa (PDF) *')).toBeInTheDocument();
   });

@@ -1,10 +1,10 @@
 import type { Pba } from './dados';
 import { referenciasPorAmbiente } from './referenciasPorAmbiente';
 
-export type TipoItemPba = { id: string; nome: string; codigo: string };
+export type TipoItemPba = { id: string; nome: string; codigo: string; nomesAlternativos?: string[] };
 export type SetorPba = {
   id: string; nome: string; nomeLevantamento: string | null; ambienteReferencia: string | null;
-  pbaOficial: Pba | null; versaoPba: number; processoSeiPba: string | null; chamadoPlacaPbaId: string | null;
+  pbaOficial: Pba | null; foraPbaDocumentoId?: string | null; versaoPba: number; processoSeiPba: string | null; chamadoPlacaPbaId: string | null;
   itensPba: { quantidade: number; tipoEquipamento: TipoItemPba; itemReferencia: string | null }[];
 };
 

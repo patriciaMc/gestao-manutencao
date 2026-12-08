@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
+import { medicaoContratoRouter } from './medicao-contrato.routes';
 import { z } from 'zod';
 import { Perfil, Prisma, StatusContrato } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
@@ -24,6 +25,7 @@ contratosRouter.use((req, res, next) =>
 );
 
 contratosRouter.use('/:id/precos', permitirCom('CONTRATOS_GERENCIAR'), tabelasContratoRouter);
+contratosRouter.use('/:id/configuracao-medicao', permitirCom('CONTRATOS_GERENCIAR'), medicaoContratoRouter);
 contratosRouter.use('/:id/periodos-medicao', periodosMedicaoRouter);
 
 const selecaoItens = {
@@ -418,6 +420,9 @@ contratosRouter.delete('/:id', permitirCom('CONTRATOS_GERENCIAR'), async (req, r
     await tx.$queryRaw`SELECT id FROM contrato WHERE id = ${contrato.id} FOR UPDATE`;
     if (await tx.contratoMovimento.count({ where: { contratoId: contrato.id } })) {
       throw new AppError('O contrato possui lançamentos financeiros. Desative o contrato para preservar o histórico.', 422);
+    }
+    if (await tx.monitoramentoInstrumento.count({ where: { contratoId: contrato.id } })) {
+      throw new AppError('O contrato possui histórico de monitoramento. Desative-o para preservar os registros.', 422);
     }
     if (await tx.tabelaPrecoContrato.count({ where: { contratoId: contrato.id } })) {
       throw new AppError('O contrato possui tabelas de preços. Desative-o para preservar o histórico.', 422);

@@ -266,18 +266,20 @@ export function OrdemServicoCivil({
       document.getElementById('medicao-prestador-chamado')?.scrollIntoView({ block: 'start' });
     }
   }, [ehTerceirizada, os?.id]);
-  if (m.tipo !== 'CIVIL' || !os) return null;
+  if (!os) return null;
+  const equipamento = m.tipo === 'EQUIPAMENTO';
   const codigo = `OS-${String(os.numero).padStart(4, '0')}`;
   const mostraDocumentos = STATUS_COM_DOCUMENTOS.includes(m.status) || m.status === 'CONCLUIDA';
   const pendentes = m.status === 'EXECUTADO';
+  const podeAlterarMedicao = !m.conferidoMedicaoEm && (m.status !== 'CONCLUIDA' || equipamento);
   const limpeza = m.titulo === 'Limpeza de Reservatórios de Água' && Boolean(m.programacoesPreventivas?.length);
   const tipos = limpeza ? TIPOS_LIMPEZA : TIPOS;
   const osAssinada = os.documentos.some((documento) => documento.tipo === 'OS_ASSINADA' && !documento.recusadoEm);
-  const textoSalvo = os.relatorioExecucao ?? os.observacaoExecucao ?? '';
+  const textoSalvo = os.relatorioExecucao ?? '';
   const textoRelatorio = relatorioDigitado ?? textoSalvo;
   const relatorioAlterado = textoRelatorio.trim() !== textoSalvo.trim();
   const documentosRecolhiveis = ehTerceirizada && Boolean(os.executadaEm);
-  const podeIniciar = ehTerceirizada && Boolean(os.executadaEm) && !m.medicaoPrestadorEmitida;
+  const podeIniciar = ehTerceirizada && Boolean(os.executadaEm) && podeAlterarMedicao && !m.medicaoPrestadorEmitida;
   const faltantes = tipos.filter((tipo) => !os.documentos.some((documento) => documento.tipo === tipo && !documento.recusadoEm));
 
   async function enviarSelecionados() {
@@ -303,8 +305,8 @@ export function OrdemServicoCivil({
               tipo={tipo}
               documentos={os.documentos}
               campoVisivel={documentosRecolhiveis && !osAssinada && tipo === 'OS_ASSINADA'}
-              podeEnviar={ehTerceirizada && ((pendentes && !limpeza) ||
-                (tipo === 'OS_ASSINADA' && Boolean(os.executadaEm) && ['AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'].includes(m.status)))}
+              podeEnviar={ehTerceirizada && !m.conferidoMedicaoEm && ((pendentes && !limpeza) ||
+                (tipo === 'OS_ASSINADA' && Boolean(os.executadaEm) && (['AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'].includes(m.status) || equipamento && m.status === 'CONCLUIDA')))}
               executar={executar}
               ocupado={ocupado}
             />
@@ -367,11 +369,11 @@ export function OrdemServicoCivil({
                 Descreva o serviço e o resultado. Se a mesma categoria foi atendida em mais de um local, indique cada local e o que foi feito em cada um. Registre as intercorrências e as pendências, se houver.
               </span>
               <textarea id="medicao-texto-execucao" aria-describedby="medicao-orientacao-execucao" rows={4} maxLength={4000}
-                readOnly={m.medicaoPrestadorEmitida} disabled={ocupado} value={textoRelatorio}
+                readOnly={!podeAlterarMedicao} disabled={ocupado} value={textoRelatorio}
                 placeholder={'Serviço realizado e resultado\nLocais atendidos e serviço em cada local\nIntercorrências e pendências'}
                 onChange={(evento) => { setRelatorioDigitado(evento.target.value); setRelatorioSalvo(false); }} />
             </div>
-            {!m.medicaoPrestadorEmitida && <div className="actions-row">
+            {podeAlterarMedicao && <div className="actions-row">
               <button type="button" className="btn btn-outline" disabled={ocupado || !relatorioAlterado || textoRelatorio.trim().length < 3}
                 onClick={() => void executar(async () => {
                   await api.patch(`/medicao-prestador/chamado/${m.id}/relatorio`, { texto: textoRelatorio.trim() });
@@ -382,25 +384,25 @@ export function OrdemServicoCivil({
             </div>}
           </div>}
           {ehTerceirizada && m.medicaoPrestadorEmitida && <div className="actions-row">
-            {STATUS_COM_DOCUMENTOS.includes(m.status) && !m.conferidoMedicaoEm && <>
+            {podeAlterarMedicao && <>
               <button type="button" className="btn btn-primary" disabled={ocupado}
-                onClick={() => { setRefazerMedicao(true); setDadosAbertos(false); setMedicaoAberta(true); }}>Refazer medição</button>
+                onClick={() => { setRefazerMedicao(true); setDadosAbertos(false); setMedicaoAberta(true); }}>Refazer Medição</button>
             </>}
-            <Link className="btn btn-outline" to={`/medicao/prestador?emitidas=1&chamado=${encodeURIComponent(m.id)}`}>Ver histórico de medições</Link>
+            <Link className="btn btn-outline" to={`/medicao/prestador?emitidas=1&chamado=${encodeURIComponent(m.id)}${equipamento ? '&modalidade=EQUIPAMENTO' : ''}`}>Ver Histórico de Medições</Link>
           </div>}
-          {(osAssinada || os.documentos.some((doc) => doc.tipo === 'RELATORIO')) &&
+          {!equipamento && (osAssinada || os.documentos.some((doc) => doc.tipo === 'RELATORIO')) &&
             <dl className="equipamento-dados equipamento-dados--lateral">
               <LinhaDocumento m={m} tipo="RELATORIO" documentos={os.documentos}
                 podeEnviar={ehTerceirizada && osAssinada && STATUS_COM_DOCUMENTOS.includes(m.status)}
                 executar={executar} ocupado={ocupado} />
             </dl>}
           </div>
-          {ehTerceirizada && !m.medicaoPrestadorEmitida && !medicaoAberta && <div className="actions-row medicao-resumo-acao">
+          {ehTerceirizada && podeAlterarMedicao && !m.medicaoPrestadorEmitida && !medicaoAberta && <div className="actions-row medicao-resumo-acao">
             <button type="button" className="btn btn-primary" disabled={!podeIniciar || relatorioAlterado}
               onClick={() => { setDadosAbertos(false); setMedicaoAberta(true); }}>Iniciar Medição</button>
             {relatorioAlterado && <p>Salve o relatório antes de iniciar a medição.</p>}
           </div>}
-          {medicaoAberta && <FilaMedicaoPrestador chamadoId={m.id} osAssinada={osAssinada} inline refazer={refazerMedicao} />}
+          {medicaoAberta && <FilaMedicaoPrestador chamadoId={m.id} equipamento={equipamento} osAssinada={osAssinada} inline refazer={refazerMedicao} />}
         </section>}
 
       {/* Versão de papel: só aparece ao imprimir; a assinatura é física */}

@@ -6,8 +6,8 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 16px;
 }
-.gestao-medicoes-filtros .field { min-width: 0; margin: 0; }
-.page .pagina-transicao .gestao-medicoes-filtros .field select { width: 100%; min-width: 0; }
+.gestao-medicoes-filtros .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; margin: 0; }
+.gestao-medicoes-filtros .field :is(select, input) { box-sizing: border-box; width: 100%; min-width: 0; }
 .gestao-medicoes-totais > div {
   padding: 16px 20px;
   border: 1px solid #b9cfe4;
@@ -23,3 +23,37 @@
 .gestao-medicoes-tabela tr > :last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gestao-medicoes-subtotal { background: #edf4fb; }
 .gestao-medicoes-subtotal td { font-weight: 650; }
+.gestao-medicoes-analise { display: grid; gap: 14px; min-width: 0; padding: 16px; }
+.gestao-medicoes-analise h3, .gestao-medicoes-analise p { margin: 0; }
+.gestao-medicoes-analise .field { width: min(100%, 22rem); margin: 0; }
+.gestao-medicoes .medicao-prestador-tabela { max-width: 100%; overflow-x: auto; }
+.gestao-medicoes-tabela table[aria-label="Certificação Fiscal"] { min-width: 76rem; }
+
+
+.gestao-medicoes-parcial {
+  display: inline-block;
+  margin-inline-start: 8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: #fff2d8;
+  color: #684700;
+  font-size: .8rem;
+  font-weight: 650;
+}
+.gestao-medicoes-pendencias, .gestao-medicoes-aviso {
+  border-inline-start: 3px solid #b2761d;
+  background: #fff8eb;
+}
+.gestao-medicoes-aviso { padding: 10px 16px; border-radius: 6px; }
+.gestao-medicoes-pendencias summary { cursor: pointer; font-weight: 650; }
+.gestao-medicoes-tabela { max-width: 100%; overflow-x: auto; }
+.gestao-medicoes-tabela table { width: 100%; min-width: 0; }
+.gestao-medicoes-tabela td { overflow-wrap: anywhere; }
+.medicao-configuracao > .equipamento-secao + .equipamento-secao { margin-top: 16px; }
+.medicao-configuracao .medicao-importacao-itens { align-items: center; margin: 8px 0 16px; }
+.medicao-importacao-itens small { color: var(--muted, #5d6470); }
+@media (max-width: 540px) {
+  .gestao-medicoes .page-header .actions-row { width: 100%; }
+  .gestao-medicoes .page-header .actions-row .btn { flex: 1 1 auto; }
+  .gestao-medicoes-totais > div { padding: 12px 16px; }
+}

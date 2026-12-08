@@ -17,11 +17,11 @@ it('cadastra uma competência com datas independentes e mostra o período salvo'
     },
   });
   render(<CronogramaDeMedicao contratoId="c1" podeEditar />);
-  await userEvent.click(screen.getByRole('button', { name: 'Adicionar período' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Adicionar Período' }));
   fireEvent.change(screen.getByLabelText('Competência'), { target: { value: periodo.competencia } });
-  fireEvent.change(screen.getByLabelText('Número da medição'), { target: { value: '4' } });
-  fireEvent.change(screen.getByLabelText('Data de início'), { target: { value: periodo.inicio } });
-  fireEvent.change(screen.getByLabelText('Data de fechamento'), { target: { value: periodo.fechamento } });
+  fireEvent.change(screen.getByLabelText('Número da Medição'), { target: { value: '4' } });
+  fireEvent.change(screen.getByLabelText('Data de Início'), { target: { value: periodo.inicio } });
+  fireEvent.change(screen.getByLabelText('Data de Fechamento'), { target: { value: periodo.fechamento } });
   await userEvent.click(screen.getByRole('button', { name: 'Salvar período' }));
   expect(await screen.findByText('19/12/2026')).toBeVisible();
   const envio = chamadas.find((c) => c.init?.method === 'PUT');

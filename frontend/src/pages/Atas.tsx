@@ -83,6 +83,7 @@ export function Atas() {
           <h2 id="atas-titulo">{modalidade === 'CIVIL' ? 'Atas de Manutenção Civil' : modalidade === 'EQUIPAMENTO' ? 'Atas de Equipamentos' : 'Atas'}</h2>
         </div>
         <div className="inventario-lista-acoes">
+          <Link to="/monitoramento?tipo=atas" className="btn btn-outline">Monitoramento</Link>
           <Link to={`/atas/nova${sufixo}`} className="btn btn-primary">
             Nova Ata
           </Link>

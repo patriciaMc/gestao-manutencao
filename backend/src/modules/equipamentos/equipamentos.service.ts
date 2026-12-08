@@ -165,7 +165,7 @@ export async function buscarPorId(usuario: AuthPayload, id: string) {
 
 export interface DadosCadastro {
   tombamento: string;
-  descricao: string;
+  descricao?: string;
   tipoEquipamentoId: string;
   unidadeId: string;
   estadoConservacao: EstadoConservacao;
@@ -193,8 +193,10 @@ export async function cadastrar(usuarioId: string, dados: DadosCadastro) {
   }
   const equipamento = await prisma.$transaction(async (tx) => {
     await conferirSetor(tx, dados.setorId, dados.unidadeId);
+    const tipo = await tx.tipoEquipamento.findUnique({ where: { id: dados.tipoEquipamentoId }, select: { nome: true } });
+    if (!tipo) throw new AppError('Selecione um tipo do Catálogo Patrimonial.', 422);
     const criado = await tx.equipamento.create({
-      data: dados,
+      data: { ...dados, descricao: tipo.nome },
       include: { unidade: { select: { nome: true } } },
     });
     await tx.movimentacao.create({
@@ -232,20 +234,25 @@ export interface DadosAtualizacao {
 }
 
 // RN01 — o tombamento é imutável: não está entre os campos editáveis
-export async function atualizar(usuarioId: string, id: string, dados: DadosAtualizacao) {
-  const antes = await prisma.equipamento.findUnique({ where: { id } });
-  if (!antes) throw new AppError('Equipamento não encontrado.', 404);
+export async function atualizar(usuario: AuthPayload, id: string, dados: DadosAtualizacao) {
   const equipamento = await prisma.$transaction(async (tx) => {
-    if (dados.setorId) {
+    if (usuario.perfil === 'GALPAO' || dados.setorId) {
       await tx.$queryRaw`SELECT id FROM equipamento WHERE id = ${id} FOR UPDATE`;
-      const atual = await tx.equipamento.findUnique({ where: { id }, select: { unidadeId: true } });
-      if (!atual) throw new AppError('Equipamento não encontrado.', 404);
-      await conferirSetor(tx, dados.setorId, atual.unidadeId);
     }
+    const antes = await tx.equipamento.findUnique({ where: { id } });
+    if (!antes) throw new AppError('Equipamento não encontrado.', 404);
+    if (usuario.perfil === 'GALPAO' && (!usuario.unidadeId ||
+      (antes.unidadeId !== usuario.unidadeId && antes.unidadeTemporariaId !== usuario.unidadeId))) {
+      throw new AppError('Este equipamento não pertence ao seu galpão.', 403);
+    }
+    if (dados.descricao !== undefined && dados.descricao !== antes.descricao) {
+      throw new AppError('A nomenclatura do item é definida no Catálogo Patrimonial.', 422);
+    }
+    await conferirSetor(tx, dados.setorId, antes.unidadeId);
     const atualizado = await tx.equipamento.update({ where: { id }, data: dados });
     await registrarAuditoria(
       {
-        usuarioId,
+        usuarioId: usuario.sub,
         acao: 'ATUALIZAR_EQUIPAMENTO',
         entidade: 'equipamento',
         entidadeId: id,

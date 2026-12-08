@@ -226,7 +226,7 @@ export async function marcarLancadoBranet(
   usuario: AuthPayload,
   id: string,
   numeroPedidoBranet: string,
-  itens: Array<{ tombamento: string; descricao: string; dataAquisicao?: Date }>,
+  itens: Array<{ tombamento: string; dataAquisicao?: Date }>,
 ) {
   const solicitacao = await buscarPorId(usuario, id);
   if (![...TIPOS_COM_ATA, 'CESSAO_USO'].includes(solicitacao.tipo) || solicitacao.status !== 'RESERVADO') {
@@ -258,6 +258,8 @@ export async function marcarLancadoBranet(
     return atualizada;
   }
 
+  const tipo = solicitacao.tipoEquipamento;
+  if (!tipo) throw new AppError('A solicitação precisa ter um item do Catálogo Patrimonial.', 422);
   if (itens.length !== solicitacao.quantidade) {
     throw new AppError(`Informe o tombamento de todos os ${solicitacao.quantidade} item(ns) da solicitação.`, 422);
   }
@@ -277,8 +279,8 @@ export async function marcarLancadoBranet(
       const equipamento = await tx.equipamento.create({
         data: {
           tombamento: item.tombamento,
-          descricao: item.descricao,
-          tipoEquipamentoId: solicitacao.tipoEquipamentoId!,
+          descricao: tipo.nome,
+          tipoEquipamentoId: tipo.id,
           unidadeId: solicitacao.unidadeOrigemId,
           // Ainda não inspecionado fisicamente pelo Administrador nesse momento —
           // a Unidade confirma/ajusta no recebimento (RF novo, feedback 17/08)
@@ -410,7 +412,7 @@ export async function anexarArquivo(usuario: AuthPayload, id: string, anexoUrl: 
 export async function ajustarTombamento(
   usuario: AuthPayload,
   id: string,
-  itens: Array<{ equipamentoId: string; tombamento: string; descricao?: string }>,
+  itens: Array<{ equipamentoId: string; tombamento: string }>,
 ) {
   const solicitacao = await buscarPorId(usuario, id);
   if (!TIPOS_COM_ATA.includes(solicitacao.tipo) || solicitacao.status !== 'AGUARDANDO_VALIDACAO') {
@@ -440,7 +442,7 @@ export async function ajustarTombamento(
     for (const item of itens) {
       await tx.equipamento.update({
         where: { id: item.equipamentoId },
-        data: { tombamento: item.tombamento, ...(item.descricao ? { descricao: item.descricao } : {}) },
+        data: { tombamento: item.tombamento },
       });
     }
     const s = await tx.solicitacao.update({ where: { id }, data: {}, include: includePadrao });

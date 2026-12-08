@@ -16,7 +16,7 @@ function ocultarDadosInternos<T extends {
   if (usuario.perfil === Perfil.OPERADOR) return solicitacao;
   return {
     ...solicitacao,
-    prioridadeTriagem: undefined,
+    prioridadeTriagem: usuario.perfil === Perfil.UNIDADE ? solicitacao.prioridadeTriagem : undefined,
     prioridade: solicitacao.prioridadeTriagem ? undefined : solicitacao.prioridade,
     documentoExigenciaUrl: usuario.perfil === Perfil.UNIDADE && usuario.unidadeId === solicitacao.unidadeOrigemId
       ? solicitacao.documentoExigenciaUrl : undefined,
@@ -90,11 +90,8 @@ export async function buscarPorId(usuario: AuthPayload, id: string) {
     include: includePadrao,
   });
   if (!solicitacao) throw new AppError('Solicitação não encontrada.', 404);
-  if (
-    usuario.perfil === 'UNIDADE' &&
-    solicitacao.unidadeOrigemId !== usuario.unidadeId &&
-    solicitacao.unidadeDestinoId !== usuario.unidadeId
-  ) {
+  const unidadesDoPedido = [solicitacao.unidadeOrigemId, solicitacao.unidadeDestinoId];
+  if (usuario.perfil === 'UNIDADE' && (!usuario.unidadeId || !unidadesDoPedido.includes(usuario.unidadeId))) {
     throw new AppError('Esta solicitação não envolve a sua unidade.', 403);
   }
   const [anotada] = await anotarDisponibilidade([solicitacao]);

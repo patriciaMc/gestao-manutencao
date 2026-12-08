@@ -12,6 +12,12 @@ it('expõe as funções solicitáveis e lista somente pedidos da conta autentica
   expect(res.body.catalogo.map((grupo: { area: string }) => grupo.area)).toEqual([
     'Unidade', 'Prestador', 'Patrimônio', 'Manutenção civil', 'Manutenção de equipamentos', 'Desenvolvimento',
   ]);
+  expect(res.body.catalogo.find((grupo: { area: string }) => grupo.area === 'Prestador').funcoes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: 'PRESTADOR_CIVIL', campos: ['empresa', 'contrato'] }),
+      expect.objectContaining({ id: 'PRESTADOR_EQUIPAMENTOS', campos: ['empresa', 'contrato'] }),
+    ]),
+  );
   expect(prismaMock.pedidoAcesso.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { usuarioId: 'solicitante' } }));
 });
 

@@ -12,9 +12,12 @@ beforeEach(() => {
  prismaMock.periodoMedicao.findMany.mockResolvedValue([]);
  prismaMock.prestadorServico.findUniqueOrThrow.mockResolvedValue({ nome: 'Empresa', responsavelMedicao: 'Técnico', creaMedicao: '123' } as never);
  prismaMock.usuario.findFirst.mockResolvedValue({ nome: 'Autor' } as never);
- prismaMock.medicaoPrestador.findFirst.mockResolvedValueOnce(null)
-   .mockResolvedValueOnce({ id: anterior, documento: {} } as never);
- prismaMock.manutencao.findMany.mockResolvedValue([{ id, numero: 15, unidade: { nome: 'UBS' }, contrato: { id: 'c1' }, linhasRelatorio: [{ id: 'item', descricao: 'Serviço', quantidade: 1, valorUnitario: 20, precoSinapi: null, descontoPercentual: null }], ordemServico: { documentos: [] } }] as never);
+ prismaMock.contrato.findUniqueOrThrow.mockResolvedValue({ regimeMedicao: 'ATUAL' } as never);
+ prismaMock.medicaoPrestador.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: anterior, documento: {} } as never);
+ prismaMock.manutencao.findMany.mockResolvedValue([{ id, numero: 15, unidade: { nome: 'UBS' }, contrato: { id: 'c1', regimeMedicao: 'ATUAL' }, tipo: 'CIVIL', linhasRelatorio: [{
+   id: 'linha-1', descricao: 'Reparo', unidadeMedida: 'un', quantidade: 1, valorUnitario: 45,
+   codigoSinapi: null, precoSinapi: null, descontoPercentual: null, origemPreco: null,
+ }], ordemServico: { executadaEm: new Date(), documentos: [{ id: 'os-assinada' }] } }] as never);
  prismaMock.medicaoPrestadorChamado.deleteMany.mockResolvedValue({ count: 1 });
  prismaMock.medicaoPrestador.create.mockResolvedValue({ id: 'nova' } as never);
 });

@@ -1,5 +1,5 @@
 import { camposPeriodoMedicao } from '../contratos/periodos-medicao.routes';
-import { valoresDoItemCivil } from '../sinapi/precos';
+import { tabelasParaChamado, valoresDoItemCivil } from '../sinapi/precos';
 import { parse } from 'csv-parse/sync';
 import multer from 'multer';
 import { Perfil, Prisma } from '@prisma/client';
@@ -19,22 +19,21 @@ medicaoPrestadorRouter.use(autenticar, permitir(Perfil.TERCEIRIZADA));
 const ficha = { nome: true, cnpj: true, responsavelMedicao: true, creaMedicao: true, logoMedicao: true } as const;
 const camposChamado = {
   id: true, tipo: true, numero: true, titulo: true, medicaoPrestador: { select: { manutencaoId: true } }, localAfetado: true, conferidoMedicaoEm: true, dataConclusao: true, aguardandoRetornoEm: true,
-  unidade: { select: { nome: true } }, contrato: { select: { id: true, numero: true, regraSinapi: true, orientacaoSinapi: true, periodosMedicao: { select: camposPeriodoMedicao } } },
-  ordemServico: { select: { numero: true, executadaEm: true, relatorioExecucao: true, observacaoExecucao: true, documentos: { where: { tipo: 'OS_ASSINADA', recusadoEm: null }, select: { id: true }, take: 1 } } },
+  unidade: { select: { nome: true } }, contrato: { select: { id: true, numero: true, regimeMedicao: true, regraSinapi: true, orientacaoSinapi: true, periodosMedicao: { select: camposPeriodoMedicao } } },
+  ordemServico: { select: { numero: true, executadaEm: true, saidaEm: true, relatorioExecucao: true, observacaoExecucao: true, documentos: { where: { tipo: 'OS_ASSINADA', recusadoEm: null }, select: { id: true }, take: 1 } } },
   linhasRelatorio: { orderBy: { criadoEm: 'asc' as const }, select: {
     id: true, codigoSinapi: true, descricao: true, quantidade: true, unidadeMedida: true, valorUnitario: true,
     precoSinapi: true, descontoPercentual: true, origemPreco: true,
+    itemSinapi: { select: { quantidadeContratada: true, tabelaPreco: { select: { referenciaSei: true, dataBase: true } } } },
   } },
 } as const;
 
 function elegiveis(prestadorId: string, tipo?: 'CIVIL' | 'EQUIPAMENTO'): Prisma.ManutencaoWhereInput {
   return {
-    tipo, contrato: { prestadorId }, OR: [
-      { tipo: 'EQUIPAMENTO' },
-      { tipo: 'CIVIL', ordemServico: { executadaEm: { not: null }, documentos: { some: { tipo: 'OS_ASSINADA', recusadoEm: null } } } },
-    ],
+    tipo, contrato: { prestadorId },
+    ordemServico: { executadaEm: { not: null }, documentos: { some: { tipo: 'OS_ASSINADA', recusadoEm: null } } },
     status: { in: ['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO', 'CONCLUIDA'] },
-    medicaoPrestador: null,
+    medicaoPrestador: null, conferidoMedicaoEm: null,
   };
 }
 
@@ -45,7 +44,7 @@ type ChamadoParaMedicao = Prisma.ManutencaoGetPayload<{ select: typeof camposCha
 type Periodo = Prisma.PeriodoMedicaoGetPayload<{ select: typeof camposPeriodoMedicao }>;
 
 function periodoDoChamado(item: ChamadoParaMedicao, periodos: Periodo[]) {
-  const execucao = item.ordemServico?.executadaEm ?? item.aguardandoRetornoEm ?? item.dataConclusao;
+  const execucao = item.ordemServico?.saidaEm ?? item.ordemServico?.executadaEm ?? item.aguardandoRetornoEm ?? item.dataConclusao;
   if (!execucao) return null;
   const dia = calendarioLocal.format(execucao);
   return periodos.find((p) => p.inicio.toISOString().slice(0, 10) <= dia && dia <= p.fechamento.toISOString().slice(0, 10)) ?? null;
@@ -55,9 +54,9 @@ function planilha(item: ChamadoParaMedicao) {
   const periodos = item.contrato?.periodosMedicao ?? [];
   const periodo = periodoDoChamado(item, periodos);
   return {
-    id: item.id, tipo: item.tipo, numero: item.numero, titulo: item.titulo, aprovada: Boolean(item.conferidoMedicaoEm), medido: Boolean(item.medicaoPrestador), osExecutada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.executadaEm), osAssinada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.documentos.length), contrato: item.contrato?.numero ?? '', contratoId: item.contrato?.id,
+    id: item.id, tipo: item.tipo, numero: item.numero, titulo: item.titulo, aprovada: Boolean(item.conferidoMedicaoEm), medido: Boolean(item.medicaoPrestador), osExecutada: Boolean(item.ordemServico?.executadaEm), osAssinada: Boolean(item.ordemServico?.documentos.length), contrato: item.contrato?.numero ?? '', contratoId: item.contrato?.id,
     cronogramaConfigurado: periodos.length > 0, periodo,
-    regraSinapi: item.contrato?.regraSinapi, orientacaoSinapi: item.contrato?.orientacaoSinapi, unidade: item.unidade.nome, local: item.localAfetado, os: item.ordemServico?.numero ?? null,
+    regimeMedicao: item.contrato?.regimeMedicao ?? 'ATUAL', regraSinapi: item.contrato?.regraSinapi, orientacaoSinapi: item.contrato?.orientacaoSinapi, unidade: item.unidade.nome, local: item.localAfetado, os: item.ordemServico?.numero ?? null,
     relatorioExecucao: item.ordemServico?.relatorioExecucao ?? item.ordemServico?.observacaoExecucao ?? null,
     encerradoEm: (item.conferidoMedicaoEm ?? item.dataConclusao)?.toISOString() ?? null,
     linhas: item.linhasRelatorio.map((linha) => ({
@@ -65,6 +64,9 @@ function planilha(item: ChamadoParaMedicao) {
       origem: linha.origemPreco ?? (linha.codigoSinapi ? 'SINAPI' : null), precoBase: linha.precoSinapi === null ? null : Number(linha.precoSinapi),
       desconto: linha.descontoPercentual === null ? null : Number(linha.descontoPercentual),
       unitario: Number(linha.valorUnitario), total: Math.round(Number(linha.quantidade) * Number(linha.valorUnitario) * 100) / 100,
+      quantidadeContratada: linha.itemSinapi?.quantidadeContratada?.toNumber() ?? null,
+      referenciaPreco: linha.itemSinapi?.tabelaPreco?.referenciaSei ?? null,
+      vigenciaPreco: linha.itemSinapi?.tabelaPreco?.dataBase.toISOString().slice(0, 10) ?? null,
     })),
   };
 }
@@ -81,7 +83,7 @@ medicaoPrestadorRouter.get('/', async (req, res) => {
   const tipo = req.query.modalidade === 'EQUIPAMENTO' ? 'EQUIPAMENTO' : 'CIVIL';
   const [empresa, chamados, medicoes] = await Promise.all([
     prisma.prestadorServico.findUniqueOrThrow({ where: { id: prestadorId }, select: ficha }),
-    prisma.manutencao.findMany({ where: { ...elegiveis(prestadorId, tipo), medicaoPrestador: undefined, OR: undefined }, select: camposChamado, orderBy: { numero: 'desc' } }),
+    prisma.manutencao.findMany({ where: { ...elegiveis(prestadorId, tipo), medicaoPrestador: undefined, conferidoMedicaoEm: undefined, ordemServico: undefined }, select: camposChamado, orderBy: { numero: 'desc' } }),
     prisma.$queryRaw<Array<{ id: string; numero: string; emitidaEm: Date; temPdfAssinado: boolean; tipo: string; chamadosAtivos: string[]; emissao: number | null; periodo: { competencia: string } | null;
       chamados: Array<{ id: string; numero: number; titulo: string | null; unidade: string }> }>>`
       SELECT m.id, m.numero, COALESCE(m.documento->'chamados'->0->>'tipo', 'CIVIL') AS tipo, m.emitida_em AS "emitidaEm", m.pdf_assinado IS NOT NULL AS "temPdfAssinado", m.emissao, m.documento->'periodo' AS periodo,
@@ -133,14 +135,14 @@ medicaoPrestadorRouter.patch('/chamado/:id/relatorio', validarBody(z.object({
     await tx.$queryRaw`SELECT m.id FROM manutencao m JOIN contrato c ON c.id = m.contrato_id
       WHERE m.id = ${id} AND c.prestador_id = ${prestadorId} FOR UPDATE OF m`;
     const chamado = await tx.manutencao.findFirst({
-      where: { id, tipo: 'CIVIL', contrato: { prestadorId } },
-      select: { medicaoPrestador: { select: { manutencaoId: true } }, status: true,
+      where: { id, contrato: { prestadorId } },
+      select: { conferidoMedicaoEm: true, status: true,
         ordemServico: { select: { id: true, executadaEm: true, relatorioExecucao: true } } },
     });
     if (!chamado) throw new AppError('Chamado não encontrado.', 404);
-    if (chamado.medicaoPrestador || !chamado.ordemServico?.executadaEm ||
+    if (chamado.conferidoMedicaoEm || !chamado.ordemServico?.executadaEm ||
       !['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO', 'CONCLUIDA'].includes(chamado.status)) {
-      throw new AppError('O relatório pode ser salvo após a execução e antes da emissão da medição.', 409);
+      throw new AppError('O relatório pode ser salvo após a execução e antes da conferência final.', 409);
     }
     await tx.ordemServico.update({ where: { id: chamado.ordemServico.id }, data: { relatorioExecucao: texto } });
     await registrarAuditoria({ usuarioId: usuario.sub, acao: 'SALVAR_RELATORIO_EXECUCAO', entidade: 'manutencao', entidadeId: id,
@@ -154,33 +156,67 @@ const itemMedicao = z.object({
   quantidade: z.number().positive().max(1_000_000).multipleOf(0.001),
 });
 
-const contextoPreco = { tipo: true, contratoId: true, categoriaCivilId: true, contratoItem: { select: { descontoPercentual: true } } } as const;
+const contextoPreco = {
+  tipo: true, contratoId: true, categoriaCivilId: true, contratoItem: { select: { descontoPercentual: true } },
+  contrato: { select: { regimeMedicao: true } }, ordemServico: { select: { saidaEm: true, executadaEm: true } },
+  aguardandoRetornoEm: true, dataConclusao: true,
+} as const;
+type ContextoPreco = Prisma.ManutencaoGetPayload<{ select: typeof contextoPreco }>;
 
-async function precificarItem(chamado: Prisma.ManutencaoGetPayload<{ select: typeof contextoPreco }>, entrada: z.infer<typeof itemMedicao>) {
-  if (chamado.tipo === 'EQUIPAMENTO') {
+const dataExecutada = (chamado: ContextoPreco) =>
+  chamado.ordemServico?.saidaEm ?? chamado.ordemServico?.executadaEm ?? chamado.aguardandoRetornoEm ?? chamado.dataConclusao ?? undefined;
+
+async function precificarItem(chamado: ContextoPreco, entrada: z.infer<typeof itemMedicao>, db: Prisma.TransactionClient = prisma) {
+  if (chamado.tipo === 'EQUIPAMENTO' && chamado.contrato?.regimeMedicao !== 'ITENS_LICITADOS') {
     if (!chamado.contratoId) throw new AppError('Chamado sem contrato vinculado.', 422);
-    const item = await prisma.itemSinapi.findFirst({
+    const item = await db.itemSinapi.findFirst({
       where: { id: entrada.itemSinapiId, ativo: true, tabelaPreco: filtroCatalogo(chamado.contratoId) },
     });
     if (!item) throw new AppError('Escolha uma peça do catálogo deste contrato.', 422);
     const unitario = Number(item.preco);
     return { itemSinapiId: item.id, codigo: item.codigo, descricao: item.descricao, quantidade: entrada.quantidade,
       unidade: item.unidade, origem: 'ORCAMENTO' as const, precoBase: unitario, desconto: 0, unitario,
-      total: Math.round(unitario * entrada.quantidade * 100) / 100 };
+      total: Math.round(unitario * entrada.quantidade * 100) / 100, quantidadeContratada: null, referenciaPreco: null, vigenciaPreco: null };
+  }
+  const execucao = dataExecutada(chamado);
+  if (chamado.contrato?.regimeMedicao === 'ITENS_LICITADOS' && !execucao) {
+    throw new AppError('Registre a data de execução para localizar o preço licitado aplicável.', 422);
   }
   const { item, precoBase, desconto, valorUnitario } = await valoresDoItemCivil(
-    entrada.itemSinapiId, chamado.contratoId, Number(chamado.contratoItem?.descontoPercentual ?? 0), chamado.categoriaCivilId,
+    entrada.itemSinapiId, chamado.contratoId, Number(chamado.contratoItem?.descontoPercentual ?? 0), chamado.categoriaCivilId, execucao, db,
   );
   return { itemSinapiId: entrada.itemSinapiId, codigo: item.codigo, descricao: item.descricao, quantidade: entrada.quantidade, unidade: item.unidade,
     origem: item.tabelaPreco?.origem ?? 'SINAPI', precoBase: Number(precoBase), desconto: Number(desconto),
-    unitario: Number(valorUnitario), total: Math.round(entrada.quantidade * Number(valorUnitario) * 100) / 100 };
+    unitario: Number(valorUnitario), total: Math.round(entrada.quantidade * Number(valorUnitario) * 100) / 100,
+    quantidadeContratada: item.quantidadeContratada?.toNumber() ?? null, referenciaPreco: item.tabelaPreco?.referenciaSei ?? null,
+    vigenciaPreco: item.tabelaPreco?.dataBase.toISOString().slice(0, 10) ?? null };
 }
+
+medicaoPrestadorRouter.get('/chamado/:id/itens-licitados', async (req, res) => {
+  const prestadorId = req.usuario!.prestadorId;
+  if (!prestadorId) throw new AppError('Conta sem empresa vinculada.', 403);
+  const { busca } = z.object({ busca: z.string().trim().max(160).default('') }).parse(req.query);
+  const chamado = await prisma.manutencao.findFirst({
+    where: { ...elegiveis(prestadorId), id: req.params.id, medicaoPrestador: undefined, conferidoMedicaoEm: null,
+      contrato: { prestadorId, regimeMedicao: 'ITENS_LICITADOS' } }, select: contextoPreco,
+  });
+  if (!chamado) throw new AppError('Chamado indisponível para consultar os itens licitados.', 404);
+  const execucao = dataExecutada(chamado);
+  if (!execucao) throw new AppError('Registre a data de execução para consultar os itens licitados.', 422);
+  const tabelas = await tabelasParaChamado(chamado.contratoId, execucao);
+  const itens = await prisma.itemSinapi.findMany({
+    where: { ativo: true, tabelaPrecoId: { in: tabelas ?? [] }, ...(busca && { OR: [
+      { codigo: { contains: busca, mode: 'insensitive' } }, { descricao: { contains: busca, mode: 'insensitive' } },
+    ] }) }, include: { tabelaPreco: { select: { origem: true, nome: true } } }, orderBy: { codigo: 'asc' }, take: 50,
+  });
+  res.set('Cache-Control', 'private, no-store').json(itens);
+});
 
 medicaoPrestadorRouter.post('/chamado/:id/precificar', validarBody(itemMedicao), async (req, res) => {
   const prestadorId = req.usuario!.prestadorId;
   if (!prestadorId) throw new AppError('Conta sem empresa vinculada.', 403);
   const chamado = await prisma.manutencao.findFirst({
-    where: { ...elegiveis(prestadorId), id: req.params.id, medicaoPrestador: undefined, conferidoMedicaoEm: null, OR: [{ tipo: 'EQUIPAMENTO' }, { tipo: 'CIVIL', ordemServico: { executadaEm: { not: null } } }] },
+    where: { ...elegiveis(prestadorId), id: req.params.id, medicaoPrestador: undefined, ordemServico: { executadaEm: { not: null } } },
     select: contextoPreco,
   });
   if (!chamado) throw new AppError('Chamado indisponível para medição.', 404);
@@ -350,15 +386,19 @@ medicaoPrestadorRouter.post('/', validarBody(emitirEntrada), async (req, res) =>
     }) : null;
     if (medicaoAnteriorId && !anterior) throw new AppError('A medição deste chamado foi alterada. Abra o chamado novamente.', 409);
     const chamados = await tx.manutencao.findMany({
-      where: { ...elegiveis(prestadorId), ...(anterior && { medicaoPrestador: { medicaoId: anterior.id }, conferidoMedicaoEm: null, status: { in: ['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'] } }), id: { in: chamadosIds } }, select: { ...camposChamado, ...contextoPreco }, orderBy: { numero: 'asc' },
+      where: { ...elegiveis(prestadorId), ...(anterior && { medicaoPrestador: { medicaoId: anterior.id }, OR: [{ status: { in: ['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'] } }, { tipo: 'EQUIPAMENTO', status: 'CONCLUIDA' }] }), id: { in: chamadosIds } }, select: { ...contextoPreco, ...camposChamado }, orderBy: { numero: 'asc' },
     });
-    if (chamados.length !== chamadosIds.length || new Set(chamados.map(c => c.tipo)).size !== 1) throw new AppError('Confira se os chamados estão disponíveis para medição e pertencem à mesma modalidade. Para chamados civis, confira também a OS assinada.', 409);
+    if (chamados.length !== chamadosIds.length || new Set(chamados.map(c => c.tipo)).size !== 1) throw new AppError('Confira se os chamados estão disponíveis para medição e pertencem à mesma modalidade. Confira também a OS assinada.', 409);
     const contratos = new Set(chamados.map((item) => item.contrato?.id));
     if (contratos.size !== 1) throw new AppError('Selecione chamados do mesmo contrato.', 422);
     const contratoId = chamados[0].contratoId ?? chamados[0].contrato?.id;
     const vinculados = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM contrato
       WHERE id = ${contratoId} AND prestador_id = ${prestadorId} FOR UPDATE`;
     if (!vinculados.length) throw new AppError('Contrato indisponível para emissão.', 409);
+    const vigente = await tx.contrato.findUniqueOrThrow({ where: { id: contratoId }, select: { regimeMedicao: true } });
+    if (chamados.some(chamado => chamado.contrato?.regimeMedicao !== vigente.regimeMedicao)) {
+      throw new AppError('A configuração da medição mudou. Reabra o chamado para consultar os preços vigentes.', 409);
+    }
     const periodos = await tx.periodoMedicao.findMany({ where: { contratoId }, select: camposPeriodoMedicao });
     let periodo: Periodo | null = null;
     let emissao: number | undefined;
@@ -388,7 +428,7 @@ medicaoPrestadorRouter.post('/', validarBody(emitirEntrada), async (req, res) =>
       if (chamados.length !== 1) throw new AppError('Informe os itens em uma medição de um único chamado.', 422);
       const originais = new Map(itens[0].linhas.map((linha) => [linha.id, linha]));
       itens[0].linhas = await Promise.all(itensDigitados.map(async (entrada) => {
-        if ('itemSinapiId' in entrada) return { id: null, ...await precificarItem(chamados[0], entrada) };
+        if ('itemSinapiId' in entrada) return { id: null, ...await precificarItem(chamados[0], entrada, tx) };
         if ('linhaAnteriorIndice' in entrada) {
           const snapshot = anterior?.documento as unknown as { chamados: Array<{ id: string; linhas: ReturnType<typeof planilha>['linhas'] }> } | undefined;
           const linha = snapshot?.chamados.find(c => c.id === chamadosIds[0])?.linhas[entrada.linhaAnteriorIndice];
@@ -402,6 +442,9 @@ medicaoPrestadorRouter.post('/', validarBody(emitirEntrada), async (req, res) =>
       }));
     }
     if (itens.some(chamado => !chamado.linhas.length)) throw new AppError('Adicione itens à medição.', 422);
+    if (itens.some(chamado => chamado.regimeMedicao === 'ITENS_LICITADOS' && chamado.linhas.some(linha => linha.origem !== 'LICITACAO'))) {
+      throw new AppError('Este contrato exige itens licitados. Confira os itens na medição de cada chamado.', 422);
+    }
     const total = Math.round(itens.flatMap((item) => item.linhas).reduce((soma, linha) => soma + linha.total, 0) * 100) / 100;
     const emitidaEm = new Date();
     const documento = {

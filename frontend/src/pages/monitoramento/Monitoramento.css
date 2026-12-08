@@ -1,0 +1,122 @@
+.monitoramento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espaco-secao);
+  align-content: start;
+}
+.monitoramento .page-header,
+.monitoramento-secao,
+.monitoramento-secao h3,
+.monitoramento-secao p {
+  margin-block: 0;
+}
+.monitoramento .monitoramento-secao {
+  display: grid;
+  gap: var(--espaco-secao);
+  min-width: 0;
+}
+.monitoramento-barra,
+.monitoramento-busca,
+.monitoramento-ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.monitoramento-barra {
+  justify-content: space-between;
+}
+.monitoramento-barra p,
+.monitoramento-ferramentas small {
+  color: var(--text-muted);
+}
+.monitoramento .field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
+.monitoramento-importacao {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.monitoramento-importacao legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.monitoramento-ferramentas {
+  gap: 16px 28px;
+  align-items: flex-start;
+}
+.monitoramento-busca .field {
+  min-width: min(16rem, 100%);
+}
+.monitoramento-valores,
+.monitoramento-edicao {
+  display: grid;
+  gap: 12px 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin: 0;
+}
+.monitoramento-valores div {
+  padding-block: 10px;
+  border-top: 1px solid var(--border);
+}
+.monitoramento-valores dt,
+.monitoramento-tabela small,
+.monitoramento-tabela dd {
+  color: var(--text-muted);
+}
+.monitoramento-valores dd {
+  margin: 4px 0 0;
+  font-weight: 650;
+}
+.monitoramento-tabela {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.monitoramento-tabela table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.monitoramento-tabela :is(th, td) {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+.monitoramento-tabela th {
+  background: var(--bg);
+}
+.monitoramento-tabela tr:last-child td {
+  border-bottom: 0;
+}
+.monitoramento-tabela small {
+  display: block;
+}
+.monitoramento-tabela td dl {
+  min-width: 12rem;
+}
+.monitoramento-tabela td dd {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.monitoramento-tabela td .actions-row {
+  margin-top: 6px;
+  flex-wrap: nowrap;
+}
+.monitoramento-dinheiro {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.monitoramento-paginacao {
+  justify-content: flex-end;
+  align-items: center;
+}
+@media (max-width: 600px) {
+  .monitoramento-valores {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

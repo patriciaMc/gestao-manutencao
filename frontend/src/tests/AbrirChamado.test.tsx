@@ -34,6 +34,25 @@ function eu(perfil: string, unidadeId: string | null = 'u1', permissoes?: string
 
 afterEach(() => localStorage.clear());
 
+it('a unidade comunica um pedido de alteração já feito no SEI pelo formulário civil', async () => {
+  window.history.replaceState(null, '', '/solicitacoes/nova?modulo=civil&tipo=MANUTENCAO&natureza=CIVIL');
+  mockFetch({
+    ...eu('UNIDADE'),
+    '/programacoes-manutencao/preventiva-ativa': { body: null },
+    '/equipamentos?status=ATIVO': { body: [] },
+    '/unidades': { body: [unidade] },
+    '/categorias': { body: [] },
+    '/setores': { body: [] },
+  });
+  render(<App />);
+  const nome = 'Comunicar Pedido de Alteração de Layout no SEI';
+  await userEvent.click(await screen.findByRole('link', { name: new RegExp(nome) }));
+  expect(screen.getByRole('heading', { name: nome })).toBeVisible();
+  expect(screen.getByLabelText(/Número do Processo SEI/)).toBeRequired();
+  expect(screen.getByLabelText(/Descrição da Alteração Solicitada/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Enviar Comunicado' })).toBeDisabled();
+});
+
 describe('Botões de abrir chamado no detalhe do equipamento', () => {
   it('a unidade dona vê "Abrir manutenção" e "Abrir solicitação" já com o item', async () => {
     window.history.replaceState(null, '', '/inventario/e1');
@@ -138,7 +157,7 @@ describe('Formulários abertos a partir do item', () => {
   it('nova manutenção chega com o equipamento escolhido', async () => {
     window.history.replaceState(null, '', '/manutencoes/nova?equipamento=e1');
     mockFetch({
-      '/equipamentos?status=ATIVO': { body: [equipamento] },
+      '/equipamentos/para-chamado/e1': { body: equipamento },
       '/unidades': { body: [unidade] },
       '/categorias': { body: [] },
       '/configuracoes/atendimento': { body: { whatsapp: null } },

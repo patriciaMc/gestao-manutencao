@@ -1,3 +1,5 @@
+import { useAuth } from '../../auth/AuthContext';
+import { podeGerenciarCatalogo } from '../../utils/permissoes';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -5,6 +7,8 @@ import { ListaCadastro } from '../../components/ListaCadastro';
 import type { Categoria } from '../../types';
 
 export function Categorias() {
+  const { usuario } = useAuth();
+  const gerenciaCatalogo = podeGerenciarCatalogo(usuario);
   const emChamados = useLocation().pathname.startsWith('/configuracoes/chamados/');
   const rota = emChamados ? '/configuracoes/chamados/categorias-equipamentos' : '/configuracoes/itens/categorias';
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -33,7 +37,7 @@ export function Categorias() {
         nenhum: 'Nenhuma categoria cadastrada',
         nenhumEncontrado: 'Nenhuma categoria encontrada',
       }}
-      acoes={
+      acoes={gerenciaCatalogo &&
         <Link to={`${rota}/nova`} className="btn btn-primary">
           Nova Categoria
         </Link>

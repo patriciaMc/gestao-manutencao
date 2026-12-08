@@ -77,6 +77,7 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
 
   it('unidade cria solicitação de ampliação pelo catálogo de tipos', async () => {
     localStorage.setItem('sgp_token', 'token-teste');
+    window.history.replaceState(null, '', '/solicitacoes/nova?modulo=patrimonio');
     const chamadas = mockFetch({
       ...me,
       '/solicitacoes/layouts-elegiveis': { body: [
@@ -102,18 +103,13 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
       },
     });
     render(<App />);
-    await waitFor(() => expect(screen.getByText(/bem-vindo/i)).toBeInTheDocument());
-    await userEvent.click(
-      within(screen.getByRole('navigation')).getByRole('link', { name: /solicitações/i }),
-    );
-    await waitFor(() =>
-      expect(screen.getByRole('link', { name: /nova solicitação/i })).toBeInTheDocument(),
-    );
-    await userEvent.click(screen.getByRole('link', { name: /nova solicitação/i }));
+    expect(await screen.findByRole('heading', { name: 'Nova Solicitação Patrimonial' })).toBeVisible();
+    expect(screen.getByLabelText('Unidade Solicitante')).toHaveValue('UBS Centro');
+    expect(screen.queryByLabelText('Título da Solicitação')).not.toBeInTheDocument();
 
     // Tipo escolhido num seletor na própria página; o formulário aparece abaixo
     await userEvent.selectOptions(
-      await screen.findByRole('combobox', { name: 'Tipo' }),
+      await screen.findByRole('combobox', { name: 'Tipo de Solicitação' }),
       'AMPLIACAO',
     );
 
@@ -132,16 +128,16 @@ describe('Solicitações (UC10/UC13/UC16)', () => {
       'Ampliação da capacidade de esterilização',
     );
     // o título é obrigatório: sem ele o envio fica bloqueado
-    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
-    await userEvent.type(screen.getByRole('textbox', { name: 'Título' }), '  Esterilização da UBS Centro  ');
+    expect(screen.getByRole('button', { name: 'Enviar Solicitação' })).toBeDisabled();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Título da Solicitação' }), '  Esterilização da UBS Centro  ');
     await userEvent.selectOptions(screen.getByLabelText(/ambiente de uso/i), 'ADMINISTRATIVO');
     await userEvent.click(screen.getByRole('radio', { name: /sem impacto assistencial/i }));
-    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Enviar Solicitação' })).toBeDisabled();
     await userEvent.click(screen.getByText('Dados Complementares'));
     await userEvent.selectOptions(screen.getByLabelText('Alteração de Layout'), 'layout-1');
     expect(screen.getByLabelText(/número do processo sei/i)).toHaveValue('26.0.000123-4');
-    expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled();
-    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    expect(screen.getByRole('button', { name: 'Enviar Solicitação' })).toBeEnabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar Solicitação' }));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Solicitações Patrimoniais' })).toBeInTheDocument();
@@ -254,7 +250,7 @@ const pedido = {
 };
 
 async function selecionarVisualizacao(rotulo: string) {
-  const seletor = screen.getByRole('button', { name: /^(Todas|Ampliação|Substituição|Empréstimo|Recolha|Cessão de Uso)$/ });
+  const seletor = screen.getByRole('button', { name: /^(Todas|Ampliação|Substituição|Empréstimo|Recolhimento|Cessão de Uso)$/ });
   await userEvent.click(seletor);
   await userEvent.click(screen.getByRole('menuitemradio', { name: rotulo }));
 }
@@ -335,7 +331,7 @@ it('refina pseudo-status de recolha e limpa status incompatível ao mudar de tip
     '/solicitacoes': { body: [patrimonio, branet] },
   });
   await screen.findByText('Item Branet');
-  await selecionarVisualizacao('Recolha');
+  await selecionarVisualizacao('Recolhimento');
   await abrirFiltros();
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar por status' }), 'AGUARDANDO_RECOLHA_BRANET');
   await waitFor(() => expect(screen.queryByText('Autoclave de teste')).not.toBeInTheDocument());
@@ -344,7 +340,7 @@ it('refina pseudo-status de recolha e limpa status incompatível ao mudar de tip
   await selecionarVisualizacao('Empréstimo');
   await abrirFiltros();
   expect(screen.getByRole('combobox', { name: 'Filtrar por status' })).toHaveValue('');
-  expect(screen.queryByRole('option', { name: 'Aguardando Recolha (Branet)' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'Aguardando Recolhimento (Branet)' })).not.toBeInTheDocument();
 });
 
 it('filtra disponibilidade para reserva e preserva restrição de criação do galpão', async () => {

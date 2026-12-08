@@ -7,8 +7,8 @@ export const TIPOS_COM_ATA = ['AMPLIACAO', 'SUBSTITUICAO'];
 
 // Aguardando Disponibilidade com estoque já disponível vira um badge próprio
 // (verde, "Disponível para Reserva") em vez do status + um badge separado.
-// Recolha ganha rótulos próprios: Pendente Aprovação de Recolha, e depois
-// Aguardando Recolha (Patrimônio) ou (Branet) — escolhido pelo Administrador de
+// Recolha ganha rótulos próprios: Aguardando Aprovação do Recolhimento, e depois
+// Aguardando Recolhimento (Patrimônio) ou (Branet) — escolhido pelo Administrador de
 // uma vez, na aprovação, e não muda depois (feedback do cliente 26/08 e 27/08).
 export function statusExibido(s: Solicitacao) {
   if (s.status === 'AGUARDANDO_DISPONIBILIDADE' && s.disponivelParaReserva) {
@@ -16,12 +16,12 @@ export function statusExibido(s: Solicitacao) {
   }
   if (s.tipo === 'RECOLHA') {
     if (s.status === 'PENDENTE_APROVACAO') {
-      return { valor: s.status, texto: 'Pendente Aprovação de Recolha' };
+      return { valor: s.status, texto: 'Aguardando Aprovação do Recolhimento' };
     }
     if (s.status === 'AGUARDANDO_ENTREGA') {
       return s.pedidoEntregaRegistradoEm
-        ? { valor: 'AGUARDANDO_RECOLHA_BRANET', texto: 'Aguardando Recolha (Branet)' }
-        : { valor: 'AGUARDANDO_RECOLHA_PATRIMONIO', texto: 'Aguardando Recolha (Patrimônio)' };
+        ? { valor: 'AGUARDANDO_RECOLHA_BRANET', texto: 'Aguardando Recolhimento (Branet)' }
+        : { valor: 'AGUARDANDO_RECOLHA_PATRIMONIO', texto: 'Aguardando Recolhimento (Patrimônio)' };
     }
   }
   return { valor: s.status as string, texto: ROTULO_STATUS_SOLICITACAO[s.status] };
@@ -54,7 +54,7 @@ const ROTULO_EVENTO: Record<string, string> = {
   REGISTRAR_EMPRESTIMO: 'Empréstimo registrado',
   CONFIRMAR_SAIDA_EMPRESTIMO: 'Saída do item confirmada',
   CONCLUIR_EMPRESTIMO: 'Empréstimo encerrado',
-  CONFIRMAR_RECOLHA: 'Recolha confirmada',
+  CONFIRMAR_RECOLHA: 'Recolhimento Confirmado',
 };
 
 // Texto do evento no histórico; ações desconhecidas viram um texto legível

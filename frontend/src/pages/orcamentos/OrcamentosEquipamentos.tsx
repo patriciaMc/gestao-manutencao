@@ -49,7 +49,7 @@ export function OrcamentosEquipamentos() {
       {chamado ? <form key={chamado.id} onSubmit={enviar}>
         <h3>Orçamento Próprio · {codigoManutencao(chamado.numero)}</h3>
         <p>{chamado.titulo} · {chamado.unidade.nome} · Contrato {chamado.contrato?.numero}</p>
-        <label className="field">Serviços e peças
+        <label className="field">Serviços e Peças
           <textarea required maxLength={4000} rows={4} value={descricao} onChange={e => setDescricao(e.target.value)}
             placeholder="Informe os códigos, as quantidades e os serviços previstos conforme o contrato." />
         </label>
@@ -58,7 +58,7 @@ export function OrcamentosEquipamentos() {
         </label>
         <div className="actions-row">
           <button type="button" className="btn btn-outline" disabled={ocupado} onClick={() => setChamado(undefined)}>Cancelar</button>
-          <button type="submit" className="btn btn-primary" disabled={ocupado || !descricao.trim()}>Enviar orçamento</button>
+          <button type="submit" className="btn btn-primary" disabled={ocupado || !descricao.trim()}>Enviar Orçamento</button>
         </div>
       </form> : <>
         <label className="field medicao-item-busca">Buscar chamado
@@ -76,8 +76,8 @@ export function OrcamentosEquipamentos() {
               <td>{prestador && m.status === 'AGUARDANDO_ORCAMENTO' && m.contrato
                 ? <button type="button" className="btn btn-primary" onClick={() => {
                   setDescricao(''); setValor(''); setErro(''); setMensagem(''); setChamado(m);
-                }}>Registrar orçamento próprio</button>
-                : <Link className="btn btn-outline" to={`/manutencoes/${m.id}`}>Abrir chamado</Link>}</td>
+                }}>Registrar Orçamento Próprio</button>
+                : <Link className="btn btn-outline" to={`/manutencoes/${m.id}`}>Abrir Chamado</Link>}</td>
             </tr>)}</tbody>
           </table></div>}
       </>}

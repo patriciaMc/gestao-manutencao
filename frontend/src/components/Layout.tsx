@@ -1,7 +1,7 @@
 import { NumeroChamado } from './NumeroChamado';
 import { capitalizarPalavras } from '../utils/format';
 import { ehRelatorioPatrimonial } from '../utils/relatorios';
-import { pode, podeConsultarMedicao, type Permissao } from '../utils/permissoes';
+import { pode, podeConsultarMedicao, podeGerenciarCatalogo, type Permissao } from '../utils/permissoes';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import './Gestao.css';
 import './Polaris.css';
@@ -71,12 +71,12 @@ const SECOES_CONFIGURACOES: SecaoConfiguracoes[] = [
   {
     para: '/configuracoes/itens',
     prefixo: '/configuracoes/itens',
-    rotulo: 'Catálogo patrimonial',
+    rotulo: 'Catálogo Patrimonial',
     icone: <IconeInventario />,
     permissoes: ['CONFIGURACOES_GERENCIAR'],
     sub: [
       { para: '/configuracoes/itens/categorias', rotulo: 'Categorias' },
-      { para: '/configuracoes/itens/tipos', rotulo: 'Tipos de item' },
+      { para: '/configuracoes/itens/tipos', rotulo: 'Tipos de Itens' },
     ],
   },
   {
@@ -174,7 +174,12 @@ export function Layout() {
   if (!usuario) return null;
 
   const tabs = TABS.filter((t) => t.perfis.includes(usuario.perfil) && (!t.permissoes || usuario.perfil !== 'OPERADOR' || pode(usuario, ...t.permissoes)));
-  const secoesConfiguracoes = SECOES_CONFIGURACOES.filter((item) => pode(usuario, ...item.permissoes));
+  const gerenciaCatalogo = podeGerenciarCatalogo(usuario);
+  const secoesConfiguracoes = SECOES_CONFIGURACOES
+    .filter((item) => pode(usuario, ...item.permissoes) || (item.prefixo === '/configuracoes/itens' && gerenciaCatalogo))
+    .map((item) => item.prefixo === '/configuracoes/itens' && gerenciaCatalogo ? {
+      ...item, sub: [...(item.sub ?? []), { para: '/configuracoes/itens/padrao', rotulo: 'Padrão de Nomenclatura' }],
+    } : item);
   const emConfiguracoes = location.pathname.startsWith('/configuracoes');
   const emConversas = location.pathname.startsWith('/conversas');
   const { conversas, erro: erroConversas } = useConversas(emConversas || sinoAberto);
@@ -205,6 +210,8 @@ export function Layout() {
           ? 'Minha Unidade'
         : location.pathname.startsWith('/estoque')
           ? 'Estoque'
+        : location.pathname.startsWith('/monitoramento')
+          ? 'Monitoramento de Contratos e Atas'
         : location.pathname.startsWith('/atas')
           ? 'Atas'
         : location.pathname.startsWith('/contratos')
@@ -336,7 +343,7 @@ export function Layout() {
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /> Perfil da Empresa
           </NavLink>}
-          {pode(usuario, 'MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR') && <NavLink to={ROTA_GESTAO_UNIDADES} onClick={fecharSidebar}
+          {pode(usuario, 'MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR', 'PADRONIZACAO_GERENCIAR') && <NavLink to={ROTA_GESTAO_UNIDADES} onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /> {NOME_GESTAO_UNIDADES}
           </NavLink>}
@@ -344,6 +351,12 @@ export function Layout() {
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /> Minha Unidade
           </NavLink>}
+          {pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_GERENCIAR',
+            'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'ATAS_GERENCIAR') && (
+            <NavLink to="/monitoramento" onClick={fecharSidebar} className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
+              <IconeContratos /> Monitoramento de Contratos e Atas
+            </NavLink>
+          )}
           {[
             { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque', '/atas'] },
             { nome: 'Manutenção', rotas: [] },
@@ -489,10 +502,10 @@ export function Layout() {
                       </NavLink>
                       {(usuario.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR')) &&
                         <NavLink to="/inventario/novo" end onClick={fecharSidebar} className="sidebar-sublink">Novo Equipamento</NavLink>}
-                      {pode(usuario, 'INVENTARIO_GERENCIAR') && <>
-                        <NavLink to="/inventario/padronizacao" end onClick={fecharSidebar} className="sidebar-sublink">Padronização</NavLink>
-                        <NavLink to="/inventario/importar" end onClick={fecharSidebar} className="sidebar-sublink">Importar em Lote</NavLink>
-                      </>}
+                      {pode(usuario, 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR') &&
+                        <NavLink to="/inventario/padronizacao" end onClick={fecharSidebar} className="sidebar-sublink">Padronização</NavLink>}
+                      {pode(usuario, 'INVENTARIO_GERENCIAR') &&
+                        <NavLink to="/inventario/importar" end onClick={fecharSidebar} className="sidebar-sublink">Importar em Lote</NavLink>}
                     </GrupoPatrimonio>
                   ))}
                   {itens.filter(tab => tab.para === '/solicitacoes').map(tab => (
@@ -501,20 +514,21 @@ export function Layout() {
                       alternar={() => alternarGrupo('sidebar-solicitacoes-patrimoniais', solicitacoesAbertas)}>
                       {podeAbrirPatrimonial && <Link to={rotaAberturaPatrimonial} onClick={fecharSidebar}
                         aria-current={abrindoPatrimonial ? 'page' : undefined}
-                        className={`sidebar-sublink${abrindoPatrimonial ? ' active' : ''}`}>Abrir Chamado</Link>}
+                        className={`sidebar-sublink${abrindoPatrimonial ? ' active' : ''}`}>Nova Solicitação</Link>}
                       {pode(usuario, 'SOLICITACOES_GERENCIAR') &&
                         <NavLink to="/solicitacoes/triagem" end onClick={fecharSidebar} className="sidebar-sublink">Triagem</NavLink>}
                       {podeListarPatrimoniais && <Link to="/solicitacoes?modulo=patrimonio#buscar-chamados" onClick={fecharSidebar}
                         aria-current={listaPatrimonialAtiva ? 'page' : undefined}
                         className={`sidebar-sublink${listaPatrimonialAtiva ? ' active' : ''}`}>
-                        {usuario.perfil === 'UNIDADE' ? 'Chamados da Unidade' : 'Buscar Chamados'}
+                        {usuario.perfil === 'UNIDADE' ? 'Solicitações da Unidade' : 'Consultar Solicitações'}
                       </Link>}
                     </GrupoPatrimonio>
                   ))}
-                  {pode(usuario, 'CONFIGURACOES_GERENCIAR') &&
+                  {(gerenciaCatalogo || pode(usuario, 'CONFIGURACOES_GERENCIAR')) &&
                     <GrupoPatrimonio id="sidebar-cadastros-patrimonio" nome="Cadastros" icone={<IconeConfiguracoes />}
                       aberto={cadastrosAbertos} alternar={() => alternarGrupo('sidebar-cadastros-patrimonio', cadastrosAbertos)}>
-                      <Link to="/configuracoes/unidades" onClick={fecharSidebar} className="sidebar-sublink">Unidades</Link>
+                      {pode(usuario, 'CONFIGURACOES_GERENCIAR') &&
+                        <Link to="/configuracoes/unidades" onClick={fecharSidebar} className="sidebar-sublink">Unidades</Link>}
                       <Link to="/configuracoes/itens" onClick={fecharSidebar} className="sidebar-sublink">Catálogo Patrimonial</Link>
                     </GrupoPatrimonio>}
                   {itens.filter(tab => tab.para === '/estoque').map(tab => (
@@ -610,7 +624,7 @@ export function Layout() {
                   {naoLidas > 0 && <ContagemNaoLidas total={naoLidas} />}
                 </summary>
                 {sinoAberto && <div className="topbar-notificacoes-painel">
-                  <strong>Mensagens não lidas</strong>
+                  <strong>Mensagens Não Lidas</strong>
                   {erroConversas ? <p role="status">Não foi possível carregar as mensagens.</p>
                     : !conversasNaoLidas ? <p role="status">Carregando mensagens…</p>
                     : conversasNaoLidas.length === 0 ? <p role="status">Nenhuma mensagem não lida.</p>

@@ -1,4 +1,5 @@
 import { AMBIENTES_PATRIMONIAIS, IMPACTOS_PATRIMONIAIS, FINALIDADES_PATRIMONIAIS } from '../utils/triagemPatrimonial';
+import { PrioridadePatrimonial } from '../components/PrioridadesPatrimoniais';
 import { pode } from '../utils/permissoes';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
@@ -125,7 +126,7 @@ function ConteudoSolicitacao({
   // Gestor: lançar no Branet (número do pedido + tombamento de cada item)
   const [numeroPedidoBranet, setNumeroPedidoBranet] = useState('');
   const [itensBranet, setItensBranet] = useState(
-    Array.from({ length: s.quantidade ?? 1 }, () => ({ tombamento: '', descricao: '' })),
+    Array.from({ length: s.quantidade ?? 1 }, () => ({ tombamento: '' })),
   );
   // Unidade: confirmar recebimento (OK/Não OK + tombamento de cada item)
   const [recebimentoOk, setRecebimentoOk] = useState<boolean | null>(null);
@@ -144,7 +145,7 @@ function ConteudoSolicitacao({
     setMotivo('');
     setPrioridade('');
     setNumeroPedidoBranet('');
-    setItensBranet(Array.from({ length: s.quantidade ?? 1 }, () => ({ tombamento: '', descricao: '' })));
+    setItensBranet(Array.from({ length: s.quantidade ?? 1 }, () => ({ tombamento: '' })));
     setRecebimentoOk(null);
     setObservacaoRecebimento('');
     setTombamentosConfirmados({});
@@ -309,7 +310,7 @@ function ConteudoSolicitacao({
                     {cargaLayout.falha && <span role="alert">{cargaLayout.falha}</span>}
                     {cargaLayout.dados?.indisponivel && <span role="alert">A alteração de layout vinculada está indisponível.</span>}
                     {conferencia && !cargaLayout.carregando && !cargaLayout.falha && <>
-                      <strong>Quantitativo da unidade</strong>
+                      <strong>Quantitativo da Unidade</strong>
                       <span>Inventário: {conferencia.inventario} · Comprometido: {conferencia.comprometido} · Após o pedido: {conferencia.projetado}</span>
                       <span>{conferencia.aprovado !== null ? `Limite aprovado na PBA: ${conferencia.aprovado}`
                         : conferencia.temPba ? 'O tipo de item não consta na PBA da unidade.' : 'A unidade ainda não tem um padrão PBA cadastrado.'}</span>
@@ -320,25 +321,25 @@ function ConteudoSolicitacao({
                           Autorizar inclusão fora do padrão para esta alteração de layout
                         </label>
                         {autorizarExcecao && <div className="field">
-                          <label htmlFor="motivo-excecao-layout">Justificativa da autorização *</label>
+                          <label htmlFor="motivo-excecao-layout">Justificativa da Autorização *</label>
                           <textarea id="motivo-excecao-layout" rows={3} maxLength={1000}
                             value={motivoExcecao} onChange={(e) => setMotivoExcecao(e.target.value)} />
                         </div>}
                       </>}
                     </>}
                     <div><button type="button" className="btn btn-outline" disabled={ocupado || cargaLayout.carregando}
-                      onClick={cargaLayout.recarregar}>Atualizar quantitativo</button></div>
+                      onClick={cargaLayout.recarregar}>Atualizar Quantitativo</button></div>
                   </div>}
                   {s.tipo === 'RECOLHA' && (
                     <fieldset className="opcoes-radio opcoes-radio--grupo">
-                      <legend>Etapa da Recolha</legend>
+                      <legend>Etapa do Recolhimento</legend>
                       <label className="opcao-radio">
                         <input type="radio" name="etapa-recolha" checked={etapaRecolha === 'PATRIMONIO'} onChange={() => setEtapaRecolha('PATRIMONIO')} />
-                        Aguardando Recolha pelo Patrimônio
+                        Aguardando Recolhimento pelo Patrimônio
                       </label>
                       <label className="opcao-radio">
                         <input type="radio" name="etapa-recolha" checked={etapaRecolha === 'BRANET'} onChange={() => setEtapaRecolha('BRANET')} />
-                        Aguardando Recolha pelo Branet
+                        Aguardando Recolhimento pelo Branet
                       </label>
                     </fieldset>
                   )}
@@ -416,15 +417,7 @@ function ConteudoSolicitacao({
                         />
                       </div>
                       <div className="itens-celula" data-rotulo="Descrição">
-                        <input
-                          aria-label={`Descrição do item ${i + 1}`}
-                          value={item.descricao}
-                          onChange={(e) => {
-                            const novos = [...itensBranet];
-                            novos[i] = { ...item, descricao: e.target.value };
-                            setItensBranet(novos);
-                          }}
-                        />
+                        {s.tipoEquipamento?.nome ?? '—'}
                       </div>
                     </div>
                   ))}
@@ -437,7 +430,7 @@ function ConteudoSolicitacao({
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={ocupado || !numeroPedidoBranet || (s.tipo !== 'CESSAO_USO' && itensBranet.some((i) => !i.tombamento || !i.descricao))}
+                  disabled={ocupado || !numeroPedidoBranet || (s.tipo !== 'CESSAO_USO' && itensBranet.some((i) => !i.tombamento))}
                   onClick={() =>
                     executar(() =>
                       api.post(`/solicitacoes/${s.id}/lancar-branet`, {
@@ -594,10 +587,13 @@ function ConteudoSolicitacao({
                 <dt>Unidade</dt>
                 <dd>{s.unidadeOrigem.nome}</dd>
               </div>
-              {s.ambienteUso && <div><dt>Ambiente de uso</dt><dd>{AMBIENTES_PATRIMONIAIS[s.ambienteUso]}</dd></div>}
-              {s.impactoAtendimento && <div><dt>Impacto no atendimento</dt><dd>{IMPACTOS_PATRIMONIAIS[s.impactoAtendimento]}</dd></div>}
+              {s.ambienteUso && <div><dt>Ambiente de Uso</dt><dd>{AMBIENTES_PATRIMONIAIS[s.ambienteUso]}</dd></div>}
+              {s.impactoAtendimento && <div><dt>Impacto no Atendimento</dt><dd>{IMPACTOS_PATRIMONIAIS[s.impactoAtendimento]}</dd></div>}
               {s.finalidadePatrimonial && <div><dt>Finalidade</dt><dd>{FINALIDADES_PATRIMONIAIS[s.finalidadePatrimonial]}</dd></div>}
-              {s.prioridadeTriagem && <div><dt>Prioridade da triagem</dt><dd>P{s.prioridadeTriagem}</dd></div>}
+              {s.prioridadeTriagem && <div>
+                <dt>Prioridade da Triagem</dt>
+                <dd><PrioridadePatrimonial prioridade={s.prioridadeTriagem} /></dd>
+              </div>}
               {/* Recolha sempre vai pro galpão padrão — não é informação relevante
                   pra mostrar (feedback do cliente 27/08) */}
               {s.unidadeDestino && s.tipo !== 'RECOLHA' && (
@@ -660,7 +656,7 @@ function ConteudoSolicitacao({
                 </div>
               )}
               {s.processoSei && <div><dt>Processo SEI</dt><dd>{s.processoSei}</dd></div>}
-              {temLayout && <div><dt>Alteração de layout</dt><dd>{s.layoutProjeto?.titulo ?? s.programacaoLayout?.titulo ?? 'Vinculada'}</dd></div>}
+              {temLayout && <div><dt>Alteração de Layout</dt><dd>{s.layoutProjeto?.titulo ?? s.programacaoLayout?.titulo ?? 'Vinculada'}</dd></div>}
               {s.motivoExcecaoLayout && <div><dt>Inclusão fora do padrão autorizada</dt><dd>{s.motivoExcecaoLayout}</dd></div>}
               {s.ata && ehAdministrador && (
                 <div>

@@ -1,7 +1,7 @@
 export const COMUNICADO_LAYOUT = {
   id: 'COMUNICADO_LAYOUT',
-  nome: 'Comunicar Alteração de Layout',
-  ajuda: 'Informe o processo SEI e descreva a alteração prevista para o ambiente.',
+  nome: 'Comunicar Pedido de Alteração de Layout no SEI',
+  ajuda: 'Informe à Manutenção que a unidade já solicitou a alteração no SEI.',
 } as const;
 
 export const ATENDIMENTOS_CIVIS = [

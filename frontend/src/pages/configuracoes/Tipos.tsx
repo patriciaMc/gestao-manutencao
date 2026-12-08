@@ -1,3 +1,5 @@
+import { useAuth } from '../../auth/AuthContext';
+import { podeGerenciarCatalogo } from '../../utils/permissoes';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -6,6 +8,8 @@ import type { TipoEquipamento } from '../../types';
 import { formatarMoeda } from '../../utils/format';
 
 export function Tipos() {
+  const { usuario } = useAuth();
+  const gerenciaCatalogo = podeGerenciarCatalogo(usuario);
   const [tipos, setTipos] = useState<TipoEquipamento[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -32,17 +36,18 @@ export function Tipos() {
         nenhum: 'Nenhum tipo cadastrado',
         nenhumEncontrado: 'Nenhum tipo encontrado',
       }}
-      acoes={
+      acoes={gerenciaCatalogo && <>
+        <Link to="/configuracoes/itens/padrao" className="btn btn-outline">Padrão de Nomenclatura</Link>
         <Link to="/configuracoes/itens/tipos/novo" className="btn btn-primary">
           Novo Tipo de Item
         </Link>
-      }
+      </>}
       itens={tipos}
       carregando={carregando}
       erro={erro}
       onRecarregar={carregar}
       chave={(t) => t.id}
-      textoBusca={(t) => [t.codigo, t.nome, t.categoria?.nome, t.descricao]}
+      textoBusca={(t) => [t.codigo, t.nome, t.categoria?.nome, t.descricao, ...(t.nomesAlternativos ?? [])]}
       colunas={[
         {
           titulo: 'Tipo',

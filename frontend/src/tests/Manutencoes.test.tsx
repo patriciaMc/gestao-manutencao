@@ -481,7 +481,7 @@ describe('Manutenções', () => {
     it('a partir de 50% o administrador vê o alerta de manutenção não sugerida, sem bloquear a decisão', async () => {
       abrir(comOrcamento('5000', '10000'));
       const alerta = await screen.findByRole('alert');
-      expect(alerta).toHaveTextContent('Manutenção não sugerida');
+      expect(alerta).toHaveTextContent('Manutenção Não Sugerida');
       expect(alerta).toHaveTextContent(/50%/);
       expect(alerta).toHaveTextContent(/10\.000,00/);
       await userEvent.click(screen.getByRole('button', { name: 'Ações' }));
@@ -492,13 +492,13 @@ describe('Manutenções', () => {
     it('abaixo de 50%, sem preço de referência ou fora da etapa de decisão não há alerta', async () => {
       abrir(comOrcamento('4999', '10000'));
       await screen.findByRole('button', { name: 'Ações' });
-      expect(screen.queryByText('Manutenção não sugerida')).not.toBeInTheDocument();
+      expect(screen.queryByText('Manutenção Não Sugerida')).not.toBeInTheDocument();
     });
 
     it('sem preço de referência cadastrado não há alerta', async () => {
       abrir(comOrcamento('9000', null));
       await screen.findByRole('button', { name: 'Ações' });
-      expect(screen.queryByText('Manutenção não sugerida')).not.toBeInTheDocument();
+      expect(screen.queryByText('Manutenção Não Sugerida')).not.toBeInTheDocument();
     });
   });
 

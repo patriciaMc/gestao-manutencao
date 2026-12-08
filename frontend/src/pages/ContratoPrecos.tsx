@@ -212,7 +212,7 @@ export function ContratoPrecos() {
             <label className="field">Localidade da Referência
               <input value={localidade} maxLength={120} onChange={(e) => setLocalidade(e.target.value)} />
             </label>
-            <label className="field">Válida Até
+            <label className="field">Válida até
               <input type="date" min={dataBase ? `${dataBase}-01` : undefined} value={validade}
                 onChange={(e) => setValidade(e.target.value)} />
               <small>Se ficar em branco, vale até o fim do mesmo mês no ano seguinte.</small>
@@ -258,7 +258,7 @@ export function ContratoPrecos() {
       {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar Novamente</button></p>}
       {dados?.length === 0 && <p>Nenhuma tabela cadastrada.</p>}
       {!!dados?.length && <div className="gestao-tabela-scroll"><table>
-        <thead><tr><th>Referência</th><th>Origem</th><th>Válida Até</th><th>Situação</th><th>Desconto</th><th>BDI</th><th>Ações</th></tr></thead>
+        <thead><tr><th>Referência</th><th>Origem</th><th>Válida até</th><th>Situação</th><th>Desconto</th><th>BDI</th><th>Ações</th></tr></thead>
         <tbody>{dados.map((tabela) => {
           const vencida = tabela.validaAte.slice(0, 10) < hoje;
           const ativa = tabela.ativo !== false;

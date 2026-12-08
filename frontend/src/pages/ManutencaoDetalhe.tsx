@@ -293,23 +293,21 @@ function ConteudoManutencao({
   if (podeTriar && m.status === 'BLOQUEADO') {
     item('desbloquear', 'Desbloquear chamado', direta(() => api.post(`/manutencoes/${m.id}/desbloquear`, {})));
   }
-  if (ehTerceirizada && m.status === 'AGUARDANDO_EXECUCAO' && civil) item('gerar-os', 'Gerar Ordem de Serviço', () => abrir('gerar-os'));
+  const podeGerarOS = ehTerceirizada && !m.ordemServico && !m.conferidoMedicaoEm &&
+    (['AGUARDANDO_EXECUCAO', 'EM_EXECUCAO'].includes(m.status) ||
+      !civil && (['AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'].includes(m.status) ||
+        m.status === 'CONCLUIDA' && m.confirmadoUnidade && m.confirmadoGestor));
+  if (podeGerarOS) item('gerar-os', 'Gerar ordem de serviço', () => abrir('gerar-os'));
   // Chamado civil: as cotações são enviadas e decididas no bloco “Orçamento prévio”, não por este menu
   if (ehTerceirizada && m.status === 'AGUARDANDO_ORCAMENTO' && !civil) item('orcamento', 'Registrar orçamento', () => abrir('orcamento'));
   if (podeAvaliar && m.status === 'ORCAMENTO_REGISTRADO' && !civil) {
     item('aprovar-orcamento', 'Aprovar orçamento', direta(() => enviarLaudo('validar-orcamento', { aprovado: 'true' })));
     item('rejeitar', 'Rejeitar orçamento', () => abrir('rejeitar'));
   }
-  if (ehTerceirizada && m.status === 'EM_EXECUCAO') {
+  if (ehTerceirizada && m.status === 'EM_EXECUCAO' && m.ordemServico) {
     if (civil) {
-      if (!m.ordemServico) {
-        // Chamado que já estava em execução antes da OS existir
-        item('gerar-os', 'Gerar Ordem de Serviço', () => abrir('gerar-os'));
-      } else {
-        // Depois de ajustes do fiscal os dados da execução já estão na OS: reenvia direto
-        const aoMarcar = m.motivoAjuste ? direta(() => api.post(`/manutencoes/${m.id}/registrar-retorno`, {})) : () => abrir('executado');
-        item('executado', 'Marcar como executado', aoMarcar);
-      }
+      const aoMarcar = m.motivoAjuste ? direta(() => api.post(`/manutencoes/${m.id}/registrar-retorno`, {})) : () => abrir('executado');
+      item('executado', 'Marcar como executado', aoMarcar);
     } else {
       item('finalizar', 'Finalizar', () => abrir('finalizar'));
     }
@@ -323,14 +321,13 @@ function ConteudoManutencao({
     }
   }
   if (civil && podeFiscalizar && m.status === 'AGUARDANDO_MEDICAO') {
-    item('aprovar-medicao', 'Aprovar', direta(() => api.post(`/manutencoes/${m.id}/autorizar-medicao`, {})));
+    item('aprovar-medicao', 'Aprovar medição', () => document.getElementById('decisao-medicao-titulo')?.focus());
     item('ajustes', 'Solicitar ajustes', () => abrir('ajustes'));
   }
-  // A OS só existe no chamado civil depois de gerada; a versão de papel está no próprio detalhe (aparece só ao imprimir)
   const osConcluidaPrestador = ehTerceirizada && civil && Boolean(m.ordemServico?.executadaEm);
-  const imprimirDireto = ehTerceirizada && civil && Boolean(m.ordemServico) && !osConcluidaPrestador;
-  if (civil && m.ordemServico && !imprimirDireto && !osConcluidaPrestador) item('imprimir-os', 'Ver OS', gerarArquivoOS);
-  if (civil && podeFiscalizar && osAssinada && STATUS_COM_DOCUMENTOS.includes(m.status)) item('recusar-os', 'Recusar OS assinada', () => abrir('recusar-os'));
+  const imprimirDireto = ehTerceirizada && Boolean(m.ordemServico) && !osConcluidaPrestador;
+  if (m.ordemServico && !imprimirDireto && !osConcluidaPrestador) item('imprimir-os', 'Ver OS', gerarArquivoOS);
+  if (podeFiscalizar && osAssinada && !m.conferidoMedicaoEm && (STATUS_COM_DOCUMENTOS.includes(m.status) || !civil && m.status === 'CONCLUIDA')) item('recusar-os', 'Recusar OS assinada', () => abrir('recusar-os'));
   if (reenc.podePedir) item('reencaminhar', 'Reencaminhar', () => abrir('reencaminhar'));
   if (reenc.confirmando) {
     item('confirmar-reenc', 'Confirmar reencaminhamento', direta(() => api.post(`/manutencoes/${m.id}/confirmar-reencaminhamento`)));
@@ -555,7 +552,9 @@ function ConteudoManutencao({
           <time dateTime={ultimaConferencia.criadoEm}>{formatarDataHora(ultimaConferencia.criadoEm)}</time>
         </section>
       )}
-      {conferenciaMedicao && <>{dadosChamado}<ConferenciaMedicao key={m.id} m={m} aoConferir={pode(usuario, 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR') ? onAtualizado : undefined} /></>}
+      {conferenciaMedicao && <>{dadosChamado}<ConferenciaMedicao key={m.id} m={m}
+        aoConferir={podeFiscalizar || !civil && pode(usuario, 'MANUTENCAO_MEDICAO_CONFERIR') ? onAtualizado : undefined}
+        podeEnviarCopia={pode(usuario, 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR')} /></>}
       {mostrarMedicaoNoTopo && <div className="equipamento-secao manutencao-medicao-topo">{painelOS}</div>}
 
       {fotosChamado.length > 0 && <dialog ref={caixaFotos} id="fotos-chamado" className="equipamento-secao manutencao-fotos-dialogo"
@@ -589,7 +588,7 @@ function ConteudoManutencao({
                 </div>
               </div>
             )}
-            {civil && podeFiscalizar && osAssinada && acao === 'recusar-os' && (
+            {podeFiscalizar && osAssinada && acao === 'recusar-os' && (
               <div className="actions-box">
                 <div className="actions-title">Recusar OS assinada</div>
                 <div className="field">
@@ -611,7 +610,7 @@ function ConteudoManutencao({
                 </div>
               </div>
             )}
-            {ehTerceirizada && civil && <PaineisOS m={m} painel={acao} fechar={fechar} executar={executar} ocupado={ocupado}
+            {ehTerceirizada && <PaineisOS m={m} painel={acao} fechar={fechar} executar={executar} ocupado={ocupado}
               solicitarReencaminhamento={reenc.podePedir ? () => abrir('reencaminhar') : undefined} />}
 
             {podeVistoriar && m.status === 'AGUARDANDO_VISTORIA' && acao === 'vistoria' && (
@@ -659,7 +658,7 @@ function ConteudoManutencao({
                 {ehTerceirizada && m.status === 'AGUARDANDO_ORCAMENTO' && acao === 'orcamento' && (
                   <div className="actions-box">
                     <div className="actions-title">Registrar orçamento próprio</div>
-                    <label className="field">Serviços e peças
+                    <label className="field">Serviços e Peças
                       <textarea maxLength={4000} value={descricaoOrcamento} onChange={e => setDescricaoOrcamento(e.target.value)} />
                     </label>
                     <div className="field">
@@ -693,7 +692,7 @@ function ConteudoManutencao({
                 {/* Alerta de custo: orçamento a partir de 50% do preço de referência do item — manutenção não sugerida */}
                 {podeAvaliar && m.status === 'ORCAMENTO_REGISTRADO' && orcamentoAltoDemais && (
                   <div className="aviso-manutencao" role="alert">
-                    <strong>Manutenção não sugerida</strong>
+                    <strong>Manutenção Não Sugerida</strong>
                     <p>
                       O orçamento de {formatarMoeda(m.orcamentoValor)} corresponde a {percentualDoPreco}% do preço de
                       referência do item ({formatarMoeda(precoReferencia)}). Com orçamento igual ou superior a 50% do

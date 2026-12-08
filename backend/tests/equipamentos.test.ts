@@ -79,6 +79,7 @@ describe('Inventário (RF06-RF10, RN01)', () => {
   });
 
   it('cadastra equipamento pelo Galpão com movimentação (UC02/RF06)', async () => {
+    prismaMock.tipoEquipamento.findUnique.mockResolvedValue({ nome: 'Autoclave Vertical 75L' } as never);
     prismaMock.equipamento.findUnique.mockResolvedValue(null);
     prismaMock.equipamento.create.mockResolvedValue({
       ...equipamentoBase,
@@ -101,6 +102,7 @@ describe('Inventário (RF06-RF10, RN01)', () => {
   });
 
   it('vincula o setor ativo da unidade e registra a nomenclatura do ePública', async () => {
+    prismaMock.tipoEquipamento.findUnique.mockResolvedValue({ nome: 'Autoclave Vertical 75L' } as never);
     const setorId = '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b8';
     const unidadeId = '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b7';
     const dados = { tombamento: '12345/2024', descricao: 'Autoclave', unidadeId, setorId,
@@ -140,11 +142,19 @@ describe('Inventário (RF06-RF10, RN01)', () => {
     const res = await request(app)
       .patch('/equipamentos/eq-1')
       .set(auth('OPERADOR'))
-      .send({ descricao: 'Nova descrição', tombamento: '99999/2099', valorAquisicao: 1500.25 });
+      .send({ tombamento: '99999/2099', valorAquisicao: 1500.25 });
     expect(res.status).toBe(200);
     const dadosUpdate = prismaMock.equipamento.update.mock.calls[0][0].data as Record<string, unknown>;
     expect(dadosUpdate.tombamento).toBeUndefined();
     expect(dadosUpdate.valorAquisicao).toBe(1500.25);
+  });
+
+  it('impede o Galpão de atualizar um equipamento de outra unidade', async () => {
+    prismaMock.equipamento.findUnique.mockResolvedValue(equipamentoBase as never);
+    const res = await request(app).patch('/equipamentos/eq-1')
+      .set(auth('GALPAO', { unidadeId: 'outro-galpao' })).send({ valorAquisicao: 100 });
+    expect(res.status).toBe(403);
+    expect(prismaMock.equipamento.update).not.toHaveBeenCalled();
   });
 
   it('impede unidade de ver equipamento de outra unidade', async () => {

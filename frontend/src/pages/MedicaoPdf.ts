@@ -93,7 +93,11 @@ export async function gerarPdfMedicao(documento: DocumentoMedicao) {
     if (y < 125) nova(chamado);
     tabela();
     chamado.linhas.forEach((linha, indice) => {
-      const valores = [String(indice + 1), linha.origem === 'ORCAMENTO' ? 'Orçam.' : linha.origem ?? '—', linha.codigo ?? '—', linha.descricao,
+      const referencia = [linha.vigenciaPreco && `Vigência: ${linha.vigenciaPreco.split('-').reverse().join('/')}`,
+        linha.referenciaPreco && `SEI: ${linha.referenciaPreco}`].filter(Boolean).join(' · ');
+      const descricao = referencia ? `${linha.descricao}\n${referencia}` : linha.descricao;
+      const origem = linha.origem === 'ORCAMENTO' ? 'Orçam.' : linha.origem === 'LICITACAO' ? 'Licitação' : linha.origem ?? '—';
+      const valores = [String(indice + 1), origem, linha.codigo ?? '—', descricao,
         linha.unidade ?? '—', linha.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 }), dinheiro(linha.precoBase), dinheiro(linha.unitario), dinheiro(linha.total)];
       const celulas = valores.map((s, i) => quebrar(s, widths[i] - 2 * recuoCelula, 7.5, i === 8 ? bold : fonte));
       const totalLinhas = Math.max(...celulas.map(c => c.length));

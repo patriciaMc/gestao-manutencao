@@ -1,14 +1,3 @@
-.patrimonio-abertura-campos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 0.75rem 1rem;
-  max-width: 52rem;
-}
-
-.patrimonio-abertura-campos .nova-solicitacao-campo-titulo {
-  max-width: none;
-}
-
 .patrimonio-impacto {
   grid-template-columns: minmax(0, 1fr);
   display: grid;
@@ -40,40 +29,6 @@
   border-bottom: 0;
 }
 
-.triagem-patrimonial-filas {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
-  gap: 0.625rem;
-  padding: 12px 12px 0;
-}
-
-.triagem-patrimonial-fila {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  justify-items: start;
-  gap: 0.375rem;
-  min-width: 0;
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--borda-prioridade, var(--border));
-  border-radius: 0.5rem;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.triagem-patrimonial-fila:hover { background: var(--surface-subtle); }
-.triagem-patrimonial-fila[aria-pressed='true'] { outline: 2px solid var(--primary); outline-offset: -2px; }
-.triagem-patrimonial-fila:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.triagem-patrimonial-fila strong { align-self: end; font-size: 1.5rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.triagem-patrimonial-fila small { color: var(--text-secondary); font-size: var(--fonte-legenda); }
-.triagem-patrimonial-fila.prioridade-1 { --borda-prioridade: #b7454b; }
-.triagem-patrimonial-fila.prioridade-2 { --borda-prioridade: #aa7c17; }
-.triagem-patrimonial-fila.prioridade-3 { --borda-prioridade: #287a71; }
-.triagem-patrimonial-fila .triagem-patrimonial-prioridade { white-space: normal; }
-
 .triagem-patrimonial-filtros {
   display: grid;
   grid-template-columns: minmax(0, 20rem) auto;
@@ -103,22 +58,6 @@
   width: 1%;
 }
 
-.triagem-patrimonial-prioridade {
-  display: inline-block;
-  border-radius: 999px;
-  padding: 3px 8px;
-  font-size: var(--fonte-legenda);
-  line-height: 1.35;
-  font-weight: 700;
-  white-space: nowrap;
-  color: #384558;
-  background: #edf0f4;
-}
-
-.triagem-patrimonial-prioridade.prioridade-1 { color: #9d1a20; background: #fbe4e5; }
-.triagem-patrimonial-prioridade.prioridade-2 { color: #644300; background: #fff0c2; }
-.triagem-patrimonial-prioridade.prioridade-3 { color: #145650; background: #d8efeb; }
-
 .patrimonio-abertura-campos > * {
   min-width: 0;
 }
@@ -138,6 +77,44 @@
   margin-top: 12px;
 }
 
+.nova-solicitacao--patrimonio {
+  max-inline-size: 74rem;
+  min-inline-size: 0;
+  margin-inline: auto;
+}
+
+.nova-solicitacao .nova-solicitacao-acoes {
+  flex-wrap: wrap;
+}
+
+.nova-solicitacao--patrimonio .patrimonio-identificacao {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  max-inline-size: 46rem;
+}
+
+.nova-solicitacao .comunicado-layout-dados {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 22rem));
+  gap: 0.75rem 1rem;
+  align-items: start;
+}
+
+.comunicado-layout-dados h3 {
+  grid-column: 1 / -1;
+  margin-block-end: 0;
+}
+
+.nova-solicitacao .comunicado-layout-dados .field {
+  min-inline-size: 0;
+  margin: 0;
+}
+
+.comunicado-layout-dados small {
+  display: block;
+  margin-block-start: 0.375rem;
+  color: var(--text-secondary);
+}
+
 .nova-solicitacao--patrimonio #form-nova-solicitacao {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -149,15 +126,30 @@
   margin: 0;
 }
 
-.nova-solicitacao--patrimonio .patrimonio-abertura-campos {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  max-width: 68rem;
-  margin-top: 16px;
+.patrimonio-abertura-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  align-items: start;
+  gap: 0.75rem 1rem;
+}
+
+.patrimonio-identificacao + .patrimonio-abertura-campos {
+  margin-top: 1rem;
 }
 
 .nova-solicitacao.nova-solicitacao--patrimonio .patrimonio-abertura-campos .field {
+  min-width: 0;
+  max-width: none;
   margin: 0;
-  max-width: 420px;
+}
+
+.nova-solicitacao--patrimonio .patrimonio-abertura-campos .field :is(input, select) {
+  width: 100%;
+  max-width: none;
+}
+
+.nova-solicitacao--patrimonio #patrimonio-unidade-vinculada {
+  background: var(--surface-subtle);
 }
 
 .nova-solicitacao--patrimonio .patrimonio-impacto h3 {
@@ -199,7 +191,8 @@
 }
 
 @media (max-width: 700px) {
-  .nova-solicitacao--patrimonio .patrimonio-abertura-campos {
+  .nova-solicitacao--patrimonio .patrimonio-abertura-campos,
+  .nova-solicitacao--patrimonio .patrimonio-identificacao {
     grid-template-columns: minmax(0, 1fr);
   }
 }

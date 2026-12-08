@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { StatusPill } from '../../components/StatusPill';
 import { useCarga } from '../../hooks/useCarga';
+import { ROTULO_TIPO_CONTA } from '../../utils/permissoes';
+import type { TipoConta } from '../../types';
 
-type Conta = { id: string; nome?: string; email: string; ativo: boolean };
+type Conta = { id: string; nome?: string; email: string; ativo: boolean; tipoConta?: TipoConta | null };
 
 export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
   const rota = `/usuarios/prestador/${encodeURIComponent(prestadorId)}`;
@@ -12,6 +14,7 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
   const [email, setEmail] = useState('');
   const [nome, setNome] = useState('');
   const [senha, setSenha] = useState('');
+  const [tipoConta, setTipoConta] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
@@ -28,6 +31,7 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
     setEmail('');
     setNome('');
     setSenha('');
+    setTipoConta('');
     setErro('');
     botaoCadastro.current?.focus();
   }
@@ -39,7 +43,8 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
     setErro('');
     setSucesso('');
     try {
-      await api.post(rota, { email: email.trim(), ...(nome.trim() && { nome: nome.trim() }), ...(senha && { senha }) });
+      await api.post(rota, { email: email.trim(), ...(nome.trim() && { nome: nome.trim() }), ...(senha && { senha }),
+        ...(tipoConta && { tipoConta }) });
       fecharFormulario();
       setSucesso('Conta de terceiros cadastrada.');
       recarregar();
@@ -82,7 +87,12 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
         </div>
         <div className="field">
           <label htmlFor="prestador-usuario-tipo">Tipo da Conta</label>
-          <input id="prestador-usuario-tipo" value="Terceiros" readOnly />
+          <select id="prestador-usuario-tipo" value={tipoConta} disabled={enviando}
+            onChange={e => setTipoConta(e.target.value)}>
+            <option value="">Prestador de Serviço</option>
+            <option value="PRESTADOR_CIVIL">{ROTULO_TIPO_CONTA.PRESTADOR_CIVIL}</option>
+            <option value="PRESTADOR_EQUIPAMENTOS">{ROTULO_TIPO_CONTA.PRESTADOR_EQUIPAMENTOS}</option>
+          </select>
         </div>
       </div>
       <div className="inventario-lista-acoes">
@@ -98,7 +108,9 @@ export function UsuariosDoPrestador({ prestadorId }: { prestadorId: string }) {
     {falha && <p role="alert">{falha} <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar Novamente</button></p>}
     {dados?.length ? <ul className="setores-lista">
       {dados.map((conta) => <li key={conta.id}>
-        <Link to={`/configuracoes/usuarios/${conta.id}`}>{conta.nome ? `${conta.nome} · ${conta.email}` : conta.email}</Link>
+        <Link to={`/configuracoes/usuarios/${conta.id}`}>{conta.nome ? `${conta.nome} · ${conta.email}` : conta.email}
+          {conta.tipoConta && ` · ${ROTULO_TIPO_CONTA[conta.tipoConta]}`}
+        </Link>
         <StatusPill valor={conta.ativo ? 'ATIVO' : 'INATIVO'}>{conta.ativo ? 'Ativo' : 'Inativo'}</StatusPill>
       </li>)}
     </ul> : dados && !carregando && !falha && !formularioAberto && <p className="dado-apoio">Nenhum usuário cadastrado ainda.</p>}

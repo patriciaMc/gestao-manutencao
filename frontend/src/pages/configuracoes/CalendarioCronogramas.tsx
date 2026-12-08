@@ -29,7 +29,7 @@ export function CalendarioCronogramasFormulario() {
   }
 
   return <details className="equipamento-secao">
-    <summary><strong>Feriados nacionais e municipais por ano</strong></summary>
+    <summary><strong>Feriados Nacionais e Municipais por Ano</strong></summary>
     {carregando && <p role="status">Carregando calendário…</p>}
     {(falha || erro) && <p role="alert">{falha || erro}</p>}
     {mensagem && <p role="status">{mensagem}</p>}

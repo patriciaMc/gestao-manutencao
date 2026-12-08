@@ -160,6 +160,12 @@ describe('Estoque do galpão (RF31/RF32)', () => {
     );
   });
 
+  it('recusa consultar estoque com perfil de galpão sem unidade vinculada', async () => {
+    const res = await request(app).get('/estoque?unidadeId=galpao-2').set(auth('GALPAO'));
+    expect(res.status).toBe(403);
+    expect(prismaMock.estoqueGalpao.findMany).not.toHaveBeenCalled();
+  });
+
   it('galpão não consegue listar o estoque de outro galpão pela query', async () => {
     prismaMock.estoqueGalpao.findMany.mockResolvedValue([]);
     (prismaMock.solicitacao.groupBy as jest.Mock).mockResolvedValue([]);

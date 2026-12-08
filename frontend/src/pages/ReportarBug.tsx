@@ -72,14 +72,14 @@ export function ReportarBug() {
       falha={null}
     >
       <section className="equipamento-secao">
-        <h3>O Que Aconteceu</h3>
+        <h3>O que Aconteceu</h3>
         <div className="novo-equipamento-grade">
           <div className="field novo-equipamento-largura-total">
             <label htmlFor="relato-tela">Tela Onde Aconteceu</label>
             <input id="relato-tela" value={tela} readOnly />
           </div>
           <div className="field novo-equipamento-largura-total">
-            <label htmlFor="relato-esperado">O Que Você Esperava Que Acontecesse (Opcional)</label>
+            <label htmlFor="relato-esperado">O que Você Esperava que Acontecesse (Opcional)</label>
             <textarea
               id="relato-esperado"
               rows={3}
@@ -89,7 +89,7 @@ export function ReportarBug() {
             />
           </div>
           <div className="field novo-equipamento-largura-total">
-            <label htmlFor="relato-aconteceu">O Que Aconteceu de Fato</label>
+            <label htmlFor="relato-aconteceu">O que Aconteceu de Fato</label>
             <textarea
               id="relato-aconteceu"
               rows={5}

@@ -1,6 +1,6 @@
 import { carregarFotoOS } from '../components/FotosOrdemServico';
 import { it, expect, vi } from 'vitest';
-import { PDFDocument, PDFName, PDFDict } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFDict, PDFPage } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { gerarPdfOrdemServico } from '../components/OrdemServicoPdf';
 import type { Manutencao } from '../types';
@@ -36,4 +36,19 @@ it('inclui fotos sem duplicatas e problemas adicionais em frente e verso; recusa
   expect(imagens?.keys()).toHaveLength(3); // QR + duas fotos efetivamente incorporadas
   vi.mocked(carregarFotoOS).mockRejectedValueOnce(new Error('Sem acesso'));
   await expect(gerarPdfOrdemServico(comFotos, 'https://teste.local')).rejects.toThrow('Não foi possível incluir');
+});
+
+it('identifica o patrimônio no PDF de Equipamentos e aponta o QR para o chamado', async () => {
+  const desenhar = vi.spyOn(PDFPage.prototype, 'drawText');
+  const qr = vi.spyOn(QRCode, 'toDataURL');
+  try {
+    await gerarPdfOrdemServico({ ...m, tipo: 'EQUIPAMENTO',
+      equipamento: { id: 'e1', tombamento: 'PAT-036', descricao: 'Eletrocardiógrafo' },
+    }, 'https://teste.local');
+    expect(desenhar.mock.calls.map(([texto]) => texto).join(' ')).toContain('PAT-036 · Eletrocardiógrafo');
+    expect(qr).toHaveBeenLastCalledWith('https://teste.local/manutencoes/m1', expect.any(Object));
+  } finally {
+    desenhar.mockRestore();
+    qr.mockRestore();
+  }
 });

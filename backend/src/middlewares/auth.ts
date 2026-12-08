@@ -74,6 +74,7 @@ const ROTAS_TERCEIRIZADA: Array<[string, RegExp]> = [
   ['PATCH', /^\/medicao-prestador\/perfil$/],
   ['PATCH', new RegExp(`^/medicao-prestador/chamado/${ID}/relatorio$`)],
   ['POST', new RegExp(`^/medicao-prestador/chamado/${ID}/precificar$`)],
+  ['GET', new RegExp(`^/medicao-prestador/chamado/${ID}/itens-licitados$`)],
   ['GET', /^\/sinapi$/],
   ['GET', /^\/sinapi\/favoritos$/],
   ['PUT', /^\/sinapi\/favoritos$/],

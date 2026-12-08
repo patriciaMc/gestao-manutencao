@@ -19,7 +19,14 @@ export function ConferenciaPadronizacao({ unidadeId }: { unidadeId: string }) {
 
 function ComparacaoPorSetor({ dados }: { dados: ConferenciaSetores }) {
   const [filtro, setFiltro] = useState('todos');
-  const linhas = compararSetores(dados, '');
+  const documento = dados.documentosGestao[0];
+  const foraDaPlanta = (setor: ConferenciaSetores['setores'][number]) => Boolean(documento && setor.foraPbaDocumentoId === documento.id);
+  const conferido = (setor: ConferenciaSetores['setores'][number]) =>
+    Boolean(documento && setor.pbaOficial?.id === documento.id && !foraDaPlanta(setor));
+  const linhas = compararSetores({
+    ...dados,
+    setores: dados.setores.filter(setor => !foraDaPlanta(setor)).map(setor => conferido(setor) ? setor : { ...setor, pbaOficial: null, itensPba: [] }),
+  }, '');
   const porSetor = new Map<string, typeof linhas>();
   let excedenteTotal = 0;
   let temComparacao = false;
@@ -32,15 +39,17 @@ function ComparacaoPorSetor({ dados }: { dados: ConferenciaSetores }) {
       temComparacao = true;
     }
   }
-  const conferidos = dados.setores.filter(setor => setor.pbaOficial).length;
-  const pendentes = dados.setores.length - conferidos;
+  const conferidos = dados.setores.filter(conferido).length;
+  const fora = dados.setores.filter(foraDaPlanta).length;
+  const pendentes = dados.setores.length - conferidos - fora;
   const semSetor = dados.inventario.reduce((total, bem) => total + (bem.setorId === null ? bem.quantidade : 0), 0);
   const exibidos = dados.setores.map(setor => ({
     ...setor,
     itens: (porSetor.get(setor.id) ?? []).filter(linha => filtro !== 'excedentes' || (linha.excedente ?? 0) > 0),
   })).filter(setor => {
-    if (filtro === 'conferidos') return Boolean(setor.pbaOficial);
-    if (filtro === 'pendentes') return !setor.pbaOficial;
+    if (filtro === 'conferidos') return conferido(setor);
+    if (filtro === 'pendentes') return !conferido(setor) && !foraDaPlanta(setor);
+    if (filtro === 'fora') return foraDaPlanta(setor);
     if (filtro === 'excedentes') return setor.itens.length > 0;
     return true;
   });
@@ -60,7 +69,8 @@ function ComparacaoPorSetor({ dados }: { dados: ConferenciaSetores }) {
       <div><dt>Setores Pendentes</dt><dd>{pendentes}</dd></div>
       <div><dt>Bens Excedentes</dt><dd>{temComparacao ? excedenteTotal : '—'}</dd></div>
     </dl>
-    <p className="projeto-texto-auxiliar">O excedente é a diferença acima da quantidade aprovada na PBA em cada setor conferido. A sugestão do manual serve de referência.</p>
+    <p className="projeto-texto-auxiliar">O excedente usa a quantidade registrada por Projetos na PBA atual de cada setor. A sugestão do manual serve de referência.</p>
+    {fora > 0 && <p className="projeto-texto-auxiliar">{fora} {fora === 1 ? 'setor fora' : 'setores fora'} da planta atual.</p>}
     {semSetor > 0 && <p className="projeto-texto-auxiliar">{semSetor === 1
       ? '1 bem sem setor vinculado. Localize-o no inventário para comparar.'
       : `${semSetor} bens sem setor vinculado. Localize-os no inventário para comparar.`}</p>}
@@ -70,6 +80,7 @@ function ComparacaoPorSetor({ dados }: { dados: ConferenciaSetores }) {
           <option value="todos">Todos os Setores</option>
           <option value="conferidos">Conferidos por Projetos</option>
           <option value="pendentes">Pendentes de Conferência</option>
+          <option value="fora">Fora da Planta Atual</option>
           <option value="excedentes">Somente Itens com Excedente</option>
         </select>
       </label>
@@ -84,13 +95,13 @@ function ComparacaoPorSetor({ dados }: { dados: ConferenciaSetores }) {
           <tr className="projeto-setor-comparacao">
             <th scope="rowgroup" colSpan={5}>
               {setor.nome}{' '}
-              <span className={`projeto-situacao projeto-situacao--${setor.pbaOficial ? 'regular' : 'falta'}`}>
-                {setor.pbaOficial ? 'Conferido por Projetos' : 'Pendente de Conferência'}
+              <span className={`projeto-situacao projeto-situacao--${conferido(setor) ? 'regular' : 'falta'}`}>
+                {conferido(setor) ? 'Conferido por Projetos' : foraDaPlanta(setor) ? 'Fora da Planta Atual' : setor.pbaOficial ? 'PBA Anterior · Revisão Pendente' : 'Pendente de Conferência'}
               </span>
             </th>
           </tr>
           {setor.itens.length ? setor.itens.map(linha => <tr key={linha.id}>
-            <th scope="row">{linha.item}{linha.planta === null && linha.inventario !== null && setor.pbaOficial &&
+            <th scope="row">{linha.item}{linha.planta === null && linha.inventario !== null && conferido(setor) &&
               <small>Sem Quantitativo na PBA</small>}</th>
             <td>{linha.planta ?? '—'}</td>
             <td>{linha.inventario ?? '—'}</td>

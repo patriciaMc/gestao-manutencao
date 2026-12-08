@@ -134,9 +134,9 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
   const { usuario } = useAuth();
   const { hash } = useLocation();
   const podeEditar = usuario?.perfil === 'OPERADOR' && pode(usuario, 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR');
-  const consultaPadronizacao = pode(usuario, 'INVENTARIO_GERENCIAR');
-  const editaPadronizacao = pode(usuario, 'PROJETOS_GERENCIAR');
-  const confereSetores = consultaPadronizacao || editaPadronizacao || podeEditar;
+  const consultaPadronizacao = pode(usuario, 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR');
+  const editaPba = pode(usuario, 'PROJETOS_GERENCIAR');
+  const confereSetores = consultaPadronizacao || editaPba || podeEditar;
   const podeLevantarSetores = consultaPadronizacao || pode(usuario, 'CONFIGURACOES_GERENCIAR');
   const [cadastroSetores, setCadastroSetores] = useState(false);
   useEffect(() => {
@@ -218,7 +218,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
 
   async function anexar(evento: FormEvent<HTMLFormElement>, tipo: Documento['tipo']) {
     evento.preventDefault();
-    if (!podeEditar || !editandoDocumento[tipo] || salvando) return;
+    if (!(tipo === 'PBA' ? editaPba : podeEditar) || !editandoDocumento[tipo] || salvando) return;
     const formulario = evento.currentTarget;
     const dados = new FormData(formulario);
     dados.set('tipo', tipo);
@@ -269,9 +269,9 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
         <p className="unidade-identificacao"><strong>{unidade.nome}</strong> · {ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</p>
       </div>
       }
-      {(podeEditar || consultaPadronizacao || editaPadronizacao) && <div className="unidade-acao-vistoria">
-        {(consultaPadronizacao || editaPadronizacao) && <Link className="btn btn-outline"
-          to={`${caminhoPadronizacao}?unidade=${encodeURIComponent(unidade.id)}`}>Ver Padronização da Unidade</Link>}
+      {(podeEditar || consultaPadronizacao || editaPba) && <div className="unidade-acao-vistoria">
+        {(consultaPadronizacao || editaPba) && <Link className="btn btn-outline"
+          to={`${caminhoPadronizacao}?unidade=${encodeURIComponent(unidade.id)}`}>{consultaPadronizacao ? 'Ver Padronização da Unidade' : 'Conferir Itens da PBA'}</Link>}
         {podeEditar && <EmitirVistoria rota={rota} contexto={NOME_GESTAO_UNIDADES} />}
       </div>}
     </header>
@@ -293,7 +293,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
       </ul> : <p className="unidade-texto-secundario">{unidade.setores.length
         ? 'Nenhuma sala ou setor encontrado para essa busca.'
         : 'Nenhuma sala ou setor cadastrado no Inventário.'}</p>}
-      {(podeLevantarSetores || editaPadronizacao) && <div className="unidade-setores-cadastro">
+      {(podeLevantarSetores || editaPba) && <div className="unidade-setores-cadastro">
         <button className="btn btn-outline" type="button" aria-expanded={cadastroSetores}
           aria-controls="levantamento-setores-unidade" onClick={() => setCadastroSetores(aberto => !aberto)}>
           {cadastroSetores ? 'Fechar Cadastro de Setores' : 'Cadastrar e Conferir Levantamento'}
@@ -309,14 +309,14 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
         </Link>
       </p>}
     </details>
-    {confereSetores && <SetoresPba unidadeId={unidade.id} edita={editaPadronizacao}
+    {confereSetores && <SetoresPba unidadeId={unidade.id} edita={editaPba}
       aoAtualizar={aoAtualizarSetores} revisaoSetores={unidade.setores.map(setor => `${setor.id}:${setor.nome}`).join('|')} />}
     <DadosSimplesUnidade unidade={unidade} rota={rota} inicial={unidade.dadosGestao ?? {}} podeEditar={podeEditar} />
     <NormasDaUnidade unidade={unidade} />
     {!minha && <details className="equipamento-secao unidade-detalhe" open><summary><h3>Infraestrutura</h3></summary><form onSubmit={salvarInfra}>
       <fieldset className="unidade-grupo" disabled={!podeEditar || !editandoInfra || salvando}>
       <fieldset className="unidade-grupo">
-        <legend>Proteção Contra Incêndio</legend>
+        <legend>Proteção contra Incêndio</legend>
         <div className="unidade-campos">
         {CAMPOS_INCENDIO.map(([campo, rotulo]) => <label key={campo} className="field">{rotulo}
           <select value={infra[campo]} onChange={(e) => setInfra({ ...infra, [campo]: e.target.value })}>
@@ -395,7 +395,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
           <li key={item.id}><button type="button" className="btn btn-outline" onClick={() => void baixar(item)}>{item.titulo}</button>
             {' · '}{item.data.slice(0, 10).split('-').reverse().join('/')}{item.referencia && ` · ${item.referencia}`}</li>)}</ul>
           : <p>{pba ? 'Nenhuma planta aprovada anexada.' : 'Nenhum laudo anexado.'}</p>}
-        {podeEditar && <form className="unidade-anexo" onSubmit={(evento) => void anexar(evento, tipo)}>
+        {!pba && podeEditar && <form className="unidade-anexo" onSubmit={(evento) => void anexar(evento, tipo)}>
           {editandoDocumento[tipo] && <fieldset className="unidade-grupo unidade-campos" disabled={salvando}>
             <label className="field">{pba ? 'Título da Planta' : 'Título do Laudo'}<input name="titulo" required minLength={2} maxLength={160} /></label>
             <label className="field">{pba ? 'Data da Aprovação' : 'Data do Laudo'}<input name="data" type="date" required /></label>

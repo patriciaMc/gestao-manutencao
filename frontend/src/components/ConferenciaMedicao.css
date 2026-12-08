@@ -10,7 +10,6 @@
 .conferencia-relatorio p { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; line-height: 1.6; }
 .conferencia-medicao { margin-bottom: 24px; padding: 0 !important; overflow: hidden; border-top: 0; }
 .conferencia-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; padding: 24px; background: #eaf2fb; border-bottom: 1px solid #cbdced; }
-.conferencia-sobrancelha { display: block; color: #335a7e; font-size: 11px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; margin-bottom: 6px; }
 .conferencia-cabecalho h2 { margin: 0; color: #173e65; font-size: 26px; }
 .conferencia-cabecalho p { margin: 8px 0 0; color: #486176; }
 .conferencia-situacao { border: 1px solid #dfc88a; background: #fff6dc; color: #695013; padding: 8px 12px; border-radius: 6px; font-size: 12px; font-weight: 650; }
@@ -59,3 +58,33 @@
   margin: 20px 0 12px;
 }
 .conferencia-relatorio .conferencia-cabecalho-relatorio h3 { margin: 0; }
+.conferencia-linha-referencia { display: block; margin-top: 4px; color: var(--muted, #5d6470); }
+.conferencia-medicao summary { cursor: pointer; font-weight: 650; padding-block: 8px; }
+.conferencia-fiscal-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: end;
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px;
+  min-width: 0;
+}
+.conferencia-fiscal-grade .field { min-width: 0; margin: 0; }
+
+
+.conferencia-decisao { display: grid; gap: 12px; }
+.conferencia-decisao > :is(h3, p, .field) { margin: 0; }
+.conferencia-decisao .conferencia-resumo {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  max-width: 38rem;
+  padding: 14px;
+  border: 1px solid #d7e0ea;
+  border-radius: 8px;
+}
+.conferencia-decisao > .btn { justify-self: start; }
+.conferencia-pendencias {
+  padding: 10px 14px;
+  border-inline-start: 3px solid #b2761d;
+  border-radius: 6px;
+  background: #fff8eb;
+}

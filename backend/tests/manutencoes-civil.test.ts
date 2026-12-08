@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { prismaMock } from './prisma-mock';
 import { criarApp } from '../src/app';
-import { auth } from './helpers';
+import { auth, fotoTestePng } from './helpers';
 
 const SETOR = '33333333-3333-4333-8333-333333333333';
 const operador = (permissoes: string[]) => auth('OPERADOR', { permissoes });
@@ -90,7 +90,8 @@ describe('Manutenção civil', () => {
         .field('descricaoProblema', corpo.descricaoProblema)
         .field('localAfetado', corpo.localAfetado)
         .field('categoriaCivilId', corpo.categoriaCivilId)
-        .field('unidadeId', '11111111-1111-4111-8111-111111111111');
+        .field('unidadeId', '11111111-1111-4111-8111-111111111111')
+        .attach('fotos', fotoTestePng, 'infiltracao.png');
       expect(res.status).toBe(201);
       expect(prismaMock.manutencao.create.mock.calls[0][0].data).toMatchObject({
         tipo: 'CIVIL',
@@ -131,7 +132,8 @@ describe('Manutenção civil', () => {
           .field('descricaoProblema', corpoSetores.descricaoProblema)
           .field('categoriaCivilId', corpoSetores.categoriaCivilId)
           .field('setorIds', SETOR)
-          .field('setorIds', SETOR2);
+          .field('setorIds', SETOR2)
+          .attach('fotos', fotoTestePng, 'infiltracao.png');
         expect(res.status).toBe(201);
         expect(prismaMock.setor.findMany.mock.calls[0][0]).toMatchObject({ where: { id: { in: [SETOR, SETOR2] }, unidadeId: 'unidade-1', ativo: true } });
         expect(prismaMock.manutencao.create.mock.calls[0][0].data).toMatchObject({
@@ -526,8 +528,6 @@ describe('Manutenção civil', () => {
       prismaMock.manutencao.updateMany.mockClear();
       prismaMock.manutencao.findUnique.mockResolvedValue(aguardando({ status: 'AGUARDANDO_EXECUCAO', contrato: { ...contrato, prestadorId: 'outro' } }) as never);
       expect((await iniciar()).status).toBe(403);
-      prismaMock.manutencao.findUnique.mockResolvedValue(aguardando({ status: 'AGUARDANDO_EXECUCAO', tipo: 'EQUIPAMENTO' }) as never);
-      expect((await iniciar()).status).toBe(422);
       expect((await request(app).post(`/manutencoes/${MAN}/gerar-os`).set(unidade()).send(OS_CORPO)).status).toBe(403);
       expect((await request(app).post(`/manutencoes/${MAN}/gerar-os`).set(admin()).send(OS_CORPO)).status).toBe(403);
       expect(prismaMock.manutencao.updateMany).not.toHaveBeenCalled();
@@ -691,27 +691,16 @@ describe('Manutenção civil', () => {
       expect(prismaMock.manutencao.create).not.toHaveBeenCalled();
     });
 
-    it('autorizar a medição só vale depois da confirmação da Unidade; conclui e registra quem autorizou', async () => {
-      const autorizar = () => request(app).post(`/manutencoes/${MAN}/autorizar-medicao`).set(admin());
+    it('aguarda a confirmação da Unidade e a emissão da medição', async () => {
+      const autorizar = () => request(app).post(`/manutencoes/${MAN}/autorizar-medicao`).set(admin()).send({});
       prismaMock.manutencao.findUnique.mockResolvedValue(aguardando() as never);
+      prismaMock.manutencao.findUniqueOrThrow.mockResolvedValueOnce({ status: 'AGUARDANDO_RETORNO' } as never);
       expect((await autorizar()).status).toBe(422);
-      expect(prismaMock.manutencao.updateMany).not.toHaveBeenCalled();
-
       prismaMock.manutencao.findUnique.mockResolvedValue(aguardando({ status: 'AGUARDANDO_MEDICAO', confirmadoUnidade: true }) as never);
-      prismaMock.manutencao.findUniqueOrThrow
-        .mockResolvedValueOnce({ status: 'AGUARDANDO_MEDICAO', custoFinal: 500 } as never)
-        .mockResolvedValueOnce(aguardando({ status: 'CONCLUIDA', custoFinal: 500 }) as never);
-      prismaMock.manutencao.updateMany.mockResolvedValue({ count: 1 } as never);
-      const res = await autorizar();
-      expect(res.status).toBe(200);
-      expect(prismaMock.manutencao.updateMany.mock.calls[0][0]).toMatchObject({
-        where: { id: MAN, status: 'AGUARDANDO_MEDICAO' },
-        data: {
-          status: 'CONCLUIDA',
-          conferidoMedicaoPorId: 'user-1',
-        },
-      });
-      expect(prismaMock.logAuditoria.create).toHaveBeenCalled();
+      prismaMock.manutencao.findUniqueOrThrow.mockResolvedValueOnce({ status: 'AGUARDANDO_MEDICAO', custoFinal: 500 } as never);
+      expect((await autorizar()).body.mensagem).toMatch(/emitir a medição/i);
+      expect(prismaMock.manutencao.update).not.toHaveBeenCalled();
+      expect(prismaMock.logAuditoria.create).not.toHaveBeenCalled();
     });
 
     it('solicitar ajustes devolve o chamado à execução, libera o saldo e avisa o prestador', async () => {

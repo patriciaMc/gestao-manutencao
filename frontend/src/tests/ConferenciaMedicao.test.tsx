@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { it, expect } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { it, expect, vi } from 'vitest';
 import { ConferenciaMedicao, emConferenciaMedicao } from '../components/ConferenciaMedicao';
 import type { Manutencao } from '../types';
 import { mockFetch } from './mock-fetch';
@@ -39,4 +39,36 @@ it('mostra os registros emitidos pelo prestador apenas para o chamado em confer�
   expect(screen.getByText('Reparo registrado na emissão')).toBeVisible();
   expect(screen.getByText('Vazamento no consultório')).toBeVisible();
   expect(screen.queryByText('Peça de outro chamado')).not.toBeInTheDocument();
+});
+
+it('só aprova o valor do chamado com justificativa e envia a versão revisada', async () => {
+  const aoConferir = vi.fn();
+  const documento = {
+    numero: '8', total: 120, emitidaEm: '2026-12-03T12:00:00Z', empresa: { nome: 'Empresa fictícia' },
+    chamados: [{ id: 'm1', linhas: [{ codigo: '244', descricao: 'Peça', quantidade: 1, unidade: 'un', unitario: 50, total: 50 }] }],
+  };
+  const chamadas = mockFetch({
+    '/manutencoes/m1/autorizar-medicao': { body: {} },
+    '/manutencoes/m1/conferencia-medicao': { body: { medicaoId: 'versao-atual', documento, temPdfAssinado: false,
+      revisaoDocumentos: 'revisao-vigente', relatorioExecucao: 'Reparo no consultório',
+      osAssinada: { id: 'anexo-os', arquivo: '/uploads/laudos/ficticio.pdf', enviadoEm: documento.emitidaEm } } },
+  });
+  render(<ConferenciaMedicao aoConferir={aoConferir} m={{
+    ...m, custoFinal: '30',
+    ordemServico: { ...m.ordemServico!, relatorioExecucao: 'Reparo no consultório', documentos: [{
+      tipo: 'OS_ASSINADA', id: 'anexo-os', arquivo: '/uploads/laudos/ficticio.pdf', enviadoEm: documento.emitidaEm,
+      recusadoEm: null, motivoRecusa: null,
+    }] },
+  }} />);
+  const justificativa = await screen.findByRole('textbox', { name: 'Justificativa da Diferença' });
+  const aprovar = screen.getByRole('button', { name: 'Aprovar Medição' });
+  expect(aprovar).toBeDisabled();
+  expect(screen.getAllByText(/50,00/).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/120,00/)).not.toBeInTheDocument();
+  fireEvent.change(justificativa, { target: { value: 'Peça extra comprovada no relatório.' } });
+  fireEvent.click(aprovar);
+  await waitFor(() => expect(aoConferir).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(String(chamadas.find(r => r.url.endsWith('/autorizar-medicao'))?.init?.body))).toEqual({
+    medicaoId: 'versao-atual', revisaoDocumentos: 'revisao-vigente', justificativa: 'Peça extra comprovada no relatório.',
+  });
 });

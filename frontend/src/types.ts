@@ -10,7 +10,8 @@ export type MotivoBaixa = 'LEILAO' | 'EXTRAVIO' | 'ROUBO' | 'SUBSTITUICAO' | 'OU
 export type TipoConta =
   | 'SAP' | 'GESTOR' | 'ADMINISTRADOR' | 'TECNICO' | 'APOIO' | 'COORDENACAO'
   | 'TRIAGEM_CIVIL' | 'TRIAGEM_EQUIPAMENTOS' | 'GESTOR_MANUTENCAO'
-  | 'GESTOR_PATRIMONIO' | 'TRIAGEM_PATRIMONIO' | 'ADMINISTRATIVO';
+  | 'GESTOR_PATRIMONIO' | 'TRIAGEM_PATRIMONIO' | 'ADMINISTRATIVO' | 'DESENVOLVEDOR' | 'PROJETOS_PBA'
+  | 'PRESTADOR_CIVIL' | 'PRESTADOR_EQUIPAMENTOS';
 
 export interface Usuario {
   id: string;
@@ -85,6 +86,7 @@ export interface Unidade {
 }
 
 export interface TipoEquipamento {
+  nomesAlternativos?: string[];
   grupoChamado?: 'EQUIPAMENTO' | 'PERIFERICO';
   id: string;
   codigo: string;
@@ -219,7 +221,7 @@ export interface ChamadoAberto {
 }
 
 export interface LinhaRelatorio {
-  origemPreco?: 'SINAPI' | 'ORCAMENTO' | null;
+  origemPreco?: 'SINAPI' | 'ORCAMENTO' | 'LICITACAO' | null;
   bdiPercentual?: string | null;
   id: string;
   tipo: TipoItemPreco;
@@ -244,9 +246,11 @@ export interface Setor {
   _count?: { manutencoes: number };
 }
 
+export type RegimeMedicao = 'ATUAL' | 'SINAPI_SC_ANUAL' | 'ITENS_LICITADOS' | 'ORCAMENTOS';
+
 export interface ItemSinapi {
   categoriaCivil?: { id: string; nome: string } | null;
-  tabelaPreco?: { origem: 'SINAPI' | 'ORCAMENTO'; nome: string } | null;
+  tabelaPreco?: { origem: 'SINAPI' | 'ORCAMENTO' | 'LICITACAO'; nome: string } | null;
   id: string;
   codigo: string;
   descricao: string;
@@ -334,6 +338,7 @@ export interface Manutencao {
   motivoAjuste?: string | null;
   contestacaoUnidade?: string | null;
   conferidoMedicaoEm?: string | null;
+  valorMedicaoAprovado?: string | null;
   // Reencaminhamento: motivo escrito por quem atendia e a confirmação do Administrador
   motivoReencaminhamento?: string | null;
   reencaminhamentoConfirmadoEm?: string | null;
@@ -379,7 +384,10 @@ export interface Manutencao {
     tipoEquipamento?: { nome: string; categoriaId?: string; categoria?: { nome: string }; permitePreventiva?: boolean; permiteCorretiva?: boolean; preco?: string | null };
   } | null;
   unidade: { id: string; nome: string; tipo?: TipoUnidade };
-  solicitanteRegistro?: { id: string; nome: string; perfil: string; origem: string; unidadeId?: string | null; unidadeNome?: string | null } | null;
+  solicitanteRegistro?: {
+    id: string; nome: string; perfil: string; origem: string; unidadeId?: string | null; unidadeNome?: string | null;
+    unidadeRepresentada?: { id: string; nome: string };
+  } | null;
   solicitante: { id?: string; nome: string; perfil?: string; unidade?: { nome:string } | null };
   contrato?: { id: string; numero: string; prestadorId?: string; prestador: { nome: string } } | null;
   contratoItem?: { id: string; valor: string; descontoPercentual?: string; servico: { nome: string; exigeOrcamentoPrevio?: boolean } } | null;

@@ -87,7 +87,7 @@ const valorAquisicaoSchema = z.number().min(0).max(9_999_999_999.99).multipleOf(
 
 const cadastroSchema = z.object({
   tombamento: z.string().min(1, 'informe o número de tombamento'),
-  descricao: z.string().min(2),
+  descricao: z.string().min(2).optional(),
   tipoEquipamentoId: z.string().uuid(),
   unidadeId: z.string().uuid(),
   estadoConservacao: z.nativeEnum(EstadoConservacao),
@@ -125,7 +125,7 @@ equipamentosRouter.patch(
   permitirCom('INVENTARIO_GERENCIAR', Perfil.GALPAO),
   validarBody(atualizacaoSchema),
   async (req, res) => {
-    const equipamento = await service.atualizar(req.usuario!.sub, req.params.id, req.body);
+    const equipamento = await service.atualizar(req.usuario!, req.params.id, req.body);
     res.json(equipamento);
   },
 );

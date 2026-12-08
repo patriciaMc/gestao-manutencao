@@ -106,7 +106,7 @@ function BuscarChamado() {
       {resultados.map((item) => <li key={`${item.contexto}-${item.id}`}>
         <NumeroChamado codigo={codigoConversa(item)} para={caminhoOrigem(item.contexto, item.id)} />
         <Link to={caminhoConversa(item.contexto, item.id)}>
-          <strong>Abrir conversa{item.titulo && ` · ${item.titulo}`}</strong>
+          <strong>Abrir Conversa{item.titulo && ` · ${item.titulo}`}</strong>
           <span>Setor responsável · {item.setor}</span>
         </Link>
       </li>)}

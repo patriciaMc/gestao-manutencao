@@ -83,7 +83,7 @@ export function MapaJoinville({ modalidade }: { modalidade?: 'CIVIL' | 'EQUIPAME
         </div>
         <p>Selecione uma unidade no mapa ou na lista para consultar seus indicadores.</p>
       </div>
-      <ExportarRelatorio titulo="Mapa de Joinville — Indicadores por unidade" nome={`mapa-joinville-${modalidade?.toLowerCase() ?? 'patrimonio'}`}
+      <ExportarRelatorio titulo="Mapa de Joinville — Indicadores por Unidade" nome={`mapa-joinville-${modalidade?.toLowerCase() ?? 'patrimonio'}`}
         colunas={['Unidade', rotulo, ...(modalidade ? ['Concluídos', 'Custo final (R$)'] : [])]}
         desabilitado={!selecao.length || Boolean(relatorio?.truncado)}
         obterLinhas={() => selecao.map(({ id, nome }) => [nome, totais.get(id)?.quantidade ?? 0,

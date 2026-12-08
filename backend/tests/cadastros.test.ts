@@ -134,6 +134,44 @@ describe('Usuários (RF02)', () => {
     expect(prismaMock.usuario.update).not.toHaveBeenCalled();
   });
 
+  it('lista as modalidades da empresa para administração de usuários', async () => {
+    prismaMock.prestadorServico.findMany.mockResolvedValue([{
+      id: UUID, nome: 'Empresa Fictícia', cnpj: '00000000000001', telefone: null, email: 'empresa@example.invalid',
+      manutencaoPredial: false, categoriasCivisIds: [], categoriasEquipamentosIds: [UUID],
+      contratos: [{ itens: [{ modalidade: 'CIVIL' }, { modalidade: null }] }],
+    }] as never);
+    const resposta = await request(app).get('/usuarios/prestadores-vinculo').set(auth('OPERADOR'));
+    expect(resposta.status).toBe(200);
+    expect(resposta.body[0].modalidades).toEqual(expect.arrayContaining(['CIVIL', 'EQUIPAMENTO']));
+    expect(resposta.body[0]).not.toHaveProperty('contratos');
+    expect((await request(app).get('/usuarios/prestadores-vinculo').set(auth('UNIDADE'))).status).toBe(403);
+  });
+
+  it('valida a modalidade no vínculo do modelo de prestador na criação e na edição', async () => {
+    prismaMock.prestadorServico.findUnique.mockResolvedValue({
+      id: UUID, manutencaoPredial: true, categoriasCivisIds: [], categoriasEquipamentosIds: [], contratos: [],
+    } as never);
+    prismaMock.usuario.create.mockResolvedValue({ id: 'novo' } as never);
+    const enviar = (tipoConta: string, perfil = 'TERCEIRIZADA') => request(app).post('/usuarios').set(auth('OPERADOR'))
+      .send({ email: 'tecnico@example.invalid', perfil, tipoConta, prestadorId: UUID, permissoes: ['USUARIOS_ADMINISTRAR'] });
+
+    expect((await enviar('PRESTADOR_EQUIPAMENTOS')).status).toBe(422);
+    expect((await enviar('PRESTADOR_CIVIL', 'OPERADOR')).status).toBe(422);
+    expect((await enviar('PRESTADOR_CIVIL')).status).toBe(201);
+    expect(prismaMock.usuario.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.usuario.create.mock.calls[0][0].data).toMatchObject({
+      tipoConta: 'PRESTADOR_CIVIL', perfil: 'TERCEIRIZADA', prestadorId: UUID, permissoes: [],
+    });
+
+    prismaMock.usuario.findUnique.mockResolvedValue({
+      id: 'novo', perfil: 'TERCEIRIZADA', tipoConta: 'PRESTADOR_CIVIL', ativo: true, prestadorId: UUID, permissoes: [],
+    } as never);
+    const resposta = await request(app).patch('/usuarios/novo').set(auth('OPERADOR'))
+      .send({ tipoConta: 'PRESTADOR_EQUIPAMENTOS' });
+    expect(resposta.status).toBe(422);
+    expect(prismaMock.usuario.update).not.toHaveBeenCalled();
+  });
+
   it('cadastra pelo e-mail com empresa e perfil fixos no cadastro do prestador', async () => {
     mockUsuarioFindFirst(prismaMock.usuario.findFirst);
     prismaMock.prestadorServico.findUnique.mockResolvedValue({ id: UUID } as never);
@@ -279,17 +317,18 @@ describe('Unidades (RNF12)', () => {
     expect(prismaMock.unidade.update).toHaveBeenCalledWith({ where: { id: UUID }, data: { dadosGestao } });
   });
 
-  it('permite à unidade anexar PBA com referência somente na própria unidade', async () => {
-    const credencial = auth('UNIDADE', { unidadeId: UUID });
+  it('permite a Projetos anexar PBA com referência na unidade cadastrada', async () => {
+    const projetos = auth('OPERADOR', { permissoes: ['PROJETOS_GERENCIAR'] });
+    const unidade = auth('UNIDADE', { unidadeId: UUID });
     prismaMock.unidade.findUnique.mockResolvedValue({ id: UUID } as never);
     prismaMock.documentoGestaoUnidade.create.mockResolvedValue({ id: 'pba', tipo: 'PBA' } as never);
-    const enviar = (unidade: string, referencia: string) => request(app)
-      .post(`/unidades/${unidade}/gestao/documentos`).set(credencial)
+    const enviar = (credencial: ReturnType<typeof auth>, referencia: string) => request(app)
+      .post(`/unidades/${UUID}/gestao/documentos`).set(credencial)
       .field('tipo', 'PBA').field('titulo', 'Planta aprovada').field('data', '2026-11-24')
       .field('referencia', referencia).attach('arquivo', Buffer.from('%PDF-1.4'), 'planta.pdf');
-    expect((await enviar('outra', 'VISA-01')).status).toBe(403);
-    expect((await enviar('minha', '')).status).toBe(422);
-    expect((await enviar('minha', 'VISA-01')).status).toBe(201);
+    expect((await enviar(unidade, 'VISA-01')).status).toBe(403);
+    expect((await enviar(projetos, '')).status).toBe(422);
+    expect((await enviar(projetos, 'VISA-01')).status).toBe(201);
     expect(prismaMock.documentoGestaoUnidade.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ unidadeId: UUID, tipo: 'PBA', referencia: 'VISA-01' }),
     }));
@@ -420,6 +459,12 @@ describe('Unidades (RNF12)', () => {
 });
 
 describe('Categorias e tipos (taxonomia e-Pública)', () => {
+  beforeEach(() => {
+    prismaMock.usuario.findUnique.mockResolvedValue({ ativo: true, perfil: 'OPERADOR', tipoConta: 'GESTOR_PATRIMONIO' } as never);
+    prismaMock.categoria.findMany.mockResolvedValue([]);
+    prismaMock.tipoEquipamento.findMany.mockResolvedValue([]);
+  });
+
   it('lista categorias com tipos', async () => {
     prismaMock.categoria.findMany.mockResolvedValue([] as never);
     const res = await request(app)
@@ -441,7 +486,7 @@ describe('Categorias e tipos (taxonomia e-Pública)', () => {
     prismaMock.categoria.create.mockResolvedValue({ id: 'cat-1' } as never);
     let res = await request(app)
       .post('/categorias')
-      .set(auth('GALPAO', { unidadeId: 'g-1' }))
+      .set(auth('OPERADOR'))
       .send({ nome: 'Imagem' });
     expect(res.status).toBe(201);
 
@@ -449,7 +494,7 @@ describe('Categorias e tipos (taxonomia e-Pública)', () => {
     prismaMock.tipoEquipamento.create.mockResolvedValue({ id: 'tipo-1' } as never);
     res = await request(app)
       .post('/categorias/tipos')
-      .set(auth('GALPAO', { unidadeId: 'g-1' }))
+      .set(auth('OPERADOR'))
       .send({ codigo: 'RX-01', nome: 'Raio-X Portátil', categoriaId: UUID });
     expect(res.status).toBe(201);
   });
@@ -570,6 +615,8 @@ describe('Serviços de contrato', () => {
 describe('Regras de manutenção nos cadastros', () => {
   const CAT = '77777777-7777-4777-8777-777777777777';
   it('tipo de item grava os tipos de manutenção aceitos', async () => {
+    prismaMock.usuario.findUnique.mockResolvedValue({ ativo: true, perfil: 'OPERADOR', tipoConta: 'GESTOR_PATRIMONIO' } as never);
+    prismaMock.tipoEquipamento.findMany.mockResolvedValue([]);
     prismaMock.tipoEquipamento.findUnique.mockResolvedValue(null);
     prismaMock.tipoEquipamento.create.mockResolvedValue({ id: 't-1' } as never);
     const res = await request(app)
@@ -1011,6 +1058,7 @@ describe('Exclusões e edições das Configurações do Sistema', () => {
   });
 
   it('rejeita cor fora do formato #rrggbb', async () => {
+    prismaMock.usuario.findUnique.mockResolvedValue({ ativo: true, perfil: 'OPERADOR', tipoConta: 'GESTOR_PATRIMONIO' } as never);
     const res = await request(app)
       .post('/categorias')
       .set(auth('OPERADOR'))
@@ -1019,6 +1067,7 @@ describe('Exclusões e edições das Configurações do Sistema', () => {
   });
 
   it('bloqueia exclusão de categoria com tipos vinculados', async () => {
+    prismaMock.usuario.findUnique.mockResolvedValue({ ativo: true, perfil: 'OPERADOR', tipoConta: 'GESTOR_PATRIMONIO' } as never);
     prismaMock.categoria.findUnique.mockResolvedValue({
       id: 'cat-1',
       nome: 'Esterilização',
@@ -1029,6 +1078,7 @@ describe('Exclusões e edições das Configurações do Sistema', () => {
   });
 
   it('exclui tipo de equipamento sem vínculos', async () => {
+    prismaMock.usuario.findUnique.mockResolvedValue({ ativo: true, perfil: 'OPERADOR', tipoConta: 'GESTOR_PATRIMONIO' } as never);
     prismaMock.tipoEquipamento.findUnique.mockResolvedValue({
       id: 'tipo-1',
       codigo: 'RX-01',
@@ -1041,6 +1091,7 @@ describe('Exclusões e edições das Configurações do Sistema', () => {
   });
 
   it('bloqueia exclusão de tipo com equipamentos', async () => {
+    prismaMock.usuario.findUnique.mockResolvedValue({ ativo: true, perfil: 'OPERADOR', tipoConta: 'GESTOR_PATRIMONIO' } as never);
     prismaMock.tipoEquipamento.findUnique.mockResolvedValue({
       id: 'tipo-1',
       codigo: 'AUT-V21',

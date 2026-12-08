@@ -79,6 +79,27 @@ describe('Abertura de chamado civil: perguntas da categoria', () => {
     expect(respostas.create).toHaveLength(1);
   });
 
+  it('registra a unidade representada e a autoria da equipe na abertura civil', async () => {
+    const unidadeRepresentada = { id: '11111111-1111-4111-8111-111111111111', nome: 'UBSF Centro' };
+    preparar({ nome: 'Hidráulica', ativo: true, perguntas: [] });
+    prismaMock.unidade.findUnique.mockResolvedValue({ ...unidadeRepresentada, ativo: true } as never);
+
+    const resposta = await request(app).post('/manutencoes/civil')
+      .set(auth('OPERADOR', { sub: 'tecnico', permissoes: ['MANUTENCAO_ESCREVER'] }))
+      .field('titulo', 'Pia entupida')
+      .field('descricaoProblema', 'Pia da copa entupida')
+      .field('localAfetado', 'Copa')
+      .field('categoriaCivilId', CAT)
+      .field('unidadeId', unidadeRepresentada.id);
+
+    expect(resposta.status).toBe(201);
+    expect(prismaMock.manutencao.create.mock.calls[0][0].data).toMatchObject({
+      unidadeId: unidadeRepresentada.id,
+      solicitanteId: 'tecnico',
+      solicitanteRegistro: { id: 'tecnico', origem: 'SETOR_MANUTENCAO', unidadeRepresentada },
+    });
+  });
+
   it('exige foto do problema e aceita o entupimento civil sem foto', async () => {
     preparar({ nome: 'Hidráulica', ativo: true, perguntas });
     const semFoto = await abrir({ [P1]: 'Sim' }, 'Pia da copa vazando', false);

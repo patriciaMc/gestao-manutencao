@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { valoresDoItemCivil } from '../sinapi/precos';
 import { comprometidoPorItem, saldoDoItem, totalComprometido } from '../contratos/saldo';
 import {
@@ -19,12 +20,19 @@ import { AuthPayload } from '../../middlewares/auth';
 import { iniciarSlaCivil } from './sla-civil';
 
 /** Identidade da sessão autenticada na abertura; o cliente não escolhe o solicitante. */
-export async function registrarSolicitante(usuario: AuthPayload, tx: import('@prisma/client').Prisma.TransactionClient) {
+export async function registrarSolicitante(
+  usuario: AuthPayload,
+  tx: Prisma.TransactionClient,
+  unidadeRepresentada?: { id: string; nome: string },
+) {
   const unidade = usuario.perfil === 'UNIDADE' && usuario.unidadeId
     ? await tx.unidade.findUnique({ where: { id: usuario.unidadeId }, select: { nome: true } }) : null;
   return { id: usuario.sub, nome: usuario.nome, perfil: usuario.perfil,
     origem: usuario.perfil === 'OPERADOR' ? 'SETOR_MANUTENCAO' : usuario.perfil === 'UNIDADE' ? 'UNIDADE' : 'OUTRA',
-    unidadeId: usuario.unidadeId, unidadeNome: unidade?.nome ?? null };
+    unidadeId: usuario.unidadeId, unidadeNome: unidade?.nome ?? null,
+    ...(usuario.perfil === 'OPERADOR' && unidadeRepresentada?.nome && {
+      unidadeRepresentada: { id: unidadeRepresentada.id, nome: unidadeRepresentada.nome },
+    }) };
 }
 
 export const includePadrao = {
@@ -255,7 +263,10 @@ export async function solicitar(
     await tx.$queryRaw`SELECT id FROM equipamento WHERE id = ${dados.equipamentoId} FOR UPDATE`;
     const equipamento = await tx.equipamento.findUnique({
       where: { id: dados.equipamentoId },
-      include: { tipoEquipamento: { select: { nome: true, permitePreventiva: true, permiteCorretiva: true, categoria: { select: { perguntasChamado: true } } } } },
+      include: {
+        tipoEquipamento: { select: { nome: true, permitePreventiva: true, permiteCorretiva: true, categoria: { select: { perguntasChamado: true } } } },
+        unidade: { select: { id: true, nome: true, ativo: true } },
+      },
     });
     if (!equipamento) throw new AppError('Equipamento não encontrado.', 404);
     const tipo = equipamento.tipoEquipamento;
@@ -270,6 +281,7 @@ export async function solicitar(
       (dados.setorEsperadoId !== undefined && dados.setorEsperadoId !== equipamento.setorId)) {
       throw new AppError('A localização do equipamento mudou. Selecione o item novamente no inventário.', 409);
     }
+    if (equipamento.unidade?.ativo === false) throw new AppError('A unidade do equipamento está inativa.', 422);
     // FA07/RN02 — status incompatível bloqueia antes de qualquer gravação
     if (equipamento.status !== 'ATIVO') {
       throw new AppError(
@@ -291,16 +303,23 @@ export async function solicitar(
         unidadeId: equipamento.unidadeId,
         ...(equipamento.setorId && { setores: { create: { setorId: equipamento.setorId } } }),
         solicitanteId: usuario.sub,
-        solicitanteRegistro: await registrarSolicitante(usuario, tx),
+        solicitanteRegistro: await registrarSolicitante(usuario, tx, equipamento.unidade),
         titulo: dados.titulo.trim(),
         descricaoProblema: descricao,
         ...(dados.fotos?.length && { fotos: dados.fotos }),
       },
       include: includePadrao,
     });
-    if (!dados.contratoItemId) return criada;
-    const { contratoItemId } = await vincularItem(tx, dados.contratoItemId, criada.id);
-    return tx.manutencao.update({ where: { id: criada.id }, data: { contratoItemId }, include: includePadrao });
+    const manutencao = dados.contratoItemId ? await tx.manutencao.update({
+      where: { id: criada.id },
+      data: { contratoItemId: (await vincularItem(tx, dados.contratoItemId, criada.id)).contratoItemId },
+      include: includePadrao,
+    }) : criada;
+    await registrarAuditoria({
+      usuarioId: usuario.sub, acao: 'ABRIR_MANUTENCAO', entidade: 'manutencao', entidadeId: manutencao.id,
+      dadosDepois: { unidadeId: equipamento.unidadeId, equipamentoId: equipamento.id, contratoItemId: manutencao.contratoItemId },
+    }, tx);
+    return manutencao;
   });
 }
 
@@ -1313,11 +1332,19 @@ export async function registrarRetorno(usuario: AuthPayload, id: string, custoFi
     throw new AppError('O custo final não pode ser maior que o orçamento aprovado.', 422);
   }
   const atualizada = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
+    const atual = await tx.manutencao.findUniqueOrThrow({
+      where: { id }, select: { status: true, ordemServico: { select: { id: true } } },
+    });
+    if (atual.status !== 'EM_EXECUCAO') throw new AppError('O chamado já saiu da execução.', 409);
+    if (!atual.ordemServico) throw new AppError('Gere a ordem de serviço antes de registrar o retorno.', 422);
+    const retornoEm = new Date();
+    await tx.ordemServico.update({ where: { id: atual.ordemServico.id }, data: { executadaEm: retornoEm } });
     const m = await tx.manutencao.update({
       where: { id },
       data: {
         status: 'AGUARDANDO_RETORNO',
-        aguardandoRetornoEm: new Date(),
+        aguardandoRetornoEm: retornoEm,
         custoFinal: custoFinal ?? orcamento,
       },
       include: includePadrao,
@@ -1365,11 +1392,14 @@ export async function confirmarRetorno(
     dados.estadoPosManutencao = estadoPosManutencao;
   }
 
-  const confirmadoUnidade = manutencao.confirmadoUnidade || dados.confirmadoUnidade === true;
-  const confirmadoGestor = manutencao.confirmadoGestor || dados.confirmadoGestor === true;
-  const ambosConfirmaram = confirmadoUnidade && confirmadoGestor;
-
   const atualizada = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
+    const atual = await tx.manutencao.findUniqueOrThrow({
+      where: { id }, select: { status: true, confirmadoGestor: true, confirmadoUnidade: true },
+    });
+    if (atual.status !== 'AGUARDANDO_RETORNO') throw new AppError('O retorno já foi confirmado. Atualize o chamado.', 409);
+    const ambosConfirmaram = (atual.confirmadoUnidade || dados.confirmadoUnidade === true) &&
+      (atual.confirmadoGestor || dados.confirmadoGestor === true);
     const m = await tx.manutencao.update({
       where: { id },
       data: {
@@ -1422,7 +1452,7 @@ export async function confirmarRetorno(
     }
     return m;
   });
-  if (usuario.perfil === 'UNIDADE' && !ambosConfirmaram) {
+  if (usuario.perfil === 'UNIDADE' && atualizada.status === 'AGUARDANDO_RETORNO') {
     await avisos.avisoRetornoConfirmadoUnidade(atualizada, atualizada.unidade.nome);
   }
   return atualizada;
@@ -1542,15 +1572,16 @@ export async function solicitarCivil(
     vistoriaInterna?: boolean;
   },
 ) {
-  // A Unidade abre sempre para a própria unidade (vem do token); só o Administrador escolhe outra
+  // O perfil Unidade abre para sua unidade. A equipe interna autorizada escolhe a unidade solicitante.
   if ((dados.contratoItemId || dados.prioridadeCivil || dados.vistoriaInterna) && usuario.perfil !== 'OPERADOR') throw new AppError('Somente a equipe interna pode escolher o contrato ou a prioridade.', 403);
   if (dados.vistoriaInterna && (dados.contratoItemId || dados.prioridadeCivil)) {
     throw new AppError('A vistoria do setor de manutenção segue pela agenda interna.', 422);
   }
   const unidadeId = usuario.perfil === 'UNIDADE' ? usuario.unidadeId : (dados.unidadeId ?? null);
   if (!unidadeId) throw new AppError('Informe a unidade do chamado.', 422);
-  const unidade = await prisma.unidade.findUnique({ where: { id: unidadeId }, select: { id: true } });
+  const unidade = await prisma.unidade.findUnique({ where: { id: unidadeId }, select: { id: true, nome: true, ativo: true } });
   if (!unidade) throw new AppError('Unidade não encontrada.', 404);
+  if (unidade.ativo === false) throw new AppError('Selecione uma unidade ativa.', 422);
   // O local é indicado pelos setores da unidade (um ou mais). Só quando a unidade ainda não tem setores cadastrados vale o texto livre
   const ids = Array.from(new Set(dados.setorIds ?? []));
   const setores = ids.length ? await prisma.setor.findMany({ where: { id: { in: ids }, unidadeId, ativo: true } }) : [];
@@ -1580,7 +1611,7 @@ export async function solicitarCivil(
         ...(dados.vistoriaInterna && { status: 'AGUARDANDO_VISTORIA', vistoriaResponsavel: 'Setor de Manutenção' }),
         unidadeId,
         solicitanteId: usuario.sub,
-        solicitanteRegistro: await registrarSolicitante(usuario, tx),
+        solicitanteRegistro: await registrarSolicitante(usuario, tx, unidade),
         titulo: dados.titulo.trim(),
         descricaoProblema: dados.descricaoProblema,
         localAfetado,
@@ -1940,44 +1971,83 @@ export async function resolverSemResposta(id: string): Promise<boolean> {
   return true;
 }
 
-// O Administrador autoriza a medição depois da confirmação da Unidade: conclui o chamado e fixa o
-// consumo do saldo do item de contrato no valor dos serviços executados (custoFinal).
-export async function autorizarMedicao(usuario: AuthPayload, id: string) {
+export function totalMedicaoChamado(documento: Prisma.JsonValue | undefined, chamadoId: string): number | null {
+  const dados = documento as { chamados?: { id: string; linhas?: { total: number }[] }[] } | undefined;
+  const linhas = Array.isArray(dados?.chamados) ? dados.chamados.find(chamado => chamado?.id === chamadoId)?.linhas : undefined;
+  if (!Array.isArray(linhas) || !linhas.length || linhas.some(linha => !Number.isFinite(linha?.total) || linha.total < 0)) return null;
+  const centavos = linhas.reduce((soma, linha) => soma + Math.round(linha.total * 100), 0);
+  return Number.isSafeInteger(centavos) && centavos <= 999_999_999_999 ? centavos : null;
+}
+
+export function revisaoDocumentosMedicao(osAssinadaId: string, relatorioExecucao: string) {
+  return createHash('sha256').update(JSON.stringify([osAssinadaId, relatorioExecucao])).digest('hex');
+}
+
+export async function autorizarMedicao(
+  usuario: AuthPayload, id: string, tipo: TipoManutencao, dados: { medicaoId?: string; revisaoDocumentos?: string; justificativa?: string },
+) {
   const manutencao = await buscarPorId(usuario, id);
-  exigirCivil(manutencao, 'A autorização de medição');
-  if (manutencao.status !== 'AGUARDANDO_MEDICAO') {
-    throw new AppError('Só é possível autorizar a medição depois que a unidade confirmar a resolução.', 422);
-  }
-  return prisma.$transaction(async (tx) => {
+  if (manutencao.tipo !== tipo) throw new AppError('Use a conferência da modalidade deste chamado.', 422);
+  const civil = tipo === 'CIVIL';
+
+  return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM manutencao WHERE id = ${id} FOR UPDATE`;
-    const atual = await tx.manutencao.findUniqueOrThrow({ where: { id }, select: { status: true, custoFinal: true } });
-    if (atual.status !== 'AGUARDANDO_MEDICAO') {
-      throw new AppError('Só é possível autorizar a medição depois que a unidade confirmar a resolução.', 422);
-    }
-    const total = atual.custoFinal === null ? null : Number(atual.custoFinal);
-    const mudou = await tx.manutencao.updateMany({
-      where: { id, status: 'AGUARDANDO_MEDICAO' },
-      data: {
-        status: 'CONCLUIDA',
-        confirmadoGestor: true,
-        dataConclusao: new Date(),
-        conferidoMedicaoEm: new Date(),
-        conferidoMedicaoPorId: usuario.sub,
+    const atual = await tx.manutencao.findUniqueOrThrow({
+      where: { id },
+      select: {
+        status: true, conferidoMedicaoEm: true, confirmadoGestor: true, confirmadoUnidade: true, custoFinal: true, contratoItemId: true,
+        orcamentoValor: true,
+        ordemServico: { select: {
+          relatorioExecucao: true, documentos: { where: { tipo: 'OS_ASSINADA', recusadoEm: null }, select: { id: true }, take: 1 },
+        } },
+        medicaoPrestador: { select: { medicao: { select: { id: true, documento: true } } } },
       },
     });
-    if (mudou.count === 0) {
-      throw new AppError('Só é possível autorizar a medição depois que a unidade confirmar a resolução.', 422);
+    if (atual.conferidoMedicaoEm) throw new AppError('A medição deste chamado já foi conferida.', 409);
+    if (atual.status !== 'AGUARDANDO_MEDICAO' && (civil || atual.status !== 'CONCLUIDA' || !atual.confirmadoUnidade || !atual.confirmadoGestor)) {
+      throw new AppError('Aguarde a confirmação da execução para conferir a medição.', 422);
     }
-    await registrarAuditoria(
-      {
-        usuarioId: usuario.sub,
-        acao: 'AUTORIZAR_MEDICAO',
-        entidade: 'manutencao',
-        entidadeId: id,
-        dadosDepois: { status: 'CONCLUIDA', total },
+    const medicao = atual.medicaoPrestador?.medicao;
+    if (!medicao) throw new AppError('O prestador precisa emitir a medição.', 422);
+    if (medicao.id !== dados.medicaoId) throw new AppError('Reabra a conferência para revisar a versão vigente da medição.', 409);
+    if (!atual.ordemServico?.documentos.length) throw new AppError('É necessário anexar a OS assinada para conferir a medição.', 422);
+    if (!atual.ordemServico.relatorioExecucao?.trim()) throw new AppError('O relatório de execução precisa ser preenchido no sistema.', 422);
+
+    const { relatorioExecucao } = atual.ordemServico;
+    const osAssinadaId = atual.ordemServico.documentos[0].id;
+    const revisaoDocumentos = revisaoDocumentosMedicao(osAssinadaId, relatorioExecucao);
+    if (dados.revisaoDocumentos !== revisaoDocumentos) {
+      throw new AppError('A OS ou o relatório precisa ser revisado. Atualize a conferência e verifique os documentos.', 409);
+    }
+
+    const centavos = totalMedicaoChamado(medicao.documento, id);
+    if (centavos === null) throw new AppError('A medição emitida não tem itens válidos para este chamado.', 422);
+    const total = centavos / 100;
+    const custoExecucao = atual.custoFinal === null ? null : Number(atual.custoFinal);
+    const justificativa = dados.justificativa?.trim() || null;
+    if ((custoExecucao === null || Math.round(custoExecucao * 100) !== centavos) && !justificativa) {
+      throw new AppError('Justifique a diferença entre o custo da execução e o valor da medição.', 422);
+    }
+    if (!atual.contratoItemId) throw new AppError('Vincule o item do contrato antes de conferir a medição.', 422);
+    if (!civil && atual.orcamentoValor !== null && total > Number(atual.orcamentoValor)) {
+      throw new AppError('O valor da medição excede o orçamento aprovado para o equipamento.', 422);
+    }
+    await vincularItem(tx, atual.contratoItemId, id, { valorNovo: total, novaSelecao: false, rotulo: 'valor da medição' });
+    const data = new Date();
+    const atualizado = await tx.manutencao.update({
+      where: { id },
+      data: {
+        ...(civil ? { status: 'CONCLUIDA', confirmadoGestor: true, dataConclusao: data } : {}),
+        valorMedicaoAprovado: total, conferidoMedicaoEm: data, conferidoMedicaoPorId: usuario.sub,
       },
-      tx,
-    );
-    return tx.manutencao.findUniqueOrThrow({ where: { id }, include: includePadrao });
+      include: includePadrao,
+    });
+    await registrarAuditoria({
+      usuarioId: usuario.sub, entidade: 'manutencao', entidadeId: id,
+      acao: civil ? 'AUTORIZAR_MEDICAO' : 'CONFERIR_MEDICAO_EQUIPAMENTO',
+      dadosAntes: { status: atual.status, custoExecucao },
+      dadosDepois: { status: atualizado.status, medicaoId: medicao.id, total, justificativa, osAssinadaId, revisaoDocumentos, relatorioExecucao },
+    }, tx);
+    return atualizado;
   });
 }

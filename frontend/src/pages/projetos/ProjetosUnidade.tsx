@@ -6,8 +6,8 @@ import { api } from '../../api/client';
 import { LinkArquivoProtegido } from '../../components/ArquivoProtegido';
 import { arquivoPba, dataPba, SITUACOES_LAYOUT, type LayoutProjeto, type UnidadeProjeto } from './dados';
 
-export function PbasDaUnidade({ unidade, atualizar }: {
-  unidade: Pick<UnidadeProjeto, 'id' | 'documentosGestao' | 'padraoPba'>; atualizar: () => void;
+export function PbasDaUnidade({ unidade, atualizar, embutido = false }: {
+  unidade: Pick<UnidadeProjeto, 'id' | 'documentosGestao' | 'pba'>; atualizar: () => void; embutido?: boolean;
 }) {
   const [adicionando, setAdicionando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -38,9 +38,9 @@ export function PbasDaUnidade({ unidade, atualizar }: {
     }
   }
 
-  return <section className="equipamento-secao projeto-secao">
-    <header className="projeto-secao-topo"><h3>PBAs da Unidade</h3>
-      {!adicionando && <button className="btn btn-primary" type="button" onClick={() => { setMensagem(''); setAdicionando(true); }}>Anexar PBA aprovada</button>}
+  return <section className={embutido ? "projeto-documentos-embutidos" : "equipamento-secao projeto-secao"}>
+    <header className="projeto-secao-topo">{!embutido && <h3>PBAs da Unidade</h3>}
+      {!adicionando && <button className="btn btn-primary" type="button" onClick={() => { setMensagem(''); setAdicionando(true); }}>Anexar PBA Aprovada</button>}
     </header>
     {mensagem && <p role="status">{mensagem}</p>}
     {adicionando && <form className="projeto-formulario" onSubmit={enviar}>
@@ -65,7 +65,7 @@ export function PbasDaUnidade({ unidade, atualizar }: {
     {!unidade.documentosGestao.length ? <p>Nenhuma PBA anexada à unidade.</p> : <ul className="projeto-lista">
       {unidade.documentosGestao.map(pba => <li key={pba.id}>
         <div><strong>{pba.titulo}</strong><p>{[pba.referencia, dataPba(pba.data)].filter(Boolean).join(' · ')}</p>
-          {pba.id === unidade.padraoPba?.documento.id && <small>Referência dos quantitativos</small>}</div>
+          {pba.id === unidade.pba?.documento?.id && <small>Referência dos quantitativos</small>}</div>
         <LinkArquivoProtegido caminho={arquivoPba(unidade.id, pba.id)}>Abrir PBA</LinkArquivoProtegido>
       </li>)}
     </ul>}
@@ -159,7 +159,7 @@ export function AlteracoesLayoutProjeto({ unidade, atualizar }: { unidade: Unida
             {item.processoSei && <p>Processo SEI {item.processoSei}</p>}
           </div>
           {pode(usuario, 'MANUTENCAO_TRIAR') && <Link className="btn btn-outline"
-            to={`/programacoes/layout?programacaoId=${item.id}${item.modalidade ? `&modalidade=${item.modalidade}` : ''}`}>Abrir cronograma</Link>}
+            to={`/programacoes/layout?programacaoId=${item.id}${item.modalidade ? `&modalidade=${item.modalidade}` : ''}`}>Abrir Cronograma</Link>}
         </li>)}
       </ul>
     </section>}

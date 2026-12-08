@@ -83,27 +83,16 @@
 
 .projeto-unidade .busca-unidade input[type='search'] { margin: 0; }
 
-.projeto-exemplo {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
-  align-items: center;
-  gap: 1rem;
-}
-
-.projeto-exemplo h3,
-.projeto-exemplo h4,
 .projeto-estado h4,
 .projeto-referencia h3 {
   margin: 0;
 }
 
-.projeto-exemplo p,
 .projeto-estado p,
 .projeto-referencia-aviso p {
   margin: 0.375rem 0 0;
 }
 
-.projeto-exemplo-dados,
 .projeto-estado,
 .projeto-resumo > div {
   padding: 0.875rem 1rem;
@@ -112,8 +101,20 @@
   background: var(--surface-subtle);
 }
 
-.projeto-exemplo-dados .projeto-situacao { margin-top: 0.5rem; }
 .projeto-estado { margin: 0.875rem 0 0; }
+
+.projeto-documentos-embutidos {
+  padding-block: 0.75rem;
+}
+
+.projeto-itens-inventario {
+  margin-block: 0.75rem;
+}
+
+.projeto-itens-inventario p {
+  margin: 0 0 0.5rem;
+  color: var(--text-secondary);
+}
 
 .projeto-confirmacao {
   display: flex;
@@ -147,6 +148,14 @@
 
   .projeto-resumo > div { padding: 0.5rem; }
   .projeto-resumo dt { font-size: var(--fonte-secundaria); }
+
+  .projeto-formulario .projeto-tabela :is(th, td) {
+    padding-inline: 0.5rem;
+  }
+
+  .projeto-formulario .projeto-tabela input[type='number'] {
+    width: 4.5rem;
+  }
 }
 
 .page .pagina-transicao .projeto-unidade .field :is(input, select) {

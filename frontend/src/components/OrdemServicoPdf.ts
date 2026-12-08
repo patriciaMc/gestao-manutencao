@@ -15,7 +15,7 @@ export async function gerarPdfOrdemServico(m: Manutencao, origem: string) {
   const codigo = `OS-${String(os.numero).padStart(4, '0')}`;
   const chamado = codigoManutencao(m.numero);
   const url = new URL(`/manutencoes/${encodeURIComponent(m.id)}`, origem);
-  url.searchParams.set('conferirOS', os.id);
+  if (m.tipo !== 'EQUIPAMENTO') url.searchParams.set('conferirOS', os.id);
   const qr = await pdf.embedPng(await QRCode.toDataURL(url.href, { width: 300, margin: 4 }));
   const caminhosFotos = [...new Set([...(m.fotos ?? []), ...(m.problemasExtras ?? []).flatMap(p => p.fotos ?? [])])]
     .filter(caminho => !/\.pdf(?:[?#]|$)/i.test(caminho));
@@ -60,7 +60,10 @@ export async function gerarPdfOrdemServico(m: Manutencao, origem: string) {
   const diaISO = /^(\d{4})-(\d{2})-(\d{2})/.exec(os.dataPrevista);
   const diaPrevisto = diaISO ? `${diaISO[3]}/${diaISO[2]}/${diaISO[1]}` : formatarData(os.dataPrevista);
   const campos = [
-    ['UNIDADE', m.unidade.nome], ['LOCAL / CATEGORIA', [m.localAfetado, m.categoriaCivil?.nome].filter(Boolean).join(' · ')],
+    ['UNIDADE', m.unidade.nome],
+    m.tipo === 'EQUIPAMENTO'
+      ? ['PATRIMÔNIO / EQUIPAMENTO', [m.equipamento?.tombamento, m.equipamento?.descricao].filter(Boolean).join(' · ')]
+      : ['LOCAL / CATEGORIA', [m.localAfetado, m.categoriaCivil?.nome].filter(Boolean).join(' · ')],
     ['PRESTADOR', m.contrato?.prestador.nome ?? 'Não informado'], ['EQUIPE / VISITA', `${os.equipe} · ${diaPrevisto}`],
   ];
   campos.forEach(([rotulo, valor], i) => {
