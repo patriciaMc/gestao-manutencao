@@ -132,7 +132,7 @@ export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro, podeRenomear 
                 <span className="setores-nome">
                   {s.nome}
                   {!s.ativo && <span className="setores-inativo"> · inativo</span>}
-                  {s.pbaOficialId && <small> · Nome Oficial da PBA</small>}
+                  {s.pbaOficialId && <small> · {s.nomePbaPendente ? 'Nome Pendente de Validação' : 'Nome Oficial da PBA'}</small>}
                 </span>
                 <div className="setores-edicao-acoes">
                   {podeRenomear && !s.pbaOficialId && <button type="button" className="btn btn-outline" disabled={ocupado || Boolean(edicao)}

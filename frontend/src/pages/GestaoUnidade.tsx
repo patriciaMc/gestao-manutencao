@@ -44,7 +44,7 @@ interface Infraestrutura extends DadosSimples {
   residuos: Array<(typeof TIPOS_RESIDUO)[number][0]>;
 }
 type Documento = { id: string; tipo: 'PBA' | 'LAUDO'; titulo: string; data: string; formato: string; referencia?: string };
-export type Unidade = { id: string; nome: string; tipo: string; endereco?: string | null; emailBase?: string | null; responsavel?: { nome: string } | null; setores: { id: string; nome: string; pbaOficialId?: string | null }[]; dadosGestao: Infraestrutura | null; documentosGestao: Documento[] };
+export type Unidade = { id: string; nome: string; tipo: string; endereco?: string | null; emailBase?: string | null; responsavel?: { nome: string } | null; setores: { id: string; nome: string; pbaOficialId?: string | null; nomePbaPendente?: boolean }[]; dadosGestao: Infraestrutura | null; documentosGestao: Documento[] };
 const INICIAL: Infraestrutura = {
   hidrantes: 'DESCONHECIDO', bombasIncendio: 'DESCONHECIDO', modeloBombas: '',
   sprinklers: 'DESCONHECIDO', reservatorios: [], residuos: [],
@@ -140,7 +140,9 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
   const podeEditar = usuario?.perfil === 'OPERADOR' && pode(usuario, 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR');
   const consultaPadronizacao = pode(usuario, 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR');
   const editaPba = pode(usuario, 'PROJETOS_GERENCIAR');
-  const confereSetores = consultaPadronizacao || editaPba || podeEditar;
+  const editaItensPba = pode(usuario, 'PBA_CONFERIR_ITENS');
+  const consultaFichaCivil = consultaPadronizacao || editaPba || podeEditar;
+  const confereSetores = consultaFichaCivil || editaItensPba;
   const podeLevantarSetores = consultaPadronizacao || pode(usuario, 'CONFIGURACOES_GERENCIAR');
   const [cadastroSetores, setCadastroSetores] = useState(false);
   useEffect(() => {
@@ -291,8 +293,8 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
       </label>}
       <p className="unidade-texto-secundario">Use os nomes oficiais da PBA. Solicite adequação de placa para mudanças e aguarde a autorização do setor responsável.</p>
       {setoresVisiveis.length > 0 ? <ul className="unidade-setores-lista">
-        {setoresVisiveis.map(({ id, nome, pbaOficialId }) => <li key={id}>
-          {nome}{pbaOficialId && <small className="unidade-setor-oficial">Oficial da PBA</small>}
+        {setoresVisiveis.map(({ id, nome, pbaOficialId, nomePbaPendente }) => <li key={id}>
+          {nome}{pbaOficialId && <small className="unidade-setor-oficial">{nomePbaPendente ? 'Nome Pendente de Validação' : 'Oficial da PBA'}</small>}
         </li>)}
       </ul> : <p className="unidade-texto-secundario">{unidade.setores.length
         ? 'Nenhuma sala ou setor encontrado para essa busca.'
@@ -313,9 +315,9 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
         </Link>
       </p>}
     </details>
-    {!minha && confereSetores && <FichaCivil rota={rota} inicial={unidade.dadosGestao?.fichaCivil}
+    {!minha && consultaFichaCivil && <FichaCivil rota={rota} inicial={unidade.dadosGestao?.fichaCivil}
       setores={unidade.setores} edificacoes={unidade.dadosGestao?.edificacoes ?? []} podeEditar={podeEditar} />}
-    {confereSetores && <SetoresPba unidadeId={unidade.id} edita={editaPba}
+    {confereSetores && <SetoresPba unidadeId={unidade.id} edita={editaPba} editaItens={editaItensPba}
       aoAtualizar={aoAtualizarSetores} revisaoSetores={unidade.setores.map(setor => `${setor.id}:${setor.nome}`).join('|')} />}
     <DadosSimplesUnidade unidade={unidade} rota={rota} inicial={unidade.dadosGestao ?? {}} podeEditar={podeEditar} />
     <NormasDaUnidade unidade={unidade} />

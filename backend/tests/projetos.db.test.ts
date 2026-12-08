@@ -169,6 +169,46 @@ rodar('Projetos e quantitativos no PostgreSQL', () => {
     expect(depois.body.chamados).not.toContainEqual(expect.objectContaining({ id: certo.body.id }));
     expect(await prisma.logAuditoria.count({ where: { entidadeId: setorId, acao: 'CONFERIR_PBA_SETOR' } })).toBe(2);
   });
+  it('permite à Manutenção conferir apenas os itens da planta atual e mantém a validação do nome com Projetos', async () => {
+    const projetos = auth('OPERADOR', { sub: usuarioId, permissoes: ['PROJETOS_GERENCIAR'] });
+    const tecnico = auth('OPERADOR', { sub: usuarioId, permissoes: ['PBA_CONFERIR_ITENS'] });
+    const triagem = auth('OPERADOR', { sub: usuarioId, permissoes: ['MANUTENCAO_TRIAR'] });
+    const unidade = await prisma.unidade.create({ data: { tipo: 'UBSF', nome: 'Unidade de conferência delegada' } });
+    const setor = await prisma.setor.create({ data: { unidadeId: unidade.id, nome: 'Sala do levantamento' } });
+    const raiz = `/projetos/unidades/${unidade.id}`;
+    const ficha = `/unidades/${unidade.id}/gestao`;
+    const rota = `${raiz}/setores/${setor.id}/pba`;
+    const entrada = { documentoId: randomUUID(), nome: setor.nome, versao: 0, ambienteReferencia: null,
+      processoSei: null, chamadoId: null, itens: [{ tipoEquipamentoId: tipoId, quantidade: 3, itemReferencia: null }] };
+
+    expect((await api.get(ficha).set(tecnico)).status).toBe(200);
+    expect((await api.get('/projetos/catalogo').set(tecnico)).status).toBe(200);
+    expect((await api.put(rota).set(tecnico).send(entrada)).status).toBe(422);
+    expect((await api.post(`${ficha}/documentos`).set(tecnico)).status).toBe(403);
+    expect((await api.put(`${raiz}/setores-fora-pba`).set(tecnico).send({})).status).toBe(403);
+
+    const anexar = (data: string) => prisma.documentoGestaoUnidade.create({ data: {
+      unidadeId: unidade.id, tipo: 'PBA', titulo: 'Planta de teste', referencia: 'PBA DEMO-02',
+      data: new Date(data), formato: 'pdf', arquivo: pdf,
+    } });
+    const anterior = await anexar('2026-11-01');
+    const atual = await anexar('2026-12-01');
+    expect((await api.get(`${ficha}/documentos/${atual.id}`).set(tecnico)).status).toBe(200);
+    expect((await api.put(rota).set(tecnico).send({ ...entrada, documentoId: anterior.id })).status).toBe(409);
+    const itens = { ...entrada, documentoId: atual.id };
+    expect((await api.put(rota).set(triagem).send(itens)).status).toBe(403);
+    expect((await api.put(rota).set(tecnico).send({ ...itens, nome: 'Alteração indevida' })).status).toBe(403);
+    expect((await api.put(rota).set(tecnico).send(itens)).status).toBe(204);
+
+    const consulta = await api.get(`${raiz}/conferencia-setores`).set(tecnico);
+    expect(consulta.status).toBe(200);
+    expect(consulta.body.setores.find((item: { id: string }) => item.id === setor.id)).toMatchObject({ nome: setor.nome, nomePbaPendente: true, itensPba: [{ quantidade: 3 }] });
+    expect((await api.put(rota).set(projetos).send({ ...itens, nome: 'Nome oficial', versao: 1 })).status).toBe(204);
+    expect(await prisma.setor.findUnique({ where: { id: setor.id } })).toMatchObject({
+      nome: 'Nome oficial', nomePbaPendente: false, nomeLevantamento: setor.nome,
+    });
+    expect(await prisma.logAuditoria.count({ where: { entidadeId: setor.id, acao: 'CONFERIR_PBA_SETOR' } })).toBe(2);
+  });
   it('consolida os setores do mesmo documento e marca parciais quando sai uma nova planta', async () => {
     const projetos = auth('OPERADOR', { sub: usuarioId, permissoes: ['PROJETOS_GERENCIAR'] });
     const gestor = auth('OPERADOR', { sub: usuarioId, permissoes: ['PADRONIZACAO_GERENCIAR'] });

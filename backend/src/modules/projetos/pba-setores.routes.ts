@@ -10,7 +10,7 @@ import { registrarAuditoria } from '../../services/auditoria.service';
 export const pbaSetoresRouter = Router();
 
 export const permissoesConsultaPba = [
-  'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR',
+  'PROJETOS_GERENCIAR', 'PBA_CONFERIR_ITENS', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR',
 ] as const;
 
 const tipoItem = { id: true, nome: true, codigo: true } as const;
@@ -18,7 +18,7 @@ const pba = { id: true, titulo: true, referencia: true, data: true } as const;
 const fotosDoChamado = (arquivos: string[]) => arquivos.filter(arquivo => !arquivo.split('/').at(-1)?.startsWith('arte-'));
 type PedidoPlaca = { nomeSolicitado?: string; conferidaEm?: string };
 const setorSelect = {
-  id: true, nome: true, nomeLevantamento: true, ambienteReferencia: true, versaoPba: true,
+  id: true, nome: true, nomePbaPendente: true, nomeLevantamento: true, ambienteReferencia: true, versaoPba: true,
   processoSeiPba: true, chamadoPlacaPbaId: true, foraPbaDocumentoId: true, pbaOficial: { select: pba },
   itensPba: { select: { quantidade: true, itemReferencia: true, tipoEquipamento: { select: tipoItem } } },
 } as const;
@@ -50,7 +50,7 @@ pbaSetoresRouter.get('/unidades/:id/conferencia-setores', permitirCom([...permis
     where: { id }, select: {
       id: true, nome: true, tipo: true,
       setores: { where: { ativo: true }, select: setorSelect, orderBy: { nome: 'asc' } },
-      documentosGestao: { where: { tipo: 'PBA', referencia: { not: null } }, select: pba, orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }, { id: 'desc' }] },
+      documentosGestao: { where: { tipo: 'PBA', AND: [{ referencia: { not: null } }, { referencia: { notIn: [''] } }] }, select: pba, orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }, { id: 'desc' }] },
     },
   });
   if (!unidade) throw new AppError('Unidade não encontrada.', 404);
@@ -142,9 +142,10 @@ const entradaSetorPba = z.object({
 }).strict().refine(dados => dados.itens.length ? !dados.semItensNaPlanta : dados.semItensNaPlanta,
   'Registre os itens ou confirme que a planta deste setor não prevê bens.');
 
-pbaSetoresRouter.put('/unidades/:id/setores/:setorId/pba', permitirCom('PROJETOS_GERENCIAR'), validarBody(entradaSetorPba), async (req, res) => {
+pbaSetoresRouter.put('/unidades/:id/setores/:setorId/pba', permitirCom(['PROJETOS_GERENCIAR', 'PBA_CONFERIR_ITENS']), validarBody(entradaSetorPba), async (req, res) => {
   const { id, setorId } = z.object({ id: z.uuid(), setorId: z.uuid() }).parse(req.params);
   const dados: z.infer<typeof entradaSetorPba> = req.body;
+  const gerenciaProjetos = req.usuario!.permissoes.includes('PROJETOS_GERENCIAR');
   await prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM unidade WHERE id = ${id} FOR UPDATE`;
     const atual = await tx.setor.findFirst({ where: { id: setorId, unidadeId: id, ativo: true }, select: {
@@ -156,7 +157,21 @@ pbaSetoresRouter.put('/unidades/:id/setores/:setorId/pba', permitirCom('PROJETOS
     });
     if (!documento?.referencia?.trim()) throw new AppError('Selecione a PBA da unidade com referência de aprovação da Vigilância Sanitária.', 422);
 
-    const mudouNomeOficial = Boolean(atual.pbaOficialId && atual.nome !== dados.nome);
+    if (!gerenciaProjetos) {
+      if (dados.nome !== atual.nome || dados.chamadoId || dados.processoSei || dados.confirmouAprovacao) {
+        throw new AppError('A validação e a alteração do nome oficial são feitas em Projetos.', 403);
+      }
+      const documentoAtual = await tx.documentoGestaoUnidade.findFirst({
+        where: { unidadeId: id, tipo: 'PBA', referencia: { not: null, notIn: [''] } },
+        orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }, { id: 'desc' }], select: { id: true },
+      });
+      if (documentoAtual?.id !== dados.documentoId) throw new AppError('A PBA atual mudou. Recarregue a unidade antes de salvar.', 409);
+      if (atual.foraPbaDocumentoId === dados.documentoId) {
+        throw new AppError('Projetos precisa revisar este setor marcado como fora da planta.', 409);
+      }
+    }
+
+    const mudouNomeOficial = Boolean(atual.pbaOficialId && !atual.nomePbaPendente && atual.nome !== dados.nome);
     let pedidoPlaca: PedidoPlaca | undefined;
     if (mudouNomeOficial) {
       if (!dados.processoSei || !dados.chamadoId || !dados.confirmouAprovacao) {
@@ -182,7 +197,8 @@ pbaSetoresRouter.put('/unidades/:id/setores/:setorId/pba', permitirCom('PROJETOS
     const atualizados = await tx.setor.updateMany({
       where: { id: setorId, unidadeId: id, ativo: true, nome: atual.nome, versaoPba: dados.versao },
       data: {
-        nome: dados.nome, nomeLevantamento: atual.nomeLevantamento ?? atual.nome,
+        ...(gerenciaProjetos && { nome: dados.nome, nomeLevantamento: atual.nomeLevantamento ?? atual.nome }),
+        nomePbaPendente: !gerenciaProjetos && (!atual.pbaOficialId || atual.nomePbaPendente),
         pbaOficialId: dados.documentoId, ambienteReferencia: dados.ambienteReferencia, versaoPba: { increment: 1 },
         ...(atual.foraPbaDocumentoId === dados.documentoId && { foraPbaDocumentoId: null }),
         ...(mudouNomeOficial && { processoSeiPba: dados.processoSei, chamadoPlacaPbaId: dados.chamadoId }),
@@ -200,7 +216,7 @@ pbaSetoresRouter.put('/unidades/:id/setores/:setorId/pba', permitirCom('PROJETOS
     await tx.quantitativoPbaSetor.deleteMany({ where: { setorId } });
     if (dados.itens.length) await tx.quantitativoPbaSetor.createMany({ data: dados.itens.map(item => ({ setorId, ...item })) });
     await registrarAuditoria({ usuarioId: req.usuario!.sub, acao: 'CONFERIR_PBA_SETOR', entidade: 'setor', entidadeId: setorId,
-      dadosAntes: atual, dadosDepois: { ...dados, unidadeId: id } }, tx);
+      dadosAntes: atual, dadosDepois: { ...dados, unidadeId: id, somenteItens: !gerenciaProjetos } }, tx);
   });
   res.status(204).end();
 });

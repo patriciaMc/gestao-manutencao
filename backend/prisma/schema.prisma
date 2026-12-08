@@ -275,6 +275,7 @@ model Setor {
   ativo     Boolean  @default(true)
   criadoEm  DateTime @default(now()) @map("criado_em")
   nomeLevantamento   String? @map("nome_levantamento")
+  nomePbaPendente    Boolean @default(false) @map("nome_pba_pendente")
   pbaOficialId       String? @map("pba_oficial_id")
   pbaOficial         DocumentoGestaoUnidade? @relation("OficialPba", fields: [pbaOficialId], references: [id], onDelete: Restrict)
   foraPbaDocumentoId String? @map("fora_pba_documento_id")

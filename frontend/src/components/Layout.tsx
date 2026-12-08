@@ -373,7 +373,7 @@ export function Layout() {
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /><span className="sidebar-rotulo">Perfil da Empresa</span>
           </NavLink>}
-          {pode(usuario, 'MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR', 'PADRONIZACAO_GERENCIAR') && <NavLink to={ROTA_GESTAO_UNIDADES} onClick={fecharSidebar}
+          {pode(usuario, 'MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'PBA_CONFERIR_ITENS') && <NavLink to={ROTA_GESTAO_UNIDADES} onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /><span className="sidebar-rotulo">{NOME_GESTAO_UNIDADES}</span>
           </NavLink>}

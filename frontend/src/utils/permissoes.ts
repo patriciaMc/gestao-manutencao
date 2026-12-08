@@ -32,7 +32,10 @@ export const GRUPOS_PERMISSOES = [
     { id: 'INVENTARIO_GERENCIAR', rotulo: 'Gerenciar Inventário' },
     { id: 'PADRONIZACAO_GERENCIAR', rotulo: 'Definir Padronização Patrimonial' },
   ] },
-  { grupo: 'Projetos', permissoes: [{ id: 'PROJETOS_GERENCIAR', rotulo: 'Registrar PBAs e Gerenciar Projetos e Placas' }] },
+  { grupo: 'Projetos', permissoes: [
+    { id: 'PROJETOS_GERENCIAR', rotulo: 'Registrar PBAs e Gerenciar Projetos e Placas' },
+    { id: 'PBA_CONFERIR_ITENS', rotulo: 'Conferir Itens da PBA por Setor' },
+  ] },
   { grupo: 'Gestão PDCA e Ringi', permissoes: [
     { id: 'GOVERNANCA_GERIR', rotulo: 'Gerir Casos, Ciclos e Regras do Setor' },
     { id: 'GOVERNANCA_ATESTAR', rotulo: 'Registrar Diagnóstico e Atestar Tecnicamente' },

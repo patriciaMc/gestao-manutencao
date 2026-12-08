@@ -16,7 +16,7 @@
   const perfilOutraUnidade = { ...perfilUnidade, id: 'unidade-vale-demo', nome: 'UBSF Vila do Ipê · Teste',
     email: 'unidade-vale@exemplo.org', unidadeId: 'unidade-vale', unidadeNome: 'UBSF Vila do Ipê' };
   const perfilTecnico = { ...usuario, id: 'tecnico-demo', nome: 'Técnico · Teste', email: 'tecnico@exemplo.org', tipoConta: 'TECNICO',
-    permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'GOVERNANCA_ATESTAR'] };
+    permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'GOVERNANCA_ATESTAR', 'PBA_CONFERIR_ITENS'] };
   const tokenPrestador = 'sessao-ficticia-prestador';
   const perfilPrestador = {
     id: 'usuario-prestador-demo', nome: 'Prestador · Teste', email: 'prestador@exemplo.org',
@@ -2826,7 +2826,7 @@
       const propria = atual.perfil === 'UNIDADE';
       const idUnidade = propria && unidadePedida === 'minha' ? atual.unidadeId : unidadePedida;
       if ((propria && idUnidade !== atual.unidadeId) || (!propria && !atual.permissoes.some((p) =>
-        ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR', 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR'].includes(p)))) return erro('Acesso restrito à unidade.', 403);
+        ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR', 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'PBA_CONFERIR_ITENS'].includes(p)))) return erro('Acesso restrito à unidade.', 403);
       const daUnidade = unidadePorId.get(idUnidade);
       if (!daUnidade) return erro('Unidade não encontrada.', 404);
       const fichas = carregarInventario('gestao-unidades', {});

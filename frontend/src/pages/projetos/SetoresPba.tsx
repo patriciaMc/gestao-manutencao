@@ -12,14 +12,15 @@ import { compararSetores, type ConferenciaSetores, type SetorPba, type TipoItemP
 import { referenciasPorAmbiente } from './referenciasPorAmbiente';
 import './Projetos.css';
 
-export function SetoresPba({ unidadeId, edita, aoAtualizar, revisaoSetores }: {
-  unidadeId: string; edita: boolean; aoAtualizar?: () => void; revisaoSetores: string;
+export function SetoresPba({ unidadeId, edita, editaItens, aoAtualizar, revisaoSetores }: {
+  unidadeId: string; edita: boolean; editaItens?: boolean; aoAtualizar?: () => void; revisaoSetores: string;
 }) {
+  const podePreencher = edita || editaItens;
   const rota = `/projetos/unidades/${encodeURIComponent(unidadeId)}`;
   const carga = useCarga(() => api.get<ConferenciaSetores>(`${rota}/conferencia-setores`), true,
     'Não foi possível carregar a conferência da PBA.', revisaoSetores);
   const [filtro, setFiltro] = useState('');
-  const [somentePendentes, setSomentePendentes] = useState(false);
+  const [situacao, setSituacao] = useState('todos');
   const [buscaSetor, setBuscaSetor] = useState('');
   const [editandoId, setEditandoId] = useState('');
   const [pedidoId, setPedidoId] = useState('');
@@ -33,7 +34,8 @@ export function SetoresPba({ unidadeId, edita, aoAtualizar, revisaoSetores }: {
   const foraDaPlanta = dados?.setores.filter(item => pbaAtual && item.foraPbaDocumentoId === pbaAtual.id) ?? [];
   const pendentes = dados?.setores.filter(item =>
     !pbaAtual || (item.pbaOficial?.id !== pbaAtual.id && item.foraPbaDocumentoId !== pbaAtual.id)) ?? [];
-  const setoresVisiveis = (somentePendentes ? pendentes : dados?.setores ?? [])
+  const setoresVisiveis = (situacao === 'pendentes' ? pendentes : dados?.setores ?? [])
+    .filter(item => situacao !== 'nome-pendente' || item.nomePbaPendente)
     .filter(item => correspondeOpcao(`${item.nome} ${item.nomeLevantamento ?? ''}`, buscaSetor));
   const relatorio = dados ? compararSetores({ ...dados, setores: dados.setores.filter(item => !foraDaPlanta.includes(item)) }, filtro) : [];
   const semSetor = filtro || !dados ? [] : dados.inventario.filter(bem => bem.setorId === null);
@@ -94,7 +96,7 @@ export function SetoresPba({ unidadeId, edita, aoAtualizar, revisaoSetores }: {
 
   return <section className="equipamento-secao projeto-secao pba-setores" id="conferencia-pba" aria-labelledby="pba-setores-titulo">
     <header className="projeto-secao-topo">
-      <h3 id="pba-setores-titulo">{edita ? 'Itens da PBA por Setor' : 'Conferência da PBA por Setor'}</h3>
+      <h3 id="pba-setores-titulo">{podePreencher ? 'Itens da PBA por Setor' : 'Conferência da PBA por Setor'}</h3>
       <button className="btn btn-outline" type="button" disabled={!relatorio.length && !semSetor.length && !foraDaPlanta.length}
         onClick={baixarRelatorio}>Baixar Relatório CSV</button>
     </header>
@@ -102,9 +104,13 @@ export function SetoresPba({ unidadeId, edita, aoAtualizar, revisaoSetores }: {
     {carga.falha && <p role="alert">{carga.falha} <button type="button" className="btn btn-outline" onClick={carga.recarregar}>Tentar Novamente</button></p>}
     {mensagem && <p role="status">{mensagem}</p>}
     {dados && <>
+      {!pbaAtual && podePreencher && <p className="projeto-texto-auxiliar">
+        {edita ? 'Anexe a PBA aprovada para liberar o preenchimento dos itens.'
+          : 'Peça à equipe de Projetos para anexar a PBA aprovada e liberar o preenchimento dos itens.'}
+      </p>}
       {pbaAtual && <p className="projeto-texto-auxiliar">
         <LinkArquivoProtegido caminho={arquivoPba(unidadeId, pbaAtual.id)}>Abrir PBA Atual · {pbaAtual.referencia}</LinkArquivoProtegido>
-        {' · '}{dados.setores.length - pendentes.length - foraDaPlanta.length} de {dados.setores.length} setores conferidos nesta planta
+        {' · '}{dados.setores.length - pendentes.length - foraDaPlanta.length} de {dados.setores.length} setores com itens conferidos nesta planta
         {foraDaPlanta.length > 0 && ` · ${foraDaPlanta.length} fora da planta`}
       </p>}
       {edita && <details className="projeto-como-conta" open={!dados.documentosGestao.length}>
@@ -120,7 +126,7 @@ export function SetoresPba({ unidadeId, edita, aoAtualizar, revisaoSetores }: {
           </button>
         </li>)}</ul>
       </details>}
-      {setor && <EditorSetor key={setor.id} setor={setor} dados={dados} rota={rota} pedidoId={pedidoId}
+      {setor && <EditorSetor key={setor.id} setor={setor} dados={dados} rota={rota} pedidoId={pedidoId} gerenciaProjetos={edita}
         temProximo={pendentes.some(item => item.id !== setor.id)} cancelar={() => setEditandoId('')}
         salvo={continuar => {
           const proximo = pendentes.find(item => item.id !== setor.id);
@@ -135,14 +141,15 @@ export function SetoresPba({ unidadeId, edita, aoAtualizar, revisaoSetores }: {
         }} />}
       {!setor && <>
         <div className="projeto-campos">
-          {edita ? <>
+          {podePreencher ? <>
             <label className="field">Buscar Setor
               <input type="search" value={buscaSetor} onChange={e => setBuscaSetor(e.target.value)} placeholder="Nome do setor" />
             </label>
             <label className="field">Situação na PBA Atual
-              <select value={somentePendentes ? 'pendentes' : 'todos'} onChange={e => setSomentePendentes(e.target.value === 'pendentes')}>
+              <select value={situacao} onChange={e => setSituacao(e.target.value)}>
                 <option value="todos">Todos os Setores</option>
                 <option value="pendentes">Aguardando Conferência</option>
+                <option value="nome-pendente">Nome Oficial Pendente</option>
               </select>
             </label>
           </> : <label className="field">Setor
@@ -161,9 +168,9 @@ export function SetoresPba({ unidadeId, edita, aoAtualizar, revisaoSetores }: {
         </div>}
         {!dados.setores.length && <p>Cadastre as salas em Salas e Setores para iniciar a conferência.</p>}
         {edita && !dados.setores.length && <Link to={`/manutencao/unidades/${encodeURIComponent(unidadeId)}`}>Abrir Ficha da Unidade</Link>}
-        {edita && setoresVisiveis.length === 0 && dados.setores.length > 0 && <p>Nenhum setor para este filtro.</p>}
+        {podePreencher && setoresVisiveis.length === 0 && dados.setores.length > 0 && <p>Nenhum setor para este filtro.</p>}
         <ul className="projeto-lista">
-          {setoresVisiveis.filter(item => edita || !filtro || item.id === filtro).map(item => <li key={item.id}>
+          {setoresVisiveis.filter(item => podePreencher || !filtro || item.id === filtro).map(item => <li key={item.id}>
             <div>
               {edita && pbaAtual && pendentes.includes(item) ? <label className="checkbox-linha">
                 <input type="checkbox" aria-label={`Selecionar ${item.nome} para marcar fora da planta`}
@@ -173,14 +180,17 @@ export function SetoresPba({ unidadeId, edita, aoAtualizar, revisaoSetores }: {
               </label> : <strong>{item.nome}</strong>}
               <p>{pbaAtual && item.foraPbaDocumentoId === pbaAtual.id ? 'Fora da Planta Atual'
                 : item.pbaOficial && item.pbaOficial.id === pbaAtual?.id
-                ? `Conferido na PBA Atual · ${item.itensPba.length} tipos de item`
+                ? `Itens conferidos na PBA atual · Tipos de item: ${item.itensPba.length}`
                 : item.pbaOficial ? 'Conferido na PBA Anterior' : 'Aguardando Conferência'}</p>
+              {item.nomePbaPendente && <p className="projeto-texto-auxiliar">Nome oficial pendente de validação por Projetos.</p>}
               {item.nomeLevantamento && item.nomeLevantamento !== item.nome && <small>Levantamento: {item.nomeLevantamento}</small>}
               {!edita && item.pbaOficial && <p><LinkArquivoProtegido caminho={arquivoPba(unidadeId, item.pbaOficial.id)}>
                 Abrir PBA · {item.pbaOficial.referencia}
               </LinkArquivoProtegido>{item.processoSeiPba && <> · SEI {item.processoSeiPba}</>}</p>}
             </div>
-            {edita && <button type="button" className="btn btn-outline" disabled={!pbaAtual || salvandoFora}
+            {podePreencher && <button type="button" className="btn btn-outline"
+              disabled={!pbaAtual || salvandoFora || (!edita && foraDaPlanta.includes(item))}
+              title={!pbaAtual ? 'Aguardando o anexo da PBA aprovada' : undefined}
               aria-label={`${pbaAtual && item.pbaOficial?.id === pbaAtual.id ? 'Revisar' : 'Preencher'} ${item.nome}`}
               onClick={() => abrirEditor(item.id)}>
               {pbaAtual && item.pbaOficial?.id === pbaAtual.id ? 'Revisar Itens' : 'Preencher Itens'}
@@ -188,7 +198,7 @@ export function SetoresPba({ unidadeId, edita, aoAtualizar, revisaoSetores }: {
           </li>)}
         </ul>
       </>}
-      {(!edita || !setor) && (relatorio.length > 0 || semSetor.length > 0) && <details className="projeto-como-conta" open={!edita}>
+      {(!podePreencher || !setor) && (relatorio.length > 0 || semSetor.length > 0) && <details className="projeto-como-conta" open={!edita}>
         <summary>Comparar Planta, Inventário e Manual</summary>
         <div className="projeto-tabela">
         <table aria-label="Conferência da planta, inventário e proposta">
@@ -206,8 +216,8 @@ export function SetoresPba({ unidadeId, edita, aoAtualizar, revisaoSetores }: {
   </section>;
 }
 
-function EditorSetor({ setor, dados, rota, pedidoId, temProximo, cancelar, salvo }: {
-  setor: SetorPba; dados: ConferenciaSetores; rota: string; pedidoId: string; temProximo: boolean; cancelar: () => void; salvo: (continuar: boolean) => void;
+function EditorSetor({ setor, dados, rota, pedidoId, gerenciaProjetos, temProximo, cancelar, salvo }: {
+  setor: SetorPba; dados: ConferenciaSetores; rota: string; pedidoId: string; gerenciaProjetos: boolean; temProximo: boolean; cancelar: () => void; salvo: (continuar: boolean) => void;
 }) {
   const nomeDoPedido = dados.chamados.find(item => item.id === pedidoId)?.adequacaoPlaca.nomeSolicitado;
   const [nome, setNome] = useState(nomeDoPedido ?? setor.nome);
@@ -227,7 +237,7 @@ function EditorSetor({ setor, dados, rota, pedidoId, temProximo, cancelar, salvo
   const tiposNoSetor = dados.inventario.filter(item => item.setorId === setor.id &&
     !itens.some(atual => atual.tipoEquipamento.id === item.tipoEquipamento.id));
   const sugestoes = referenciasPorAmbiente.find(ref => ref.ambiente === ambiente)?.itens ?? [];
-  const renomeia = Boolean(setor.pbaOficial && nome.trim() !== setor.nome);
+  const renomeia = Boolean(gerenciaProjetos && setor.pbaOficial && !setor.nomePbaPendente && nome.trim() !== setor.nome);
   const chamados = dados.chamados.filter(item => item.adequacaoPlaca?.nomeSolicitado?.trim() === nome.trim() &&
     item.fotos.length > 0 && item.setores.some(local => local.setorId === setor.id));
   const chamado = chamados.find(item => item.id === chamadoId);
@@ -256,16 +266,17 @@ function EditorSetor({ setor, dados, rota, pedidoId, temProximo, cancelar, salvo
   return <form className="projeto-formulario" onSubmit={salvar}>
     <fieldset disabled={salvando}>
       <legend>Conferir {setor.nome}</legend>
+      {!gerenciaProjetos && <p className="projeto-texto-auxiliar">Confira os itens e as quantidades na planta aprovada. Se o nome do setor na planta for diferente, avise a equipe de Projetos.</p>}
       <div className="projeto-campos">
-        <label className="field">Nome Oficial na Planta *
+        {gerenciaProjetos && <label className="field">Nome Oficial na Planta *
           <input value={nome} required minLength={2} maxLength={80} onChange={e => {
             setNome(e.target.value);
             setChamado('');
             setConfirmouAprovacao(false);
           }} />
-        </label>
+        </label>}
         <label className="field">PBA Aprovada *
-          <select required value={documentoId} onChange={e => {
+          <select required disabled={!gerenciaProjetos} value={documentoId} onChange={e => {
             const id = e.target.value;
             setDocumento(id);
             setSemItensNaPlanta(false);

@@ -69,7 +69,7 @@ unidadesRouter.post('/gestao/sci/importar', permitirCom('CONFIGURACOES_GERENCIAR
   });
 
 const permissoesGestao = ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'] as const;
-const acessoGestao = permitirCom([...permissoesGestao, 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR'], 'UNIDADE');
+const acessoGestao = permitirCom([...permissoesGestao, 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'PBA_CONFERIR_ITENS'], 'UNIDADE');
 const editarPba = permitirCom('PROJETOS_GERENCIAR');
 const editarGestao = permitirCom([...permissoesGestao]);
 const capacidadeReservatorio = z.number().positive().max(10_000_000);
@@ -115,7 +115,7 @@ unidadesRouter.get('/:id/gestao', acessoGestao, async (req, res) => {
     where: { id },
     select: { id: true, nome: true, tipo: true, endereco: true, emailBase: true, responsavel: { select: { nome: true } }, dadosGestao: true,
       predioCompartilhado: { select: { endereco: true } },
-      setores: { where: { ativo: true }, select: { id: true, nome: true, pbaOficialId: true }, orderBy: { nome: 'asc' } },
+      setores: { where: { ativo: true }, select: { id: true, nome: true, pbaOficialId: true, nomePbaPendente: true }, orderBy: { nome: 'asc' } },
       documentosGestao: { select: metadadosDocumento, orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }] },
     },
   });
@@ -194,7 +194,7 @@ unidadesRouter.post('/:id/gestao/documentos', permitirCom([...permissoesGestao, 
   res.status(201).json(salvo);
 });
 
-unidadesRouter.get('/:id/gestao/documentos/:documentoId', permitirCom([...permissoesGestao, 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR'], 'UNIDADE'), async (req, res) => {
+unidadesRouter.get('/:id/gestao/documentos/:documentoId', permitirCom([...permissoesGestao, 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'PBA_CONFERIR_ITENS'], 'UNIDADE'), async (req, res) => {
   const id = unidadeDaGestao(req.usuario!, req.params.id);
   const documento = await prisma.documentoGestaoUnidade.findFirst({
     where: {

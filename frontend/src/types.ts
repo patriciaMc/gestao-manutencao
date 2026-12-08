@@ -238,6 +238,7 @@ export interface LinhaRelatorio {
 
 export interface Setor {
   pbaOficialId?: string | null;
+  nomePbaPendente?: boolean;
   id: string;
   nome: string;
   ativo: boolean;

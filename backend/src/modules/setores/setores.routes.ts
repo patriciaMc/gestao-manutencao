@@ -13,7 +13,7 @@ export const setoresRouter = Router();
 
 setoresRouter.use(autenticar);
 
-const select = { id: true, nome: true, ativo: true, unidadeId: true, pbaOficialId: true,
+const select = { id: true, nome: true, ativo: true, unidadeId: true, pbaOficialId: true, nomePbaPendente: true,
   unidade: { select: { id: true, nome: true } } } as const;
 
 // A lista também serve a quem avalia chamados, para escolher o setor
@@ -68,7 +68,10 @@ setoresRouter.post('/', permitirCom(['CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERE
 setoresRouter.patch('/:id', permitirCom(['CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR']), validarBody(setorSchema.partial()), async (req, res) => {
   const antes = await prisma.setor.findUnique({ where: { id: req.params.id } });
   if (!antes) throw new AppError('Setor não encontrado.', 404);
-  if (antes.pbaOficialId) throw new AppError('Setor oficial da PBA. Solicite a adequação de placa para revisão de Projetos.', 409);
+  if (antes.pbaOficialId) {
+    throw new AppError(antes.nomePbaPendente ? 'O setor tem itens conferidos. Projetos deve validar o nome oficial.'
+      : 'Setor oficial da PBA. Solicite a adequação de placa para revisão de Projetos.', 409);
+  }
   if (req.body.unidadeId && req.body.unidadeId !== antes.unidadeId && !req.usuario!.permissoes.includes('CONFIGURACOES_GERENCIAR')) {
     throw new AppError('Somente Configurações pode mover um setor para outra unidade.', 403);
   }

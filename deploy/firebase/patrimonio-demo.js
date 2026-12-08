@@ -50,6 +50,7 @@
       unidades, categorias, bens, setores, chamados, salvarChamados, exemplo } = ctx;
     const pode = permissao => atual.perfil === 'OPERADOR' && atual.permissoes.includes(permissao);
     const projetos = pode('PROJETOS_GERENCIAR');
+    const confereItensPba = pode('PBA_CONFERIR_ITENS');
     const editaPadrao = pode('PADRONIZACAO_GERENCIAR');
     const patrimonio = pode('SOLICITACOES_GERENCIAR');
     const agora = () => new Date().toISOString();
@@ -239,7 +240,7 @@
       const arquivo = await arquivoLocal(arquivoRota[1]);
       return arquivo ? new Response(arquivo, { headers: { 'Content-Type': arquivo.type } }) : erro('Arquivo não encontrado.', 404);
     }
-    if (rota === '/projetos/catalogo' && metodo === 'GET') return projetos || editaPadrao ? json(catalogo) : erro('Acesso restrito.', 403);
+    if (rota === '/projetos/catalogo' && metodo === 'GET') return projetos || editaPadrao || confereItensPba ? json(catalogo) : erro('Acesso restrito.', 403);
     if (rota === '/projetos/conferencia-unidades' && metodo === 'GET') {
       if (!projetos) return erro('Acesso restrito.', 403);
       return json([...selecao.values()].filter(unidade => unidade.ativo).map(({ id, nome, tipo, distrito }) => {
@@ -269,7 +270,7 @@
     const conferencia = /^\/projetos\/unidades\/([^/]+)\/(?:conferencia-setores|setores\/([^/]+)\/pba)$/.exec(rota);
     if (conferencia) {
       const [, id, setorId] = conferencia;
-      if (!projetos && !(metodo === 'GET' && ['INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].some(pode))) {
+      if (!projetos && !confereItensPba && !(metodo === 'GET' && ['INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].some(pode))) {
         return erro('Acesso restrito.', 403);
       }
       const unidade = selecao.get(id);
@@ -305,7 +306,14 @@
         }
         if ((sala.versaoPba ?? 0) !== dados.versao || setores.some(outro => outro.unidadeId === id && outro.id !== setorId &&
           outro.nome.toLowerCase() === nome.toLowerCase())) return erro('O setor foi atualizado ou este nome já está em uso.', 409);
-        const mudouNome = sala.pbaOficialId && sala.nome !== nome;
+        if (!projetos) {
+          if (nome !== sala.nome || dados.chamadoId || dados.processoSei || dados.confirmouAprovacao) {
+            return erro('A validação e a alteração do nome oficial são feitas em Projetos.', 403);
+          }
+          if (documentosGestao[0]?.id !== dados.documentoId) return erro('A PBA atual mudou. Recarregue a unidade.', 409);
+          if (sala.foraPbaDocumentoId === dados.documentoId) return erro('Projetos precisa revisar este setor marcado como fora da planta.', 409);
+        }
+        const mudouNome = sala.pbaOficialId && !sala.nomePbaPendente && sala.nome !== nome;
         const chamado = doChamado.find(item => item.id === dados.chamadoId && item.adequacaoPlaca.nomeSolicitado === nome &&
           item.fotos.length && item.setores.some(local => local.setorId === setorId));
         if (mudouNome && (!chamado || !dados.confirmouAprovacao || (dados.processoSei?.trim().length ?? 0) < 5)) {
@@ -314,7 +322,9 @@
         if (!Array.isArray(dados.itens) || dados.itens.length > 500 || Boolean(dados.semItensNaPlanta) === Boolean(dados.itens.length) || new Set(dados.itens.map(item => item.tipoEquipamentoId)).size !== dados.itens.length ||
           dados.itens.some(item => !catalogo.some(tipo => tipo.id === item.tipoEquipamentoId) || !Number.isInteger(item.quantidade) ||
             item.quantidade < 0 || item.quantidade > 1000000)) return erro('Confira os itens e as quantidades.', 422);
-        const atualizada = { ...sala, nome, nomeLevantamento: sala.nomeLevantamento ?? sala.nome,
+        const atualizada = { ...sala,
+          ...(projetos && { nome, nomeLevantamento: sala.nomeLevantamento ?? sala.nome }),
+          nomePbaPendente: !projetos && (!sala.pbaOficialId || Boolean(sala.nomePbaPendente)),
           pbaOficialId: dados.documentoId, versaoPba: dados.versao + 1,
           ...(sala.foraPbaDocumentoId === dados.documentoId && { foraPbaDocumentoId: null }), ambienteReferencia: dados.ambienteReferencia,
           ...(mudouNome && { processoSeiPba: dados.processoSei.trim(), chamadoPlacaPbaId: chamado.id }),

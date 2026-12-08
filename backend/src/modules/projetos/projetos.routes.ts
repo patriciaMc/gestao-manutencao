@@ -26,7 +26,7 @@ const itensPadrao = { select: { tipoEquipamento: { select: tipoCatalogo }, minim
 const itensPatrimoniais = { select: { tipoEquipamento: { select: tipoCatalogo }, minimo: true, maximo: true } } as const;
 const padraoSelect = { documento: { select: metadadosPba }, versao: true, itens: itensPadrao } as const;
 
-projetosRouter.get('/catalogo', permitirCom(['PROJETOS_GERENCIAR', 'PADRONIZACAO_GERENCIAR']), async (_req, res) => {
+projetosRouter.get('/catalogo', permitirCom(['PROJETOS_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'PBA_CONFERIR_ITENS']), async (_req, res) => {
   res.json(await prisma.tipoEquipamento.findMany({ select: { ...tipoCatalogo, nomesAlternativos: true }, orderBy: [{ nome: 'asc' }, { codigo: 'asc' }] }));
 });
 

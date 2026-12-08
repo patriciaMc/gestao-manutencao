@@ -186,7 +186,7 @@ function RotasProtegidas() {
           <Route path="/configuracoes/usuarios/:id" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><UsuarioFormulario /></Restrita>} />
           <Route path="/configuracoes/regras-cronogramas" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><RegrasCronogramas /></Restrita>} />
           <Route path="/configuracoes/unidades" element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR']}><Unidades /></Restrita>} />
-          <Route path={ROTA_GESTAO_UNIDADES} element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR', 'PADRONIZACAO_GERENCIAR']}><GestaoUnidadesLayout /></Restrita>}>
+          <Route path={ROTA_GESTAO_UNIDADES} element={<Restrita permissoes={['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'PBA_CONFERIR_ITENS']}><GestaoUnidadesLayout /></Restrita>}>
             <Route index element={<GestaoUnidadesManutencao />} />
             <Route path=":id" element={<GestaoUnidadesManutencao />} />
             <Route path="projetos" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Outlet /></Restrita>}>
