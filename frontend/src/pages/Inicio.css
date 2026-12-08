@@ -17,31 +17,13 @@
 .inicio-caixa-entrada {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
+  gap: var(--espaco-secao);
 }
 
 .inicio-coluna-secundaria {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-}
-
-@media (min-width: 960px) {
-  .inicio-coluna-secundaria {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-  }
-
-  .inicio-coluna-secundaria > .inicio-lista {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  .inicio-coluna-secundaria .inicio-lista-corpo {
-    flex: 1;
-    min-height: 0;
-  }
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  gap: var(--espaco-secao);
 }
 
 /* Superfície no padrão Inventário / civil-parecidos */
@@ -323,24 +305,34 @@
 }
 
 /* —— Mensagens —— */
+.inicio-mensagem-linha {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--espaco-campos);
+  padding: 10px 16px;
+}
+
+.inicio-mensagem-linha:hover,
+.inicio-mensagem-linha:focus-within {
+  background: var(--surface-subtle);
+}
+
 .inicio-mensagem {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  padding: 10px 16px;
+  min-width: 0;
+  padding-block: 4px;
   color: var(--text);
   text-decoration: none;
-  transition: background .12s ease;
-}
-
-.inicio-mensagem:hover {
-  background: #f7f7f7;
 }
 
 .inicio-mensagem:focus-visible {
-  outline: 2px solid #005bd3;
-  outline-offset: -2px;
+  border-radius: 4px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .inicio-mensagem-corpo {
@@ -358,11 +350,7 @@
   font-weight: 650;
 }
 
-.inicio-mensagem-titulo {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.inicio-mensagem-titulo { overflow-wrap: anywhere; }
 
 .inicio-mensagem-trecho {
   overflow: hidden;
@@ -376,8 +364,7 @@
   .inicio-pendencia,
   .inicio-pendencia-seta,
   .inicio-atualizacao,
-  .inicio-atualizacao-seta,
-  .inicio-mensagem {
+  .inicio-atualizacao-seta {
     transition: none;
   }
 }
@@ -390,7 +377,7 @@
   .inicio-lista-cabecalho,
   .inicio-pendencia,
   .inicio-atualizacao,
-  .inicio-mensagem {
+  .inicio-mensagem-linha {
     padding-left: 14px;
     padding-right: 14px;
   }
@@ -400,7 +387,12 @@
   }
 }
 
-.inicio-servicos-unidade { margin-bottom: 16px; }
+@media (max-width: 360px) {
+  .inicio-mensagem-linha { grid-template-columns: minmax(0, 1fr); gap: var(--espaco-rotulo); }
+  .inicio-mensagem-linha > .numero-chamado-link { justify-self: start; }
+}
+
+.inicio-servicos-unidade { margin-bottom: var(--espaco-secao); }
 .inicio-servicos-unidade .inicio-lista-titulo { justify-content: space-between; flex-wrap: wrap; }
 .inicio-servicos-opcoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 10px; padding: 12px 16px 16px; }
 .inicio-servicos-opcoes a { display: grid; align-content: start; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; }

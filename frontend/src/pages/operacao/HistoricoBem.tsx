@@ -40,18 +40,30 @@ function BuscaBem() {
   const { dados, carregando, falha } = useCarga(() => api.get<Bem[]>('/bens-integrados?busca=' + encodeURIComponent(termo)),
     true, 'Não foi possível consultar os bens.', termo);
   return <section className="gestao-page operacao-page">
-    <header className="page-header"><h2>Histórico e Comunicação dos Bens</h2></header>
-    <section className="equipamento-secao">
+    <header className="page-header bem-historico-cabecalho">
+      <div>
+        <h2>Histórico e Comunicação dos Bens</h2>
+        <p>Consulte os chamados e as solicitações de um bem e envie recados internos às equipes de Patrimônio, Manutenção Civil e Equipamentos.</p>
+      </div>
+    </header>
+    <section className="equipamento-secao bem-busca" aria-label="Busca e resultados de bens">
       <form className="operacao-filtros operacao-busca" onSubmit={evento => { evento.preventDefault(); setTermo(busca.trim()); }}>
         <label className="field">Buscar Bem<input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Número do patrimônio, item ou unidade" /></label>
         <button className="btn btn-primary">Buscar</button>
       </form>
       {falha && <p role="alert">{falha}</p>}
       {carregando && <p role="status">Consultando bens…</p>}
-      <ul className="operacao-lista">{dados?.map(bem => <li key={bem.id}>
-        <Link to={'/historico-do-bem/' + bem.id}><strong>{bem.tombamento}</strong> · {bem.descricao}</Link>
-        <small>{bem.unidade.nome}{bem.setor?.nome && ' · ' + bem.setor.nome}</small>
-      </li>)}</ul>
+      {Boolean(dados?.length) && <ul className="operacao-lista bem-resultados">
+        {dados?.map(bem => <li key={bem.id}>
+          <Link to={'/historico-do-bem/' + bem.id} className="bem-resultado">
+            <span className="bem-resultado-patrimonio">{bem.tombamento}</span>
+            <span className="bem-resultado-descricao">
+              <strong>{bem.descricao}</strong>
+              <small>{bem.unidade.nome}{bem.setor?.nome && ' · ' + bem.setor.nome}</small>
+            </span>
+          </Link>
+        </li>)}
+      </ul>}
       {dados?.length === 0 && <p>Nenhum bem encontrado.</p>}
     </section>
   </section>;

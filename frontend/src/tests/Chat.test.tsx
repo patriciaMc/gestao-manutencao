@@ -247,7 +247,7 @@ describe('Tela de conversas', () => {
     // sem abrir a conversa: contador no menu, item em destaque e título da aba
     const menu = await screen.findByRole('navigation', { name: 'Conversas' });
     expect(await within(menu).findByRole('link', { name: /SOL-0012.*3 mensagens não lidas/ })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: /Papo de Serviço.*3 mensagens não lidas/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Central de Mensagens.*3 mensagens não lidas/ })).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('(3) Gestão Patrimonial'));
 
     // abrir a conversa marca como lida e zera os indicadores sem recarregar a página
@@ -288,7 +288,7 @@ describe('Tela de conversas', () => {
   it('o menu principal tem o item Conversas', async () => {
     abrir('/');
     render(<App />);
-    expect(await screen.findByRole('link', { name: 'Papo de Serviço' })).toHaveAttribute('href', '/conversas');
+    expect(await screen.findByRole('link', { name: 'Central de Mensagens' })).toHaveAttribute('href', '/conversas');
   });
 });
 

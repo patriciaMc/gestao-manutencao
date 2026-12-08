@@ -347,7 +347,7 @@ export function Inicio() {
               ) : (
                 <ul className="inicio-mensagens">
                   {conversasNaoLidas.slice(0, 5).map((c) => (
-                    <li key={`${c.contexto}-${c.id}-${Boolean(c.canalPrestador)}`}>
+                    <li className="inicio-mensagem-linha" key={`${c.contexto}-${c.id}-${Boolean(c.canalPrestador)}`}>
                       <NumeroChamado codigo={codigoConversa(c)} para={caminhoOrigem(c.contexto, c.id)} />
                       <Link to={caminhoConversa(c.contexto, c.id, c.canalPrestador)} className="inicio-mensagem">
                         <span className="inicio-mensagem-corpo">

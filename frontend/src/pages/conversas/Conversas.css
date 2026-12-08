@@ -147,7 +147,7 @@
   .chat-mensagem { max-width: 94%; }
 }
 
-/* Janela do Papo de Serviço, com barra de título e área de mensagens em tons de azul. */
+/* Janela do Central de Mensagens, com barra de título e área de mensagens em tons de azul. */
 .papo-marca {
   display: inline-flex;
   align-items: center;

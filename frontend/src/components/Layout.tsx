@@ -199,7 +199,7 @@ export function Layout() {
       : location.pathname === '/gestao-pdca'
       ? 'Gestão PDCA'
       : location.pathname === '/planejador'
-      ? 'Meu Planejador'
+      ? 'Meu Planner'
       : location.pathname.startsWith('/sla/')
       ? 'Monitoramento de SLA'
       : location.pathname.startsWith('/patrimonio/')
@@ -364,7 +364,7 @@ export function Layout() {
             <IconeRelatorios /><span>Gestão PDCA</span>
           </NavLink>}
           {usuario.perfil !== 'SEM_ACESSO' && !impersonando && <NavLink to="/planejador" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
-            <IconeAtas /><span className="sidebar-rotulo">Meu Planejador</span>
+            <IconeAtas /><span className="sidebar-rotulo">Meu Planner</span>
           </NavLink>}
           {operacao.historico && <NavLink to="/historico-do-bem" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
             <IconeInventario /><span className="sidebar-rotulo">Histórico e Comunicação dos Bens</span>

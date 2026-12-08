@@ -82,7 +82,7 @@ function PainelBens({ modulo, editar }: { modulo: Modulo; editar: boolean }) {
           : ['Depreciação Acumulada', 'Valor Líquido Estimado'])]} obterLinhas={() => exportacao} />
     </header>
     <section className="equipamento-secao">
-      <form className="operacao-filtros" onSubmit={e => { e.preventDefault(); setTermo(busca.trim()); setPagina(1); }}>
+      <form className="operacao-filtros operacao-filtro-patrimonio" onSubmit={e => { e.preventDefault(); setTermo(busca.trim()); setPagina(1); }}>
         <label className="field">Buscar Bem<input type="search" value={busca} onChange={e => setBusca(e.target.value)}
           placeholder={emendas ? 'Patrimônio, unidade ou emenda' : 'Patrimônio, item ou unidade'} /></label>
         {emendas ? <label className="field">Exibir<select value={todos ? 'todos' : 'emendas'} onChange={e => {
@@ -90,7 +90,7 @@ function PainelBens({ modulo, editar }: { modulo: Modulo; editar: boolean }) {
         }}><option value="emendas">Bens de Emenda</option><option value="todos">Todos os Bens</option></select></label>
           : <label className="field">Data de Referência<input type="date" required value={referencia}
             onChange={e => { if (e.target.value) setReferencia(e.target.value); }} /></label>}
-        <div><button className="btn btn-primary">Buscar</button></div>
+        <button type="submit" className="btn btn-primary">Buscar</button>
       </form>
       {falha && <p role="alert">{falha}</p>}
       {carregando && <p role="status">Carregando bens…</p>}

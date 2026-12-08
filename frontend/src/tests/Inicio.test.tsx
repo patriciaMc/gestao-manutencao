@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { App } from '../App';
@@ -176,7 +176,10 @@ it('lista as conversas com mensagens não lidas, com o total e links para abrir'
   render(<App />);
 
   expect(await screen.findByLabelText('2 mensagens não lidas', { selector: '.inicio-contagem' })).toBeInTheDocument();
-  const link = await screen.findByRole('link', { name: /SOL-0012/ });
+  const painel = screen.getByRole('region', { name: 'Mensagens Não Lidas' });
+  const mensagem = await within(painel).findByRole('listitem');
+  expect(within(mensagem).getByRole('link', { name: 'Número do chamado SOL-0012' })).toHaveAttribute('href', '/solicitacoes/s1');
+  const link = within(mensagem).getByRole('link', { name: /Podem enviar o orçamento/ });
   expect(link).toHaveAttribute('href', '/conversas/solicitacao/s1');
   expect(link).toHaveTextContent('Ana Unidade: Podem enviar o orçamento?');
   expect(screen.queryByRole('link', { name: /MAN-0003/ })).not.toBeInTheDocument();

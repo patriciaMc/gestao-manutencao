@@ -36,7 +36,7 @@ export function Planejador() {
   }
 
   return <section className="gestao-page operacao-page" aria-labelledby="planejador-titulo">
-    <header className="page-header"><h2 id="planejador-titulo">Meu Planejador</h2></header>
+    <header className="page-header"><h2 id="planejador-titulo">Meu Planner</h2></header>
     <section className="equipamento-secao">
       <h3>{id ? 'Editar Tarefa' : 'Nova Tarefa'}</h3>
       <form className="operacao-form" onSubmit={salvar}>
