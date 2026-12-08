@@ -1,3 +1,4 @@
+import { setorDaTriagem } from '../../utils/perfisTriagem';
 import { setorDaAdministracao } from '../../utils/perfisAdministrativos';
 import { setorDoPrestador } from '../../utils/perfisPrestador';
 import { Navigate, useSearchParams } from 'react-router-dom';
@@ -20,7 +21,8 @@ const rotulos: Record<string,string> = {EM_ANALISE:'Enviado para aprovação',AP
 export function Orcamentos() {
  const [params] = useSearchParams();
  const { usuario } = useAuth();
- const setor = setorDoPrestador(usuario) ?? setorDaAdministracao(usuario);
+ const setor = setorDoPrestador(usuario) ?? setorDaAdministracao(usuario) ?? setorDaTriagem(usuario);
+ if (usuario?.perfil !== 'TERCEIRIZADA' && !pode(usuario, 'ORCAMENTOS_CONSULTAR', 'ORCAMENTOS_EDITAR')) return <Navigate to="/" replace />;
  if (setor?.modulo === 'patrimonio') return <Navigate to="/atas" replace />;
  return (setor?.modalidade ?? params.get('modalidade')) === 'EQUIPAMENTO' ? <OrcamentosEquipamentos /> : <OrcamentosCivis />;
 }
@@ -75,9 +77,9 @@ function OrcamentosCivis() {
     <div className="medicao-prestador-tabela"><table><thead><tr><th>Loja</th><th>CNPJ</th><th>Unitário</th><th>Frete</th><th>Total</th><th>Documento</th></tr></thead><tbody>{r.dados.lojas.map((l,i)=><tr key={i}><td>{l.razaoSocial}</td><td>{l.cnpj}</td><td>{l.preco?formatarMoeda(Number(l.preco)):'Consultar PDF'}</td><td>{formatarMoeda(Number(l.frete))}</td><td>{l.preco?formatarMoeda(totalLoja(r.dados,l)):'Consultar PDF'}</td><td><button className="btn btn-outline" onClick={()=>void abrirPdf(r,i)}>Abrir PDF {i+1}</button></td></tr>)}</tbody></table></div>
     <details><summary>Dados das Lojas e da Pesquisa</summary><p>{r.dados.justificativa}</p>{r.dados.lojas.map((l,i)=><div key={i}><h3>{l.razaoSocial}</h3><p>{l.endereco} · {l.telefone} · {l.email}</p><p>Vendedor: {l.vendedor} · Assinatura informada: {l.assinatura}</p><p>Proposta: {l.dataProposta} · Validade: {l.validade}</p><p>Grupo: {l.grupo} · Sócios: {l.socios} · Consulta: {l.consultaEm}</p><a href={/^https:\/\//.test(l.fonteConsulta)?l.fonteConsulta:undefined} target="_blank" rel="noreferrer">Evidência cadastral</a></div>)}</details>
     {r.decisao&&<p><strong>Parecer:</strong> {r.decisao.parecer} · {r.decisao.autor} · Proposta {r.decisao.indice+1}</p>}
-    {!prestador&&pode(usuario,'MANUTENCAO_FISCALIZAR')&&r.status==='EM_ANALISE'&&<Decidir registro={r} atualizar={recarregar}/>}
+    {!prestador&&pode(usuario,'ORCAMENTOS_EDITAR')&&r.status==='EM_ANALISE'&&<Decidir registro={r} atualizar={recarregar}/>}
     {r.status==='APROVADO'&&<PrecoOrcamento registro={r} atualizar={recarregar} podePublicar={!prestador
-      && (pode(usuario,'MANUTENCAO_FISCALIZAR') || pode(usuario,'CONTRATOS_GERENCIAR'))}/>}
+      && pode(usuario,'ORCAMENTOS_EDITAR')}/>}
    </article>)}
    {registros&&registros.filter(r=>!filtro||r.status===filtro).length===0&&<div className="orcamentos-vazio" role="status"><strong>{filtro?'Nenhum Orçamento Nesta Situação':'Nenhum Orçamento Enviado'}</strong><p>{filtro?'Selecione outra situação para consultar os registros disponíveis.':prestador?'Os orçamentos que você enviar aparecerão aqui para acompanhamento.':'As propostas enviadas pelos prestadores aparecerão aqui para conferência.'}</p>{filtro&&<button type="button" className="btn btn-outline" onClick={()=>setFiltro('')}>Ver Todos</button>}</div>}
   </section>}

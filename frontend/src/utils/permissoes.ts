@@ -44,6 +44,17 @@ export const GRUPOS_PERMISSOES = [
   ] },
   { grupo: 'Configurações', permissoes: [{ id: 'CONFIGURACOES_GERENCIAR', rotulo: 'Gerenciar Configurações' }] },
   { grupo: 'Usuários', permissoes: [{ id: 'USUARIOS_ADMINISTRAR', rotulo: 'Administrar Usuários e Permissões' }] },
+  { grupo: 'Planejamento', permissoes: [
+    { id: 'PLANEJAMENTO_CONSULTAR', rotulo: 'Consultar Cronogramas' },
+    { id: 'PLANEJAMENTO_EDITAR', rotulo: 'Editar Cronogramas' },
+  ] },
+  { grupo: 'Orçamentos', permissoes: [
+    { id: 'ORCAMENTOS_CONSULTAR', rotulo: 'Consultar Orçamentos' },
+    { id: 'ORCAMENTOS_EDITAR', rotulo: 'Editar Orçamentos' },
+  ] },
+  { grupo: 'Contratos', permissoes: [{ id: 'CONTRATOS_CONSULTAR', rotulo: 'Consultar Contratos' }] },
+  { grupo: 'Atas', permissoes: [{ id: 'ATAS_CONSULTAR', rotulo: 'Consultar Atas' }] },
+  { grupo: 'Monitoramento', permissoes: [{ id: 'MONITORAMENTO_CONTRATUAL_CONSULTAR', rotulo: 'Consultar Monitoramento' }] },
 ] as const;
 
 export const ROTULO_TIPO_CONTA: Record<TipoConta, string> = {

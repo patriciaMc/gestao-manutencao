@@ -1,4 +1,5 @@
 import { matchPath } from 'react-router-dom';
+import { setorDaTriagem } from './perfisTriagem';
 import { setorDaAdministracao } from './perfisAdministrativos';
 import type { TipoManutencao, Usuario } from '../types';
 import { pode, type Permissao } from './permissoes';
@@ -6,16 +7,14 @@ import { pode, type Permissao } from './permissoes';
 type UsuarioNavegacao = Pick<Usuario, 'perfil' | 'permissoes' | 'tipoConta'> | null | undefined;
 export type EscopoMonitoramento = TipoManutencao | 'PATRIMONIO' | null;
 
-export const PERMISSOES_LISTAR_CONTRATOS = ['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR'] satisfies Permissao[];
-export const PERMISSOES_MONITORAR_CONTRATOS = [
-  'MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR',
+export const PERMISSOES_LISTAR_CONTRATOS = ['CONTRATOS_GERENCIAR', 'CONTRATOS_CONSULTAR'] satisfies Permissao[];
+export const PERMISSOES_MONITORAMENTO = [
+  'MONITORAMENTO_CONTRATUAL_EDITAR', 'MONITORAMENTO_CONTRATUAL_CONSULTAR',
 ] satisfies Permissao[];
-export const PERMISSOES_MONITORAR_ATAS = ['MONITORAMENTO_CONTRATUAL_EDITAR', 'ATAS_GERENCIAR'] satisfies Permissao[];
-export const PERMISSOES_MONITORAMENTO = [...PERMISSOES_MONITORAR_CONTRATOS, 'ATAS_GERENCIAR'] satisfies Permissao[];
 
 const SECOES = [
   { id: 'contratos', nome: 'Contratos', para: '/contratos', permissoes: PERMISSOES_LISTAR_CONTRATOS },
-  { id: 'atas', nome: 'Atas', para: '/atas', permissoes: ['ATAS_GERENCIAR'] },
+  { id: 'atas', nome: 'Atas', para: '/atas', permissoes: ['ATAS_GERENCIAR', 'ATAS_CONSULTAR'] },
   { id: 'monitoramento', nome: 'Monitoramento', para: '/monitoramento', permissoes: PERMISSOES_MONITORAMENTO },
   { id: 'relatorios', nome: 'Relatórios', para: '/relatorios/manutencao-civil', permissoes: ['RELATORIOS_VISUALIZAR'] },
 ] satisfies { id: string; nome: string; para: string; permissoes: Permissao[] }[];
@@ -40,13 +39,13 @@ export function modalidadeContratualAtiva(caminho: string, busca: string) {
 }
 
 export function secoesContratuais(usuario: UsuarioNavegacao, modalidade: TipoManutencao | null = null) {
-  const setor = setorDaAdministracao(usuario);
+  const setor = setorDaAdministracao(usuario) ?? setorDaTriagem(usuario);
   const modalidadeDaConta = setor ? setor.modalidade : modalidade;
   return SECOES.filter(secao => (setor?.modulo !== 'patrimonio' || secao.id !== 'contratos') &&
     pode(usuario, ...secao.permissoes)).map(secao => ({
     ...secao,
     para: secao.id === 'relatorios'
-      ? setor?.relatorio ?? (modalidadeDaConta === 'EQUIPAMENTO' ? '/relatorios/manutencao-equipamentos' : secao.para)
+      ? setorDaAdministracao(usuario)?.relatorio ?? (modalidadeDaConta === 'EQUIPAMENTO' ? '/relatorios/manutencao-equipamentos' : secao.para)
       : comModalidadeContratual(secao.para, modalidadeDaConta),
   }));
 }
@@ -54,7 +53,7 @@ export function secoesContratuais(usuario: UsuarioNavegacao, modalidade: TipoMan
 export function secoesPatrimoniais(usuario: UsuarioNavegacao) {
   return secoesContratuais(usuario).flatMap(secao => {
     if (secao.id === 'atas') return [secao];
-    if (secao.id === 'monitoramento' && pode(usuario, ...PERMISSOES_MONITORAR_ATAS)) {
+    if (secao.id === 'monitoramento' && pode(usuario, ...PERMISSOES_MONITORAMENTO)) {
       return [{ ...secao, para: '/monitoramento?tipo=atas&modalidade=PATRIMONIO' }];
     }
     if (secao.id === 'relatorios') {

@@ -159,6 +159,7 @@ function ConteudoManutencao({
   // Na avaliação técnica, os dados do chamado exibidos abaixo viram campos editáveis
   const editando = podeAvaliar && m.status === 'AGUARDANDO_AVALIACAO_TECNICA';
   const edicao = useEdicaoAvaliacao(m, editando);
+  const podeEditarOrcamento = pode(usuario, 'ORCAMENTOS_EDITAR');
   const podeFiscalizar = pode(usuario, 'MANUTENCAO_FISCALIZAR');
   const podeVistoriar = pode(usuario, 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_AVALIAR');
   const ehTerceirizada = usuario?.perfil === 'TERCEIRIZADA';
@@ -300,7 +301,7 @@ function ConteudoManutencao({
   if (podeGerarOS) item('gerar-os', 'Gerar ordem de serviço', () => abrir('gerar-os'));
   // Chamado civil: as cotações são enviadas e decididas no bloco “Orçamento prévio”, não por este menu
   if (ehTerceirizada && m.status === 'AGUARDANDO_ORCAMENTO' && !civil) item('orcamento', 'Registrar orçamento', () => abrir('orcamento'));
-  if (podeAvaliar && m.status === 'ORCAMENTO_REGISTRADO' && !civil) {
+  if (podeEditarOrcamento && m.status === 'ORCAMENTO_REGISTRADO' && !civil) {
     item('aprovar-orcamento', 'Aprovar orçamento', direta(() => enviarLaudo('validar-orcamento', { aprovado: 'true' })));
     item('rejeitar', 'Rejeitar orçamento', () => abrir('rejeitar'));
   }
@@ -692,7 +693,7 @@ function ConteudoManutencao({
                 )}
 
                 {/* Alerta de custo: orçamento a partir de 50% do preço de referência do item — manutenção não sugerida */}
-                {podeAvaliar && m.status === 'ORCAMENTO_REGISTRADO' && orcamentoAltoDemais && (
+                {podeEditarOrcamento && m.status === 'ORCAMENTO_REGISTRADO' && orcamentoAltoDemais && (
                   <div className="aviso-manutencao" role="alert">
                     <strong>Manutenção Não Sugerida</strong>
                     <p>
@@ -704,7 +705,7 @@ function ConteudoManutencao({
                 )}
 
                 {/* Validação do orçamento: aprovar direto (menu) ou rejeitar anexando o laudo de baixa */}
-                {podeAvaliar && m.status === 'ORCAMENTO_REGISTRADO' && acao === 'rejeitar' && (
+                {podeEditarOrcamento && m.status === 'ORCAMENTO_REGISTRADO' && acao === 'rejeitar' && (
                   <div className="actions-box">
                     <div className="actions-title">Rejeitar orçamento</div>
                     {campoLaudo}
@@ -829,7 +830,7 @@ function ConteudoManutencao({
             </div>
           </section>}
 
-          <OrcamentoCivil m={m} ehTerceirizada={ehTerceirizada} podeFiscalizar={podeFiscalizar} executar={executar} ocupado={ocupado} />
+          <OrcamentoCivil m={m} ehTerceirizada={ehTerceirizada} podeFiscalizar={podeEditarOrcamento} executar={executar} ocupado={ocupado} />
 
           {!mostrarMedicaoNoTopo && !conferenciaMedicao && painelOS}
 

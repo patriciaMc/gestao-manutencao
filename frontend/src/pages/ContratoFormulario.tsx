@@ -108,7 +108,7 @@ export function ContratoFormulario() {
   const podeGerenciar = pode(usuario, 'CONTRATOS_GERENCIAR');
   const somenteLeitura = usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !podeGerenciar);
   const permitido =
-    pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR') || somenteLeitura;
+    pode(usuario, 'CONTRATOS_GERENCIAR', 'CONTRATOS_CONSULTAR') || usuario?.perfil === 'TERCEIRIZADA';
   const podeExcluir = podeGerenciar;
   const [contrato, setContrato] = useState<Contrato | null>(null);
   const [carregando, setCarregando] = useState(editando);

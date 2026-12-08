@@ -438,7 +438,7 @@ export function Layout() {
                     const ehPrestador = usuario.perfil === 'TERCEIRIZADA';
                     const podeTriar = pode(usuario, 'MANUTENCAO_TRIAR');
                     const podeMedir = !setorAdministracao && podeConsultarMedicao(usuario);
-                    const podeConsultarOrcamentos = ehPrestador || pode(usuario, 'MANUTENCAO_CONSULTAR');
+                    const podeConsultarOrcamentos = ehPrestador || pode(usuario, 'ORCAMENTOS_CONSULTAR', 'ORCAMENTOS_EDITAR');
                     const medicaoPrestadorAtiva = modalidadePrestador === modalidadeAvaliacao && location.pathname === '/medicao/prestador';
                     const orcamentosAtivos = modalidadePrestador === modalidadeAvaliacao && location.pathname.startsWith('/orcamentos');
                     const medicaoAtiva = location.pathname === `/medicao/${chave}`;
@@ -465,7 +465,7 @@ export function Layout() {
                       { id: 'planejamento', rotulo: 'Planejamento', icone: <IconeCalendario />, links: [
                         { exibir: podeAvaliar, para: `/avaliacao-tecnica?tipo=${modalidadeAvaliacao}`, rotulo: 'Avaliação Técnica', ativo: avaliacaoAtiva },
                         { exibir: podeAvaliar, para: `/avaliacao-tecnica/agenda?tipo=${modalidadeAvaliacao}`, rotulo: 'Agenda de Visitas', ativo: agendaAtiva },
-                        { exibir: podeTriar, para: `/programacoes?modalidade=${modalidadeAvaliacao}`, rotulo: 'Cronogramas', ativo: cronogramasAtivos },
+                        { exibir: pode(usuario, 'PLANEJAMENTO_CONSULTAR', 'PLANEJAMENTO_EDITAR'), para: `/programacoes?modalidade=${modalidadeAvaliacao}`, rotulo: 'Cronogramas', ativo: cronogramasAtivos },
                       ] },
                       { id: 'medicao', rotulo: 'Orçamentos e Medição', icone: <IconeRelatorios />, links: [
                         { exibir: podeConsultarOrcamentos, para: `/orcamentos${sufixoEquipamentos}`, rotulo: 'Orçamentos', ativo: orcamentosAtivos },
@@ -518,7 +518,7 @@ export function Layout() {
                             {linksVisiveis.map(link => (
                               <Link key={link.para} to={link.para} onClick={fecharSidebar}
                                 className={`sidebar-sublink${link.ativo ? ' active' : ''}`}
-                                aria-current={link.ativo ? 'page' : undefined} aria-label={'acessivel' in link ? link.acessivel : undefined}>
+                                aria-current={link.ativo ? 'page' : undefined} aria-label={'acessivel' in link && typeof link.acessivel === 'string' ? link.acessivel : undefined}>
                                 {link.rotulo}
                               </Link>
                             ))}

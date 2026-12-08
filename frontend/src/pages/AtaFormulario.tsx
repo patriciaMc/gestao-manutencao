@@ -1,3 +1,4 @@
+import { setorDaTriagem } from '../utils/perfisTriagem';
 import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { comModalidadeContratual } from '../utils/contratosNavegacao';
 import { pode } from '../utils/permissoes';
@@ -19,7 +20,7 @@ export function AtaFormulario() {
   const { usuario } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const setor = setorDaAdministracao(usuario);
+  const setor = setorDaAdministracao(usuario) ?? setorDaTriagem(usuario);
   const modalidadeParam = setor ? setor.modalidade : new URLSearchParams(location.search).get('modalidade');
   const modalidade = modalidadeParam === 'CIVIL' || modalidadeParam === 'EQUIPAMENTO' ? modalidadeParam : '';
   const lista = modalidade ? `/atas?modalidade=${modalidade}` : '/atas';

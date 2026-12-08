@@ -16,14 +16,12 @@ export function setorAdministrativo(usuario: Conta): SetorAdministrativo | null 
   }
 }
 
-export function atasDoSetor(usuario: Conta): Prisma.AtaWhereInput {
-  const setor = setorAdministrativo(usuario);
+export function atasDoSetor(usuario: Conta, setor = setorAdministrativo(usuario)): Prisma.AtaWhereInput {
   return setor ? { modalidade: setor === 'PATRIMONIO' ? null : setor } : {};
 }
 
 // Os instrumentos de ambas as modalidades têm saldo e acompanhamento compartilhados.
-export function contratosDoSetor(usuario: Conta): Prisma.ContratoWhereInput {
-  const setor = setorAdministrativo(usuario);
+export function contratosDoSetor(usuario: Conta, setor = setorAdministrativo(usuario)): Prisma.ContratoWhereInput {
   if (!setor) return {};
   if (setor === 'PATRIMONIO') return { id: { in: [] } };
   return {

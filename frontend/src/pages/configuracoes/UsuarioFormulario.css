@@ -1,13 +1,9 @@
 #form-usuario {
   display: grid;
   align-items: start;
-  gap: 16px;
-}
-
-#form-usuario,
-.novo-equipamento:has(> #form-usuario) > .equipamento-pagina-cabecalho {
-  max-width: 1260px;
-  margin-inline: auto;
+  gap: var(--espaco-secao);
+  width: 100%;
+  min-width: 0;
 }
 
 #form-usuario .usuario-dados,
@@ -161,3 +157,15 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.usuario-permissoes-niveis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--espaco-campos);
+  margin: 0 0 var(--espaco-campos);
+  padding: var(--espaco-campos);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.usuario-permissoes-niveis legend { padding-inline: .35rem; font-weight: 600; }
+#form-usuario .usuario-permissoes-niveis .field { min-width: 0; margin: 0; border: 0; padding: 0; }

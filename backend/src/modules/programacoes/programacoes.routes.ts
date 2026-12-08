@@ -5,6 +5,7 @@ import { Perfil, type Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../errors/AppError';
+import { exigirSetorDoChamado, setorDosChamados } from '../../lib/escopo-triagem';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitir, permitirCom } from '../../middlewares/rbac';
@@ -29,7 +30,7 @@ programacoesRouter.get('/preventiva-ativa', permitir(Perfil.UNIDADE), async (req
   }));
 });
 
-programacoesRouter.get('/feriados', permitirCom(['MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR']), async (_req, res) => {
+programacoesRouter.get('/feriados', permitirCom(['PLANEJAMENTO_CONSULTAR', 'PLANEJAMENTO_EDITAR', 'CONFIGURACOES_GERENCIAR']), async (_req, res) => {
   res.json(calendarioCronogramas(await prisma.configuracaoSistema.findMany({ where: { chave: { startsWith: prefixoFeriados } } })));
 });
 
@@ -48,8 +49,9 @@ programacoesRouter.patch('/feriados', permitirCom('CONFIGURACOES_GERENCIAR'), va
   res.json(ordenadas);
 });
 
-programacoesRouter.get('/reservatorios/proximas', permitirCom('MANUTENCAO_TRIAR'), permitirCom('MANUTENCAO_AVALIAR'),
-  permitirCom(['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR']), async (_req, res) => {
+programacoesRouter.get('/reservatorios/proximas', permitirCom('PLANEJAMENTO_EDITAR'), permitirCom('MANUTENCAO_AVALIAR'),
+  permitirCom(['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR']), async (req, res) => {
+    exigirSetorDoChamado(req.usuario!, 'CIVIL');
     const [itens, feriados] = await Promise.all([
       prisma.programacaoManutencao.findMany({
         where: { ...filtroCiclosReservatorios, unidade: { ativo: true } },
@@ -64,7 +66,18 @@ programacoesRouter.get('/reservatorios/proximas', permitirCom('MANUTENCAO_TRIAR'
     }) });
   });
 
-programacoesRouter.use(permitirCom('MANUTENCAO_TRIAR'));
+const lerPlanejamento = permitirCom(['PLANEJAMENTO_CONSULTAR', 'PLANEJAMENTO_EDITAR']);
+const editarPlanejamento = permitirCom('PLANEJAMENTO_EDITAR');
+programacoesRouter.use((req, res, next) =>
+  (req.method === 'GET' || req.method === 'HEAD' ? lerPlanejamento : editarPlanejamento)(req, res, next));
+
+programacoesRouter.use((req, _res, next) => {
+  const setor = setorDosChamados(req.usuario!);
+  if (setor === 'PATRIMONIO' || (setor === 'EQUIPAMENTO' && /^\/(reservatorios|rocada|calhas|dedetizacao)(?:\/|$)/.test(req.path))) {
+    throw new AppError('O cronograma pertence a outro setor.', 403);
+  }
+  next();
+});
 
 programacoesRouter.get('/reservatorios/ciclos', async (_req, res) => {
   const registros = await prisma.programacaoManutencao.findMany({
@@ -153,10 +166,13 @@ programacoesRouter.get('/', async (req, res) => {
   const validacao = consulta.safeParse(req.query);
   if (!validacao.success) throw new AppError('Filtros do cronograma inválidos.', 422);
   const { tipo, modalidade, unidadeId, programacaoId, titulo, ordem, situacao, pagina, mes } = validacao.data;
+  const setor = setorDosChamados(req.usuario!);
+  if (modalidade) exigirSetorDoChamado(req.usuario!, modalidade);
+  const modoConsulta = setor === 'CIVIL' || setor === 'EQUIPAMENTO' ? setor : modalidade;
   const inicioMes = mes ? new Date(`${mes}-01T00:00:00Z`) : undefined;
   const fimMes = inicioMes ? new Date(inicioMes.getTime()) : undefined;
   if (fimMes) fimMes.setUTCMonth(fimMes.getUTCMonth() + 1);
-  const where = { programacaoOrigemId: null, id: programacaoId, tipo, modalidade, unidadeId,
+  const where = { programacaoOrigemId: null, id: programacaoId, tipo, modalidade: modoConsulta, unidadeId,
     titulo: titulo === tituloHidrantes ? { in: [tituloHidrantes, 'Inspeção de hidrantes', 'Teste hidrostático'] } : titulo,
     dataPrevista: inicioMes ? { gte: inicioMes, lt: fimMes } : undefined, concluidaEm: situacao === 'abertas' ? null : situacao === 'concluidas' ? { not: null } : undefined,
     canceladaEm: situacao === 'todas' ? undefined : situacao === 'canceladas' ? { not: null } : null };
@@ -216,6 +232,7 @@ programacoesRouter.post('/', pbaUpload.single('pba'), (req, _res, next) => {
   next();
 }, validarBody(entrada), async (req, res) => {
   const { setoresIds, servicosIds, prestadoresIds, categoriaCronograma, hidrantes, iluminacao, fontanario, ...dados } = req.body as z.infer<typeof entrada>;
+  exigirSetorDoChamado(req.usuario!, dados.modalidade);
   const layout = dados.tipo === 'ALTERACAO_LAYOUT';
   const testeHidrantes = !layout && dados.modalidade === 'CIVIL' && categoriaCronograma === 'HIDRANTES' && dados.titulo === tituloHidrantes;
   const vistoriaIluminacao = !layout && dados.modalidade === 'CIVIL' && categoriaCronograma === 'LUZES_EMERGENCIA' && dados.titulo === tituloIluminacao;
@@ -500,10 +517,11 @@ programacoesRouter.post('/dedetizacao', validarBody(entradaDedetizacao), async (
 
 programacoesRouter.get('/:id/pba', async (req, res) => {
   const item = await prisma.programacaoManutencao.findUnique({
-    where: { id: req.params.id }, select: { titulo: true, pbaArquivo: true, pbaFormato: true },
+    where: { id: req.params.id }, select: { titulo: true, pbaArquivo: true, pbaFormato: true, modalidade: true },
   });
   if (!item?.pbaArquivo || !item.pbaFormato) throw new AppError('PBA não encontrado.', 404);
   res.set('Cache-Control', 'private, no-store');
+  if (item.modalidade) exigirSetorDoChamado(req.usuario!, item.modalidade);
   res.set('Content-Disposition', `attachment; filename="${item.titulo === tituloHidrantes ? 'laudo-hidrantes' : 'pba'}.${item.pbaFormato}"`);
   res.type(item.pbaFormato).send(item.pbaArquivo);
 });
@@ -511,9 +529,10 @@ programacoesRouter.get('/:id/pba', async (req, res) => {
 programacoesRouter.patch('/:id/ativar', validarBody(z.object({ fase: z.enum(['ESTUDO', 'AGENDADA']), etapa: z.number().int().min(1).max(9999).optional() })), async (req, res) => {
   const resultado = await prisma.$transaction(async (tx) => {
     const origem = await tx.programacaoManutencao.findUnique({
-      where: { id: req.params.id }, select: { unidadeId: true },
+      where: { id: req.params.id }, select: { unidadeId: true, modalidade: true },
     });
     if (!origem) throw new AppError('Preventiva não encontrada.', 404);
+    if (origem.modalidade) exigirSetorDoChamado(req.usuario!, origem.modalidade);
     await tx.$queryRaw`SELECT id FROM unidade WHERE id = ${origem.unidadeId} FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM programacao_manutencao WHERE id = ${req.params.id} FOR UPDATE`;
     const programacao = await tx.programacaoManutencao.findUniqueOrThrow({
@@ -582,9 +601,10 @@ programacoesRouter.patch('/:id/ativar', validarBody(z.object({ fase: z.enum(['ES
 
 programacoesRouter.patch('/:id/concluir', async (req, res) => {
   const item = await prisma.$transaction(async (tx) => {
+    const setor = setorDosChamados(req.usuario!);
     const concluidaEm = new Date();
     const alterado = await tx.programacaoManutencao.updateMany({
-      where: { id: req.params.id, programacaoOrigemId: null, concluidaEm: null, canceladaEm: null }, data: { concluidaEm },
+      where: { id: req.params.id, ...(setor && setor !== 'PATRIMONIO' && { modalidade: setor }), programacaoOrigemId: null, concluidaEm: null, canceladaEm: null }, data: { concluidaEm },
     });
     if (!alterado.count) throw new AppError('Programação inexistente, concluída ou cancelada.', 409);
     await tx.programacaoManutencao.updateMany({ where: { programacaoOrigemId: req.params.id }, data: { concluidaEm } });
@@ -599,10 +619,11 @@ programacoesRouter.patch('/:id/concluir', async (req, res) => {
 
 programacoesRouter.patch('/:id/cancelar', validarBody(z.object({ motivo: z.string().trim().min(3).max(500) })), async (req, res) => {
   const item = await prisma.$transaction(async (tx) => {
+    const setor = setorDosChamados(req.usuario!);
     const { id } = req.params;
     const { motivo } = req.body;
     const alterado = await tx.programacaoManutencao.updateMany({
-      where: { id, tipo: 'PREVENTIVA', iniciadaEm: null, chamadoPreventivaId: null, concluidaEm: null, canceladaEm: null },
+      where: { id, ...(setor && setor !== 'PATRIMONIO' && { modalidade: setor }), tipo: 'PREVENTIVA', iniciadaEm: null, chamadoPreventivaId: null, concluidaEm: null, canceladaEm: null },
       data: { canceladaEm: new Date(), motivoCancelamento: motivo },
     });
     if (!alterado.count) throw new AppError('Só é possível cancelar uma preventiva programada e ainda não iniciada.', 409);

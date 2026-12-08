@@ -117,7 +117,8 @@ export function Inicio() {
         {usuario?.perfil === 'SEM_ACESSO' && <Link className="btn btn-primary" to="/solicitar-perfil">Solicitar Perfil de Acesso</Link>}
       </header>
 
-      {usuario?.perfil === 'OPERADOR' && pode(usuario, 'MANUTENCAO_TRIAR') && pode(usuario, 'MANUTENCAO_AVALIAR') &&
+      {usuario?.perfil === 'OPERADOR' && (!setor || setor.modalidade === 'CIVIL') &&
+        pode(usuario, 'PLANEJAMENTO_EDITAR') && pode(usuario, 'MANUTENCAO_AVALIAR') &&
         pode(usuario, 'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR') && <AlertasLimpezaReservatorios />}
 
       {usuario?.perfil === 'UNIDADE' && (

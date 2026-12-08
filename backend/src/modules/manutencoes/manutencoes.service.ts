@@ -1205,8 +1205,8 @@ export async function validarOrcamento(
   dados: { aprovado: boolean; laudoBaixa?: string; motivo?: string },
 ) {
   const manutencao = await buscarPorId(usuario, id);
-  if (manutencao.status !== 'ORCAMENTO_REGISTRADO') {
-    throw new AppError('Não há orçamento registrado aguardando validação.', 422);
+  if (manutencao.tipo !== 'EQUIPAMENTO' || manutencao.status !== 'ORCAMENTO_REGISTRADO') {
+    throw new AppError('Não há orçamento de equipamento aguardando validação.', 422);
   }
   if (dados.aprovado) {
     const m = await prisma.$transaction(async (tx) => {

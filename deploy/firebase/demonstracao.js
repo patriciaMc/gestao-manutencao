@@ -9,14 +9,14 @@
   const usuario = {
     id: 'operador-demo', nome: 'Patricia Maciel · Teste', email, matricula: 'DEMO',
     perfil: 'OPERADOR', unidadeId: unidade.id, unidadeNome: unidade.nome,
-    permissoes: [...pdca, 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_FISCALIZAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'ESTOQUE_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'USUARIOS_ADMINISTRAR', 'CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'SOLICITACOES_GERENCIAR', 'RELATORIOS_VISUALIZAR', 'PROJETOS_GERENCIAR'],
+    permissoes: [...pdca, 'PLANEJAMENTO_EDITAR', 'ORCAMENTOS_EDITAR', 'MONITORAMENTO_CONTRATUAL_EDITAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_FISCALIZAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'ESTOQUE_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'USUARIOS_ADMINISTRAR', 'CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'SOLICITACOES_GERENCIAR', 'RELATORIOS_VISUALIZAR', 'PROJETOS_GERENCIAR'],
   };
   const perfilUnidade = { ...usuario, id: 'usuario-unidade-demo', nome: 'Unidade · Teste', email: 'unidade@exemplo.org', perfil: 'UNIDADE', permissoes: [] };
   const colegaUnidade = { ...perfilUnidade, id: 'colega-unidade-demo', nome: 'Colega da unidade · Teste', email: 'colega@exemplo.org' };
   const perfilOutraUnidade = { ...perfilUnidade, id: 'unidade-vale-demo', nome: 'UBSF Vila do Ipê · Teste',
     email: 'unidade-vale@exemplo.org', unidadeId: 'unidade-vale', unidadeNome: 'UBSF Vila do Ipê' };
   const perfilTecnico = { ...usuario, id: 'tecnico-demo', nome: 'Técnico · Teste', email: 'tecnico@exemplo.org', tipoConta: 'TECNICO',
-    permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'GOVERNANCA_ATESTAR', 'PBA_CONFERIR_ITENS'] };
+    permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'GOVERNANCA_ATESTAR', 'PBA_CONFERIR_ITENS', 'ORCAMENTOS_CONSULTAR'] };
   const tokenPrestador = 'sessao-ficticia-prestador';
   const perfilPrestador = {
     id: 'usuario-prestador-demo', nome: 'Prestador · Teste', email: 'prestador@exemplo.org',
@@ -289,7 +289,7 @@
     { tipoConta: 'GESTOR_PATRIMONIO', nome: 'Gestor de Patrimônio', email: 'gestor-patrimonio@example.invalid',
       perfil: 'OPERADOR', permissoes: [...pdca, 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'SOLICITACOES_GERENCIAR'] },
     { tipoConta: 'GESTOR_MANUTENCAO', nome: 'Gestor do Setor de Manutenção', email: 'gestor-manutencao@example.invalid',
-      perfil: 'OPERADOR', permissoes: [...pdca, ...permissoesTriagem, 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR',
+      perfil: 'OPERADOR', permissoes: [...pdca, ...permissoesTriagem, 'PLANEJAMENTO_EDITAR', 'ORCAMENTOS_EDITAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR',
         'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR',
         'CONTRATOS_GERENCIAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR',
         'RELATORIOS_VISUALIZAR', 'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER'] },
@@ -299,10 +299,10 @@
       tipoConta: 'ADMINISTRATIVO_' + setor, nome: 'Administrativo de ' + nome,
       email: 'administrativo-' + email + '@example.invalid', perfil: 'OPERADOR',
       permissoes: ['GOVERNANCA_VALIDAR', 'ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR', 'RELATORIOS_VISUALIZAR',
-        ...(setor === 'PATRIMONIO' ? [] : ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'CONTRATOS_FINANCEIRO_CONSULTAR'])],
+        ...(setor === 'PATRIMONIO' ? [] : ['CONTRATOS_CONSULTAR', 'ORCAMENTOS_CONSULTAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'CONTRATOS_FINANCEIRO_CONSULTAR'])],
     })),
     { tipoConta: 'ADMINISTRATIVO', nome: 'Administrativo', email: 'administrativo@example.invalid',
-      perfil: 'OPERADOR', permissoes: ['MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_FINANCEIRO_CONSULTAR',
+      perfil: 'OPERADOR', permissoes: ['MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'CONTRATOS_CONSULTAR', 'ORCAMENTOS_CONSULTAR',
         'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'RELATORIOS_VISUALIZAR'] },
     ...prestadoresModelo.map((empresa, indice) => ({
       tipoConta: indice === 0 ? 'PRESTADOR_CIVIL' : 'PRESTADOR_EQUIPAMENTOS',
@@ -816,13 +816,13 @@
       ADMINISTRATIVO_PATRIMONIO: 'PATRIMONIO', ADMINISTRATIVO_CIVIL: 'CIVIL', ADMINISTRATIVO_EQUIPAMENTOS: 'EQUIPAMENTO',
     }[atual.tipoConta] : null;
     const setorDaConta = setorTriagem ?? setorAdministrativo;
-    const modalidadeAtaAdministrativa = setorAdministrativo === 'PATRIMONIO' ? null : setorAdministrativo;
-    const ataDoSetor = ata => !setorAdministrativo || (ata.modalidade ?? null) === modalidadeAtaAdministrativa;
+    const modalidadeAtaAdministrativa = setorDaConta === 'PATRIMONIO' ? null : setorDaConta;
+    const ataDoSetor = ata => !setorDaConta || (ata.modalidade ?? null) === modalidadeAtaAdministrativa;
     const contratoTemCobertura = (contrato, tipo) => contrato.itens?.some(i => i.modalidade === tipo)
       || carregar().some(m => m.contrato?.id === contrato.id && m.tipo === tipo);
-    const contratoDoSetor = contrato => !setorAdministrativo || (setorAdministrativo !== 'PATRIMONIO'
-      && contratoTemCobertura(contrato, setorAdministrativo)
-      && !contratoTemCobertura(contrato, setorAdministrativo === 'CIVIL' ? 'EQUIPAMENTO' : 'CIVIL'));
+    const contratoDoSetor = contrato => !setorDaConta || (setorDaConta !== 'PATRIMONIO'
+      && contratoTemCobertura(contrato, setorDaConta)
+      && !contratoTemCobertura(contrato, setorDaConta === 'CIVIL' ? 'EQUIPAMENTO' : 'CIVIL'));
     const modalidadePrestador = atual.perfil === 'TERCEIRIZADA'
       ? { PRESTADOR_CIVIL: 'CIVIL', PRESTADOR_EQUIPAMENTOS: 'EQUIPAMENTO' }[atual.tipoConta] : null;
     const permiteModalidade = tipo => !modalidadePrestador || modalidadePrestador === tipo;
@@ -836,19 +836,18 @@
     const erroSetor = () => erro('Esta operação pertence a outro setor.', 403);
     if (/^\/solicitacoes(?:\/|$)/.test(rota) && !permiteTriagem('PATRIMONIO')) return erroSetor();
     if (/^\/manutencoes(?:\/|$)/.test(rota) && setorDaConta === 'PATRIMONIO') return erroSetor();
+    if (setorDaConta && /^\/contratos(?:\/|$)/.test(rota) && (setorDaConta === 'PATRIMONIO' || metodo !== 'GET'
+      || /\/(precos|configuracao-medicao)(?:\/|$)/.test(rota))) return erroSetor();
     if (setorAdministrativo) {
-      if (setorAdministrativo !== 'CIVIL' && /^\/(orcamentos|sinapi)(?:\/|$)/.test(rota)) return erroSetor();
+      if (setorAdministrativo !== 'CIVIL' && rota !== '/orcamentos/equipamentos' && /^\/(orcamentos|sinapi)(?:\/|$)/.test(rota)) return erroSetor();
       if (rota === '/manutencoes/gestao-medicoes' && url.searchParams.get('tipo') !== setorAdministrativo) return erroSetor();
-      if (/^\/contratos(?:\/|$)/.test(rota) && (setorAdministrativo === 'PATRIMONIO' || metodo !== 'GET'
-        || /\/(precos|configuracao-medicao)(?:\/|$)/.test(rota))) return erroSetor();
     }
     const rotaMonitoramento = rota.match(/^\/monitoramento\/(contratos|atas)(?:\/([^/]+))?$/);
     if (rotaMonitoramento) {
       const [, tipo, id] = rotaMonitoramento;
       const ata = tipo === 'atas';
-      const editores = ['MONITORAMENTO_CONTRATUAL_EDITAR', ...(ata
-        ? ['ATAS_GERENCIAR'] : ['CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR'])];
-      const leitores = ata ? editores : [...editores, 'CONTRATOS_FINANCEIRO_CONSULTAR'];
+      const editores = ['MONITORAMENTO_CONTRATUAL_EDITAR'];
+      const leitores = [...editores, 'MONITORAMENTO_CONTRATUAL_CONSULTAR'];
       if (atual.perfil !== 'OPERADOR' || !(metodo === 'GET' ? leitores : editores).some(p => atual.permissoes.includes(p))) {
         return erro('Acesso restrito.', 403);
       }
@@ -869,7 +868,7 @@
       if (metodo === 'GET' && !id) {
         const modalidade = url.searchParams.get('modalidade');
         if (modalidade !== null && !['CIVIL', 'EQUIPAMENTO', 'PATRIMONIO'].includes(modalidade)) return erro('Modalidade inválida.', 422);
-        if (setorAdministrativo && modalidade && modalidade !== setorAdministrativo) return erroSetor();
+        if (setorDaConta && modalidade && modalidade !== setorDaConta) return erroSetor();
         if (!ata && modalidade === 'PATRIMONIO') return erro('Selecione uma modalidade de manutenção para os contratos.', 422);
         const modalidadeAta = modalidade === 'PATRIMONIO' ? null : modalidade;
         const busca = (url.searchParams.get('busca') || '').toLowerCase();
@@ -998,7 +997,16 @@
       return arquivo ? new Response(arquivo, { headers: { 'Content-Type': arquivo.type } }) : erro('Anexo não encontrado neste navegador.', 404);
     }
     if (rota === '/orcamentos' || rota.startsWith('/orcamentos/')) {
-      const interno = atual.perfil === 'OPERADOR' && atual.permissoes?.includes('MANUTENCAO_CONSULTAR');
+      const interno = atual.perfil === 'OPERADOR' && ['ORCAMENTOS_CONSULTAR', 'ORCAMENTOS_EDITAR'].some(p => atual.permissoes.includes(p));
+      if (rota === '/orcamentos/equipamentos' && metodo === 'GET') {
+        if (!interno || !permiteTriagem('EQUIPAMENTO')) return erro('Acesso restrito.', 403);
+        return json(carregar().filter(m => m.tipo === 'EQUIPAMENTO' &&
+          (['AGUARDANDO_ORCAMENTO', 'ORCAMENTO_REGISTRADO'].includes(m.status) || m.orcamentoValor != null))
+          .map(({ id, numero, titulo, status, unidade, contrato, orcamentoValor }) => ({
+            id, numero, titulo, status, unidade: { nome: unidade.nome }, contrato: contrato ? { numero: contrato.numero } : null, orcamentoValor,
+          })));
+      }
+      if (!permiteTriagem('CIVIL')) return erroSetor();
       if (!interno && !(atual.perfil === 'TERCEIRIZADA' && atual.prestadorId)) return erro('Acesso restrito.',403);
       const chave = 'pesquisas-orcamento';
       const registros = carregarInventario(chave,[]);
@@ -1039,7 +1047,7 @@
       }
       const decidir = /^\/orcamentos\/([^/]+)\/decidir$/.exec(rota);
       if(decidir&&metodo==='POST'){
-        if(!interno||!atual.permissoes.includes('MANUTENCAO_FISCALIZAR'))return erro('Sem permissão para decidir.',403);
+        if(!interno||!atual.permissoes.includes('ORCAMENTOS_EDITAR'))return erro('Sem permissão para decidir.',403);
         const r=registros.find(r=>r.id===decidir[1]);if(!r||r.status!=='EM_ANALISE')return erro('O orçamento já foi decidido ou não foi encontrado.',409);
         let d;try{d=JSON.parse(opcoes.body);}catch{return erro('Decisão inválida.',422);}
         if(!['APROVADO','DEVOLVIDO'].includes(d.status)||!Number.isInteger(d.indice)||d.indice<0||d.indice>2||typeof d.parecer!=='string'||d.parecer.trim().length<10)return erro('Informe proposta e parecer.',422);
@@ -1049,7 +1057,7 @@
       }
       const publicar = /^\/orcamentos\/([^/]+)\/publicar-preco$/.exec(rota);
       if (publicar && metodo === 'POST') {
-        if (!interno || !['MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR'].some(p => atual.permissoes.includes(p))) return erro('Acesso restrito.', 403);
+        if (!interno || !atual.permissoes.includes('ORCAMENTOS_EDITAR')) return erro('Acesso restrito.', 403);
         const r = registros.find(item => item.id === publicar[1]);
         if (!r) return erro('Pesquisa não encontrada.', 404);
         if (r.status !== 'APROVADO') return erro('Aprove a pesquisa antes de publicar seu preço.', 422);
@@ -1531,7 +1539,8 @@
         const nome = typeof entrada === 'string' ? entrada.trim().replace(/\s+/g, ' ') : '';
         const permissoesConhecidas = new Set([
           ...usuario.permissoes, 'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR',
-          'CONTRATOS_FINANCEIRO_CONSULTAR', 'MONITORAMENTO_CONTRATUAL_EDITAR',
+          'PLANEJAMENTO_CONSULTAR', 'ORCAMENTOS_CONSULTAR', 'CONTRATOS_CONSULTAR', 'ATAS_CONSULTAR', 'MONITORAMENTO_CONTRATUAL_CONSULTAR',
+          'CONTRATOS_FINANCEIRO_CONSULTAR',
           'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER',
         ]);
         if (nome.length < 3 || nome.length > 80 || !Array.isArray(permissoes) || !permissoes.length ||
@@ -1997,8 +2006,9 @@
       if (cadastro === 'prestadores' && id === 'catalogo' && metodo === 'GET') {
         return gerenciaContratos || gerenciaAtas || atual.permissoes.includes('RELATORIOS_VISUALIZAR') ? json(prestadores.map(({ id, nome }) => ({ id, nome }))) : erro('Acesso restrito.', 403);
       }
-      const permitido = cadastro === 'atas' ? gerenciaAtas : gerenciaContratos ||
-        (cadastro === 'contratos' && metodo === 'GET' && atual.permissoes.includes('MANUTENCAO_CONSULTAR'));
+      const permitido = cadastro === 'atas' ? gerenciaAtas || (metodo === 'GET' && atual.permissoes.includes('ATAS_CONSULTAR')) : gerenciaContratos ||
+        (cadastro === 'contratos' && metodo === 'GET' && (atual.permissoes.includes('CONTRATOS_CONSULTAR') ||
+          (!id && url.searchParams.get('uso') === 'avaliacao' && atual.permissoes.includes('MANUTENCAO_AVALIAR'))));
       if (!permitido) return erro('Acesso restrito.', 403);
       const registros = { contratos, atas, prestadores, 'servicos-contrato': servicos }[cadastro];
       const prestadorDe = (id) => prestadores.find((p) => p.id === id);
@@ -2032,7 +2042,7 @@
         if (novo.numero && registros.some((item) => item.numero === novo.numero && item.id !== id)) return erro('Já existe um registro com este número.', 409);
         if (['atas', 'contratos'].includes(cadastro) && !prestadorDe(novo.prestadorId)) return erro('Selecione um fornecedor cadastrado.', 422);
         if (cadastro === 'atas') {
-          if (setorAdministrativo && dados.modalidade === undefined && !anterior) novo.modalidade = modalidadeAtaAdministrativa;
+          if (setorDaConta && dados.modalidade === undefined && !anterior) novo.modalidade = modalidadeAtaAdministrativa;
           if (!ataDoSetor(novo)) return erroSetor();
           novo.ativo ??= true;
           novo.saldo ??= String(novo.valorTotal);
@@ -2132,7 +2142,7 @@
     };
     if (rota === '/programacoes-manutencao/feriados') {
       const configura = atual.permissoes.includes('CONFIGURACOES_GERENCIAR');
-      if (metodo === 'GET' && (configura || atual.permissoes.includes('MANUTENCAO_TRIAR'))) return json(calendarioFeriados());
+      if (metodo === 'GET' && (configura || ['PLANEJAMENTO_CONSULTAR', 'PLANEJAMENTO_EDITAR'].some(p => atual.permissoes.includes(p)))) return json(calendarioFeriados());
       if (metodo !== 'PATCH' || !configura) return erro('Acesso restrito.', 403);
       const { ano, datas } = corpo();
       if (!Number.isInteger(ano) || ano < 2000 || ano > 2100 || !Array.isArray(datas) || !datas.length || datas.length > 100 ||
@@ -2154,7 +2164,7 @@
       || b.id.localeCompare(a.id);
     if (rota === '/programacoes-manutencao/reservatorios/proximas' && metodo === 'GET') {
       const permissoes = atual.permissoes;
-      if (atual.perfil !== 'OPERADOR' || !permissoes.includes('MANUTENCAO_TRIAR') || !permissoes.includes('MANUTENCAO_AVALIAR') ||
+      if (!permiteTriagem('CIVIL') || atual.perfil !== 'OPERADOR' || !permissoes.includes('PLANEJAMENTO_EDITAR') || !permissoes.includes('MANUTENCAO_AVALIAR') ||
         !permissoes.some(p => ['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR'].includes(p))) return erro('Acesso restrito.', 403);
       const fichas = carregarInventario('gestao-unidades', {});
       const unidadesAtuais = new Map(carregarInventario('unidades', unidadesIniciais).map((unidade) => [unidade.id, unidade]));
@@ -2170,8 +2180,12 @@
       return json({ calendario: calendarioFeriados(), itens: [...ultimas.values()] });
     }
     if (rota.startsWith('/avaliacao-tecnica') || rota.startsWith('/programacoes-manutencao')) {
-      const autorizado = rota.startsWith('/programacoes-manutencao') ? atual.permissoes.includes('MANUTENCAO_TRIAR') :
-        atual.permissoes.includes('MANUTENCAO_AVALIAR') || atual.permissoes.includes('MANUTENCAO_VISTORIAR');
+      const programacao = rota.startsWith('/programacoes-manutencao');
+      const autorizado = programacao
+        ? atual.permissoes.includes('PLANEJAMENTO_EDITAR') || (metodo === 'GET' && atual.permissoes.includes('PLANEJAMENTO_CONSULTAR'))
+        : atual.permissoes.includes('MANUTENCAO_AVALIAR') || atual.permissoes.includes('MANUTENCAO_VISTORIAR');
+      if (programacao && (setorDaConta === 'PATRIMONIO' || (setorDaConta === 'EQUIPAMENTO' &&
+        /^\/programacoes-manutencao\/(reservatorios|rocada|calhas|dedetizacao)(?:\/|$)/.test(rota)))) return erroSetor();
       if (!autorizado) return erro('O perfil não possui permissão para esta operação.', 403);
       const candidatosNotas = () => [...new Map([...perfis.values(), ...carregarInventario('contas-ficticias', [])]
         .map((pessoa) => [pessoa.id, pessoa])).values()].filter((pessoa) => pessoa.id !== atual.id && pessoa.ativo !== false
@@ -2282,10 +2296,11 @@
         const situacao = url.searchParams.get('situacao');
         const modalidade = url.searchParams.get('modalidade');
         const titulo = url.searchParams.get('titulo');
+        if (modalidade && !permiteTriagem(modalidade)) return erroSetor();
         const titulos = titulo === 'Inspeção de Hidrantes e Teste Hidrostático'
           ? [titulo, 'Inspeção de hidrantes', 'Teste hidrostático'] : [titulo];
         const porId = new Map(carregar().map((chamado) => [chamado.id, chamado]));
-        return paginar(programacoes.filter((p) => p.tipo === tipo && (!modalidade || p.modalidade === modalidade) && (!escopo || p.unidade.id === escopo)
+        return paginar(programacoes.filter((p) => p.tipo === tipo && permiteTriagem(p.modalidade) && (!modalidade || p.modalidade === modalidade) && (!escopo || p.unidade.id === escopo)
           && (!url.searchParams.has('programacaoId') || p.id === url.searchParams.get('programacaoId'))
           && (!titulo || titulos.includes(p.titulo))
           && (!url.searchParams.has('mes') || p.dataPrevista.slice(0, 7) === url.searchParams.get('mes'))
@@ -2316,6 +2331,7 @@
       }
       const rotaPba = rota.match(/^\/programacoes-manutencao\/([^/]+)\/pba$/);
       if (rotaPba && metodo === 'GET') {
+        if (!programacoes.some(p => p.id === rotaPba[1] && permiteTriagem(p.modalidade))) return erro('PBA não encontrado.', 404);
         const arquivo = await pbaLocal(rotaPba[1]).catch(() => null);
         return arquivo ? new Response(arquivo) : erro('PBA não encontrado.', 404);
       }
@@ -2488,6 +2504,7 @@
         const arquivo = multipart ? opcoes.body.get('pba') : null;
         const selecionada = carregarInventario('unidades', unidadesIniciais).find((u) => u.id === dados.unidadeId);
         if (!selecionada || !['CIVIL', 'EQUIPAMENTO'].includes(dados.modalidade) || !dados.titulo?.trim() || !dados.dataPrevista) return erro('Preencha os campos da programação.', 422);
+        if (!permiteTriagem(dados.modalidade)) return erroSetor();
         const tipoRegra = dados.tipo === 'ALTERACAO_LAYOUT' ? 'ALTERACAO_LAYOUT'
           : dados.modalidade === 'EQUIPAMENTO' ? 'PREVENTIVA_EQUIPAMENTOS' : dados.categoriaCronograma ?? 'PREVENTIVA_CIVIL';
         const regras = carregarInventario('gestao-unidades', {})[selecionada.id]?.dadosGestao?.regrasPorCronograma;
@@ -2580,7 +2597,7 @@
       }
       const ativacao = rota.match(/^\/programacoes-manutencao\/([^/]+)\/ativar$/);
       if (ativacao && metodo === 'PATCH') {
-        const item = programacoes.find((p) => p.id === ativacao[1] && p.tipo === 'PREVENTIVA' && p.modalidade === 'CIVIL' && !p.concluidaEm && !p.canceladaEm);
+        const item = programacoes.find((p) => p.id === ativacao[1] && permiteTriagem(p.modalidade) && p.tipo === 'PREVENTIVA' && p.modalidade === 'CIVIL' && !p.concluidaEm && !p.canceladaEm);
         if (!item) return erro('Selecione uma preventiva civil programada.', 422);
         const ativa = preventivaAtiva(item.unidade.id);
         if (ativa && ativa.id !== item.id) return erro('Já existe outra preventiva civil ativa nesta unidade.', 409);
@@ -2631,7 +2648,7 @@
       if (cancelamento && metodo === 'PATCH') {
         const motivo = corpo().motivo?.trim();
         if (!motivo || motivo.length < 3 || motivo.length > 500) return erro('Informe o motivo do cancelamento.', 422);
-        const item = programacoes.find((p) => p.id === cancelamento[1] && p.tipo === 'PREVENTIVA'
+        const item = programacoes.find((p) => p.id === cancelamento[1] && permiteTriagem(p.modalidade) && p.tipo === 'PREVENTIVA'
           && !p.iniciadaEm && !p.chamadoPreventiva && !p.concluidaEm && !p.canceladaEm);
         if (!item) return erro('Só é possível cancelar uma preventiva programada e ainda não iniciada.', 409);
         item.canceladaEm = new Date().toISOString();
@@ -2641,7 +2658,7 @@
       }
       const conclusao = rota.match(/^\/programacoes-manutencao\/([^/]+)\/concluir$/);
       if (conclusao && metodo === 'PATCH') {
-        const item = programacoes.find((p) => p.id === conclusao[1] && !p.concluidaEm && !p.canceladaEm);
+        const item = programacoes.find((p) => p.id === conclusao[1] && permiteTriagem(p.modalidade) && !p.concluidaEm && !p.canceladaEm);
         if (!item) return erro('Programação indisponível.', 409);
         item.concluidaEm = new Date().toISOString();
         salvarInventario('programacoes', programacoes);
@@ -3560,6 +3577,8 @@
       const chamado = carregar().find((m) => m.id === id);
       if (!chamado) return erro('Chamado não encontrado.', 404);
       const dados = typeof opcoes.body === 'string' ? JSON.parse(opcoes.body) : {};
+      if (['validar-orcamento', 'aprovar-cotacao', 'rejeitar-cotacoes'].includes(acao) &&
+        (!atual.permissoes.includes('ORCAMENTOS_EDITAR') || !permiteTriagem(chamado.tipo))) return erro('Acesso restrito.', 403);
       if (acao === 'validar-orcamento' && metodo === 'POST' && chamado.tipo === 'EQUIPAMENTO' && chamado.status === 'ORCAMENTO_REGISTRADO') {
         const aprovado = opcoes.body instanceof FormData ? opcoes.body.get('aprovado') === 'true' : dados.aprovado === true || dados.aprovado === 'true';
         return json(atualizarChamado(id, { status: aprovado ? 'AGUARDANDO_EXECUCAO' : 'AGUARDANDO_ORCAMENTO' }));

@@ -26,7 +26,7 @@ rodar('Ciclos de limpeza de reservatórios no PostgreSQL', () => {
       email: chave + '@example.invalid', matricula: chave } });
     const unidade = await prisma.unidade.create({ data: { nome: 'Unidade fictícia ' + chave, tipo: 'UBSF',
       dadosGestao: { regrasPorCronograma: { RESERVATORIOS: { dias: [], periodo: 'LIVRE', abastecimento: false } } } } });
-    const triagem = auth('OPERADOR', { sub: id, permissoes: ['MANUTENCAO_TRIAR'] });
+    const triagem = auth('OPERADOR', { sub: id, permissoes: ['PLANEJAMENTO_EDITAR'] });
     const outraConta = auth('UNIDADE', { unidadeId: unidade.id });
     const hoje = new Date(new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()) + 'T00:00:00Z');
     const dia = (distancia: number) => new Date(hoje.getTime() + distancia * 86400000).toISOString().slice(0, 10);

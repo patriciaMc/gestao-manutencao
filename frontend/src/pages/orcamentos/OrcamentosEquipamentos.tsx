@@ -11,7 +11,7 @@ import type { Manutencao } from '../../types';
 export function OrcamentosEquipamentos() {
   const prestador = useAuth().usuario?.perfil === 'TERCEIRIZADA';
   const { dados, falha, carregando, recarregar } = useCarga(
-    () => api.get<Manutencao[]>('/manutencoes?tipo=EQUIPAMENTO'), true, 'Não foi possível carregar os orçamentos de equipamentos.',
+    () => api.get<Manutencao[]>(prestador ? '/manutencoes?tipo=EQUIPAMENTO' : '/orcamentos/equipamentos'), true, 'Não foi possível carregar os orçamentos de equipamentos.',
   );
   const [busca, setBusca] = useState('');
   const [chamado, setChamado] = useState<Manutencao>();

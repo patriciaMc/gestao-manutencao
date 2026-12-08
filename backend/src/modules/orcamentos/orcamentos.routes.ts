@@ -1,4 +1,5 @@
-import { exigirSetorAdministrativo } from '../../lib/escopo-administrativo';
+import { exigirSetorDoChamado } from '../../lib/escopo-triagem';
+import { listar } from '../manutencoes/manutencoes.service';
 import { entradaPublicacaoPreco, publicarPrecoOrcamento } from './publicar-preco';
 import { Router } from 'express';
 import { Perfil, Prisma } from '@prisma/client';
@@ -22,7 +23,7 @@ const loja = z.object({ razaoSocial:texto,cnpj:opcional,endereco:opcional,telefo
  dataProposta:opcional,validade:opcional,preco:opcional,frete:opcional,grupo:opcional,socios:opcional,consultaEm:opcional,fonteConsulta:opcional,ativa:z.boolean().default(false) });
 const esquema = z.object({ descricao:texto,unidade:opcional,quantidade:opcional,justificativa:opcional,lojas:z.array(loja).length(3),independentes:z.boolean().default(false),equivalentes:z.boolean().default(false) });
 export const orcamentosRouter = Router();
-orcamentosRouter.use(autenticar, permitirCom('MANUTENCAO_CONSULTAR', Perfil.TERCEIRIZADA));
+orcamentosRouter.use(autenticar, permitirCom(['ORCAMENTOS_CONSULTAR', 'ORCAMENTOS_EDITAR'], Perfil.TERCEIRIZADA));
 const incluir = {
  tabelaPublicada: { select: { id: true, dataBase: true, validaAte: true, referenciaSei: true,
   itens: { select: { codigo: true, descricao: true, unidade: true, preco: true }, take: 1 } } },
@@ -35,8 +36,16 @@ function escopo(req: import('express').Request): Prisma.PesquisaOrcamentoWhereIn
  }
  return {};
 }
+orcamentosRouter.get('/equipamentos', async (req, res) => {
+  exigirSetorDoChamado(req.usuario!, 'EQUIPAMENTO');
+  const chamados = await listar(req.usuario!, { tipo: 'EQUIPAMENTO' });
+  res.json(chamados.filter(m => m.status === 'AGUARDANDO_ORCAMENTO' || m.status === 'ORCAMENTO_REGISTRADO' || m.orcamentoValor != null)
+    .map(({ id, numero, titulo, status, unidade, contrato, orcamentoValor }) => ({
+      id, numero, titulo, status, unidade: { nome: unidade.nome }, contrato: contrato ? { numero: contrato.numero } : null, orcamentoValor,
+    })));
+});
 orcamentosRouter.use((req, _res, next) => {
-  exigirSetorAdministrativo(req.usuario!, 'CIVIL');
+  exigirSetorDoChamado(req.usuario!, 'CIVIL');
   next();
 });
 
@@ -69,7 +78,7 @@ orcamentosRouter.get('/:id/arquivo/:indice',async(req,res)=>{
  res.sendFile(path.join(LAUDOS_DIR,nome),e=>{if(e&&!res.headersSent)res.status(404).json({mensagem:'PDF não encontrado.'});});
 });
 const decisao=z.object({status:z.enum(['APROVADO','DEVOLVIDO']),indice:z.number().int().min(0).max(2),parecer:z.string().trim().min(10).max(2000),cadastroConferido:z.boolean(),independenciaConferida:z.boolean(),comparabilidadeConferida:z.boolean(),documentosConferidos:z.boolean()}).refine(d=>d.status!=='APROVADO'||(d.cadastroConferido&&d.independenciaConferida&&d.comparabilidadeConferida&&d.documentosConferidos),{message:'Conclua as conferências antes de aprovar.'});
-orcamentosRouter.post('/:id/decidir',permitirCom('MANUTENCAO_FISCALIZAR'),validarBody(decisao),async(req,res)=>{
+orcamentosRouter.post('/:id/decidir',permitirCom('ORCAMENTOS_EDITAR'),validarBody(decisao),async(req,res)=>{
  const id=z.string().uuid().parse(req.params.id);
  const dados={...req.body,autor:req.usuario!.nome||req.usuario!.sub,data:new Date().toISOString()};
  const r=await prisma.$transaction(async tx=>{
@@ -81,7 +90,7 @@ orcamentosRouter.post('/:id/decidir',permitirCom('MANUTENCAO_FISCALIZAR'),valida
 });
 
 orcamentosRouter.post('/:id/publicar-preco',
-  permitirCom(['MANUTENCAO_FISCALIZAR', 'CONTRATOS_GERENCIAR']),
+  permitirCom('ORCAMENTOS_EDITAR'),
   validarBody(entradaPublicacaoPreco),
   async (req, res) => {
     const id = z.uuid().parse(req.params.id);

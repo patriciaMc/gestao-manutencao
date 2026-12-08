@@ -43,7 +43,7 @@ describe('Permissões do Operador', () => {
     prismaMock.manutencao.findMany.mockResolvedValue([] as never);
     mockUsuarioFindFirst(prismaMock.usuario.findFirst);
     // Leitura de contratos também vale para quem consulta chamados (para triar, avaliar e escolher o item do contrato)
-    const tambem: Record<string, string[]> = { '/contratos': ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR'] };
+    const tambem: Record<string, string[]> = { '/contratos': ['CONTRATOS_CONSULTAR'], '/atas': ['ATAS_CONSULTAR'] };
     const casos: Array<[string, string]> = [
       ['/atas', 'ATAS_GERENCIAR'],
       ['/contratos', 'CONTRATOS_GERENCIAR'],
@@ -62,6 +62,27 @@ describe('Permissões do Operador', () => {
     }
   });
 
+  it('separa a triagem, a leitura dos módulos e a edição de registros', async () => {
+    prismaMock.ata.findMany.mockResolvedValue([]);
+    prismaMock.pesquisaOrcamento.findMany.mockResolvedValue([]);
+    prismaMock.configuracaoSistema.findMany.mockResolvedValue([]);
+    prismaMock.contrato.findMany.mockResolvedValue([]);
+    const triagem = auth('OPERADOR', { tipoConta: 'TRIAGEM_CIVIL',
+      permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR'] });
+    const leitor = operador(['PLANEJAMENTO_CONSULTAR', 'ORCAMENTOS_CONSULTAR', 'CONTRATOS_CONSULTAR', 'ATAS_CONSULTAR',
+      'MANUTENCAO_AVALIAR', 'MANUTENCAO_FISCALIZAR']);
+    for (const rota of ['/programacoes-manutencao/feriados', '/orcamentos', '/contratos', '/atas']) {
+      expect([rota, (await request(app).get(rota).set(triagem)).status]).toEqual([rota, 403]);
+      expect([rota, (await request(app).get(rota).set(leitor)).status]).toEqual([rota, 200]);
+    }
+    for (const rota of ['/programacoes-manutencao', '/orcamentos/' + UUID + '/decidir', '/contratos', '/atas',
+      '/manutencoes/' + UUID + '/validar-orcamento', '/manutencoes/' + UUID + '/aprovar-cotacao']) {
+      expect([rota, (await request(app).post(rota).set(leitor).send({})).status]).toEqual([rota, 403]);
+    }
+    expect((await request(app).post('/programacoes-manutencao').set(operador(['PLANEJAMENTO_EDITAR'])).send({})).status).toBe(422);
+    expect((await request(app).post('/orcamentos/' + UUID + '/decidir').set(operador(['ORCAMENTOS_EDITAR'])).send({})).status).toBe(422);
+  });
+
   it('operador sem nenhuma permissão não faz nada além da tela inicial', async () => {
     const nenhuma = operador([]);
     for (const rota of ['/atas', '/contratos', '/manutencoes', '/usuarios', '/relatorios/visao-geral']) {
@@ -78,7 +99,7 @@ describe('Permissões do Operador', () => {
       ['concluir-avaliacao', 'MANUTENCAO_AVALIAR'],
       ['encerrar', 'MANUTENCAO_AVALIAR'],
       ['confirmar-reencaminhamento', 'MANUTENCAO_TRIAR'],
-      ['validar-orcamento', 'MANUTENCAO_AVALIAR'],
+      ['validar-orcamento', 'ORCAMENTOS_EDITAR'],
       ['reencaminhar/baixa', 'MANUTENCAO_AVALIAR'],
       ['solicitar-ajustes', 'MANUTENCAO_FISCALIZAR'],
       ['autorizar-medicao', 'MANUTENCAO_FISCALIZAR'],

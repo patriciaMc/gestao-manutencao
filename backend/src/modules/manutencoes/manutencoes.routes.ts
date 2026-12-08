@@ -115,7 +115,7 @@ manutencoesRouter.get('/historico-triagem', permitirCom('MANUTENCAO_ESCREVER', P
   res.json(await service.historicoNovaTriagem(req.usuario!, tipo, unidadeId, categoriaId));
 });
 
-manutencoesRouter.get('/contratos-abertura', permitirCom(['MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR']), async (req, res) => {
+manutencoesRouter.get('/contratos-abertura', permitirCom(['MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR', 'MANUTENCAO_AVALIAR']), async (req, res) => {
   const modalidade = setorDosChamados(req.usuario!);
   const cobertura = modalidade === 'CIVIL' || modalidade === 'EQUIPAMENTO' ? { modalidade } : undefined;
   res.json(await prisma.contrato.findMany({
@@ -497,7 +497,7 @@ const booleanFlexivel = z.union([z.boolean(), z.enum(['true', 'false'])]).transf
 // Laudo de baixa (RF16) é um upload de PDF — só é exigido quando aprovado=false
 manutencoesRouter.post(
   '/:id/validar-orcamento',
-  permitirCom('MANUTENCAO_AVALIAR'),
+  permitirCom('ORCAMENTOS_EDITAR'),
   uploadLaudoPdf.single('laudo'),
   assinaturaPdf,
   validarBody(z.object({ aprovado: booleanFlexivel, motivo: z.string().trim().max(500).optional() })),
@@ -606,7 +606,7 @@ manutencoesRouter.post(
 // ...e o fiscal aprova, informando o valor aprovado, ou rejeita
 manutencoesRouter.post(
   '/:id/aprovar-cotacao',
-  permitirCom('MANUTENCAO_FISCALIZAR'),
+  permitirCom('ORCAMENTOS_EDITAR'),
   validarBody(z.object({ valor: z.coerce.number({ error: 'informe o valor aprovado' }).positive('informe o valor aprovado').max(999_999_999) })),
   async (req, res) => {
     res.json(await orcamento.aprovarOrcamento(req.usuario!, req.params.id, req.body.valor));
@@ -615,7 +615,7 @@ manutencoesRouter.post(
 
 manutencoesRouter.post(
   '/:id/rejeitar-cotacoes',
-  permitirCom('MANUTENCAO_FISCALIZAR'),
+  permitirCom('ORCAMENTOS_EDITAR'),
   validarBody(z.object({ motivo: z.string().trim().min(3, 'informe o motivo').max(500) })),
   async (req, res) => {
     res.json(await orcamento.rejeitarOrcamento(req.usuario!, req.params.id, req.body.motivo));

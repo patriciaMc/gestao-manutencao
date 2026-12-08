@@ -8,6 +8,10 @@ import { EmitirVistoria, useEmitirVistoria } from './gestao-unidade/VistoriaUnid
 import { CRONOGRAMAS_EQUIPAMENTOS, pertenceAoGrupo, tituloCronogramaEquipamentos } from '../utils/aberturaManutencao';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
+import { pode } from '../utils/permissoes';
+import { setorDaTriagem } from '../utils/perfisTriagem';
+import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { api, baixarArquivoProtegido } from '../api/client';
 import { MenuAcoes, type ItemAcao } from '../components/MenuAcoes';
 import { StatusPill } from '../components/StatusPill';
@@ -245,31 +249,34 @@ const normalizarCategoria = (nome: string) => nome.normalize('NFD').replace(/[\u
 
 export function EntradaCronogramas() {
   const [params] = useSearchParams();
-  const modalidade = modalidadeValida(params.get('modalidade'));
+  const { usuario } = useAuth();
+  const setor = setorDaTriagem(usuario) ?? setorDaAdministracao(usuario);
+  const modalidade = setor?.modalidade ?? modalidadeValida(params.get('modalidade'));
+  const podeEditar = pode(usuario, 'PLANEJAMENTO_EDITAR');
   return <section className="gestao-page" aria-labelledby="titulo-cronogramas">
     <header className="page-header"><h2 id="titulo-cronogramas">Cronogramas{modalidade ? ` · ${modalidades[modalidade]}` : ''}</h2></header>
-    <CartoesCronogramas modalidade={modalidade} />
+    <CartoesCronogramas modalidade={modalidade} podeEditar={podeEditar} />
   </section>;
 }
 
-function CartoesGestaoCronogramas({ modalidade }: { modalidade: Modalidade | '' }) {
+function CartoesGestaoCronogramas({ modalidade, podeEditar }: { modalidade: Modalidade | ''; podeEditar: boolean }) {
   return (['PREVENTIVA', 'ALTERACAO_LAYOUT'] as const).map((tipo) => {
     return <Link className="cronograma-tipo-card" key={tipo} to={caminhoCronograma(tipo) + consultaModalidade(modalidade)}>
       <h4><strong>{tipo === 'PREVENTIVA' ? 'Preventivas' : 'Alterações de Layout'}</strong></h4>
       <span>{tipo === 'PREVENTIVA'
         ? modalidade === 'EQUIPAMENTO' ? 'Planeje inspeções e revisões dos equipamentos da unidade.' : 'Inspeções e pequenos reparos prediais programados.'
         : 'Planeje mudanças nos ambientes da unidade e registre o processo SEI, os serviços e os impactos previstos.'}</span>
-      <small className="btn btn-outline">Gerenciar Cronogramas</small>
+      <small className="btn btn-outline">{podeEditar ? 'Gerenciar Cronogramas' : 'Consultar Cronogramas'}</small>
     </Link>;
   });
 }
 
-function CartoesCronogramas({ modalidade }: { modalidade: Modalidade | '' }) {
+function CartoesCronogramas({ modalidade, podeEditar }: { modalidade: Modalidade | ''; podeEditar: boolean }) {
   return <>
     {modalidade === 'EQUIPAMENTO' && <section className="equipamento-secao cronograma-tipos" aria-label="Cronogramas por equipamento">
       <h3>Preventivas por Equipamento</h3>
       <div className="cronograma-tipos-grid">
-        <CartoesGestaoCronogramas modalidade={modalidade} />
+        <CartoesGestaoCronogramas modalidade={modalidade} podeEditar={podeEditar} />
         {CRONOGRAMAS_EQUIPAMENTOS.map(({ id, titulo, descricao }) => (
           <Link key={id} className="cronograma-tipo-card" to={`/programacoes/preventivas?modalidade=EQUIPAMENTO&grupo=${id}`}>
             <strong>{titulo}</strong><span>{descricao}</span><small className="btn btn-outline">Consultar cronograma</small>
@@ -278,17 +285,19 @@ function CartoesCronogramas({ modalidade }: { modalidade: Modalidade | '' }) {
       </div>
     </section>}
     {modalidade !== 'EQUIPAMENTO' && <section className="equipamento-secao cronograma-tipos" aria-label="Tipos de cronograma">
-      <div className="unidade-secao-topo"><h3>Tipos de Manutenção Programada</h3><span>Escolha uma categoria para cadastrar</span></div>
+      <div className="unidade-secao-topo"><h3>Tipos de Manutenção Programada</h3>{podeEditar && <span>Escolha uma categoria para cadastrar</span>}</div>
       <div className="cronograma-tipos-grid">
-        <CartoesGestaoCronogramas modalidade={modalidade} />
-        <Link className="cronograma-tipo-card" to="/programacoes/preventivas/nova?modalidade=CIVIL&categoria=RESERVATORIOS">
+        <CartoesGestaoCronogramas modalidade={modalidade} podeEditar={podeEditar} />
+        <Link className="cronograma-tipo-card" to={podeEditar ? '/programacoes/preventivas/nova?modalidade=CIVIL&categoria=RESERVATORIOS'
+          : '/programacoes/preventivas?modalidade=CIVIL&titulo=' + encodeURIComponent('Limpeza de Reservatórios de Água')}>
           <strong>Limpeza de Reservatórios de Água</strong>
           <span>Programação de limpeza de caixas-d’água e cisternas.</span>
-          <small className="btn btn-outline">Abrir planilha</small>
+          <small className="btn btn-outline">{podeEditar ? 'Abrir Planilha' : 'Ver Programações'}</small>
         </Link>
         {TIPOS_CRONOGRAMA.filter(([valor]) => valor !== 'RESERVATORIOS' && valor !== 'PREVENTIVA_CIVIL').map(([valor, nome, descricao]) =>
-        <Link key={valor} className="cronograma-tipo-card" to={valor === 'HIDRANTES' ? listaHidrantes : `${caminhoCronograma('PREVENTIVA')}/nova${modalidade ? `?modalidade=${modalidade}&` : '?'}categoria=${encodeURIComponent(valor)}`}>
-          <strong>{nome}</strong><span>{descricao}</span><small className="btn btn-outline">{valor === 'HIDRANTES' ? 'Ver Programações' : (valor === 'ROÇADA' || valor === 'DEDETIZAÇÃO' || valor === 'CALHAS') ? 'Abrir planilha' : 'Nova programação'}</small>
+        <Link key={valor} className="cronograma-tipo-card" to={valor === 'HIDRANTES' ? listaHidrantes : !podeEditar
+          ? `/programacoes/preventivas?modalidade=CIVIL&titulo=${encodeURIComponent(nome)}` : `${caminhoCronograma('PREVENTIVA')}/nova${modalidade ? `?modalidade=${modalidade}&` : '?'}categoria=${encodeURIComponent(valor)}`}>
+          <strong>{nome}</strong><span>{descricao}</span><small className="btn btn-outline">{(valor === 'HIDRANTES' || !podeEditar) ? 'Ver Programações' : (valor === 'ROÇADA' || valor === 'DEDETIZAÇÃO' || valor === 'CALHAS') ? 'Abrir planilha' : 'Nova programação'}</small>
         </Link>)}
       </div>
     </section>}
@@ -327,7 +336,10 @@ function CalendarioProgramacoes({ mes, itens, caminhoDetalhe }: {
 
 export function CronogramaManutencao({ tipo }: { tipo: TipoProgramacao }) {
   const [params, setParams] = useSearchParams();
-  const modalidade = modalidadeValida(params.get('modalidade'));
+  const { usuario } = useAuth();
+  const setor = setorDaTriagem(usuario) ?? setorDaAdministracao(usuario);
+  const modalidade = setor?.modalidade ?? modalidadeValida(params.get('modalidade'));
+  const podeEditar = pode(usuario, 'PLANEJAMENTO_EDITAR');
   const calendario = params.get('visao') === 'calendario';
   const [mes, setMes] = useState(() => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()).slice(0, 7));
   const programacaoId = params.get('programacaoId');
@@ -478,7 +490,7 @@ Segue o calendário de ${nomeCalendario} de ${mesCalendario}.
         )}`}>Gerenciar Cronogramas</Link>}
         {programacaoId && <Link className="btn btn-outline" to={caminhoCronograma(tipo) + consultaModalidade(modalidade)}>Ver Cronograma Completo</Link>}
         {grupoCronograma && <Link className="btn btn-outline" to={caminhoEquipamentos}>Preventivas por Equipamento</Link>}
-        {!calendario && (!porEquipamento || grupoCronograma) && <Link className="btn btn-primary" to={listaInspecoes ? novaInspecaoHidrantes : `${caminhoCronograma(tipo)}/nova${consultaModalidade(modalidade)}${grupoCronograma ? `&grupo=${encodeURIComponent(grupoCronograma)}` : ''}`}>{listaInspecoes ? 'Adicionar Programação' : tipo === 'PREVENTIVA' ? 'Nova Preventiva' : 'Nova Alteração de Layout'}</Link>}
+        {podeEditar && !calendario && (!porEquipamento || grupoCronograma) && <Link className="btn btn-primary" to={listaInspecoes ? novaInspecaoHidrantes : `${caminhoCronograma(tipo)}/nova${consultaModalidade(modalidade)}${grupoCronograma ? `&grupo=${encodeURIComponent(grupoCronograma)}` : ''}`}>{listaInspecoes ? 'Adicionar Programação' : tipo === 'PREVENTIVA' ? 'Nova Preventiva' : 'Nova Alteração de Layout'}</Link>}
       </div>
     </header>
     <section className="equipamento-secao planejamento-filtros" aria-label="Filtros do cronograma">
@@ -513,14 +525,14 @@ Segue o calendário de ${nomeCalendario} de ${mesCalendario}.
       caminhoDetalhe={(id) => `${caminhoCronograma(tipo)}?${new URLSearchParams({ programacaoId: id, ...(modalidade && { modalidade }) })}`} />}
     {!carregando && dados && !calendario && <>
       {!erro && dados.itens.length === 0 && <p>Nenhuma programação para os filtros selecionados.</p>}
-      {tipo === 'PREVENTIVA' && modalidade !== 'EQUIPAMENTO' && dados.itens.some((item) => item.modalidade === 'CIVIL' && !item.concluidaEm && !item.canceladaEm) &&
+      {podeEditar && tipo === 'PREVENTIVA' && modalidade !== 'EQUIPAMENTO' && dados.itens.some((item) => item.modalidade === 'CIVIL' && !item.concluidaEm && !item.canceladaEm) &&
         <div className="cronograma-lote-acoes">
           <GerarChamadosEmLote itens={dados.itens.filter((item) => item.modalidade === 'CIVIL' && !item.concluidaEm && !item.canceladaEm)}
             aoAtualizar={() => setAtualizar((valor) => valor + 1)} />
         </div>}
       <div className="planejamento-lista">{dados.itens.map((item) => {
-        const podeCancelar = tipo === 'PREVENTIVA' && !item.iniciadaEm && !item.chamadoPreventiva && !item.concluidaEm && !item.canceladaEm;
-        const podeAtivar = tipo === 'PREVENTIVA' && item.modalidade === 'CIVIL' && !item.concluidaEm && !item.canceladaEm;
+        const podeCancelar = podeEditar && tipo === 'PREVENTIVA' && !item.iniciadaEm && !item.chamadoPreventiva && !item.concluidaEm && !item.canceladaEm;
+        const podeAtivar = podeEditar && tipo === 'PREVENTIVA' && item.modalidade === 'CIVIL' && !item.concluidaEm && !item.canceladaEm;
         const etapasUsadas = chamadosDaPreventiva(item).map((chamado) => chamado.etapa);
         const etapaRepetida = etapasUsadas.includes(Number(etapa));
         const confirmando = podeAtivar && ativando === item.id;
@@ -538,7 +550,7 @@ Segue o calendário de ${nomeCalendario} de ${mesCalendario}.
           setEtapa(etapasUsadas.length ? '' : String(item.etapa ?? 1));
         } });
         const dedetizacaoEmPlanilha = item.titulo === TITULO_DEDETIZACAO && /^Executada: (Sim|Não)$/m.test(item.observacoes ?? '');
-        if (!item.concluidaEm && !item.canceladaEm && !dedetizacaoEmPlanilha) {
+        if (podeEditar && !item.concluidaEm && !item.canceladaEm && !dedetizacaoEmPlanilha) {
           acoes.push({ id: 'concluir', rotulo: 'Marcar Como Concluída', aoEscolher: () => void concluir(item.id) });
         }
         if (podeCancelar) acoes.push({ id: 'cancelar', rotulo: 'Cancelar Preventiva', aoEscolher: () => {

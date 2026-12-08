@@ -1,19 +1,28 @@
-import { GRUPOS_PERMISSOES } from '../../utils/permissoes';
+import { GRUPOS_PERMISSOES, type Permissao } from '../../utils/permissoes';
 import { ModelosPermissoesUsuario } from './ModelosPermissoesUsuario';
 
 const PERMISSOES = GRUPOS_PERMISSOES.flatMap(grupo => grupo.permissoes.map(({ id }) => id));
 const CATEGORIAS_MANUTENCAO: ReadonlyArray<{ nome: string; ids: ReadonlyArray<(typeof PERMISSOES)[number]> }> = [
   { nome: 'Chamados', ids: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER'] },
-  { nome: 'Triagem e Cronogramas', ids: ['MANUTENCAO_TRIAR'] },
+  { nome: 'Triagem', ids: ['MANUTENCAO_TRIAR'] },
   { nome: 'Avaliação Técnica e Vistorias', ids: ['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR'] },
   { nome: 'Medição e Gestão', ids: ['MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR'] },
 ];
+const NIVEIS: ReadonlyArray<{ modulo: string; leitura: Permissao; edicao: Permissao }> = [
+  { modulo: 'Planejamento', leitura: 'PLANEJAMENTO_CONSULTAR', edicao: 'PLANEJAMENTO_EDITAR' },
+  { modulo: 'Orçamentos', leitura: 'ORCAMENTOS_CONSULTAR', edicao: 'ORCAMENTOS_EDITAR' },
+  { modulo: 'Administração · Contratos', leitura: 'CONTRATOS_CONSULTAR', edicao: 'CONTRATOS_GERENCIAR' },
+  { modulo: 'Administração · Atas', leitura: 'ATAS_CONSULTAR', edicao: 'ATAS_GERENCIAR' },
+  { modulo: 'Administração · Monitoramento', leitura: 'MONITORAMENTO_CONTRATUAL_CONSULTAR', edicao: 'MONITORAMENTO_CONTRATUAL_EDITAR' },
+];
+const idsComNivel = new Set(NIVEIS.flatMap(({ leitura, edicao }) => [leitura, edicao]));
 const [manutencao, ...demaisGrupos] = GRUPOS_PERMISSOES;
 const CATEGORIAS = [
   ...CATEGORIAS_MANUTENCAO.map(({ nome, ids }) => ({
     nome: `Manutenção · ${nome}`, opcoes: manutencao.permissoes.filter(({ id }) => ids.includes(id)),
   })),
-  ...demaisGrupos.map(({ grupo, permissoes }) => ({ nome: grupo, opcoes: permissoes })),
+  ...demaisGrupos.map(({ grupo, permissoes }) => ({ nome: grupo, opcoes: permissoes.filter(({ id }) => !idsComNivel.has(id)) }))
+    .filter(({ opcoes }) => opcoes.length > 0),
 ];
 
 interface Props {
@@ -46,6 +55,23 @@ export function PermissoesUsuario({ permissoes, bloqueado, onChange, sugestao }:
         onClick={() => atualizar(sugestao.permissoes, true)}>
         Adicionar Sugestões de {sugestao.nome}
       </button>}
+      <fieldset disabled={bloqueado} className="usuario-permissoes-niveis">
+        <legend>Nível de Acesso por Área</legend>
+        {NIVEIS.map(({ modulo, leitura, edicao }) => (
+          <div className="field" key={modulo}>
+            <label htmlFor={leitura}>{modulo}</label>
+            <select id={leitura} value={permissoes.includes(edicao) ? edicao : permissoes.includes(leitura) ? leitura : ''}
+              onChange={e => {
+                const nivel = e.target.value;
+                onChange(PERMISSOES.filter(id => id === leitura || id === edicao ? id === nivel : permissoes.includes(id)));
+              }}>
+              <option value="">Sem Acesso</option>
+              <option value={leitura}>Somente Leitura</option>
+              <option value={edicao}>Editar</option>
+            </select>
+          </div>
+        ))}
+      </fieldset>
       <div className="usuario-permissoes-categorias" aria-label="Categorias de Permissões">
         {CATEGORIAS.map(({ nome, opcoes }) => {
           const selecionadas = opcoes.filter(({ id }) => permissoes.includes(id)).length;

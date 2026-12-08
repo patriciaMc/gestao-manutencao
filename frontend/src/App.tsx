@@ -160,11 +160,11 @@ function RotasProtegidas() {
           <Route path="/avaliacao-tecnica" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR']}><AvaliacaoTecnicaFila key="fila" visao="fila" /></Restrita></Restrita>} />
           <Route path="/avaliacao-tecnica/agenda" element={<Restrita permissoes={['MANUTENCAO_CONSULTAR']}><Restrita permissoes={['MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR']}><AvaliacaoTecnicaFila key="agenda" visao="agenda" /></Restrita></Restrita>} />
           <Route path="/avaliacao-tecnica/pareceres" element={<Navigate to="/avaliacao-tecnica" replace />} />
-          <Route path="/programacoes" element={<Restrita permissoes={['MANUTENCAO_TRIAR']}><EntradaCronogramas /></Restrita>} />
-          <Route path="/programacoes/preventivas" element={<Restrita permissoes={['MANUTENCAO_TRIAR']}><CronogramaManutencao key="preventiva" tipo="PREVENTIVA" /></Restrita>} />
-          <Route path="/programacoes/preventivas/nova" element={<Restrita permissoes={['MANUTENCAO_TRIAR']}><NovaProgramacaoManutencao key="preventiva" tipo="PREVENTIVA" /></Restrita>} />
-          <Route path="/programacoes/layout" element={<Restrita permissoes={['MANUTENCAO_TRIAR']}><CronogramaManutencao key="layout" tipo="ALTERACAO_LAYOUT" /></Restrita>} />
-          <Route path="/programacoes/layout/nova" element={<Restrita permissoes={['MANUTENCAO_TRIAR']}><NovaProgramacaoManutencao key="layout" tipo="ALTERACAO_LAYOUT" /></Restrita>} />
+          <Route path="/programacoes" element={<Restrita permissoes={['PLANEJAMENTO_CONSULTAR', 'PLANEJAMENTO_EDITAR']}><EntradaCronogramas /></Restrita>} />
+          <Route path="/programacoes/preventivas" element={<Restrita permissoes={['PLANEJAMENTO_CONSULTAR', 'PLANEJAMENTO_EDITAR']}><CronogramaManutencao key="preventiva" tipo="PREVENTIVA" /></Restrita>} />
+          <Route path="/programacoes/preventivas/nova" element={<Restrita permissoes={['PLANEJAMENTO_EDITAR']}><NovaProgramacaoManutencao key="preventiva" tipo="PREVENTIVA" /></Restrita>} />
+          <Route path="/programacoes/layout" element={<Restrita permissoes={['PLANEJAMENTO_CONSULTAR', 'PLANEJAMENTO_EDITAR']}><CronogramaManutencao key="layout" tipo="ALTERACAO_LAYOUT" /></Restrita>} />
+          <Route path="/programacoes/layout/nova" element={<Restrita permissoes={['PLANEJAMENTO_EDITAR']}><NovaProgramacaoManutencao key="layout" tipo="ALTERACAO_LAYOUT" /></Restrita>} />
           <Route path="/manutencoes/nova" element={<NovaManutencaoRedireciona />} />
           <Route path="/manutencoes/:id" element={<ManutencaoDetalhe />} />
           <Route path="/solicitacoes" element={<Solicitacoes />} />
@@ -242,7 +242,7 @@ function RotasProtegidas() {
           <Route path="/conversas/:contexto/:id" element={<ConversaPagina />} />
           <Route element={<ContratosLayout />}>
             <Route path="/relatorios/:relatorio" element={<RotaRestrita perfis={['OPERADOR']} permissoes={['RELATORIOS_VISUALIZAR']}><Relatorios /></RotaRestrita>} />
-            <Route path="/atas" element={<RotaRestrita perfis={['OPERADOR']} permissoes={['ATAS_GERENCIAR']}><Atas /></RotaRestrita>} />
+            <Route path="/atas" element={<RotaRestrita perfis={['OPERADOR']} permissoes={['ATAS_CONSULTAR', 'ATAS_GERENCIAR']}><Atas /></RotaRestrita>} />
             <Route path="/atas/nova" element={<RotaRestrita perfis={['OPERADOR']} permissoes={['ATAS_GERENCIAR']}><AtaFormulario /></RotaRestrita>} />
             <Route path="/atas/:id" element={<RotaRestrita perfis={['OPERADOR']} permissoes={['ATAS_GERENCIAR']}><AtaFormulario /></RotaRestrita>} />
             <Route path="/monitoramento" element={<Restrita permissoes={PERMISSOES_MONITORAMENTO}><MonitoramentoLista /></Restrita>} />
@@ -254,11 +254,11 @@ function RotasProtegidas() {
             <Route path="/contratos/prestadores/tipos" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><ServicosContrato /></Restrita>} />
             <Route path="/contratos/prestadores/tipos/novo" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><ServicoContratoFormulario /></Restrita>} />
             <Route path="/contratos/prestadores/tipos/:id" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><ServicoContratoFormulario /></Restrita>} />
-            <Route path="/contratos/novo" element={<RotaRestrita perfis={['OPERADOR', 'TERCEIRIZADA']} permissoes={['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR']}><ContratoFormulario /></RotaRestrita>} />
+            <Route path="/contratos/novo" element={<RotaRestrita perfis={['OPERADOR', 'TERCEIRIZADA']} permissoes={PERMISSOES_LISTAR_CONTRATOS}><ContratoFormulario /></RotaRestrita>} />
             <Route path="/contratos/:id/precos" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><ContratoPrecos /></Restrita>} />
             <Route path="/contratos/:id/configuracao-medicao" element={<Restrita permissoes={['CONTRATOS_GERENCIAR']}><MedicaoContratoCadastro /></Restrita>} />
             <Route path="/contratos/:id/financeiro" element={<Restrita permissoes={['CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR']}><ContratoFinanceiro /></Restrita>} />
-            <Route path="/contratos/:id" element={<RotaRestrita perfis={['OPERADOR', 'TERCEIRIZADA']} permissoes={['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR']}><ContratoFormulario /></RotaRestrita>} />
+            <Route path="/contratos/:id" element={<RotaRestrita perfis={['OPERADOR', 'TERCEIRIZADA']} permissoes={PERMISSOES_LISTAR_CONTRATOS}><ContratoFormulario /></RotaRestrita>} />
           </Route>
           <Route path="/usuarios" element={<Navigate to="/configuracoes/usuarios" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />

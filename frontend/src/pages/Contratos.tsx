@@ -1,3 +1,4 @@
+import { setorDaTriagem } from '../utils/perfisTriagem';
 import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { setorDoPrestador } from '../utils/perfisPrestador';
 import { pode, podeConsultarMedicao } from '../utils/permissoes';
@@ -28,13 +29,13 @@ const VISUALIZACOES = [
 export function Contratos() {
   const { usuario } = useAuth();
   const [parametros] = useSearchParams();
-  const setor = setorDaAdministracao(usuario);
+  const setor = setorDaAdministracao(usuario) ?? setorDaTriagem(usuario);
   const modalidadeDaConta = setorDoPrestador(usuario)?.modalidade ?? setor?.modalidade;
   const modalidade = modalidadeDaConta ?? modalidadeContratual(parametros.get('modalidade'));
   const ehPrestador = usuario?.perfil === 'TERCEIRIZADA';
   const prestadorId = ehPrestador ? usuario.prestadorId : parametros.get('prestadorId');
   const permitido =
-    pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') || usuario?.perfil === 'TERCEIRIZADA';
+    pode(usuario, 'CONTRATOS_GERENCIAR', 'CONTRATOS_CONSULTAR') || usuario?.perfil === 'TERCEIRIZADA';
   // A terceirizada consulta os contratos do próprio prestador, sem cadastrar nem editar
   const somenteLeitura = Boolean(setor) || usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !pode(usuario, 'CONTRATOS_GERENCIAR'));
   const podeConsultarFinanceiro = pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR');

@@ -33,7 +33,7 @@ const menu = () => within(screen.getByRole('navigation', { name: 'Navegação pr
 const secoes = () => within(screen.getByRole('navigation', { name: 'Seções de Contratos e Atas' }));
 
 it('mantém um módulo ativo ao alternar entre monitoramento e relatórios', async () => {
-  abrir('/contratos?modalidade=CIVIL', ['CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR']);
+  abrir('/contratos?modalidade=CIVIL', ['CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR', 'RELATORIOS_VISUALIZAR']);
   const civil = within(menu().getByRole('group', { name: 'Civil' }));
   const grupoCivil = within(civil.getByRole('group', { name: 'Administração' }));
   expect(grupoCivil.getByRole('link', { name: 'Contratos' })).toHaveAttribute('aria-current', 'page');
@@ -69,12 +69,12 @@ it('mostra só o monitoramento no setor de quem pode acompanhar instrumentos', a
 });
 
 it('oferece a seção de contratos ao técnico com permissão de consulta de chamados', () => {
-  abrir('/contratos', ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR']);
+  abrir('/contratos', ['CONTRATOS_CONSULTAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR']);
   expect(secoes().getAllByRole('link').map(link => link.textContent)).toEqual(['Contratos']);
 });
 
 it('preserva o acesso patrimonial enquanto o operador transita de Atas para Monitoramento', async () => {
-  abrir('/atas', ['CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR']);
+  abrir('/atas', ['CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR', 'RELATORIOS_VISUALIZAR']);
   const patrimonio = within(menu().getByRole('group', { name: 'Patrimônio' }));
   const administracao = within(patrimonio.getByRole('group', { name: 'Administração' }));
   expect(administracao.getAllByRole('link').map(link => link.textContent)).toEqual(['Atas', 'Monitoramento', 'Relatórios']);

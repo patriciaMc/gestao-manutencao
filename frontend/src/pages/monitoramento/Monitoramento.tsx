@@ -7,8 +7,9 @@ import { StatusPill } from '../../components/StatusPill';
 import { useCarga } from '../../hooks/useCarga';
 import { formatarDataHora } from '../../utils/format';
 import { pode } from '../../utils/permissoes';
+import { setorDaTriagem } from '../../utils/perfisTriagem';
 import { setorDaAdministracao } from '../../utils/perfisAdministrativos';
-import { comModalidadeContratual, modalidadeDeMonitoramento, PERMISSOES_MONITORAR_ATAS, PERMISSOES_MONITORAR_CONTRATOS,
+import { comModalidadeContratual, modalidadeDeMonitoramento, PERMISSOES_MONITORAMENTO,
   type EscopoMonitoramento } from '../../utils/contratosNavegacao';
 import { ABAS, COLUNAS, COLUNAS_RESUMO, OBRIGATORIO, VAZIO, calcularMonitoramento, centavos, normalizarDecimal, reais,
   type Aba, type Dados, type Instrumento, type Linha, type Registro, type TipoInstrumento, type Versao } from './dados';
@@ -30,11 +31,11 @@ function data(valor: string | null) {
 export function MonitoramentoLista() {
   const { usuario } = useAuth();
   const [parametros, setParametros] = useSearchParams();
-  const setor = setorDaAdministracao(usuario);
+  const setor = setorDaAdministracao(usuario) ?? setorDaTriagem(usuario);
   const modalidade = setor ? setor.modalidade ?? 'PATRIMONIO' : modalidadeDeMonitoramento(parametros.get('modalidade'));
   const patrimonial = modalidade === 'PATRIMONIO';
-  const contratos = !patrimonial && pode(usuario, ...PERMISSOES_MONITORAR_CONTRATOS);
-  const atas = pode(usuario, ...PERMISSOES_MONITORAR_ATAS);
+  const contratos = !patrimonial && pode(usuario, ...PERMISSOES_MONITORAMENTO);
+  const atas = pode(usuario, ...PERMISSOES_MONITORAMENTO);
   const tipo: TipoInstrumento = patrimonial || (atas && (parametros.get('tipo') === 'atas' || !contratos)) ? 'atas' : 'contratos';
   const busca = parametros.get('busca') ?? '';
   const pagina = Math.max(1, Number(parametros.get('pagina')) || 1);
@@ -111,20 +112,18 @@ export function MonitoramentoDetalhe() {
   const { tipo: rota, id } = useParams();
   const { usuario } = useAuth();
   const [parametros] = useSearchParams();
-  const setor = setorDaAdministracao(usuario);
+  const setor = setorDaAdministracao(usuario) ?? setorDaTriagem(usuario);
   const modalidade = setor ? setor.modalidade ?? 'PATRIMONIO' : modalidadeDeMonitoramento(parametros.get('modalidade'));
   const lista = comModalidadeContratual('/monitoramento', modalidade);
   if (!id || (rota !== 'atas' && rota !== 'contratos')) return <Navigate to={lista} replace />;
-  const permissoes = rota === 'atas' ? PERMISSOES_MONITORAR_ATAS : PERMISSOES_MONITORAR_CONTRATOS;
-  if ((rota === 'contratos' && modalidade === 'PATRIMONIO') || !pode(usuario, ...permissoes)) return <Navigate to={lista} replace />;
+  if ((rota === 'contratos' && modalidade === 'PATRIMONIO') || !pode(usuario, ...PERMISSOES_MONITORAMENTO)) return <Navigate to={lista} replace />;
   return <Detalhe key={rota + id} tipo={rota} id={id} modalidade={modalidade} />;
 }
 
 function Detalhe({ tipo, id, modalidade }: { tipo: TipoInstrumento; id: string; modalidade: EscopoMonitoramento }) {
   const { usuario } = useAuth();
   const ata = tipo === 'atas';
-  const editar = pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR', ...(ata
-    ? ['ATAS_GERENCIAR'] as const : ['CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR'] as const));
+  const editar = pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR');
   const caminho = `/monitoramento/${tipo}/${encodeURIComponent(id)}`;
   const { dados: visao, falha, carregando, recarregar } = useCarga(
     () => api.get<Visao>(caminho), true, 'Não foi possível carregar o monitoramento.');
@@ -161,7 +160,7 @@ function Acompanhamento({ instrumento, registro, historico: inicial, tipo, camin
   const itensNome = tipo === 'atas' ? 'Itens da Ata' : 'Itens de Contrato';
   const emEdicao = editar && !versaoAntiga;
   const podeVerFicha = tipo === 'atas' ? pode(usuario, 'ATAS_GERENCIAR')
-    : pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR');
+    : pode(usuario, 'CONTRATOS_GERENCIAR', 'CONTRATOS_CONSULTAR', 'CONTRATOS_FINANCEIRO_CONSULTAR');
   const podeVerFinanceiro = tipo === 'contratos' && pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR');
   const mudancas = previa || rascunho !== (atual?.dados ?? VAZIO);
   const naoPodeSalvar = ocupado || !mudancas || linhaEditada !== null;

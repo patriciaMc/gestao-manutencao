@@ -3,7 +3,8 @@ import { Prisma } from '@prisma/client';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { AppError } from '../../errors/AppError';
-import { atasDoSetor, contratosDoSetor, setorAdministrativo } from '../../lib/escopo-administrativo';
+import { atasDoSetor, contratosDoSetor } from '../../lib/escopo-administrativo';
+import { setorDosChamados } from '../../lib/escopo-triagem';
 import type { AuthPayload } from '../../middlewares/auth';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
@@ -11,9 +12,7 @@ import { permitirCom } from '../../middlewares/rbac';
 import { registrarAuditoria } from '../../services/auditoria.service';
 
 const monitorar = 'MONITORAMENTO_CONTRATUAL_EDITAR';
-const lerContratos = [monitorar, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR'] as const;
-const escreverContratos = [monitorar, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR'] as const;
-const gerenciarAtas = [monitorar, 'ATAS_GERENCIAR'] as const;
+const lerMonitoramento = [monitorar, 'MONITORAMENTO_CONTRATUAL_CONSULTAR'] as const;
 const titulo = z.string().trim().min(1).max(220);
 const texto = z.string().trim().max(4000).optional();
 const decimal = z.string().trim().max(30).refine(valor => {
@@ -68,11 +67,11 @@ monitoramentoRouter.use(autenticar);
 
 function buscarInstrumento(tx: Prisma.TransactionClient, id: string, ata: boolean, usuario: AuthPayload) {
   if (ata) return tx.ata.findUnique({
-    where: { id, ...(setorAdministrativo(usuario) && { AND: [atasDoSetor(usuario)] }) },
+    where: { id, ...(setorDosChamados(usuario) && { AND: [atasDoSetor(usuario, setorDosChamados(usuario))] }) },
     select: { id: true, numero: true, fornecedor: true, processoSei: true, valorTotal: true, saldo: true, vencimento: true, ativo: true },
   });
   return tx.contrato.findUnique({
-    where: { id, ...(setorAdministrativo(usuario) && { AND: [contratosDoSetor(usuario)] }) },
+    where: { id, ...(setorDosChamados(usuario) && { AND: [contratosDoSetor(usuario, setorDosChamados(usuario))] }) },
     select: { id: true, numero: true, prestador: { select: { nome: true } }, processoSei: true, objeto: true, valorTotal: true,
       vigenciaInicio: true, vigenciaFim: true, status: true, ativo: true },
   });
@@ -94,14 +93,14 @@ function resumoInstrumento(instrumento: NonNullable<Awaited<ReturnType<typeof bu
 
 for (const tipo of ['contratos', 'atas'] as const) {
   const ata = tipo === 'atas';
-  const ler = permitirCom(ata ? [...gerenciarAtas] : [...lerContratos]);
-  const editar = permitirCom(ata ? [...gerenciarAtas] : [...escreverContratos]);
+  const ler = permitirCom([...lerMonitoramento]);
+  const editar = permitirCom(monitorar);
 
   monitoramentoRouter.get('/' + tipo, ler, async (req, res) => {
     const entrada = paginacao.safeParse(req.query);
     if (!entrada.success) throw new AppError('Confira a modalidade, a busca e a página do monitoramento.', 422);
     const { busca, pagina, modalidade } = entrada.data;
-    const setor = setorAdministrativo(req.usuario!);
+    const setor = setorDosChamados(req.usuario!);
     if (setor && modalidade && modalidade !== setor) throw new AppError('Selecione a modalidade do seu setor.', 403);
     if (!ata && modalidade === 'PATRIMONIO') throw new AppError('Selecione uma modalidade de manutenção para os contratos.', 422);
     const modalidadeManutencao = modalidade === 'PATRIMONIO' ? null : modalidade;
@@ -112,14 +111,14 @@ for (const tipo of ['contratos', 'atas'] as const) {
     const registros = ata
       ? await prisma.ata.findMany({
         ...filtros,
-        where: { modalidade: modalidadeManutencao, ...atasDoSetor(req.usuario!), OR: busca ? [
+        where: { modalidade: modalidadeManutencao, ...atasDoSetor(req.usuario!, setorDosChamados(req.usuario!)), OR: busca ? [
           { numero: textoBusca }, { processoSei: textoBusca }, { fornecedor: textoBusca }, { descricao: textoBusca },
         ] : undefined },
         select: { ...selecao, fornecedor: true, saldo: true, vencimento: true },
       })
       : await prisma.contrato.findMany({
         ...filtros,
-        where: { itens: !setor && modalidadeManutencao ? { some: { modalidade: modalidadeManutencao } } : undefined, ...contratosDoSetor(req.usuario!), OR: busca ? [
+        where: { itens: !setor && modalidadeManutencao ? { some: { modalidade: modalidadeManutencao } } : undefined, ...contratosDoSetor(req.usuario!, setorDosChamados(req.usuario!)), OR: busca ? [
           { numero: textoBusca }, { processoSei: textoBusca }, { prestador: { nome: textoBusca } }, { objeto: textoBusca },
         ] : undefined },
         select: { ...selecao, prestador: { select: { nome: true } }, objeto: true, vigenciaInicio: true, vigenciaFim: true, status: true },
@@ -163,7 +162,7 @@ for (const tipo of ['contratos', 'atas'] as const) {
       const travados = ata
         ? await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM ata WHERE id = ${id} FOR UPDATE`
         : await tx.$queryRaw<Array<{ id: string }>>`SELECT id FROM contrato WHERE id = ${id} FOR UPDATE`;
-      if (!travados.length || (setorAdministrativo(req.usuario!) && !await buscarInstrumento(tx, id, ata, req.usuario!))) throw new AppError('Selecione um contrato ou uma ata cadastrada.', 404);
+      if (!travados.length || (setorDosChamados(req.usuario!) && !await buscarInstrumento(tx, id, ata, req.usuario!))) throw new AppError('Selecione um contrato ou uma ata cadastrada.', 404);
       const anterior = await tx.monitoramentoInstrumento.findFirst({ where: chave, orderBy: { versao: 'desc' } });
       if (anterior && anterior.arquivo === arquivo && isDeepStrictEqual(anterior.dados, dados)) {
         return { versao: anterior.versao, arquivo: anterior.arquivo, criadoEm: anterior.criadoEm,

@@ -1,4 +1,5 @@
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router-dom';
+import { setorDaTriagem } from '../utils/perfisTriagem';
 import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { useAuth } from '../auth/AuthContext';
 import { emAdministracaoPatrimonial, modalidadeContratual, modalidadeContratualAtiva, secaoContratualAtiva, secoesContratuais, secoesPatrimoniais } from '../utils/contratosNavegacao';
@@ -9,7 +10,7 @@ export function ContratosLayout() {
   const atual = secaoContratualAtiva(pathname);
   if (!atual || usuario?.perfil !== 'OPERADOR') return <Outlet />;
 
-  const setor = setorDaAdministracao(usuario);
+  const setor = setorDaAdministracao(usuario) ?? setorDaTriagem(usuario);
   const secoes = (setor ? setor.modulo === 'patrimonio' : emAdministracaoPatrimonial(pathname, search))
     ? secoesPatrimoniais(usuario) : secoesContratuais(usuario, modalidadeContratualAtiva(pathname, search));
   return <>
@@ -26,7 +27,7 @@ export function ContratosLayout() {
 export function FiltroModalidadeContratual({ atas = false }: { atas?: boolean }) {
   const [parametros, definirParametros] = useSearchParams();
   const { usuario } = useAuth();
-  if (setorDaAdministracao(usuario)) return null;
+  if (setorDaAdministracao(usuario) || setorDaTriagem(usuario)) return null;
   const valor = modalidadeContratual(parametros.get('modalidade'));
   return <label className="field">
     Modalidade

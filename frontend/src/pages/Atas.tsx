@@ -1,3 +1,4 @@
+import { setorDaTriagem } from '../utils/perfisTriagem';
 import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { pode } from '../utils/permissoes';
 import { useEffect, useMemo, useState } from 'react';
@@ -26,11 +27,12 @@ const VISUALIZACOES: Array<{ valor: '' | SituacaoAta; rotulo: string }> = [
 export function Atas() {
   const [parametros] = useSearchParams();
   const { usuario } = useAuth();
-  const setor = setorDaAdministracao(usuario);
+  const setor = setorDaAdministracao(usuario) ?? setorDaTriagem(usuario);
   const valorModalidade = setor ? setor.modalidade : parametros.get('modalidade');
   const modalidade = valorModalidade === 'CIVIL' || valorModalidade === 'EQUIPAMENTO' ? valorModalidade : null;
   const sufixo = modalidade ? `?modalidade=${modalidade}` : '';
-  const permitido = pode(usuario, 'ATAS_GERENCIAR');
+  const podeEditar = pode(usuario, 'ATAS_GERENCIAR');
+  const permitido = podeEditar || pode(usuario, 'ATAS_CONSULTAR');
   const [atas, setAtas] = useState<Ata[]>([]);
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<'' | SituacaoAta>('');
@@ -85,11 +87,11 @@ export function Atas() {
         <div>
           <h2 id="atas-titulo">{modalidade === 'CIVIL' ? 'Atas de Manutenção Civil' : modalidade === 'EQUIPAMENTO' ? 'Atas de Equipamentos' : 'Atas'}</h2>
         </div>
-        <div className="inventario-lista-acoes">
+        {podeEditar && <div className="inventario-lista-acoes">
           <Link to={`/atas/nova${sufixo}`} className="btn btn-primary">
             Nova Ata
           </Link>
-        </div>
+        </div>}
       </div>
 
 
@@ -130,13 +132,13 @@ export function Atas() {
                   return (
                     <tr key={ata.id}>
                       <td className="gestao-equipamento cartao-nome">
-                        <Link
+                        {podeEditar ? <Link
                           className="inventario-equipamento-link"
                           to={`/atas/${ata.id}${sufixo}`}
                           aria-label={`Editar ata ${ata.numero}`}
                         >
                           {ata.numero}
-                        </Link>
+                        </Link> : <strong>{ata.numero}</strong>}
                         <div className="cadastro-sub">
                           {ata.fornecedor || ata.descricao}
                           {ata.processoSei && ` · SEI ${ata.processoSei}`}

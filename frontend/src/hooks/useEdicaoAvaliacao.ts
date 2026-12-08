@@ -52,7 +52,7 @@ export function useEdicaoAvaliacao(m: Manutencao, ativo: boolean) {
   useEffect(() => {
     if (!ativo) return;
     setFalhaApoio(null);
-    Promise.all([api.get<Unidade[]>('/unidades'), api.get<Contrato[]>('/contratos')])
+    Promise.all([api.get<Unidade[]>('/unidades'), api.get<Contrato[]>('/contratos?uso=avaliacao')])
       .then(([u, c]) => {
         setUnidades(u);
         setContratos(c);

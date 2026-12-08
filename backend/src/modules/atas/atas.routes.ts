@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { Perfil, TipoManutencao } from '@prisma/client';
-import { atasDoSetor, exigirSetorAdministrativo, setorAdministrativo } from '../../lib/escopo-administrativo';
+import { atasDoSetor } from '../../lib/escopo-administrativo';
+import { exigirSetorDoChamado, setorDosChamados } from '../../lib/escopo-triagem';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -23,12 +24,12 @@ async function nomeDoPrestador(id: string) {
   return prestador.nome;
 }
 
-atasRouter.use(autenticar, permitirCom('ATAS_GERENCIAR', Perfil.GALPAO));
+atasRouter.use(autenticar, permitirCom(['ATAS_GERENCIAR', 'ATAS_CONSULTAR'], Perfil.GALPAO));
 
 atasRouter.get('/', async (req, res) => {
-  const setor = setorAdministrativo(req.usuario!);
+  const setor = setorDosChamados(req.usuario!);
   const atas = await prisma.ata.findMany({
-    ...(setor && { where: atasDoSetor(req.usuario!) }),
+    ...(setor && { where: atasDoSetor(req.usuario!, setorDosChamados(req.usuario!)) }),
     include: {
       ...vinculoPrestador,
       unidadeEspecifica: { select: { id: true, nome: true } },
@@ -43,7 +44,7 @@ atasRouter.get('/', async (req, res) => {
 
 // RF35 — alertas: vencimento em até 30 dias ou saldo < 10% do total
 atasRouter.get('/alertas', async (req, res) => {
-  const atas = await prisma.ata.findMany({ where: { ativo: true, ...atasDoSetor(req.usuario!) } });
+  const atas = await prisma.ata.findMany({ where: { ativo: true, ...atasDoSetor(req.usuario!, setorDosChamados(req.usuario!)) } });
   const agora = new Date();
   const em30dias = new Date(agora.getTime() + 30 * 24 * 60 * 60 * 1000);
   const alertas = atas.flatMap((ata) => {
@@ -99,9 +100,9 @@ atasRouter.post(
   permitirCom('ATAS_GERENCIAR'),
   validarBody(ataSchema),
   async (req, res) => {
-    const setor = setorAdministrativo(req.usuario!);
+    const setor = setorDosChamados(req.usuario!);
     const modalidade = req.body.modalidade === undefined && setor ? (setor === 'PATRIMONIO' ? null : setor) : req.body.modalidade;
-    exigirSetorAdministrativo(req.usuario!, modalidade ?? 'PATRIMONIO');
+    exigirSetorDoChamado(req.usuario!, modalidade ?? 'PATRIMONIO');
     const existe = await prisma.ata.findUnique({ where: { numero: req.body.numero } });
     if (existe) throw new AppError('Já existe ata com este número.', 409);
     const fornecedor = req.body.prestadorId ? await nomeDoPrestador(req.body.prestadorId) : req.body.fornecedor;
@@ -148,11 +149,11 @@ atasRouter.patch(
     }),
   ),
   async (req, res) => {
-    const where = { id: req.params.id, ...(setorAdministrativo(req.usuario!) && { AND: [atasDoSetor(req.usuario!)] }) };
+    const where = { id: req.params.id, ...(setorDosChamados(req.usuario!) && { AND: [atasDoSetor(req.usuario!, setorDosChamados(req.usuario!))] }) };
     const antes = await prisma.ata.findUnique({ where });
     if (!antes) throw new AppError('Ata não encontrada.', 404);
     const dados = { ...req.body };
-    if (dados.modalidade !== undefined) exigirSetorAdministrativo(req.usuario!, dados.modalidade ?? 'PATRIMONIO');
+    if (dados.modalidade !== undefined) exigirSetorDoChamado(req.usuario!, dados.modalidade ?? 'PATRIMONIO');
     if (dados.prestadorId) dados.fornecedor = await nomeDoPrestador(dados.prestadorId);
     else if (antes.prestadorId) delete dados.fornecedor;
     const ata = await prisma.ata.update({ where, data: dados, include: vinculoPrestador });

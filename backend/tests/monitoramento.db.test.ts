@@ -39,9 +39,10 @@ rodar('Monitoramento de Contratos e Atas no PostgreSQL', () => {
 
   const administrativo = () => auth('OPERADOR', { sub: autorId, permissoes: ['MONITORAMENTO_CONTRATUAL_EDITAR'] });
 
-  it('restringe o monitoramento ao administrativo e aos gestores do instrumento', async () => {
-    const leitor = auth('OPERADOR', { sub: autorId, permissoes: ['CONTRATOS_FINANCEIRO_CONSULTAR'] });
-    expect((await api.get('/monitoramento/atas').set(leitor)).status).toBe(403);
+  it('separa o acesso de consulta da edição do monitoramento', async () => {
+    const leitor = auth('OPERADOR', { sub: autorId, permissoes: ['MONITORAMENTO_CONTRATUAL_CONSULTAR'] });
+    expect((await api.get('/monitoramento/atas').set(leitor)).status).toBe(200);
+    expect((await api.put('/monitoramento/atas/' + ataId).set(leitor).send(corpo)).status).toBe(403);
     expect((await api.get('/monitoramento/contratos').set(leitor)).status).toBe(200);
     expect((await api.put('/monitoramento/contratos/' + contratoId).set(leitor).send(corpo)).status).toBe(403);
     expect((await api.get('/monitoramento/contratos/' + contratoId).set(auth('TERCEIRIZADA', { prestadorId }))).status).toBe(403);
@@ -102,7 +103,7 @@ rodar('Monitoramento de Contratos e Atas no PostgreSQL', () => {
     const conta = (setor: string) => auth('OPERADOR', {
       sub: autorId, tipoConta: 'ADMINISTRATIVO_' + setor,
       permissoes: ['ATAS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR',
-        'MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'RELATORIOS_VISUALIZAR'],
+        'MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_CONSULTAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'RELATORIOS_VISUALIZAR'],
     });
     const civil = conta('CIVIL'), equipamentos = conta('EQUIPAMENTOS'), patrimonio = conta('PATRIMONIO');
     const equip = await prisma.contrato.findUniqueOrThrow({ where: { numero: 'CTR-TESTE-EQUIP' } });

@@ -4,7 +4,8 @@ import { medicaoContratoRouter } from './medicao-contrato.routes';
 import { z } from 'zod';
 import { Perfil, Prisma, StatusContrato } from '@prisma/client';
 import { contratoDoPerfilPrestador, modalidadePrestador } from '../../lib/escopo-prestador';
-import { contratosDoSetor, setorAdministrativo } from '../../lib/escopo-administrativo';
+import { setorDosChamados } from '../../lib/escopo-triagem';
+import { contratosDoSetor } from '../../lib/escopo-administrativo';
 import { prisma } from '../../lib/prisma';
 import { autenticar } from '../../middlewares/auth';
 import { permitirCom } from '../../middlewares/rbac';
@@ -19,7 +20,7 @@ import { comprometidoPorItem, saldoDoItem, totalComprometido } from './saldo';
 export const contratosRouter = Router();
 
 contratosRouter.use(autenticar, (req, _res, next) => {
-  const setor = setorAdministrativo(req.usuario!);
+  const setor = setorDosChamados(req.usuario!);
   if (setor && (setor === 'PATRIMONIO' || req.method !== 'GET' || /\/(precos|configuracao-medicao)(?:\/|$)/.test(req.path))) {
     return next(new AppError('O cadastro contratual é administrado na área geral.', 403));
   }
@@ -28,7 +29,9 @@ contratosRouter.use(autenticar, (req, _res, next) => {
 // A terceirizada só consulta (GET) os contratos do próprio prestador; criar, editar e excluir é do Administrador
 contratosRouter.use((req, res, next) =>
   req.method === 'GET'
-    ? permitirCom(['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR'], Perfil.TERCEIRIZADA)(req, res, next)
+    ? permitirCom(['CONTRATOS_GERENCIAR', 'CONTRATOS_CONSULTAR',
+      ...(req.path === '/' && req.query.uso === 'avaliacao' ? ['MANUTENCAO_AVALIAR'] as const : []),
+    ], Perfil.TERCEIRIZADA)(req, res, next)
     : permitirCom('CONTRATOS_GERENCIAR')(req, res, next),
 );
 
@@ -85,7 +88,7 @@ contratosRouter.get('/', async (req, res) => {
           ...contratoDoPerfilPrestador(req.usuario!),
           ...(busca ? { numero: { contains: busca, mode: 'insensitive' } } : {}),
         }
-      : setorAdministrativo(req.usuario!) ? { ...contratosDoSetor(req.usuario!), ...buscaGestor } : buscaGestor;
+      : setorDosChamados(req.usuario!) ? { ...contratosDoSetor(req.usuario!, setorDosChamados(req.usuario!)), ...buscaGestor } : buscaGestor;
   const contratos = await prisma.contrato.findMany({
     where,
     orderBy: { numero: 'asc' },
