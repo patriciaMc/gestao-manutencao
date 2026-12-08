@@ -13,6 +13,8 @@ Este documento registra a direção visual e as decisões de UX da plataforma. A
 
 No menu **Patrimônio**, agrupe a navegação em **Inventário**, **Solicitações** e **Cadastros**. A linha inteira abre ou recolhe o grupo. Os links filhos usam recuo e divisória leves, e o item da página atual ganha destaque. **Estoque**, **Atas** e **Relatórios** têm acesso direto conforme as permissões da conta. A ação de importar CSV do e-Pública fica na lista de equipamentos.
 
+Em **Padronização por Unidade**, apresente **Comparar com o Inventário** e **Referência da Proposta** como visões distintas. A comparação começa com a escolha da unidade e apresenta o mínimo, o aprovado na PBA e a contagem do inventário por tipo de item. A consulta de sugestões começa com a escolha de um ambiente ou a busca pelo nome do item. Na ficha de Gestão das Unidades, o atalho de Padronização abre a unidade atual para os perfis autorizados.
+
 No menu **Manutenção**, a opção **Triagem** de cada modalidade filtra os chamados que aguardam decisão ou retornaram da avaliação técnica. Na abertura e no detalhe, o histórico de chamados da mesma unidade e categoria fica à esquerda do conteúdo no desktop e acima dele em telas estreitas. Os destaques operacionais ordenam a fila sem mudar a prioridade registrada no chamado.
 
 Civil e Equipamentos usam a mesma ordem de grupos no menu lateral: **Chamados**, **Planejamento**, **Orçamentos e Medição** e **Contratos e Relatórios**. Mostre apenas os grupos com destinos disponíveis para a conta. Identifique o link ativo e abra seu grupo ao entrar na página. O cadastro de usuários organiza os modelos internos por setor e mantém as permissões individualmente editáveis em **Módulos e Funções**.
@@ -108,7 +110,7 @@ Os indicadores dos relatórios usam grafite e cinza de propósito (gráficos só
 
 Use vermelho para **P1**, amarelo para **P2** e verde-azulado para **P3**, com o código visível em todas as prioridades. Essas cores identificam a classificação da fila. O status do chamado continua com o selo de situação do sistema.
 
-A fila de **Triagem Patrimonial** usa o mesmo painel de listagem de **Solicitações Patrimoniais**. O seletor de prioridade com contagens acompanha a busca, e o filtro de unidade e a ação **Limpar Filtros** ficam na linha seguinte. A tabela mantém **Revisar** como ação visível e repete o cabeçalho do distrito quando a fila P3 continua na página seguinte.
+A fila de **Triagem Patrimonial** usa o mesmo painel de listagem de **Solicitações Patrimoniais**. Os cartões **P1**, **P2**, **P3** e **Sem Cadastramento** aparecem acima da busca. Cada cartão mostra a contagem da seleção atual e filtra a fila. Um segundo clique no cartão selecionado volta a exibir todas as prioridades. A tabela mantém **Revisar** como ação visível e repete o cabeçalho do distrito quando a fila P3 continua na página seguinte. Na abertura, **Ambiente de Uso** acompanha o título e o cartão **Classificação de Impacto (Triagem)** fica antes dos itens.
 
 ## Listas (resource index)
 
@@ -300,7 +302,7 @@ Orçamentos: identificação do chamado no topo, campos comuns do item, três ca
 ### Padrão de Títulos e Atalhos SINAPI — 06/12/2026
 Títulos, rótulos e botões seguem “Refazer Medição”, “Voltar ao Chamado” e “Regra do Contrato”. Artigos, conjunções e preposições internas permanecem minúsculos; siglas como SINAPI, OS, PDF e CSV são preservadas. Não transformar descrições cadastradas, texto das propostas, códigos ou valores. A capitalização fica nos textos-fonte e no formatador de rótulos, sem modificar o DOM após renderização. Orçamentos integra tituloGestao para usar o shell e a navegação padrão do Civil.
 
-Mais Usados: botão na preparação da medição, cadastro do item selecionado e ranking de usos. Preferências no navegador, isoladas por prestador e contrato. Atalhos guardam somente código/descrição/contador; seleção reconsulta catálogo vigente do chamado; preço e regra são aplicados no servidor. Aviso de regra contratual e confirmação de não duplicar componentes da composição precedem a inclusão.
+Na Medição Civil do prestador, **Cadastrar Códigos SINAPI Mais Usados** abre uma página de cadastro por contrato. Na medição do chamado, **Consultar Códigos Mais Usados** abre a lista, e **Usar Código** preenche o item e leva o foco ao campo Quantidade. Os códigos cadastrados manualmente ficam disponíveis para o mesmo prestador e contrato em outros navegadores. Os atalhos automáticos mantêm o histórico local. A seleção consulta o catálogo vigente do chamado e usa a regra contratual e o preço calculado no servidor.
 
 
 Informações da Manutenção: categoria/Tipo de Problema em faixa azul destacada; descrição de largura completa como dado, sem título/cartão Sobre o Problema; nome de quem abriu e origem institucional explícitos. O solicitante vem do registro, nunca do usuário que está lendo. Ocultar Item do Contrato somente na apresentação das informações; manter vínculos financeiros e controles de edição existentes.

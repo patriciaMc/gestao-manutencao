@@ -1893,6 +1893,7 @@ details.task{border:1px solid var(--line);border-radius:7px;margin:7px 0}summary
 <section class="panel" id="projetos-padronizacao" aria-labelledby="titulo-projetos">
   <h2 id="titulo-projetos">Projetos e padronização do inventário</h2>
   <p>Projetos cadastra as PBAs, os quantitativos por unidade, os estudos de layout e os PDFs de placas. Patrimônio consulta a comparação entre a PBA e o inventário. As divergências ficam sinalizadas na consulta.</p>
+  <p>As páginas de Projetos usam o cabeçalho e a navegação lateral do SGP. Os rótulos ficam acima dos controles e seguem o padrão de nomes do sistema, como <strong>Alterações de Layout</strong> e <strong>Placas e Manuais</strong>.</p>
   <p><strong>Validação local</strong> · Compilação do frontend e backend concluída. 23 testes nas suítes de Projetos, permissões, triagem e vistoria. Cinco telas conferidas no Chrome em larguras de 390 e 1440 pixels. O formulário legado de unidades apresentou quatro falhas também sem a integração de Projetos. Consulte a <a href="#publicacao-firebase-github">publicação do SGP</a>.</p>
 </section>
 
@@ -1908,6 +1909,52 @@ details.task{border:1px solid var(--line);border-radius:7px;margin:7px 0}summary
   <p><a href="https://sgp-teste-60487.web.app/">Demonstração no Firebase</a> · <a href="https://github.com/patriciaMc/gestao-manutencao/tree/integracao-inventario">Código e migrações no GitHub</a></p>
 </section>
 
+<section class="panel" id="fluxo-orcamento-medicao" aria-labelledby="titulo-fluxo-orcamento-medicao">
+  <h2 id="titulo-fluxo-orcamento-medicao">Orçamento, Publicação e Medição</h2>
+  <p>A análise identificou que a pesquisa de fornecedores, a autorização de execução e o catálogo de preços do contrato são tratados em fluxos separados. A pesquisa de três PDFs atende ao Civil. Equipamentos registra orçamento próprio por descrição e total. O alerta de custo usa o preço de referência já cadastrado.</p>
+  <p>O padrão proposto vincula a análise dos PDFs e o preço de cada item ao chamado, ao prestador e ao contrato. A publicação registrada no SEI inicia a vigência de 90 dias da referência usada na medição. A relação de peças de ar-condicionado acima de 50% do valor de referência exige autorização. A origem do código permanece em definição.</p>
+  <p>Nos testes direcionados, 47 casos passaram e 5 falharam. As falhas ficaram na validação da pesquisa de fornecedores. O fluxo unificado foi documentado como requisito de evolução.</p>
+</section>
+
+<section class="panel" id="menus-modelos-acesso">
+  <h2>Menus de Manutenção e Modelos de Acesso</h2>
+  <p>Civil e Equipamentos usam os mesmos quatro grupos no menu lateral. Os modelos no cadastro de usuários sugerem funções por setor e permitem ajustes individuais. O Operador de Galpão é vinculado a um galpão ativo.</p>
+  <p><a href="guia-de-perfis.pdf">Abrir Guia de Perfis (PDF)</a></p>
+</section>
+
+<section class="panel" id="padrao-titulos-interface" aria-labelledby="titulo-padrao-titulos-interface">
+  <h2 id="titulo-padrao-titulos-interface">Padronização dos Títulos da Interface</h2>
+  <p>Os títulos fixos de páginas e seções seguem o padrão de <strong>Solicitar Perfil de Acesso</strong>, <strong>Dados da Unidade</strong> e <strong>Novo Tipo de Item</strong>. A revisão inclui Manutenção, Medição, Cronogramas, Relatórios e Configurações.</p>
+</section>
+
+<section class="panel" id="acesso-caderno-vistoria" aria-labelledby="titulo-acesso-caderno-vistoria">
+  <h2 id="titulo-acesso-caderno-vistoria">Emissão do Caderno de Vistoria</h2>
+  <p>A emissão fica nas telas internas autorizadas. O perfil Unidade consulta sua ficha e seus chamados, com a opção de emissão retirada da ficha e dos chamados de preventiva ou alteração de layout.</p>
+</section>
+
+<section class="panel" id="revisao-visual-sla" aria-labelledby="titulo-revisao-visual-sla">
+  <h2 id="titulo-revisao-visual-sla">Painel de SLA e Espaçamento do Sistema</h2>
+  <p>O painel de Manutenção Civil coloca os prazos em uma seção própria. Equipamentos exibe o aviso de prazo sem configuração e um único filtro correspondente. Os indicadores continuam filtrando a lista.</p>
+  <p>A revisão usa as cores existentes e mantém a navegação lateral. As margens das páginas, os cabeçalhos e os cartões agora compartilham medidas responsivas.</p>
+  <p>O Chrome verificou o painel nos perfis Operador e Unidade, com clique e teclado. A revisão de largura também cobriu Início, Inventário, Triagem Patrimonial, Projetos, Gestão das Unidades, Orçamentos, Medição, Gestão de Medição, Cronogramas, Usuários, Contratos e Relatórios. Os filtros de Medição e Gestão de Medição foram corrigidos para caber em telas estreitas.</p>
+</section>
+
+<section class="panel" id="inventario-abertura-chamado" aria-labelledby="titulo-inventario-abertura-chamado">
+  <h2 id="titulo-inventario-abertura-chamado">Inventário na abertura de chamado de equipamentos</h2>
+  <p>A abertura oferece seleção por unidade, setor, categoria e item, além de busca no inventário. A consulta é paginada e, no perfil Unidade, usa o vínculo da sessão. O formulário consulta novamente o item escolhido e o chamado registra o setor do cadastro.</p>
+</section>
+
+<section class="panel" id="layout-triagem-patrimonial" aria-labelledby="titulo-layout-triagem-patrimonial">
+  <h2 id="titulo-layout-triagem-patrimonial">Layout da Triagem Patrimonial</h2>
+  <p>A fila usa a mesma barra de consulta e o mesmo painel de listagem de Solicitações Patrimoniais. A prioridade e a unidade podem ser combinadas com a busca. As rotas P3 continuam identificadas por distrito na paginação, e a ação Revisar abre o chamado correspondente.</p>
+</section>
+
+<section class="panel" id="predios-compartilhados" aria-labelledby="titulo-predios-compartilhados">
+  <h2 id="titulo-predios-compartilhados">Prédios compartilhados e coordenação por unidade</h2>
+  <p><time datetime="2026-12-07">7 de dezembro de 2026</time> · Um prédio compartilhado, como o CAC no exemplo, reúne cadastros independentes de unidades ou setores. O cadastro reutiliza o nome, o distrito e o endereço do prédio. Cada serviço pode ter sua própria conta de Coordenação.</p>
+  <p>O filtro em Configurações › Unidades permite localizar os serviços do mesmo prédio. A migração aproveita os agrupamentos anteriores. Os testes conferem o cadastro de duas unidades no mesmo prédio, a indicação de coordenadores distintos e a restrição de acesso aos dados da outra unidade.</p>
+</section>
+
 <section class="panel" id="unidades-patrimonio-sei" aria-labelledby="titulo-unidades-patrimonio-sei">
   <h2 id="titulo-unidades-patrimonio-sei">Distrito, prédio e movimentações patrimoniais com SEI</h2>
   <p>O cadastro de unidades aceita filtro por distrito e vínculo entre unidade principal e subunidades do prédio. As etiquetas de inventário identificam o tombamento na impressão e na leitura do QR Code.</p>
@@ -1918,14 +1965,14 @@ details.task{border:1px solid var(--line);border-radius:7px;margin:7px 0}summary
 <section class="panel" id="triagem-patrimonial" aria-labelledby="titulo-triagem-patrimonial">
   <h2 id="titulo-triagem-patrimonial">Triagem patrimonial</h2>
   <p>O formulário de abertura exige ambiente de uso e impacto. Exigência sanitária ou judicial requer comprovante no envio. O sistema calcula a prioridade, e o Patrimônio revisa as pendências em uma fila própria.</p>
-  <p>A fila P3 agrupa por unidade e exibe o endereço para organização da rota. Os registros antigos permanecem visíveis como sem classificação.</p>
+  <p>O padrão visual permanente define cores de estado, alinhamento, responsividade e nomes como <strong>Novo Tipo de Item</strong>. A abertura segue o modelo do Patrimônio, com Ambiente de uso ao lado do título e o bloco de impacto antes dos itens. O comprovante legal é anexado no próprio item ou no campo Anexo do pedido. A fila P3 agrupa por distrito e exibe a unidade e o endereço para organização da rota. Os registros antigos permanecem visíveis como sem classificação.</p>
   <p><strong>Validação local</strong> · Migração aplicada em PostgreSQL descartável. 128 testes passaram nas suítes de solicitações, anexos e triagem. O frontend e o backend compilaram. O formulário e a fila passaram na verificação em Chrome com dados fictícios a 390 e 1440 pixels. Consulte a <a href="#publicacao-firebase-github">publicação do SGP</a>.</p>
 </section>
 
 <section class="panel" id="correcoes-e-layout" aria-labelledby="titulo-correcoes-layout">
   <h2 id="titulo-correcoes-layout">Correções de medição e revisão do layout</h2>
   <p id="cronograma-medicao-contrato"><strong>Cronograma de medição por contrato</strong> · Cada competência tem início, fechamento e número próprios. O número é aplicado pela data de execução, com arquivos e histórico separados para cada emissão.</p>
-  <p id="historico-por-chamado"><strong>Histórico de medição por chamado</strong> · A tela do prestador lista cada chamado uma vez. O histórico reúne as emissões daquele atendimento, com os arquivos originais e os detalhes dos itens do chamado.</p>
+  <p id="historico-por-chamado"><strong>Histórico de medição por chamado</strong> · A tela do prestador concentra a busca em uma lista com uma linha por chamado. Os cartões de emissões ficam no histórico de cada chamado, com os arquivos originais e os detalhes dos itens.</p>
   <p class="notice">Candidata local <code>030009ada745976c2eb49373bd9f400355854907</code> na branch <code>correcao/medicao</code>. Os registros anteriores descrevem os resultados do commit que entrou na auditoria.</p>
   <h3>Resultado dos quatro achados</h3>
   <ul>
@@ -1988,6 +2035,39 @@ details.task{border:1px solid var(--line);border-radius:7px;margin:7px 0}summary
   <p class="foot">As indicações são para o trabalho da microfase. A seleção da conversa fica no seletor do usuário. <a href="https://learn.chatgpt.com/docs/models">Documentação dos modelos</a></p>
 </section>
 <p class="foot">Painel local atualizado durante a auditoria. Para ver uma atualização, recarregue o arquivo aberto no navegador.</p>
+<section id="modulos-funcoes-conta" aria-labelledby="titulo-modulos-funcoes-conta">
+  <h2 id="titulo-modulos-funcoes-conta">Módulos e Funções por Conta</h2>
+  <p>O cadastro e a edição de contas internas permitem selecionar módulos e marcar as funções de cada um. Técnico, Gestor, Administrador e SAP têm sugestões opcionais. A edição carrega as permissões efetivas já cadastradas.</p>
+</section>
+<section aria-labelledby="titulo-ajustes-cadastro-dez">
+  <h2 id="titulo-ajustes-cadastro-dez">Cadastros e Fluxos de Atendimento</h2>
+  <p>Cadastro de prestador com vínculo pelo identificador da empresa, consulta à situação das fichas das unidades, busca da unidade solicitante pela equipe interna e importação de tabelas de preços por planilha.</p>
+  <p>O Inventário mantém a importação CSV do e-Pública no formato usado no projeto original. O cadastro em lote permanece disponível para planilhas de unidades, setores e bens.</p>
+  <p>Na fila do prestador, o número abre a medição disponível. Chamados com conferência realizada ficam no histórico. O prestador pode refazer uma medição elegível, preservando as versões anteriores.</p>
+</section>
+<section aria-labelledby="titulo-menu-patrimonio">
+  <h2 id="titulo-menu-patrimonio">Menu de Patrimônio</h2>
+  <p>Inventário, Solicitações e Cadastros receberam grupos recolhíveis com indicação da página atual. Estoque, Atas e Relatórios ficam em links diretos conforme as permissões da conta.</p>
+</section>
+<section aria-labelledby="titulo-referencia-ubsf">
+  <h2 id="titulo-referencia-ubsf">Padronização por Unidade e Referência da Proposta</h2>
+  <p>A ficha de Gestão das Unidades abre a padronização da unidade selecionada. A comparação mostra o mínimo e o aprovado na PBA ao lado da contagem do inventário por tipo de item. A equipe de Projetos cadastra os valores vinculados ao documento aprovado.</p>
+  <p>A referência para UBSF é consultada por ambiente ou item, sem selecionar unidade. São 287 linhas em 25 ambientes. O aviso da Espera Externa identifica a divergência entre a capacidade das três longarinas e a quantidade de assentos indicada no texto.</p>
+</section>
+<section aria-labelledby="titulo-conferencia-pba-setor">
+  <h2 id="titulo-conferencia-pba-setor">Conferência da PBA por Setor</h2>
+  <p>Patrimônio registra o levantamento na ficha da unidade. Projetos usa a mesma ficha para anexar a PBA aprovada, oficializar os nomes das salas e cadastrar o quantitativo de cada item por setor.</p>
+  <p>O relatório em tela e CSV cruza as quantidades da planta e do inventário com as sugestões do manual. Depois de oficializado, o nome só muda por Projetos, com chamado de adequação de placa do mesmo setor, foto e aprovação confirmada no processo SEI.</p>
+  <p>Validação em PostgreSQL local de cadastro por perfil, isolamento por unidade, atualização simultânea e mudança com evidência. A migração foi aplicada ao banco descartável de testes.</p>
+</section>
+<section aria-labelledby="titulo-cartoes-triagem-patrimonial">
+  <h2 id="titulo-cartoes-triagem-patrimonial">Cartões de Prioridade da Triagem Patrimonial</h2>
+  <p>A fila apresenta quatro cartões selecionáveis com contagens para P1, P2, P3 e Sem Cadastramento. Um segundo clique no cartão selecionado volta a exibir todas as prioridades. Na abertura da solicitação, Ambiente de Uso fica ao lado do título e a Classificação de Impacto fica antes da lista de itens.</p>
+</section>
+<section aria-labelledby="titulo-favoritos-sinapi-medicao">
+  <h2 id="titulo-favoritos-sinapi-medicao">Códigos SINAPI Mais Usados na Medição</h2>
+  <p>O prestador cadastra códigos por contrato no menu Medição Civil e pode recuperá-los na medição do chamado. O sistema consulta a tabela vigente e a regra contratual antes de carregar o item.</p>
+</section>
 </main>
 <script>
 /*

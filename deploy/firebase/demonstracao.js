@@ -437,6 +437,16 @@
     }
     return cacheSinapi.get(tabela.id);
   }
+
+  async function catalogoSinapiVigente(contratoId, legado) {
+    const tabelas = contratoId ? tabelasDoContrato(contratoId) : [];
+    if (!tabelas.length) return legado;
+    const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+    const validas = tabelas.filter(item => item.ativo !== false && item.dataBase.slice(0, 10) <= hoje && item.validaAte.slice(0, 10) >= hoje)
+      .sort((a, b) => b.dataBase.localeCompare(a.dataBase));
+    const competencia = validas.find(item => item.origem === 'SINAPI')?.dataBase;
+    return (await Promise.all(validas.filter(item => item.origem === 'ORCAMENTO' || item.dataBase === competencia).map(itensDaTabela))).flat();
+  }
   const solicitacaoChatDemo = {
     id: 'sol-chat-demo', numero: 1, titulo: 'Solicitar cadeira de atendimento',
     tipo: 'AMPLIACAO', status: 'PENDENTE_APROVACAO', unidadeOrigem: unidade,
@@ -603,6 +613,34 @@
       { id: 'sinapi-demo-servico', codigo: 'DEMO-S01', descricao: 'Serviço de reparo hidráulico', tipo: 'SERVICO', unidadeMedida: 'un', preco: '30.00', origemPreco: 'SINAPI' },
       { id: 'sinapi-demo-insumo', codigo: 'DEMO-I01', descricao: 'Registro hidráulico', tipo: 'INSUMO', unidadeMedida: 'un', preco: '15.00', origemPreco: 'SINAPI' },
     ];
+    if (rota === '/sinapi/favoritos') {
+      if (atual.perfil !== 'TERCEIRIZADA' || !atual.prestadorId) return erro('Acesso restrito.', 403);
+      const dados = metodo === 'PUT' ? JSON.parse(opcoes.body) : Object.fromEntries(url.searchParams);
+      const contrato = contratosCadastrados().find(c => c.id === dados.contratoId && c.prestadorId === atual.prestadorId);
+      if (!contrato) return erro('Contrato não encontrado.', 404);
+      const chave = `sinapi-favoritos-${atual.prestadorId}-${contrato.id}`;
+      const favoritos = carregarInventario(chave, []);
+      if (metodo === 'GET') return json(favoritos);
+      if (metodo === 'DELETE') {
+        salvarInventario(chave, favoritos.filter(item => item.codigo !== dados.codigo));
+        return new Response(null, { status: 204 });
+      }
+      if (metodo === 'PUT') {
+        try {
+          const catalogo = await catalogoSinapiVigente(contrato.id, itensTeste);
+          const item = catalogo.find(item => item.id === dados.itemId && (item.origemPreco ?? item.tabelaPreco?.origem) !== 'ORCAMENTO' &&
+            itemPermitidoPeloContrato({ contrato }, item, 'SINAPI'));
+          if (!item) return erro('Selecione um código SINAPI vigente deste contrato.', 422);
+          const outros = favoritos.filter(favorito => favorito.codigo !== item.codigo);
+          if (outros.length >= 100) return erro('O contrato atingiu o limite de 100 códigos salvos.', 422);
+          const favorito = { codigo: item.codigo, descricao: item.descricao };
+          salvarInventario(chave, [favorito, ...outros]);
+          return json(favorito);
+        } catch {
+          return erro('Não foi possível salvar o código.', 503);
+        }
+      }
+    }
     if (rota === '/manutencoes/gestao-medicoes' && metodo === 'GET') {
       const permissoes = atual.permissoes ?? [];
       if (atual.perfil !== 'OPERADOR' || !permissoes.includes('MANUTENCAO_CONSULTAR') ||
@@ -804,7 +842,7 @@
         } catch (falha) { return falha.regraContrato ? erro(falha.message,422) : erro('Não foi possível carregar os itens da tabela.', 503); }
       }
       const linhaDePlanilha = (item) => ({
-        ...regraSinapiDoChamado(item), id: item.id, tipo: item.tipo, numero: item.numero, titulo: item.titulo, aprovada: Boolean(item.conferidoMedicaoEm), medido: usados.has(item.id), contrato: item.contrato?.numero ?? '',
+        ...regraSinapiDoChamado(item), id: item.id, tipo: item.tipo, numero: item.numero, titulo: item.titulo, aprovada: Boolean(item.conferidoMedicaoEm), medido: usados.has(item.id), contrato: item.contrato?.numero ?? '', contratoId: item.contrato?.id,
         unidade: item.unidade.nome, local: item.localAfetado, os: item.ordemServico?.numero ?? null, osExecutada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.executadaEm),
         osAssinada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.documentos.some((doc) => doc.tipo === 'OS_ASSINADA' && !doc.recusadoEm)),
         relatorioExecucao: item.ordemServico?.relatorioExecucao ?? item.ordemServico?.observacaoExecucao ?? null,
@@ -1243,22 +1281,27 @@
       if (atual.perfil !== 'TERCEIRIZADA' && !atual.permissoes.some((p) => ['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_AVALIAR'].includes(p))) {
         return erro('Acesso restrito.', 403);
       }
-      const chamado = carregar().find((item) => item.id === url.searchParams.get('manutencaoId'));
-      if (atual.perfil === 'TERCEIRIZADA' && !doPrestador(chamado)) return erro('Chamado não encontrado.', 404);
+      const chamadoId = url.searchParams.get('manutencaoId');
+      const chamado = carregar().find(item => item.id === chamadoId);
+      const contratoId = !chamadoId && url.searchParams.get('contratoId');
+      const contratoDireto = contratoId && contratosCadastrados().find(c => c.id === contratoId && c.prestadorId === atual.prestadorId);
+      if (contratoId && !contratoDireto) return erro('Contrato não encontrado.', 404);
+      if (atual.perfil === 'TERCEIRIZADA' && !contratoDireto && !doPrestador(chamado)) return erro('Chamado não encontrado.', 404);
+      if (chamado && chamado.tipo !== 'CIVIL') return erro('Tabela de preços disponível apenas para chamados civis.', 422);
       const busca = (url.searchParams.get('busca') ?? '').trim().toLowerCase();
-      const tabelas = chamado?.contrato?.id ? tabelasDoContrato(chamado.contrato.id) : [];
-      const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-      const validas = tabelas.filter((item) => item.ativo !== false && item.dataBase.slice(0, 10) <= hoje && item.validaAte.slice(0, 10) >= hoje)
-        .sort((a, b) => b.dataBase.localeCompare(a.dataBase));
-      const competencia = validas.find((item) => item.origem === 'SINAPI')?.dataBase;
+      const codigoExato = url.searchParams.get('codigo');
+      const apenasSinapi = contratoDireto || url.searchParams.get('origem') === 'SINAPI';
       let catalogo;
       try {
-        const tabelasVigentes = validas.filter((item) => item.origem === 'ORCAMENTO' || item.dataBase === competencia);
-        catalogo = validas.length ? (await Promise.all(tabelasVigentes.map(itensDaTabela))).flat() : doPrestador(chamado) ? itensTeste : [];
+        catalogo = await catalogoSinapiVigente(chamado?.contrato?.id ?? contratoDireto?.id, contratoDireto || doPrestador(chamado) ? itensTeste : []);
       } catch (falha) { return falha.regraContrato ? erro(falha.message,422) : erro('Não foi possível carregar os itens da tabela.', 503); }
       const itens = catalogo
-        .filter((item) => itemPermitidoPeloContrato(chamado,item,item.origemPreco??item.tabelaPreco?.origem))
-        .filter((item) => !item.categoriaCivil || item.categoriaCivil.id === chamado?.categoriaCivilId)
+        .filter(item => !codigoExato || item.codigo === codigoExato)
+        .filter(item => {
+          const origem = item.origemPreco ?? item.tabelaPreco?.origem;
+          return (!apenasSinapi || origem !== 'ORCAMENTO') && itemPermitidoPeloContrato(contratoDireto ? { contrato: contratoDireto } : chamado, item, origem);
+        })
+        .filter((item) => contratoDireto || !item.categoriaCivil || item.categoriaCivil.id === chamado?.categoriaCivilId)
         .filter((item) => [item.codigo, item.descricao, item.categoriaCivil?.nome ?? ''].some((campo) => campo.toLowerCase().includes(busca)))
         .sort((a, b) => Number(b.codigo.toLowerCase() === busca) - Number(a.codigo.toLowerCase() === busca))
         .slice(0, 50);
@@ -1945,7 +1988,7 @@
         atual, rota, metodo, opcoes, url, json, erro, carregar: carregarInventario, salvar: salvarInventario,
         arquivoLocal: pbaLocal, unidades: carregarInventario('unidades', unidadesIniciais),
         categorias: carregarInventario('categorias', catalogoInicial), bens: carregarInventario('bens', bensIniciais),
-        exemplo: solicitacaoChatDemo,
+        setores: setoresCadastrados(), chamados: carregar(), salvarChamados: salvar, exemplo: solicitacaoChatDemo,
       });
       if (resposta) return resposta;
     }
@@ -2082,7 +2125,7 @@
       const propria = atual.perfil === 'UNIDADE';
       const idUnidade = propria && unidadePedida === 'minha' ? atual.unidadeId : unidadePedida;
       if ((propria && idUnidade !== atual.unidadeId) || (!propria && !atual.permissoes.some((p) =>
-        ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].includes(p)))) return erro('Acesso restrito à unidade.', 403);
+        ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR', 'PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR'].includes(p)))) return erro('Acesso restrito à unidade.', 403);
       const daUnidade = unidadePorId.get(idUnidade);
       if (!daUnidade) return erro('Unidade não encontrada.', 404);
       const fichas = carregarInventario('gestao-unidades', {});
@@ -2093,7 +2136,8 @@
         responsavel: daUnidade.responsavel ?? { nome: 'Responsável da unidade' },
         setores: setoresCadastrados().filter((s) => s.ativo && s.unidadeId === idUnidade), ...ficha });
       if (metodo !== 'GET' && (atual.perfil !== 'OPERADOR' || !atual.permissoes.some((p) =>
-        ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].includes(p)))) return erro('Acesso restrito à edição da unidade.', 403);
+        ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].includes(p)) && !(metodo === 'POST' && rota.endsWith('/documentos') &&
+        atual.permissoes.includes('PROJETOS_GERENCIAR') && opcoes.body.get('tipo') === 'PBA'))) return erro('Acesso restrito à edição da unidade.', 403);
       if (metodo === 'PATCH') {
         const { regraCronograma, ...alteracoes } = JSON.parse(opcoes.body);
         if ((regraCronograma || 'regrasCronograma' in alteracoes) && !atual.permissoes.includes('CONFIGURACOES_GERENCIAR')) return erro('Acesso restrito.', 403);
@@ -2196,7 +2240,8 @@
         return json(setores.filter((item) => (!unidadeId || item.unidadeId === unidadeId) && (atual.perfil !== 'UNIDADE' || item.ativo))
           .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')));
       }
-      if (!atual.permissoes.includes('CONFIGURACOES_GERENCIAR')) return erro('Acesso restrito.', 403);
+      if (!['CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', ...(metodo === 'POST' ? ['PROJETOS_GERENCIAR'] : [])]
+        .some(permissao => atual.permissoes.includes(permissao))) return erro('Acesso restrito.', 403);
       if (metodo === 'POST' && !rotaSetor[1]) {
         const dados = JSON.parse(opcoes.body);
         const nome = dados.nome?.trim();
@@ -2210,6 +2255,7 @@
       if (metodo === 'PATCH' && rotaSetor[1]) {
         const anterior = setorPorId.get(rotaSetor[1]);
         if (!anterior) return erro('Setor não encontrado.', 404);
+        if (anterior.pbaOficialId) return erro('Nome oficial da PBA. Solicite a adequação de placa a Projetos.', 409);
         const nome = JSON.parse(opcoes.body).nome?.trim();
         if (!nome || nome.length < 2 || nome.length > 80) return erro('Informe o nome do setor.', 422);
         if (setores.some((item) => item.id !== anterior.id && item.unidadeId === anterior.unidadeId && item.nome === nome)) {
@@ -2521,7 +2567,9 @@
       if (civil && atual.perfil === 'UNIDADE' && preventivaAtiva(atual.unidadeId)) {
         return erro('Sua unidade está em preventiva civil. Comunique a necessidade pelo chat do chamado vinculado.', 409);
       }
-      const dados = civil ? Object.fromEntries(opcoes.body.entries()) : JSON.parse(opcoes.body);
+      const multipart = opcoes.body instanceof FormData;
+      const dados = multipart ? Object.fromEntries(opcoes.body.entries()) : JSON.parse(opcoes.body);
+      if (multipart && dados.setorEsperadoId === '') dados.setorEsperadoId = null;
       const categoria = categoriasCivisAtuais.find((c) => c.id === dados.categoriaCivilId && c.ativo);
       const equipamento = bens.find((e) => e.id === dados.equipamentoId);
       if (!dados.titulo?.trim() || !dados.descricaoProblema?.trim() || (civil ? !categoria : !equipamento)) {
@@ -2534,7 +2582,10 @@
         (dados.setorEsperadoId !== undefined && dados.setorEsperadoId !== (equipamento.setor?.id ?? null)))) {
         return erro('A localização do equipamento mudou. Selecione o item novamente no inventário.', 409);
       }
-      const fotosEnviadas = civil ? opcoes.body.getAll('fotos').filter(f => typeof f.arrayBuffer === 'function' && f.size) : [];
+      const fotosEnviadas = multipart ? opcoes.body.getAll('fotos').filter(f => typeof f.arrayBuffer === 'function' && f.size) : [];
+      const placa = civil && categoria.nome.trim().toLowerCase() === 'confecção de placas';
+      const entupimento = civil && !placa && /\bentup(?:imentos?|id[oa]s?|iu)\b/i.test(`${categoria?.nome} ${dados.descricaoProblema}`);
+      if (!entupimento && !fotosEnviadas.length) return erro('Anexe pelo menos uma foto do problema.', 422);
       if (fotosEnviadas.length > 4) return erro('Envie até quatro fotos.', 422);
       for (const foto of fotosEnviadas) {
         if (foto.size > 5 * 1024 * 1024 || !['image/jpeg','image/png','image/webp'].includes(foto.type)) return erro('Envie fotos JPG, PNG ou WebP de até 5 MB.', 422);
@@ -2557,7 +2608,7 @@
       const respostas = (categoria?.perguntas ?? []).flatMap((pergunta) => respostasCivis[pergunta.id]
         ? [{ id: pergunta.id, perguntaTexto: pergunta.texto, resposta: respostasCivis[pergunta.id] }] : []);
       const perguntasEquipamento = catalogo.find((item) => item.id === equipamento?.tipoEquipamento.categoriaId)?.perguntasChamado ?? [];
-      const respostasEquipamento = civil ? [] : dados.respostasEquipamento ?? [];
+      const respostasEquipamento = civil ? [] : multipart ? JSON.parse(dados.respostasEquipamento || '[]') : dados.respostasEquipamento ?? [];
       if (respostasEquipamento.some(({ pergunta }) => !perguntasEquipamento.includes(pergunta))) {
         return erro('Confira as perguntas da categoria do equipamento.', 422);
       }
@@ -2578,6 +2629,10 @@
         return erro('A vistoria do setor de manutenção segue pela agenda interna.', 422);
       }
       let arteUrl;
+      const adequacaoPlaca = placa && dados.adequacaoPlaca ? JSON.parse(dados.adequacaoPlaca) : null;
+      if (placa && (!adequacaoPlaca || !['SIM', 'NAO', 'NAO_SEI'].includes(adequacaoPlaca.mudouLayout) ||
+        !['SIM', 'NAO', 'NAO_SEI'].includes(adequacaoPlaca.placaAntiga))) return erro('Informe se houve mudança de layout e se a placa está desatualizada.', 422);
+      if (adequacaoPlaca?.nomeSolicitado && escolhidos.length !== 1) return erro('Selecione um único setor para solicitar novo nome.', 422);
       const arte = civil && opcoes.body.get('artePlaca');
       if (arte) {
         const extensao = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[arte.type];
@@ -2600,6 +2655,7 @@
         ...(vistoriaInterna && { vistoriaResponsavel: 'Setor de Manutenção' }),
         descricaoProblema: [dados.descricaoProblema, ...respostasEquipamento.map(({ pergunta, resposta }) => `${pergunta} — ${resposta}`)].join('\n\n'),
         respostas,
+        ...(adequacaoPlaca && { adequacaoPlaca }),
         ...(itemEscolhido && { contratoItem: itemEscolhido }),
         ...(civil && dados.prioridadeCivil && { prioridadeCivil: dados.prioridadeCivil }),
         ...((arteUrl || caminhosFotos.length) && { fotos: [...caminhosFotos, ...(arteUrl ? [arteUrl] : [])] }),

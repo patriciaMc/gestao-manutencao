@@ -47,7 +47,7 @@
 
   async function atender(ctx) {
     const { atual, rota, metodo, opcoes, url, carregar, salvar, arquivoLocal, json, erro,
-      unidades, categorias, bens, exemplo } = ctx;
+      unidades, categorias, bens, setores, chamados, salvarChamados, exemplo } = ctx;
     const pode = permissao => atual.perfil === 'OPERADOR' && atual.permissoes.includes(permissao);
     const projetos = pode('PROJETOS_GERENCIAR');
     const patrimonio = pode('SOLICITACOES_GERENCIAR');
@@ -216,6 +216,77 @@
       return arquivo ? new Response(arquivo, { headers: { 'Content-Type': arquivo.type } }) : erro('Arquivo não encontrado.', 404);
     }
     if (rota === '/projetos/catalogo' && metodo === 'GET') return projetos ? json(catalogo) : erro('Acesso restrito.', 403);
+    const fichas = carregar('gestao-unidades', {});
+    const pbasAprovadas = id => (fichas[id]?.documentosGestao ?? []).filter(doc => doc.tipo === 'PBA' && doc.referencia?.trim());
+    const setoresAtivos = id => setores.filter(item => item.unidadeId === id && item.ativo);
+    if (rota === '/projetos/conferencia-unidades' && metodo === 'GET') {
+      if (!projetos) return erro('Acesso restrito.', 403);
+      return json([...selecao.values()].filter(unidade => unidade.ativo).map(({ id, nome, tipo, distrito }) => {
+        const salas = setoresAtivos(id);
+        return { id, nome, tipo, distrito, setores: salas.length, conferidos: salas.filter(sala => sala.pbaOficialId).length,
+          temPba: pbasAprovadas(id).length > 0 };
+      }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')));
+    }
+    const conferencia = /^\/projetos\/unidades\/([^/]+)\/(?:conferencia-setores|setores\/([^/]+)\/pba)$/.exec(rota);
+    if (conferencia) {
+      const [, id, setorId] = conferencia;
+      if (!projetos && !(metodo === 'GET' && ['INVENTARIO_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].some(pode))) {
+        return erro('Acesso restrito.', 403);
+      }
+      const unidade = selecao.get(id);
+      if (!unidade) return erro('Unidade não encontrada.', 404);
+      const documentosGestao = pbasAprovadas(id);
+      const salas = setoresAtivos(id);
+      const doChamado = projetos ? chamados.filter(item => item.tipo === 'CIVIL' && item.unidade.id === id &&
+        item.adequacaoPlaca?.nomeSolicitado && !item.adequacaoPlaca.conferidaEm &&
+        !['ENCERRADA', 'NEGADA'].includes(item.status)).map(item => ({
+        id: item.id, numero: item.numero, adequacaoPlaca: item.adequacaoPlaca,
+        setores: item.setores.map(local => ({ setorId: local.setor.id })),
+        fotos: (item.fotos ?? []).filter(foto => !foto.split('/').at(-1).startsWith('arte-')),
+      })) : [];
+      if (metodo === 'GET' && !setorId) {
+        const contagem = new Map();
+        for (const bem of inventario(id)) {
+          const setorIdDoBem = salas.some(sala => sala.id === bem.setor?.id) ? bem.setor.id : null;
+          const chave = `${setorIdDoBem ?? ''}:${bem.tipoEquipamento.id}`;
+          contagem.set(chave, { setorId: setorIdDoBem, tipoEquipamento: bem.tipoEquipamento,
+            quantidade: (contagem.get(chave)?.quantidade ?? 0) + 1 });
+        }
+        return json({ ...unidade, setores: salas.map(sala => ({ ...sala, versaoPba: sala.versaoPba ?? 0,
+          pbaOficial: documentosGestao.find(doc => doc.id === sala.pbaOficialId) ?? null, itensPba: sala.itensPba ?? [],
+        })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')), documentosGestao, inventario: [...contagem.values()], chamados: doChamado });
+      }
+      if (metodo === 'PUT' && setorId) {
+        const sala = salas.find(item => item.id === setorId);
+        if (!sala) return erro('Setor ativo não encontrado nesta unidade.', 404);
+        const dados = JSON.parse(opcoes.body);
+        const nome = dados.nome?.trim();
+        if (!nome || nome.length < 2 || nome.length > 80 || !documentosGestao.some(doc => doc.id === dados.documentoId)) {
+          return erro('Informe o nome oficial e selecione a PBA aprovada desta unidade.', 422);
+        }
+        if ((sala.versaoPba ?? 0) !== dados.versao || setores.some(outro => outro.unidadeId === id && outro.id !== setorId &&
+          outro.nome.toLowerCase() === nome.toLowerCase())) return erro('O setor foi atualizado ou este nome já está em uso.', 409);
+        const mudouNome = sala.pbaOficialId && sala.nome !== nome;
+        const chamado = doChamado.find(item => item.id === dados.chamadoId && item.adequacaoPlaca.nomeSolicitado === nome &&
+          item.fotos.length && item.setores.some(local => local.setorId === setorId));
+        if (mudouNome && (!chamado || !dados.confirmouAprovacao || (dados.processoSei?.trim().length ?? 0) < 5)) {
+          return erro('Vincule o chamado com foto e confirme a aprovação no SEI.', 422);
+        }
+        if (!Array.isArray(dados.itens) || new Set(dados.itens.map(item => item.tipoEquipamentoId)).size !== dados.itens.length ||
+          dados.itens.some(item => !catalogo.some(tipo => tipo.id === item.tipoEquipamentoId) || !Number.isInteger(item.quantidade) ||
+            item.quantidade < 0 || item.quantidade > 1000000)) return erro('Confira os itens e as quantidades.', 422);
+        const atualizada = { ...sala, nome, nomeLevantamento: sala.nomeLevantamento ?? sala.nome,
+          pbaOficialId: dados.documentoId, versaoPba: dados.versao + 1, ambienteReferencia: dados.ambienteReferencia,
+          ...(mudouNome && { processoSeiPba: dados.processoSei.trim(), chamadoPlacaPbaId: chamado.id }),
+          itensPba: dados.itens.map(item => ({ quantidade: item.quantidade, itemReferencia: item.itemReferencia,
+            tipoEquipamento: catalogo.find(tipo => tipo.id === item.tipoEquipamentoId) })),
+        };
+        salvar('setores-demo', setores.map(item => item.id === setorId ? atualizada : item));
+        if (mudouNome) salvarChamados(chamados.map(item => item.id === chamado.id
+          ? { ...item, adequacaoPlaca: { ...item.adequacaoPlaca, conferidaEm: agora() } } : item));
+        return new Response(null, { status: 204 });
+      }
+    }
     const unidadeRota = /^\/projetos\/unidades\/([^/]+)(?:\/(layout|padronizacao)(?:\/([^/]+))?)?$/.exec(rota);
     if (unidadeRota) {
       const [, id, acao, registro] = unidadeRota;
