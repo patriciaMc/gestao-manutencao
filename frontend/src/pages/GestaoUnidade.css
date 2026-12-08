@@ -118,6 +118,9 @@
   gap: 0.5rem;
   margin-inline-start: auto;
 }
+.unidade-setores-cadastro { margin-top: .75rem; }
+.unidade-setor-oficial { display: block; color: var(--text-secondary); }
+.pba-setores { scroll-margin-top: 5rem; min-width: 0; }
 .unidade-tipo { padding: 2px 8px; border-radius: 5px; background: #eaf1f6; color: #173f67; font-size: .8rem; }
 
 .unidade-busca-gestao {

@@ -246,6 +246,7 @@ export async function solicitar(
     titulo: string;
     contratoItemId?: string;
     respostasEquipamento?: Array<{ pergunta: string; resposta: string }>;
+    fotos?: string[];
   },
 ) {
   if (dados.contratoItemId && usuario.perfil !== 'OPERADOR') throw new AppError('Somente a equipe interna pode escolher o item de contrato.', 403);
@@ -293,6 +294,7 @@ export async function solicitar(
         solicitanteRegistro: await registrarSolicitante(usuario, tx),
         titulo: dados.titulo.trim(),
         descricaoProblema: descricao,
+        ...(dados.fotos?.length && { fotos: dados.fotos }),
       },
       include: includePadrao,
     });
@@ -1435,7 +1437,7 @@ export async function confirmarRetorno(
 async function validarRespostas(categoriaId: string, respostas: Record<string, string>) {
   const categoria = await prisma.categoriaCivil.findUnique({
     where: { id: categoriaId },
-    select: { ativo: true, perguntas: { where: { ativo: true }, orderBy: { ordem: 'asc' } } },
+    select: { nome: true, ativo: true, perguntas: { where: { ativo: true }, orderBy: { ordem: 'asc' } } },
   });
   if (!categoria?.ativo) throw new AppError('Tipo de problema não encontrado ou desativado.', 422);
   const conhecidas = new Set(categoria.perguntas.map((p) => p.id));
@@ -1454,7 +1456,7 @@ async function validarRespostas(categoriaId: string, respostas: Record<string, s
     }
     linhas.push({ perguntaId: p.id, perguntaTexto: p.texto, resposta, ordem: p.ordem });
   }
-  return linhas;
+  return { categoria, linhas };
 }
 
 // Chamados civis em aberto da mesma unidade e categoria, mostrados na abertura para evitar chamado repetido.
@@ -1533,6 +1535,8 @@ export async function solicitarCivil(
     respostas?: Record<string, string>;
     unidadeId?: string;
     fotos: string[];
+    enviouFoto?: boolean;
+    adequacaoPlaca?: { mudouLayout: 'SIM' | 'NAO' | 'NAO_SEI'; placaAntiga: 'SIM' | 'NAO' | 'NAO_SEI'; nomeSolicitado: string | null };
     contratoItemId?: string;
     prioridadeCivil?: PrioridadeCivil;
     vistoriaInterna?: boolean;
@@ -1559,7 +1563,15 @@ export async function solicitarCivil(
     if (localAfetado.length < 2) throw new AppError('Informe o local afetado.', 422);
   }
   localAfetado = localAfetado.slice(0, 200);
-  const respostas = await validarRespostas(dados.categoriaCivilId, dados.respostas ?? {});
+  const { categoria, linhas: respostas } = await validarRespostas(dados.categoriaCivilId, dados.respostas ?? {});
+  const dePlaca = categoria.nome?.trim().toLocaleLowerCase('pt-BR') === 'confecção de placas';
+  if (dePlaca && !dados.adequacaoPlaca) throw new AppError('Informe se houve mudança de layout e se a placa diverge da PBA.', 422);
+  if (!dePlaca && dados.adequacaoPlaca) throw new AppError('A adequação de placa deve ser aberta na categoria Confecção de Placas.', 422);
+  if (dados.adequacaoPlaca?.nomeSolicitado && setores.length !== 1) {
+    throw new AppError('Selecione exatamente um setor para solicitar a alteração do nome.', 422);
+  }
+  const entupimento = !dePlaca && /\bentup(?:imento(?:s)?|id[oa]s?|iu)\b/i.test(`${categoria.nome ?? ''} ${dados.descricaoProblema}`);
+  if (dados.enviouFoto === false && !entupimento) throw new AppError('Anexe pelo menos uma foto do problema.', 422);
   const manutencao = await prisma.$transaction(async (tx) => {
     if (usuario.perfil === 'UNIDADE') await impedirCorretivaDurantePreventiva(tx, unidadeId);
     const criada = await tx.manutencao.create({
@@ -1574,6 +1586,7 @@ export async function solicitarCivil(
         localAfetado,
         categoriaCivilId: dados.categoriaCivilId,
         fotos: dados.fotos,
+        ...(dados.adequacaoPlaca && { adequacaoPlaca: dados.adequacaoPlaca }),
         prioridadeCivil: dados.prioridadeCivil,
         setores: { create: setores.map((x) => ({ setorId: x.id })) },
         respostas: { create: respostas },

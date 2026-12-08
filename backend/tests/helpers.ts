@@ -40,3 +40,6 @@ export function mockUsuarioFindFirst(
 ) {
   mock.mockImplementation(async (args) => (args?.where?.permissoes ? { id: 'operador' } : outro));
 }
+export const fotoTestePng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aI3sAAAAASUVORK5CYII=', 'base64',
+);

@@ -153,9 +153,12 @@ const prioridadeCivilSchema = z.enum(['BAIXA', 'MEDIA', 'CRITICA']).optional();
 const solicitarSchema = z.object({
   equipamentoId: z.string().uuid(),
   unidadeEsperadaId: z.string().uuid().optional(),
-  setorEsperadoId: z.string().uuid().nullable().optional(),
+  setorEsperadoId: z.preprocess(valor => valor === '' ? null : valor, z.uuid().nullable().optional()),
   contratoItemId: z.string().uuid().optional(),
-  respostasEquipamento: z.array(z.object({ pergunta: z.string().min(3).max(200), resposta: z.string().trim().min(1).max(500) })).max(20).optional(),
+  respostasEquipamento: z.preprocess(
+    (valor, ctx) => valor === undefined ? undefined : respostasDoMultipart(valor, ctx),
+    z.array(z.object({ pergunta: z.string().min(3).max(200), resposta: z.string().trim().min(1).max(500) })).max(20).optional(),
+  ),
   titulo: z
     .string({ error: 'Informe o título.' })
     .trim()
@@ -199,9 +202,17 @@ const solicitarCivilSchema = z.object({
   vistoriaInterna: z.literal('true').optional().transform((valor) => valor === 'true'),
   prioridadeCivil: prioridadeCivilSchema,
   contratoItemId: z.string().uuid().optional(),
+  adequacaoPlaca: z.preprocess(
+    (valor, ctx) => valor === undefined ? undefined : respostasDoMultipart(valor, ctx),
+    z.object({
+      mudouLayout: z.enum(['SIM', 'NAO', 'NAO_SEI']),
+      placaAntiga: z.enum(['SIM', 'NAO', 'NAO_SEI']),
+      nomeSolicitado: z.string().trim().min(2).max(80).nullable(),
+    }).strict().optional(),
+  ),
 });
 
-// Manutenção civil: problema em unidade, sala ou instalação, sem equipamento. Fotos opcionais (multipart, campo "fotos")
+// O arquivo da arte não substitui a foto da situação no local.
 manutencoesRouter.post(
   '/civil',
   permitirCom('MANUTENCAO_ESCREVER', Perfil.UNIDADE),
@@ -212,7 +223,10 @@ manutencoesRouter.post(
     try {
       req.body = solicitarCivilSchema.parse(req.body);
       const fotos = arquivos.map((f) => `/uploads/solicitacoes/${f.filename}`);
-      res.status(201).json(paraPerfil(req.usuario!.perfil, await service.solicitarCivil(req.usuario!, { ...req.body, fotos })));
+      const enviouFoto = (req.files as Record<string, Express.Multer.File[]> | undefined)?.fotos?.length;
+      res.status(201).json(paraPerfil(req.usuario!.perfil, await service.solicitarCivil(req.usuario!, {
+        ...req.body, fotos, enviouFoto: Boolean(enviouFoto),
+      })));
     } catch (erro) {
       // Body inválido ou falha no service: as fotos já gravadas pelo multer não podem ficar órfãs
       await removerArquivosUpload(arquivos);
@@ -265,10 +279,21 @@ manutencoesRouter.post(
 manutencoesRouter.post(
   '/',
   permitirCom('MANUTENCAO_ESCREVER', Perfil.UNIDADE),
-  validarBody(solicitarSchema),
-  async (req, res) => {
-    const manutencao = await service.solicitar(req.usuario!, req.body);
-    res.status(201).json(paraPerfil(req.usuario!.perfil, manutencao));
+  uploadFotosCivil.array('fotos', MAX_FOTOS_CIVIL),
+  assinaturaImagem,
+  async (req, res, next) => {
+    const arquivos = (req.files ?? []) as Express.Multer.File[];
+    try {
+      const dados = solicitarSchema.safeParse(req.body);
+      if (!dados.success) throw new AppError(dados.error.issues.map(erro => erro.message).join(' '), 422);
+      const fotos = arquivos.map(arquivo => `/uploads/solicitacoes/${arquivo.filename}`);
+      if (!fotos.length) throw new AppError('Anexe pelo menos uma foto do equipamento.', 422);
+      const manutencao = await service.solicitar(req.usuario!, { ...dados.data, fotos });
+      res.status(201).json(paraPerfil(req.usuario!.perfil, manutencao));
+    } catch (erro) {
+      await removerArquivosUpload(arquivos);
+      next(erro);
+    }
   },
 );
 

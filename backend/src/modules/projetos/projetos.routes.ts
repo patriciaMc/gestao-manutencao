@@ -9,9 +9,11 @@ import { permitirCom } from '../../middlewares/rbac';
 import { validarBody } from '../../middlewares/validate';
 import { AppError } from '../../errors/AppError';
 import { registrarAuditoria } from '../../services/auditoria.service';
+import { pbaSetoresRouter } from './pba-setores.routes';
 
 export const projetosRouter = Router();
 projetosRouter.use(autenticar);
+projetosRouter.use(pbaSetoresRouter);
 
 const editar = permitirCom('PROJETOS_GERENCIAR');
 const consultarPadrao = permitirCom(['PROJETOS_GERENCIAR', 'INVENTARIO_GERENCIAR']);

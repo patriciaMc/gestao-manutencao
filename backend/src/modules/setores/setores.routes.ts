@@ -13,12 +13,13 @@ export const setoresRouter = Router();
 
 setoresRouter.use(autenticar);
 
-const select = { id: true, nome: true, ativo: true, unidadeId: true, unidade: { select: { id: true, nome: true } } } as const;
+const select = { id: true, nome: true, ativo: true, unidadeId: true, pbaOficialId: true,
+  unidade: { select: { id: true, nome: true } } } as const;
 
 // A lista também serve a quem avalia chamados, para escolher o setor
 setoresRouter.get(
   '/',
-  permitirCom(['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_ESCREVER', 'INVENTARIO_GERENCIAR', 'USUARIOS_ADMINISTRAR'], Perfil.UNIDADE, Perfil.GALPAO),
+  permitirCom(['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_ESCREVER', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR', 'USUARIOS_ADMINISTRAR'], Perfil.UNIDADE, Perfil.GALPAO),
   async (req, res) => {
     // A Unidade só vê os setores ativos da própria unidade (vem do token, nunca da query)
     const daUnidade = req.usuario!.perfil === Perfil.UNIDADE;
@@ -51,7 +52,7 @@ async function validar(dados: { nome?: string; unidadeId?: string }, atual?: { i
   if (igual && igual.id !== atual?.id) throw new AppError('Já existe setor com este nome nesta unidade.', 409);
 }
 
-setoresRouter.post('/', permitirCom('CONFIGURACOES_GERENCIAR'), validarBody(setorSchema), async (req, res) => {
+setoresRouter.post('/', permitirCom(['CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR']), validarBody(setorSchema), async (req, res) => {
   await validar(req.body);
   const setor = await prisma.setor.create({ data: req.body, select });
   await registrarAuditoria({
@@ -64,16 +65,22 @@ setoresRouter.post('/', permitirCom('CONFIGURACOES_GERENCIAR'), validarBody(seto
   res.status(201).json(setor);
 });
 
-setoresRouter.patch('/:id', permitirCom('CONFIGURACOES_GERENCIAR'), validarBody(setorSchema.partial()), async (req, res) => {
+setoresRouter.patch('/:id', permitirCom(['CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR']), validarBody(setorSchema.partial()), async (req, res) => {
   const antes = await prisma.setor.findUnique({ where: { id: req.params.id } });
   if (!antes) throw new AppError('Setor não encontrado.', 404);
+  if (antes.pbaOficialId) throw new AppError('Setor oficial da PBA. Solicite a adequação de placa para revisão de Projetos.', 409);
+  if (req.body.unidadeId && req.body.unidadeId !== antes.unidadeId && !req.usuario!.permissoes.includes('CONFIGURACOES_GERENCIAR')) {
+    throw new AppError('Somente Configurações pode mover um setor para outra unidade.', 403);
+  }
   if (req.body.unidadeId && req.body.unidadeId !== antes.unidadeId &&
     (await prisma.equipamento.count({ where: { setorId: antes.id } }) ||
      await prisma.usuario.count({ where: { setorId: antes.id } }))) {
     throw new AppError('Este setor tem equipamentos ou usuários vinculados. Cadastre um setor na unidade de destino.', 422);
   }
   await validar(req.body, antes);
-  const setor = await prisma.setor.update({ where: { id: antes.id }, data: req.body, select });
+  const setor = await prisma.setor.update({
+    where: { id: antes.id, pbaOficialId: null }, data: req.body, select,
+  });
   await registrarAuditoria({
     usuarioId: req.usuario!.sub,
     acao: 'ATUALIZAR_SETOR',

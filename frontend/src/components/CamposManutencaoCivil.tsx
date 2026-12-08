@@ -40,6 +40,7 @@ interface Props {
   onChange: (proximo: DadosCivil) => void;
   fotos: File[];
   onFotos: (fotos: File[]) => void;
+  fotoObrigatoria?: boolean;
   rotuloDescricao?: string;
   exemploDescricao?: string;
 }
@@ -104,7 +105,7 @@ export function CampoFotos({ id, fotos, onFotos, rotulo = 'Fotos' }: { id: strin
 }
 
 // Campos da abertura de manutenção civil: problema na unidade, sala ou instalação, sem equipamento com patrimônio
-export function CamposManutencaoCivil({ setores, categorias, categoriaFixa, abertos, acrescentarEm, onAcrescentar, valor, onChange, fotos, onFotos, rotuloDescricao = 'Descrição do problema', exemploDescricao }: Props) {
+export function CamposManutencaoCivil({ setores, categorias, categoriaFixa, abertos, acrescentarEm, onAcrescentar, valor, onChange, fotos, onFotos, fotoObrigatoria, rotuloDescricao = 'Descrição do problema', exemploDescricao }: Props) {
   const categoria = categoriaDoChamado(categorias, valor.categoriaCivilId);
   const acrescentando = acrescentarEm !== null;
 
@@ -234,7 +235,8 @@ export function CamposManutencaoCivil({ setores, categorias, categoriaFixa, aber
           required
         />
       </div>
-      <CampoFotos id="civil-fotos" fotos={fotos} onFotos={onFotos} />
+      <CampoFotos id="civil-fotos" fotos={fotos} onFotos={onFotos}
+        rotulo={fotoObrigatoria === false ? 'Fotos (Opcionais para Entupimento)' : fotoObrigatoria ? 'Fotos do Problema *' : 'Fotos'} />
 
       {valor.extras.map((p, i) => (
         <div key={i} className="problema-extra" role="group" aria-label={`Problema adicional ${i + 1}`}>

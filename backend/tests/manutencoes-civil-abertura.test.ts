@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { prismaMock } from './prisma-mock';
 import { criarApp } from '../src/app';
-import { auth } from './helpers';
+import { auth, fotoTestePng } from './helpers';
 
 const app = criarApp();
 const CAT = '77777777-7777-4777-8777-777777777777';
@@ -29,15 +29,17 @@ const chamado = (extra: Record<string, unknown> = {}) =>
   }) as never;
 
 describe('Abertura de chamado civil: perguntas da categoria', () => {
-  const abrir = (respostas: Record<string, string> | undefined) => {
+  const abrir = (respostas: Record<string, string> | undefined, descricao = 'Pia da copa vazando', comFoto = true) => {
     const req = request(app)
       .post('/manutencoes/civil')
       .set(unidade())
       .field('titulo', 'Vazamento na pia')
-      .field('descricaoProblema', 'Pia da copa vazando')
+      .field('descricaoProblema', descricao)
       .field('localAfetado', 'Copa')
       .field('categoriaCivilId', CAT);
-    return respostas === undefined ? req : req.field('respostas', JSON.stringify(respostas));
+    if (respostas !== undefined) req.field('respostas', JSON.stringify(respostas));
+    if (comFoto) req.attach('fotos', fotoTestePng, { filename: 'problema.png', contentType: 'image/png' });
+    return req;
   };
   const preparar = (categoria: unknown = { ativo: true, perguntas }) => {
     prismaMock.unidade.findUnique.mockResolvedValue({ id: 'unidade-1' } as never);
@@ -75,6 +77,14 @@ describe('Abertura de chamado civil: perguntas da categoria', () => {
     expect((await abrir({ [P1]: 'Não' })).status).toBe(201);
     const { respostas } = prismaMock.manutencao.create.mock.calls[0][0].data as { respostas: { create: unknown[] } };
     expect(respostas.create).toHaveLength(1);
+  });
+
+  it('exige foto do problema e aceita o entupimento civil sem foto', async () => {
+    preparar({ nome: 'Hidráulica', ativo: true, perguntas });
+    const semFoto = await abrir({ [P1]: 'Sim' }, 'Pia da copa vazando', false);
+    expect(semFoto.status).toBe(422);
+    expect(semFoto.body.mensagem).toContain('Anexe pelo menos uma foto');
+    expect((await abrir({ [P1]: 'Sim' }, 'Pia da copa entupida', false)).status).toBe(201);
   });
 
   it('respostas em JSON malformado dão 422 (e não erro interno)', async () => {

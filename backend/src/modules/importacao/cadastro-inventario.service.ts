@@ -33,13 +33,18 @@ export async function importarCadastroInventario(usuarioId: string, conteudo: Bu
     if (confirmar) await tx.$queryRaw`SELECT 1 AS bloqueado FROM pg_advisory_xact_lock(4209102, 1)`;
     const [unidades, setores, familias, tipos, bens] = await Promise.all([
       tx.unidade.findMany({ select: { id: true, nome: true, tipo: true, ativo: true } }),
-      tx.setor.findMany({ select: { id: true, nome: true, unidadeId: true, ativo: true } }),
+      tx.setor.findMany({ select: { id: true, nome: true, nomeLevantamento: true, unidadeId: true, ativo: true } }),
       tx.categoria.findMany({ select: { id: true, nome: true } }),
       tx.tipoEquipamento.findMany({ select: { id: true, codigo: true, nome: true, categoriaId: true, grupoChamado: true } }),
       tx.equipamento.findMany({ where: { tombamento: { in: linhas.map((linha) => linha.tombamento) } }, select: { tombamento: true } }),
     ]);
     const unidadePorNome = new Map(unidades.map((item) => [chave(item.nome), item]));
     const setorPorNome = new Map(setores.map((item) => [JSON.stringify([item.unidadeId, chave(item.nome)]), item]));
+    for (const setor of setores) {
+      if (!setor.nomeLevantamento) continue;
+      const anterior = JSON.stringify([setor.unidadeId, chave(setor.nomeLevantamento)]);
+      if (!setorPorNome.has(anterior)) setorPorNome.set(anterior, setor);
+    }
     const familiaPorNome = new Map(familias.map((item) => [chave(item.nome), item]));
     const tipoPorCodigo = new Map(tipos.map((item) => [chave(item.codigo), item]));
     const cadastrados = new Set(bens.map((item) => item.tombamento));
@@ -82,7 +87,7 @@ export async function importarCadastroInventario(usuarioId: string, conteudo: Bu
       let setor = setorPorNome.get(chaveSetor);
       if (linha.setor && setor && !setor.ativo) { erro(`setor inativo: ${linha.setor}.`); continue; }
       if (linha.setor && !setor) {
-        setor = { id: crypto.randomUUID(), nome: linha.setor, unidadeId: unidade.id, ativo: true };
+        setor = { id: crypto.randomUUID(), nome: linha.setor, nomeLevantamento: null, unidadeId: unidade.id, ativo: true };
         setorPorNome.set(chaveSetor, setor);
         novosSetores.set(chaveSetor, setor);
       }

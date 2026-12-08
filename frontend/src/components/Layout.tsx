@@ -337,7 +337,7 @@ export function Layout() {
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /> Perfil da Empresa
           </NavLink>}
-          {pode(usuario, 'MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR') && <NavLink to="/manutencao/unidades" onClick={fecharSidebar}
+          {pode(usuario, 'MANUTENCAO_TRIAR', 'CONFIGURACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'PROJETOS_GERENCIAR') && <NavLink to="/manutencao/unidades" onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /> Gestão das Unidades
           </NavLink>}

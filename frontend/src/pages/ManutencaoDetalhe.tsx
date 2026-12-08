@@ -532,6 +532,17 @@ function ConteudoManutencao({
         <h3>Imagens do Chamado <span>({fotosChamado.length})</span></h3>
         <GradeFotosCivil fotos={fotosChamado} />
       </section>}
+      {m.adequacaoPlaca && <section className="equipamento-secao">
+        <h3>Adequação de Placa e PBA</h3>
+        <dl>
+          <dt>Houve Mudança de Layout?</dt><dd>{m.adequacaoPlaca.mudouLayout === 'SIM' ? 'Sim' : m.adequacaoPlaca.mudouLayout === 'NAO' ? 'Não' : 'Não informado'}</dd>
+          <dt>A Placa Diverge da PBA?</dt><dd>{m.adequacaoPlaca.placaAntiga === 'SIM' ? 'Sim' : m.adequacaoPlaca.placaAntiga === 'NAO' ? 'Não' : 'Não informado'}</dd>
+          {m.adequacaoPlaca.nomeSolicitado && <><dt>Novo Nome Solicitado</dt><dd>{m.adequacaoPlaca.nomeSolicitado}</dd></>}
+        </dl>
+        {m.adequacaoPlaca.nomeSolicitado && <p>Projetos confere o nome na planta e registra o processo SEI aprovado. A Manutenção pode orientar o encaminhamento.</p>}
+        {pode(usuario, 'PROJETOS_GERENCIAR', 'MANUTENCAO_TRIAR') && <Link className="btn btn-outline"
+          to={`/manutencao/unidades/${encodeURIComponent(m.unidade.id)}#conferencia-pba`}>Conferir PBA da Unidade</Link>}
+      </section>}
 
       {civil && (painelConferenciaOS || new URLSearchParams(search).has('conferirOS')) && (
         <ConferirExecucaoOS key={m.id} m={m} aoRegistrar={onAtualizado}

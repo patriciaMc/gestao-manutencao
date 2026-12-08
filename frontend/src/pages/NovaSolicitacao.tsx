@@ -23,7 +23,7 @@ import { CampoAnexo } from '../components/CampoAnexo';
 import { IconeFechar } from '../components/icons';
 import { SelectEquipamento, SelectTipoEquipamento } from '../components/SelectItem';
 import { ItemAusente } from '../components/ItemAusente';
-import { CamposManutencaoCivil, civilIncompleto, type DadosCivil } from '../components/CamposManutencaoCivil';
+import { CampoFotos, CamposManutencaoCivil, civilIncompleto, type DadosCivil } from '../components/CamposManutencaoCivil';
 import { useAlertaNativo } from '../hooks/useAlertaNativo';
 import { HistoricoTriagem } from '../components/HistoricoTriagem';
 import { useCarga } from '../hooks/useCarga';
@@ -114,7 +114,7 @@ function FormularioNovaSolicitacao() {
   const dialogoCategorias = useRef<HTMLDialogElement>(null);
   const podeAbrirManutencao = !noPatrimonio && (operadorAbreManutencao || usuario?.perfil === 'UNIDADE');
   const listaDestino = noPatrimonio || noModuloManutencao ? `/solicitacoes?modulo=${modulo}` : '/solicitacoes';
-  const [unidadeTriagem, setUnidadeTriagem] = useState('');
+  const [unidadeTriagem, setUnidadeTriagem] = useState(params.get('atendimento') === 'PLACAS' ? params.get('unidade') ?? '' : '');
   // Vindo do inventário ("Abrir manutenção"), o tipo já chega escolhido
   // Manutenção é um só tipo na tela; "civil" ou "patrimonial" se escolhe logo abaixo
   const [tipoBase, setTipo] = useState<TipoNovo | null>(
@@ -149,51 +149,6 @@ function FormularioNovaSolicitacao() {
   const [finalidadePatrimonial, setFinalidadePatrimonial] = useState('');
   const [exigenciaLegal, setExigenciaLegal] = useState(false);
   const [anexo, setAnexo] = useState<File | null>(null);
-  const solicitaPlaca = tipo === 'MANUTENCAO_CIVIL' && opcaoCivil?.id === 'PLACAS';
-  const [placa, setPlaca] = useState(placaInicial);
-  const [cadastroPlaca, setCadastroPlaca] = useState<{ unidade: string; vila?: VinculoVila }>();
-  const podeDefinirAtendimento = operadorAbreManutencao && (tipo === 'MANUTENCAO_CIVIL' || tipo === 'MANUTENCAO');
-  const solicitaVistoria = podeDefinirAtendimento && tipo === 'MANUTENCAO_CIVIL' && opcaoCivil?.id === 'VISTORIA';
-  const [responsavelVistoria, setResponsavelVistoria] = useState<'MANUTENCAO' | 'PRESTADOR'>('MANUTENCAO');
-  const vistoriaInterna = solicitaVistoria && responsavelVistoria === 'MANUTENCAO';
-  const [prestadorId, setPrestadorId] = useState('');
-  const [itemContratoId, setItemContratoId] = useState('');
-  const [prioridade, setPrioridade] = useState<PrioridadeCivil | ''>('');
-  const { categorias: categoriasCivis, falha: falhaCategoriasCivis } = useCategoriasCivis(tipo === 'MANUTENCAO_CIVIL');
-  const categoriaPlaca = solicitaPlaca ? categoriasCivis.find(({ nome }) => nome.trim().toLocaleLowerCase('pt-BR') === 'confecção de placas') : undefined;
-  const cargaContratos = useCarga(() => api.get<Contrato[]>('/manutencoes/contratos-abertura'), podeDefinirAtendimento && !vistoriaInterna, 'Não foi possível consultar os contratos.');
-  const modalidadeContrato = tipo === 'MANUTENCAO_CIVIL' ? 'CIVIL' : 'EQUIPAMENTO';
-  const contratos = contratosVigentes(cargaContratos.dados ?? []).map((contrato) => ({
-    ...contrato, itens: (contrato.itens ?? []).filter((item) => itemDaModalidade(item, modalidadeContrato) &&
-      (!solicitaPlaca || !item.modalidade || item.categoriaCivilId === categoriaPlaca?.id)),
-  })).filter((contrato) => contrato.prestador?.id && contrato.itens.length);
-  const prestadores = [...new Map(contratos.map(({ prestador }) => [prestador.id, prestador])).values()]
-    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  const contratosPrestador = contratos.filter(({ prestador }) => prestador.id === prestadorId);
-  const itensPrestador = contratosPrestador.flatMap(({ itens }) => itens);
-  useEffect(() => {
-    if (!solicitaPlaca || !unidadeManutencao) return;
-    let atual = true;
-    api.get<{ vilaSaude: VinculoVila }>(`/manutencoes/civil/modelo-placa?unidadeId=${encodeURIComponent(unidadeManutencao)}`)
-      .then(({ vilaSaude }) => { if (atual) setCadastroPlaca({ unidade: unidadeManutencao, vila: vilaSaude }); })
-      .catch(() => { if (atual) setCadastroPlaca({ unidade: unidadeManutencao }); });
-    return () => { atual = false; };
-  }, [solicitaPlaca, unidadeManutencao]);
-  const consultandoPlaca = Boolean(unidadeManutencao && cadastroPlaca?.unidade !== unidadeManutencao);
-  const vilaPlaca = cadastroPlaca?.unidade === unidadeManutencao ? cadastroPlaca?.vila : undefined;
-  const [fotosCivil, setFotosCivil] = useState<File[]>([]);
-  // Setores ativos do cadastro compartilhado com Patrimônio.
-  const [setoresDaUnidade, setSetoresDaUnidade] = useState<Setor[]>([]);
-  // Tipos de problema cadastrados (com perguntas) e chamados já abertos do tipo escolhido
-  const categoriasCivisDisponiveis = solicitaPlaca ? (categoriaPlaca ? [categoriaPlaca] : []) : prestadorId ? categoriasCivis.filter(({ id }) =>
-    itensPrestador.some((item) => !item.modalidade || item.categoriaCivilId === id)) : categoriasCivis;
-  const [abertos, setAbertos] = useState<ChamadoAberto[]>([]);
-  const [acrescentarEm, setAcrescentarEm] = useState<ChamadoAberto | null>(null);
-  // Manutenção de equipamento: o solicitante confirma que o item está mesmo na unidade antes de abrir
-  const [itemNaUnidade, setItemNaUnidade] = useState(true);
-  const [previewAnexo, setPreviewAnexo] = useState<string | null>(null);
-  const [erro, setErro] = useMensagemTemporaria();
-  useAlertaNativo(erro, () => setErro(null));
   const inicial = {
     unidadeDestinoId: '',
     tipoEquipamentoId: '',
@@ -249,11 +204,57 @@ function FormularioNovaSolicitacao() {
     extras: [] as DadosCivil['extras'],
   };
   const [form, setForm] = useState(inicial);
+  const [placa, setPlaca] = useState(placaInicial);
+  const [cadastroPlaca, setCadastroPlaca] = useState<{ unidade: string; vila?: VinculoVila }>();
+  const podeDefinirAtendimento = operadorAbreManutencao && (tipo === 'MANUTENCAO_CIVIL' || tipo === 'MANUTENCAO');
+  const solicitaVistoria = podeDefinirAtendimento && tipo === 'MANUTENCAO_CIVIL' && opcaoCivil?.id === 'VISTORIA';
+  const [responsavelVistoria, setResponsavelVistoria] = useState<'MANUTENCAO' | 'PRESTADOR'>('MANUTENCAO');
+  const vistoriaInterna = solicitaVistoria && responsavelVistoria === 'MANUTENCAO';
+  const [prestadorId, setPrestadorId] = useState('');
+  const [itemContratoId, setItemContratoId] = useState('');
+  const [prioridade, setPrioridade] = useState<PrioridadeCivil | ''>('');
+  const { categorias: categoriasCivis, falha: falhaCategoriasCivis } = useCategoriasCivis(tipo === 'MANUTENCAO_CIVIL');
+  const categoriaPlaca = categoriasCivis.find(({ nome }) => nome.trim().toLocaleLowerCase('pt-BR') === 'confecção de placas');
+  const formularioPlaca = tipo === 'MANUTENCAO_CIVIL' && opcaoCivil?.id === 'PLACAS';
+  const solicitaPlaca = tipo === 'MANUTENCAO_CIVIL' && (formularioPlaca || Boolean(categoriaPlaca && form.categoriaCivilId === categoriaPlaca.id));
+  const cargaContratos = useCarga(() => api.get<Contrato[]>('/manutencoes/contratos-abertura'), podeDefinirAtendimento && !vistoriaInterna, 'Não foi possível consultar os contratos.');
+  const modalidadeContrato = tipo === 'MANUTENCAO_CIVIL' ? 'CIVIL' : 'EQUIPAMENTO';
+  const contratos = contratosVigentes(cargaContratos.dados ?? []).map((contrato) => ({
+    ...contrato, itens: (contrato.itens ?? []).filter((item) => itemDaModalidade(item, modalidadeContrato) &&
+      (!solicitaPlaca || !item.modalidade || item.categoriaCivilId === categoriaPlaca?.id)),
+  })).filter((contrato) => contrato.prestador?.id && contrato.itens.length);
+  const prestadores = [...new Map(contratos.map(({ prestador }) => [prestador.id, prestador])).values()]
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const contratosPrestador = contratos.filter(({ prestador }) => prestador.id === prestadorId);
+  const itensPrestador = contratosPrestador.flatMap(({ itens }) => itens);
   useEffect(() => {
-    if (categoriaPlaca) setForm((atual) => atual.categoriaCivilId === categoriaPlaca.id ? atual : {
+    if (!solicitaPlaca || !unidadeManutencao) return;
+    let atual = true;
+    api.get<{ vilaSaude: VinculoVila }>(`/manutencoes/civil/modelo-placa?unidadeId=${encodeURIComponent(unidadeManutencao)}`)
+      .then(({ vilaSaude }) => { if (atual) setCadastroPlaca({ unidade: unidadeManutencao, vila: vilaSaude }); })
+      .catch(() => { if (atual) setCadastroPlaca({ unidade: unidadeManutencao }); });
+    return () => { atual = false; };
+  }, [solicitaPlaca, unidadeManutencao]);
+  const consultandoPlaca = Boolean(unidadeManutencao && cadastroPlaca?.unidade !== unidadeManutencao);
+  const vilaPlaca = cadastroPlaca?.unidade === unidadeManutencao ? cadastroPlaca?.vila : undefined;
+  const [fotosCivil, setFotosCivil] = useState<File[]>([]);
+  // Setores ativos do cadastro compartilhado com Patrimônio.
+  const [setoresDaUnidade, setSetoresDaUnidade] = useState<Setor[]>([]);
+  // Tipos de problema cadastrados (com perguntas) e chamados já abertos do tipo escolhido
+  const categoriasCivisDisponiveis = formularioPlaca ? (categoriaPlaca ? [categoriaPlaca] : []) : prestadorId ? categoriasCivis.filter(({ id }) =>
+    itensPrestador.some((item) => !item.modalidade || item.categoriaCivilId === id)) : categoriasCivis;
+  const [abertos, setAbertos] = useState<ChamadoAberto[]>([]);
+  const [acrescentarEm, setAcrescentarEm] = useState<ChamadoAberto | null>(null);
+  // Manutenção de equipamento: o solicitante confirma que o item está mesmo na unidade antes de abrir
+  const [itemNaUnidade, setItemNaUnidade] = useState(true);
+  const [previewAnexo, setPreviewAnexo] = useState<string | null>(null);
+  const [erro, setErro] = useMensagemTemporaria();
+  useAlertaNativo(erro, () => setErro(null));
+  useEffect(() => {
+    if (formularioPlaca && categoriaPlaca) setForm((atual) => atual.categoriaCivilId === categoriaPlaca.id ? atual : {
       ...atual, categoriaCivilId: categoriaPlaca.id, respostas: {},
     });
-  }, [categoriaPlaca]);
+  }, [categoriaPlaca, formularioPlaca]);
   useEffect(() => {
     if (!infraestrutura || categoriaSugerida || !categoriasCivis.length) return;
     const categoria = categoriasCivis.find(({ nome }) => categoriaDaInfraestrutura(infraestrutura, nome));
@@ -392,6 +393,14 @@ function FormularioNovaSolicitacao() {
   const classificacaoIncompleta = exigeClassificacao &&
     (!ambienteUso || !impactoAtendimento || (exigenciaLegal && !anexoComprovante));
 
+  const nomeCategoriaCivil = categoriasCivis.find(item => item.id === form.categoriaCivilId)?.nome ?? '';
+  const entupimento = tipo === 'MANUTENCAO_CIVIL' && !solicitaPlaca &&
+    /\bentup(?:imento(?:s)?|id[oa]s?|iu)\b/i.test(`${nomeCategoriaCivil} ${form.descricaoProblema}`);
+  const faltaFoto = eManutencao && !entupimento && fotosCivil.length === 0;
+  const placaIncompleta = solicitaPlaca && (consultandoPlaca || !placa.producao || !placa.mudouLayout || !placa.placaAntiga ||
+    (placa.producao === 'SIM' && !placa.setor) || Boolean(placa.largura) !== Boolean(placa.altura) ||
+    (placa.solicitarNome && (placa.nomeSolicitado.trim().length < 2 || form.setorIds.length !== 1)));
+
   async function aoEnviar(e: FormEvent) {
     e.preventDefault();
     if (classificacaoIncompleta || unidadePatrimonialPendente) return;
@@ -399,7 +408,7 @@ function FormularioNovaSolicitacao() {
     if (faltaSei || !tipo || bloqueioPreventiva || (consultaPreventiva && verificandoPreventiva) || (tipo === 'MANUTENCAO' && !equipamentoSelecionado)) return;
     const descricaoComSei = exibirSei && processoSei.trim()
       ? `Processo SEI: ${processoSei.trim()}\n\n${form.descricaoProblema}` : form.descricaoProblema;
-    if (solicitaPlaca && (!placa.producao || (placa.producao === 'SIM' && !placa.setor) || consultandoPlaca)) return;
+    if (faltaFoto || placaIncompleta) return;
     if (solicitaPlaca && placa.arte && (placa.arte.size > 5 * 1024 * 1024 || !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(placa.arte.type))) {
       setErro('Anexe a arte em PDF, JPEG, PNG ou WebP, com até 5 MB.');
       return;
@@ -440,7 +449,11 @@ function FormularioNovaSolicitacao() {
         const titulo = solicitaPlaca ? categoria.nome : infraestrutura ? infraestrutura.nome : opcaoCivil && opcaoCivil.id !== 'CORRETIVA' ? `${opcaoCivil.nome} · ${categoria.nome}` : categoria.nome;
         dados.append('titulo', titulo.trim().slice(0, 80).trimEnd());
         dados.append('descricaoProblema', descricaoFinal);
-        if (solicitaPlaca && placa.arte) dados.append('artePlaca', placa.arte);
+        if (solicitaPlaca) {
+          dados.append('adequacaoPlaca', JSON.stringify({ mudouLayout: placa.mudouLayout, placaAntiga: placa.placaAntiga,
+            nomeSolicitado: placa.solicitarNome ? placa.nomeSolicitado.trim() : null }));
+          if (placa.arte) dados.append('artePlaca', placa.arte);
+        }
         if (podeDefinirAtendimento && itemVinculado) dados.append('contratoItemId', itemVinculado);
         if (vistoriaInterna) dados.append('vistoriaInterna', 'true');
         if (podeDefinirAtendimento && prioridade) dados.append('prioridadeCivil', prioridade);
@@ -465,22 +478,22 @@ function FormularioNovaSolicitacao() {
         return;
       }
       if (tipo === 'MANUTENCAO') {
-        await api.post('/manutencoes', {
-          equipamentoId: equipamentoSelecionado!.id,
-          ...(itemVinculadoAoFormulario && {
-            unidadeEsperadaId: itemVinculadoAoFormulario.unidade.id,
-            setorEsperadoId: itemVinculadoAoFormulario.setor?.id ?? null,
-          }),
-          ...(podeDefinirAtendimento && itemVinculado && { contratoItemId: itemVinculado }),
-          titulo: `${opcaoEquipamento && opcaoEquipamento.id !== 'CORRETIVA' ? opcaoEquipamento.nome + ' · ' : ''}${equipamentoSelecionado!.tipoEquipamento.nome} — ${form.descricaoProblema.trim().replace(/\s+/g, ' ')}`.slice(0, 80).trimEnd(),
-          descricaoProblema: descricaoComSei,
-          ...(perguntasEquipamento.length > 0 && {
-            respostasEquipamento: perguntasEquipamento.flatMap((pergunta) => {
-              const resposta = Object.hasOwn(respostasEquipamento, pergunta) ? respostasEquipamento[pergunta].trim() : undefined;
-              return resposta ? [{ pergunta, resposta }] : [];
-            }),
-          }),
-        });
+        const dados = new FormData();
+        dados.append('equipamentoId', equipamentoSelecionado!.id);
+        if (itemVinculadoAoFormulario) {
+          dados.append('unidadeEsperadaId', itemVinculadoAoFormulario.unidade.id);
+          dados.append('setorEsperadoId', itemVinculadoAoFormulario.setor?.id ?? '');
+        }
+        if (podeDefinirAtendimento && itemVinculado) dados.append('contratoItemId', itemVinculado);
+        const titulo = `${opcaoEquipamento && opcaoEquipamento.id !== 'CORRETIVA' ? opcaoEquipamento.nome + ' · ' : ''}${equipamentoSelecionado!.tipoEquipamento.nome} — ${form.descricaoProblema.trim().replace(/\s+/g, ' ')}`;
+        dados.append('titulo', titulo.slice(0, 80).trimEnd());
+        dados.append('descricaoProblema', descricaoComSei);
+        if (perguntasEquipamento.length) dados.append('respostasEquipamento', JSON.stringify(perguntasEquipamento.flatMap(pergunta => {
+          const resposta = Object.hasOwn(respostasEquipamento, pergunta) ? respostasEquipamento[pergunta].trim() : '';
+          return resposta ? [{ pergunta, resposta }] : [];
+        })));
+        fotosCivil.forEach(foto => dados.append('fotos', foto));
+        await api.post('/manutencoes', dados);
         void navigate(listaDestino);
         return;
       }
@@ -691,7 +704,7 @@ function FormularioNovaSolicitacao() {
     (eManutencao && operadorAbreManutencao && !unidadeManutencao) ||
     (tipo === 'MANUTENCAO' && (!equipamentoSelecionado || form.descricaoProblema.trim().length < 5 || !itemNaUnidade)) ||
     vinculoIncompleto || (solicitaVistoria && !vistoriaInterna && !prestadorId) ||
-    (solicitaPlaca && (consultandoPlaca || !placa.producao || (placa.producao === 'SIM' && !placa.setor) || Boolean(placa.largura) !== Boolean(placa.altura))) ||
+    placaIncompleta || faltaFoto ||
     (tipo === 'MANUTENCAO_CIVIL' && civilIncompleto(form, setoresDaUnidade.length > 0, categoriasCivis, acrescentarEm !== null));
 
   const infoTipo = CATALOGO_TIPOS.find((item) => item.tipo === tipoBase);
@@ -872,6 +885,13 @@ function FormularioNovaSolicitacao() {
               required
             />
           </div>
+          {exigeClassificacao && <div className="field">
+            <label htmlFor="patrimonio-ambiente">Ambiente de Uso *</label>
+            <select id="patrimonio-ambiente" value={ambienteUso} onChange={(e) => setAmbienteUso(e.target.value)} required>
+              <option value="">Selecione a sala ou setor…</option>
+              {Object.entries(AMBIENTES_PATRIMONIAIS).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
+            </select>
+          </div>}
           {operadorPatrimonio ? <BuscaUnidade id="patrimonio-unidade" rotulo="Unidade Solicitante *" required
             unidades={unidades.filter(unidade => unidade.ativo !== false)} valor={unidadeTriagem} onChange={id => { setUnidadeTriagem(id);
               setLayoutPatrimonial('');
@@ -884,13 +904,6 @@ function FormularioNovaSolicitacao() {
               <label htmlFor="patrimonio-unidade-vinculada">Unidade Solicitante</label>
               <input id="patrimonio-unidade-vinculada" readOnly value={unidadeVinculada} />
             </div>}
-          {exigeClassificacao && <div className="field">
-            <label htmlFor="patrimonio-ambiente">Ambiente de Uso *</label>
-            <select id="patrimonio-ambiente" value={ambienteUso} onChange={(e) => setAmbienteUso(e.target.value)} required>
-              <option value="">Selecione a sala ou setor…</option>
-              {Object.entries(AMBIENTES_PATRIMONIAIS).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
-            </select>
-          </div>}
           {exigeSeiPatrimonial && <div className="field">
             <label htmlFor="patrimonio-sei">Número do Processo SEI *</label>
             <input id="patrimonio-sei" value={processoSei} maxLength={60} required
@@ -929,8 +942,8 @@ function FormularioNovaSolicitacao() {
           )}
         </section>}
 
-        {exigeClassificacao && <section className="form-secao patrimonio-impacto">
-          <h3>Classificação de Impacto (Triagem)</h3>
+        {exigeClassificacao && <section className="equipamento-secao patrimonio-impacto" aria-labelledby="patrimonio-impacto-titulo">
+          <h3 id="patrimonio-impacto-titulo">Classificação de Impacto (Triagem)</h3>
           <fieldset className="opcoes-radio opcoes-radio--grupo">
             <legend>Impacto no Atendimento Atual *</legend>
             {Object.entries(IMPACTOS_PATRIMONIAIS).map(([valor, rotulo]) => (
@@ -1292,6 +1305,7 @@ function FormularioNovaSolicitacao() {
                   required
                 />
               </div>
+              <CampoFotos id="equipamento-fotos" fotos={fotosCivil} onFotos={setFotosCivil} rotulo="Fotos do Equipamento *" />
             </div>
           )}
 
@@ -1299,11 +1313,11 @@ function FormularioNovaSolicitacao() {
             <CamposManutencaoCivil
               setores={setoresDaUnidade}
               categorias={categoriasCivisDisponiveis}
-              categoriaFixa={solicitaPlaca}
+              categoriaFixa={formularioPlaca}
               rotuloDescricao={solicitaPlaca ? 'Dados da Placa' : opcaoCivil?.id === 'VISTORIA' ? 'Motivo da vistoria' : undefined}
               exemploDescricao={infraestrutura?.ajuda ?? (opcaoCivil?.id === 'PLACAS' ? 'Informe o texto da placa, a quantidade e a sala ou setor.'
                 : opcaoCivil?.id === 'VISTORIA' ? 'Informe o que precisa ser avaliado e por quê.' : undefined)}
-              abertos={prestadorId || prioridade || infraestrutura || (opcaoCivil && opcaoCivil.id !== 'CORRETIVA') ? [] : abertos}
+              abertos={solicitaPlaca || prestadorId || prioridade || infraestrutura || (opcaoCivil && opcaoCivil.id !== 'CORRETIVA') ? [] : abertos}
               acrescentarEm={acrescentarEm}
               onAcrescentar={setAcrescentarEm}
               valor={form}
@@ -1313,6 +1327,7 @@ function FormularioNovaSolicitacao() {
               }}
               fotos={fotosCivil}
               onFotos={setFotosCivil}
+              fotoObrigatoria={!entupimento}
             />
           )}
 
@@ -1321,6 +1336,8 @@ function FormularioNovaSolicitacao() {
           {solicitaPlaca && <CamposPlaca dados={placa} alterar={setPlaca} vila={vilaPlaca}
             consultando={consultandoPlaca} falha={Boolean(unidadeManutencao && !consultandoPlaca && !vilaPlaca)}
           />}
+          {solicitaPlaca && placa.solicitarNome && form.setorIds.length !== 1 &&
+            <p role="status">Selecione um único setor cadastrado para solicitar a alteração do nome.</p>}
 
           {tipo === 'CESSAO_USO' && (
             <div className="form-secao">

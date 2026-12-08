@@ -1,7 +1,8 @@
 import request from 'supertest';
 import { prismaMock } from './prisma-mock';
 import { criarApp } from '../src/app';
-import { auth } from './helpers';
+import { auth, fotoTestePng } from './helpers';
+import type { Test } from 'supertest';
 
 const app = criarApp();
 
@@ -69,6 +70,12 @@ function comTipo(tipo: Record<string, unknown>) {
   };
 }
 
+function abrirEquipamento(dados: Record<string, unknown>): Test {
+  const envio = request(app).post('/manutencoes').set(auth('UNIDADE', { unidadeId: 'unidade-1' }));
+  for (const [campo, valor] of Object.entries(dados)) envio.field(campo, typeof valor === 'string' ? valor : JSON.stringify(valor));
+  return envio.attach('fotos', fotoTestePng, { filename: 'equipamento.png', contentType: 'image/png' });
+}
+
 describe('Fluxo de manutenção (UC05-UC09, RF11-RF19)', () => {
   it('valida as respostas de equipamento e as grava na descrição do chamado', async () => {
     prismaMock.equipamento.findUnique.mockResolvedValue({
@@ -76,8 +83,7 @@ describe('Fluxo de manutenção (UC05-UC09, RF11-RF19)', () => {
       tipoEquipamento: { nome: 'Autoclave', permiteCorretiva: true, categoria: { perguntasChamado: ['O visor indica erro?'] } },
     } as never);
     prismaMock.manutencao.create.mockResolvedValue(manutencaoBase as never);
-    const enviar = (pergunta: string) => request(app).post('/manutencoes')
-      .set(auth('UNIDADE', { unidadeId: 'unidade-1' })).send({
+    const enviar = (pergunta: string) => abrirEquipamento({
         equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6', titulo: 'Autoclave',
         descricaoProblema: 'Não aquece',
         respostasEquipamento: [{ pergunta, resposta: 'E02' }],
@@ -92,44 +98,47 @@ describe('Fluxo de manutenção (UC05-UC09, RF11-RF19)', () => {
   it('Unidade abre solicitação para equipamento próprio (RF11)', async () => {
     prismaMock.equipamento.findUnique.mockResolvedValue(equipamentoAtivo as never);
     prismaMock.manutencao.create.mockResolvedValue(manutencaoBase as never);
-    const res = await request(app)
-      .post('/manutencoes')
-      .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
-      .send({
+    const res = await abrirEquipamento({
         equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6',
         titulo: 'Autoclave da sala 2',
         descricaoProblema: 'Não atinge a temperatura adequada',
       });
     expect(res.status).toBe(201);
-    // Só a descrição do problema é pedida: nenhuma justificativa é gravada
     expect(prismaMock.manutencao.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.not.objectContaining({ justificativa: expect.anything() }),
+        data: expect.objectContaining({ fotos: [expect.stringMatching(/\.png$/)] }),
       }),
     );
+    expect(prismaMock.manutencao.create.mock.calls[0][0].data).not.toHaveProperty('justificativa');
+  });
+
+  it('exige foto para abrir manutenção de equipamento', async () => {
+    const resposta = await request(app).post('/manutencoes').set(auth('UNIDADE', { unidadeId: 'unidade-1' })).send({
+      equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6', titulo: 'Autoclave', descricaoProblema: 'Não inicia o ciclo.',
+    });
+    expect(resposta.status).toBe(422);
+    expect(resposta.body.mensagem).toContain('Anexe pelo menos uma foto');
+    expect(prismaMock.manutencao.create).not.toHaveBeenCalled();
   });
 
   it('o título é obrigatório: grava aparado e recusa ausente ou em branco', async () => {
     prismaMock.equipamento.findUnique.mockResolvedValue(equipamentoAtivo as never);
     prismaMock.manutencao.create.mockResolvedValue(manutencaoBase as never);
     const corpo = { equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6', descricaoProblema: 'Não atinge a temperatura adequada' };
-    const ok = await request(app).post('/manutencoes').set(auth('UNIDADE', { unidadeId: 'unidade-1' })).send({ ...corpo, titulo: '  Autoclave da sala 2  ' });
+    const ok = await abrirEquipamento({ ...corpo, titulo: '  Autoclave da sala 2  ' });
     expect(ok.status).toBe(201);
     expect((prismaMock.manutencao.create.mock.calls[0][0] as { data: { titulo: string } }).data.titulo).toBe('Autoclave da sala 2');
 
     prismaMock.manutencao.create.mockClear();
-    const ausente = await request(app).post('/manutencoes').set(auth('UNIDADE', { unidadeId: 'unidade-1' })).send(corpo);
-    const emBranco = await request(app).post('/manutencoes').set(auth('UNIDADE', { unidadeId: 'unidade-1' })).send({ ...corpo, titulo: '   ' });
+    const ausente = await abrirEquipamento(corpo);
+    const emBranco = await abrirEquipamento({ ...corpo, titulo: '   ' });
     expect(ausente.status).toBe(422);
     expect(emBranco.status).toBe(422);
     expect(prismaMock.manutencao.create).not.toHaveBeenCalled();
   });
 
   it('recusa título longo demais e a busca procura no título', async () => {
-    const longo = await request(app)
-      .post('/manutencoes')
-      .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
-      .send({ equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6', descricaoProblema: 'Não liga mais', titulo: 'a'.repeat(81) });
+    const longo = await abrirEquipamento({ equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6', descricaoProblema: 'Não liga mais', titulo: 'a'.repeat(81) });
     expect(longo.status).toBe(422);
     prismaMock.manutencao.findMany.mockResolvedValue([]);
     await request(app).get('/manutencoes?busca=autoclave').set(auth('OPERADOR'));
@@ -138,10 +147,7 @@ describe('Fluxo de manutenção (UC05-UC09, RF11-RF19)', () => {
   });
 
   it('exige a descrição do problema', async () => {
-    const res = await request(app)
-      .post('/manutencoes')
-      .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
-      .send({ equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6', descricaoProblema: 'ab' });
+    const res = await abrirEquipamento({ equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6', descricaoProblema: 'ab' });
     expect(res.status).toBe(422);
     expect(prismaMock.manutencao.create).not.toHaveBeenCalled();
   });
@@ -151,10 +157,7 @@ describe('Fluxo de manutenção (UC05-UC09, RF11-RF19)', () => {
       ...equipamentoAtivo,
       tipoEquipamento: { nome: 'Mobiliário', permitePreventiva: false, permiteCorretiva: false },
     } as never);
-    const res = await request(app)
-      .post('/manutencoes')
-      .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
-      .send({
+    const res = await abrirEquipamento({
         equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6',
         titulo: 'Cadeira',
         descricaoProblema: 'Quebrada',
@@ -168,10 +171,7 @@ describe('Fluxo de manutenção (UC05-UC09, RF11-RF19)', () => {
       ...equipamentoAtivo,
       unidadeId: 'outra',
     } as never);
-    const res = await request(app)
-      .post('/manutencoes')
-      .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
-      .send({
+    const res = await abrirEquipamento({
         equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6',
         titulo: 'Autoclave da sala 2',
         descricaoProblema: 'Problema qualquer',
@@ -184,12 +184,9 @@ describe('Fluxo de manutenção (UC05-UC09, RF11-RF19)', () => {
       ...equipamentoAtivo,
       status: 'EM_MANUTENCAO',
     } as never);
-    const res = await request(app)
-      .post('/manutencoes')
-      .set(auth('UNIDADE', { unidadeId: 'unidade-1' }))
-      .send({
+    const res = await abrirEquipamento({
         equipamentoId: '4fa8b6a4-6f7e-4f7e-8b6a-46f7e4f7e8b6',
-        descricaoProblema: 'Problema qualquer',
+        titulo: 'Autoclave com defeito', descricaoProblema: 'Problema qualquer',
       });
     expect(res.status).toBe(422);
     expect(prismaMock.manutencao.create).not.toHaveBeenCalled();

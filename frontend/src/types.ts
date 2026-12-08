@@ -235,6 +235,7 @@ export interface LinhaRelatorio {
 }
 
 export interface Setor {
+  pbaOficialId?: string | null;
   id: string;
   nome: string;
   ativo: boolean;
@@ -304,6 +305,7 @@ export interface EventoManutencao {
 }
 
 export interface Manutencao {
+  adequacaoPlaca?: { mudouLayout: 'SIM' | 'NAO' | 'NAO_SEI'; placaAntiga: 'SIM' | 'NAO' | 'NAO_SEI'; nomeSolicitado: string | null } | null;
   programacoesPreventivas?: {
     id: string; tipo?: 'PREVENTIVA' | 'ALTERACAO_LAYOUT'; setoresLayout?: string[];
     servicosLayout?: string[]; processoSei?: string | null;

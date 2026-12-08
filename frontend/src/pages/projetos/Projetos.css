@@ -65,6 +65,7 @@
 }
 
 .projeto-unidade .field,
+.pba-setores label.field,
 .projetos-pagina label.field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -72,7 +73,8 @@
   margin: 0;
 }
 
-.projeto-unidade .field { width: min(100%, 22.5rem); }
+.projeto-unidade .field,
+.pba-setores > .projeto-campos .field { width: min(100%, 22.5rem); }
 
 .projeto-filtro-manual {
   min-width: 0;
@@ -112,6 +114,13 @@
 
 .projeto-exemplo-dados .projeto-situacao { margin-top: 0.5rem; }
 .projeto-estado { margin: 0.875rem 0 0; }
+
+.projeto-confirmacao {
+  display: flex;
+  gap: 0.625rem;
+  align-items: baseline;
+  margin-top: 0.75rem;
+}
 
 .projeto-resumo {
   display: grid;

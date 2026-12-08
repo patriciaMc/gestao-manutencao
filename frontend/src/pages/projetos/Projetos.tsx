@@ -6,6 +6,7 @@ import { PlacasProjeto } from './PlacasProjeto';
 import { AlteracoesLayoutProjeto, PbasDaUnidade } from './ProjetosUnidade';
 import { QuantitativosPba } from './QuantitativosPba';
 import { ReferenciaPorAmbiente } from './ReferenciaPorAmbiente';
+import { FilaConferenciaPba } from './SetoresPba';
 import type { UnidadeProjeto } from './dados';
 import './Projetos.css';
 
@@ -57,7 +58,8 @@ export function Projetos({ patrimonio = false, tela = 'quantitativos', podeAcess
         {unidades.falha && <p role="alert">{unidades.falha}</p>}
         {!quantitativos && !unidadeId && !unidades.falha && <p>Selecione uma unidade para consultar os registros.</p>}
       </section>
-      {quantitativos && !unidadeId && !unidades.falha && <section className="equipamento-secao projeto-exemplo">
+      {!patrimonio && quantitativos && !unidadeId && <FilaConferenciaPba />}
+      {patrimonio && quantitativos && !unidadeId && !unidades.falha && <section className="equipamento-secao projeto-exemplo">
         <div>
           <h3>Como a Comparação Funciona</h3>
           <p>Projetos registra o mínimo e a quantidade aprovada por tipo de item. O inventário informa quantos bens daquele tipo estão na unidade.</p>
@@ -68,6 +70,11 @@ export function Projetos({ patrimonio = false, tela = 'quantitativos', podeAcess
           <span className="projeto-situacao projeto-situacao--excesso">1 acima do aprovado</span>
         </div>
       </section>}
+      {quantitativos && unidadeId && <div className="actions-row">
+        <Link className="btn btn-outline" to={`/manutencao/unidades/${encodeURIComponent(unidadeId)}#conferencia-pba`}>
+          Abrir Conferência por Setor
+        </Link>
+      </div>}
       {unidadeId && <RegistroDaUnidade key={unidadeId} unidadeId={unidadeId} patrimonio={patrimonio}
         podeAcessarProjetos={podeAcessarProjetos} tela={tela} />}
     </> : <PlacasProjeto />}

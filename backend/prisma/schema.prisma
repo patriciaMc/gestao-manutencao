@@ -262,6 +262,15 @@ model Setor {
   unidade   Unidade  @relation(fields: [unidadeId], references: [id])
   ativo     Boolean  @default(true)
   criadoEm  DateTime @default(now()) @map("criado_em")
+  nomeLevantamento   String? @map("nome_levantamento")
+  pbaOficialId       String? @map("pba_oficial_id")
+  pbaOficial         DocumentoGestaoUnidade? @relation(fields: [pbaOficialId], references: [id], onDelete: Restrict)
+  ambienteReferencia String? @map("ambiente_referencia")
+  processoSeiPba     String? @map("processo_sei_pba")
+  chamadoPlacaPbaId  String? @map("chamado_placa_pba_id")
+  chamadoPlacaPba    Manutencao? @relation(fields: [chamadoPlacaPbaId], references: [id], onDelete: Restrict)
+  versaoPba          Int @default(0) @map("versao_pba")
+  itensPba           QuantitativoPbaSetor[]
 
   manutencoes ManutencaoSetor[]
   usuarios Usuario[]
@@ -269,6 +278,8 @@ model Setor {
   equipamentos Equipamento[]
 
   @@unique([unidadeId, nome])
+  @@index([pbaOficialId])
+  @@index([chamadoPlacaPbaId])
   @@map("setor")
 }
 
@@ -347,6 +358,7 @@ model DocumentoGestaoUnidade {
 
   padroesPba PadraoPbaUnidade[]
   registrosLayout RegistroLayoutProjeto[]
+  setoresOficiais Setor[]
 
   @@index([unidadeId, data])
   @@map("documento_gestao_unidade")
@@ -373,6 +385,19 @@ model QuantitativoPba {
 
   @@id([unidadeId, tipoEquipamentoId])
   @@map("quantitativo_pba")
+}
+
+model QuantitativoPbaSetor {
+  setorId String @map("setor_id")
+  setor Setor @relation(fields: [setorId], references: [id], onDelete: Restrict)
+  tipoEquipamentoId String @map("tipo_equipamento_id")
+  tipoEquipamento TipoEquipamento @relation(fields: [tipoEquipamentoId], references: [id], onDelete: Restrict)
+  quantidade Int
+  itemReferencia String? @map("item_referencia")
+
+  @@id([setorId, tipoEquipamentoId])
+  @@index([tipoEquipamentoId])
+  @@map("quantitativo_pba_setor")
 }
 
 model RegistroLayoutProjeto {
@@ -448,6 +473,7 @@ model TipoEquipamento {
   estoquesGalpao EstoqueGalpao[]
 
   quantitativosPba QuantitativoPba[]
+  quantitativosPbaSetor QuantitativoPbaSetor[]
 
   @@map("tipo_equipamento")
 }
@@ -546,6 +572,8 @@ model Manutencao {
   dispensaOrcamentoMotivo      String?              @map("dispensa_orcamento_motivo")
   cotacoes                     CotacaoOrcamento[]
   fotos                        String[]             @default([])
+  adequacaoPlaca               Json?                @map("adequacao_placa")
+  setoresRenomeadosPba         Setor[]
   // Avaliação técnica: parecer, orientações para a terceirizada e setor corrigido pelo avaliador
   parecerTecnico               String?              @map("parecer_tecnico")
   // O que a avaliação técnica pediu ao solicitante ao devolver o chamado à triagem (limpo ao aprovar de novo)

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import request from 'supertest';
-import { auth } from './helpers';
+import { auth, fotoTestePng } from './helpers';
 
 const banco = process.env.TEST_DATABASE_URL;
 const rodar = banco ? describe : describe.skip;
@@ -53,10 +53,10 @@ rodar('Localização de equipamentos para abertura de chamado', () => {
     const ficha = await api.get(`/equipamentos/para-chamado/${ativo.id}`).set(conta);
     expect(ficha.body.tipoEquipamento.categoria.perguntasChamado).toEqual(['O equipamento liga?']);
 
-    const enviar = (setorEsperadoId: string | null) => api.post('/manutencoes').set(conta).send({
-      equipamentoId: ativo.id, unidadeEsperadaId: unidade.id, setorEsperadoId,
-      titulo: 'Autoclave com defeito', descricaoProblema: 'Não inicia o ciclo de esterilização.',
-    });
+    const enviar = (setorEsperadoId: string | null) => api.post('/manutencoes').set(conta)
+      .field('equipamentoId', ativo.id).field('unidadeEsperadaId', unidade.id).field('setorEsperadoId', setorEsperadoId ?? '')
+      .field('titulo', 'Autoclave com defeito').field('descricaoProblema', 'Não inicia o ciclo de esterilização.')
+      .attach('fotos', fotoTestePng, { filename: 'equipamento.png', contentType: 'image/png' });
     expect((await enviar(null)).status).toBe(409);
     const chamado = await enviar(setor.id);
     expect(chamado.status).toBe(201);

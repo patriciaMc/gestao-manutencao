@@ -10,9 +10,14 @@ export type DadosPlaca = {
   largura: string; altura: string;
   producao: '' | 'SIM' | 'NAO'; setor: '' | 'SECOM' | 'Projetos';
   arte: File | null;
+  mudouLayout: '' | 'SIM' | 'NAO' | 'NAO_SEI';
+  placaAntiga: '' | 'SIM' | 'NAO' | 'NAO_SEI';
+  solicitarNome: boolean;
+  nomeSolicitado: string;
 };
 
-export const placaInicial: DadosPlaca = { largura: '', altura: '', producao: '', setor: '', arte: null };
+export const placaInicial: DadosPlaca = { largura: '', altura: '', producao: '', setor: '', arte: null,
+  mudouLayout: '', placaAntiga: '', solicitarNome: false, nomeSolicitado: '' };
 
 export function modeloPlaca(vila?: VinculoVila) {
   if (vila === 'SIM') return 'Identidade Visual da Vila da Saúde';
@@ -35,6 +40,30 @@ export function CamposPlaca({ dados, alterar, vila, consultando, falha }: {
       <div><dt>Modelo da Arte</dt><dd>{consultando ? 'Consultando cadastro…' : modeloPlaca(vila)}</dd></div>
       <div><dt>Integra a Vila da Saúde</dt><dd><span className="placa-vinculo">{vinculo}</span></dd></div>
     </dl>
+    <fieldset className="placa-grupo">
+      <legend>Conferência com a PBA</legend>
+      <div className="placa-grade">
+        <label className="field">O Layout Mudou? *
+          <select required value={dados.mudouLayout} onChange={e => alterar({ ...dados, mudouLayout: e.target.value as DadosPlaca['mudouLayout'] })}>
+            <option value="">Selecione…</option><option value="SIM">Sim</option><option value="NAO">Não</option><option value="NAO_SEI">Não sei</option>
+          </select>
+        </label>
+        <label className="field">A Placa Atual Diverge da PBA Aprovada? *
+          <select required value={dados.placaAntiga} onChange={e => alterar({ ...dados, placaAntiga: e.target.value as DadosPlaca['placaAntiga'] })}>
+            <option value="">Selecione…</option><option value="SIM">Sim</option><option value="NAO">Não</option><option value="NAO_SEI">Não sei</option>
+          </select>
+        </label>
+      </div>
+      <label className="checkbox-linha">
+        <input type="checkbox" checked={dados.solicitarNome} onChange={e => alterar({ ...dados, solicitarNome: e.target.checked })} />
+        Solicitar Alteração do Nome Oficial
+      </label>
+      {dados.solicitarNome && <label className="field">Novo Nome Solicitado *
+        <input required minLength={2} maxLength={80} value={dados.nomeSolicitado}
+          onChange={e => alterar({ ...dados, nomeSolicitado: e.target.value })} />
+      </label>}
+      <small>Selecione uma única sala para pedir mudança de nome. Projetos confere a PBA e o processo SEI aprovado. A Manutenção pode orientar o encaminhamento.</small>
+    </fieldset>
 
     {!!aplicaveis.length && <div className="placa-manuais">
       <strong>Manuais e modelos</strong>

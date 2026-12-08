@@ -5,7 +5,13 @@ import type { Setor, Unidade } from '../../types';
 
 // Cadastro e edição de setores compartilhados com Patrimônio e Manutenção.
 // Fica dentro do formulário da unidade, então todo botão é type="button" e o Enter não envia o formulário.
-export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId: string; tipoUnidade: Unidade['tipo']; onErro: (mensagem: string) => void }) {
+export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro, podeRenomear = true, aoAlterar }: {
+  unidadeId: string;
+  tipoUnidade: Unidade['tipo'];
+  onErro: (mensagem: string) => void;
+  podeRenomear?: boolean;
+  aoAlterar?: () => void;
+}) {
   const [setores, setSetores] = useState<Setor[] | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
   const [sugestao, setSugestao] = useState('');
@@ -30,6 +36,7 @@ export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId
     try {
       await operacao();
       carregar();
+      aoAlterar?.();
     } catch (e) {
       onErro(e instanceof Error ? e.message : 'Não foi possível concluir a operação.');
     } finally {
@@ -125,10 +132,11 @@ export function SetoresDaUnidade({ unidadeId, tipoUnidade, onErro }: { unidadeId
                 <span className="setores-nome">
                   {s.nome}
                   {!s.ativo && <span className="setores-inativo"> · inativo</span>}
+                  {s.pbaOficialId && <small> · Nome Oficial da PBA</small>}
                 </span>
                 <div className="setores-edicao-acoes">
-                  <button type="button" className="btn btn-outline" disabled={ocupado || Boolean(edicao)}
-                    aria-label={`Editar setor ${s.nome}`} onClick={() => setEdicao({ id: s.id, nome: s.nome })}>Editar</button>
+                  {podeRenomear && !s.pbaOficialId && <button type="button" className="btn btn-outline" disabled={ocupado || Boolean(edicao)}
+                    aria-label={`Editar setor ${s.nome}`} onClick={() => setEdicao({ id: s.id, nome: s.nome })}>Editar</button>}
                 </div>
               </>}
             </li>

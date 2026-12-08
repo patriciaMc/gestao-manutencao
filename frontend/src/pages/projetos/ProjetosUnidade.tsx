@@ -6,7 +6,9 @@ import { api } from '../../api/client';
 import { LinkArquivoProtegido } from '../../components/ArquivoProtegido';
 import { arquivoPba, dataPba, SITUACOES_LAYOUT, type LayoutProjeto, type UnidadeProjeto } from './dados';
 
-export function PbasDaUnidade({ unidade, atualizar }: { unidade: UnidadeProjeto; atualizar: () => void }) {
+export function PbasDaUnidade({ unidade, atualizar }: {
+  unidade: Pick<UnidadeProjeto, 'id' | 'documentosGestao' | 'padraoPba'>; atualizar: () => void;
+}) {
   const [adicionando, setAdicionando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');

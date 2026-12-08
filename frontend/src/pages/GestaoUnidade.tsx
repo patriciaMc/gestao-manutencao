@@ -1,7 +1,7 @@
 import { BuscaUnidade } from '../components/BuscaUnidade';
 import { EmitirVistoria, NormasDaUnidade } from './gestao-unidade/VistoriaUnidade';
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, baixarArquivoProtegido } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import { ROTULO_TIPO_UNIDADE } from '../utils/format';
@@ -12,6 +12,9 @@ import { AcoesEdicao } from './gestao-unidade/AcoesEdicao';
 import { ImportacaoSCI } from './gestao-unidade/ImportacaoSCI';
 import { DadosSimplesUnidade, type DadosSimples } from './gestao-unidade/DadosSimplesUnidade';
 import { SegurancaIncendio, type Edificacao } from './gestao-unidade/SegurancaIncendio';
+import { SetoresDaUnidade } from './configuracoes/SetoresDaUnidade';
+import { SetoresPba } from './projetos/SetoresPba';
+import type { TipoUnidade } from '../types';
 
 const TIPOS_RESIDUO = [
   ['COMUM', 'Lixo comum'], ['RECICLAVEL', 'Reciclável'],
@@ -38,7 +41,7 @@ interface Infraestrutura extends DadosSimples {
   residuos: Array<(typeof TIPOS_RESIDUO)[number][0]>;
 }
 type Documento = { id: string; tipo: 'PBA' | 'LAUDO'; titulo: string; data: string; formato: string; referencia?: string };
-export type Unidade = { id: string; nome: string; tipo: string; endereco?: string | null; emailBase?: string | null; responsavel?: { nome: string } | null; setores: { id: string; nome: string }[]; dadosGestao: Infraestrutura | null; documentosGestao: Documento[] };
+export type Unidade = { id: string; nome: string; tipo: string; endereco?: string | null; emailBase?: string | null; responsavel?: { nome: string } | null; setores: { id: string; nome: string; pbaOficialId?: string | null }[]; dadosGestao: Infraestrutura | null; documentosGestao: Documento[] };
 const INICIAL: Infraestrutura = {
   hidrantes: 'DESCONHECIDO', bombasIncendio: 'DESCONHECIDO', modeloBombas: '',
   sprinklers: 'DESCONHECIDO', reservatorios: [], residuos: [],
@@ -99,17 +102,27 @@ export function GestaoUnidade({ minha, embutida }: { minha?: boolean; embutida?:
   const { id } = useParams();
   const rota = `/unidades/${minha ? 'minha' : encodeURIComponent(id ?? '')}/gestao`;
   const carga = useCarga(() => api.get<Unidade>(rota), true, 'Não foi possível carregar os dados da unidade.');
-  if (carga.carregando) return <p role="status">Carregando unidade…</p>;
+  if (carga.carregando && !carga.dados) return <p role="status">Carregando unidade…</p>;
   if (!carga.dados || carga.falha) return <p role="alert">{carga.falha ?? 'Unidade não encontrada.'}</p>;
-  const dados = <DadosDaUnidade key={carga.dados.id} unidade={carga.dados} rota={rota} minha={Boolean(minha)} embutida={Boolean(embutida)} />;
+  const dados = <DadosDaUnidade key={carga.dados.id} unidade={carga.dados} rota={rota} minha={Boolean(minha)} embutida={Boolean(embutida)}
+    aoAtualizarSetores={carga.recarregar} />;
   return embutida ? dados : <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidade-titulo">{dados}</section>;
 }
 
-function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; rota: string; minha: boolean; embutida: boolean }) {
+function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: {
+  unidade: Unidade; rota: string; minha: boolean; embutida: boolean; aoAtualizarSetores: () => void;
+}) {
   const { usuario } = useAuth();
+  const { hash } = useLocation();
   const podeEditar = usuario?.perfil === 'OPERADOR' && pode(usuario, 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR');
   const consultaPadronizacao = pode(usuario, 'INVENTARIO_GERENCIAR');
   const editaPadronizacao = pode(usuario, 'PROJETOS_GERENCIAR');
+  const confereSetores = consultaPadronizacao || editaPadronizacao || podeEditar;
+  const podeLevantarSetores = consultaPadronizacao || pode(usuario, 'CONFIGURACOES_GERENCIAR');
+  const [cadastroSetores, setCadastroSetores] = useState(false);
+  useEffect(() => {
+    if (hash === '#conferencia-pba' && confereSetores) document.getElementById('conferencia-pba')?.scrollIntoView();
+  }, [hash, confereSetores]);
   const caminhoPadronizacao = consultaPadronizacao ? '/inventario/padronizacao' : '/projetos';
   const [editandoInfra, setEditandoInfra] = useState(false);
   const [editandoDocumento, setEditandoDocumento] = useState<Partial<Record<Documento['tipo'], boolean>>>({});
@@ -253,12 +266,32 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
       {unidade.setores.length > 0 && <label className="field unidade-busca">Buscar Sala ou Setor
         <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </label>}
+      <p className="unidade-texto-secundario">Use os nomes oficiais da PBA. Solicite adequação de placa para mudanças e aguarde a autorização do setor responsável.</p>
       {setoresVisiveis.length > 0 ? <ul className="unidade-setores-lista">
-        {setoresVisiveis.map(({ id, nome }) => <li key={id}>{nome}</li>)}
+        {setoresVisiveis.map(({ id, nome, pbaOficialId }) => <li key={id}>
+          {nome}{pbaOficialId && <small className="unidade-setor-oficial">Oficial da PBA</small>}
+        </li>)}
       </ul> : <p className="unidade-texto-secundario">{unidade.setores.length
         ? 'Nenhuma sala ou setor encontrado para essa busca.'
         : 'Nenhuma sala ou setor cadastrado no Inventário.'}</p>}
+      {(podeLevantarSetores || editaPadronizacao) && <div className="unidade-setores-cadastro">
+        <button className="btn btn-outline" type="button" aria-expanded={cadastroSetores}
+          aria-controls="levantamento-setores-unidade" onClick={() => setCadastroSetores(aberto => !aberto)}>
+          {cadastroSetores ? 'Fechar Cadastro de Setores' : 'Cadastrar e Conferir Levantamento'}
+        </button>
+        <div id="levantamento-setores-unidade" hidden={!cadastroSetores}>
+          {cadastroSetores && <SetoresDaUnidade unidadeId={unidade.id} tipoUnidade={unidade.tipo as TipoUnidade}
+            onErro={setErro} podeRenomear={podeLevantarSetores} aoAlterar={aoAtualizarSetores} />}
+        </div>
+      </div>}
+      {(minha || pode(usuario, 'MANUTENCAO_ESCREVER')) && <p>
+        <Link to={`/solicitacoes/nova?tipo=MANUTENCAO&natureza=CIVIL&modulo=civil&atendimento=PLACAS&unidade=${encodeURIComponent(unidade.id)}`}>
+          Solicitar Adequação de Placa
+        </Link>
+      </p>}
     </details>
+    {confereSetores && <SetoresPba unidadeId={unidade.id} edita={editaPadronizacao}
+      aoAtualizar={aoAtualizarSetores} revisaoSetores={unidade.setores.map(setor => `${setor.id}:${setor.nome}`).join('|')} />}
     <DadosSimplesUnidade unidade={unidade} rota={rota} inicial={unidade.dadosGestao ?? {}} podeEditar={podeEditar} />
     <NormasDaUnidade unidade={unidade} />
     {!minha && <details className="equipamento-secao unidade-detalhe" open><summary><h3>Infraestrutura</h3></summary><form onSubmit={salvarInfra}>
