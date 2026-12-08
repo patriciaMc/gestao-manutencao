@@ -1,8 +1,7 @@
 /*
   Padrão único de formulário e componentes de página (SGP).
-  Carregado por último. A base usa :where(), que não conta especificidade: vale onde nenhuma
-  regra de tela define o campo (por isso nenhuma tela depende do tamanho padrão do navegador),
-  e qualquer regra mais específica de uma tela continua vencendo.
+  A base usa :where() para permitir que cada tela ajuste a largura dos controles
+  conforme o espaço e o tipo de informação.
   Escala: rótulos e botões em 14px, campos em 16px.
 */
 
@@ -11,6 +10,8 @@
 :where(.app-shell) select,
 :where(.app-shell) textarea {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--surface);
@@ -21,7 +22,7 @@
 }
 :where(.app-shell) input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='range'])),
 :where(.app-shell) select {
-  min-height: 36px;
+  min-height: var(--altura-controle);
   padding: 4px 12px;
 }
 :where(.app-shell) select {
@@ -38,6 +39,33 @@
   line-height: 1.5;
   resize: vertical;
 }
+
+.app-shell .field :where(
+  input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='hidden']),
+  select
+) {
+  width: min(100%, var(--largura-campo));
+}
+.app-shell .field :where(input[type='date'], input[type='datetime-local'], input[type='month']) {
+  width: min(100%, 180px);
+}
+.app-shell .field :where(input[type='time']) { width: min(100%, 125px); }
+.app-shell .field :where(input[type='number']) { width: min(100%, 160px); }
+.app-shell .field :where(textarea) { min-height: 90px; }
+.app-shell .medicao-item-busca :where(input:not([type='checkbox'], [type='radio'])) {
+  width: min(100%, 40rem);
+}
+
+:where(.app-shell fieldset, .app-shell input[type='file']) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.seletor-com-busca {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espaco-rotulo);
+}
 /* Foco: neutro (grafite), igual em todo o sistema */
 :where(.app-shell) input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='range'])):focus,
 :where(.app-shell) select:focus,
@@ -49,29 +77,46 @@
 
 /* Botões: altura mínima de 36px e texto de 14px. O link de texto usa seu próprio estilo. */
 .app-shell .btn:not(.btn-link) {
-  min-height: 36px;
+  min-height: var(--altura-controle);
+  max-width: 100%;
   padding: 6px 12px;
   border-radius: 8px;
   font-size: var(--fonte-secundaria);
   font-weight: 600;
 }
+.page :where(.btn:not(.btn-link)) { height: fit-content; }
 /* Texto de apoio (complemento pequeno e cinza ao lado ou abaixo de um dado) */
 .dado-apoio { color: var(--text-secondary); font-size: var(--fonte-legenda); font-weight: 400; }
 
 /* Rótulo: padrão solto e, dentro de um campo (.field), o rótulo pequeno cinza */
 :where(.app-shell) label {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: var(--espaco-rotulo);
   font-size: var(--fonte-secundaria);
   font-weight: 600;
 }
-:where(.app-shell .field, .app-shell .relatorios-filtros-gerais) label,
+:where(.app-shell .field, .app-shell .relatorios-filtros-gerais) > label,
 :where(.app-shell .field, .app-shell .relatorios-filtros-gerais) .campo-rotulo {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: var(--espaco-rotulo);
   color: var(--text-secondary);
   font-size: var(--fonte-secundaria);
   font-weight: 400;
+}
+
+.app-shell :where(label.field) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espaco-rotulo);
+  margin-bottom: var(--espaco-campos);
+  color: var(--text-secondary);
+  font-size: var(--fonte-secundaria);
+  font-weight: 400;
+}
+:where(.app-shell .field) > small {
+  display: block;
+  margin-top: var(--espaco-rotulo);
+  color: var(--text-secondary);
 }
 
 /* Caixa de seleção com o texto ao lado, no tamanho do texto */

@@ -25,7 +25,7 @@
   max-width: none !important;
   width: 100%;
   margin: 0;
-  padding: 20px var(--espaco-pagina) 48px;
+  padding: var(--espaco-secao) var(--espaco-pagina) 48px;
 }
 
 .app-shell--gestao .sidebar-nav {
@@ -531,27 +531,39 @@
 .novo-equipamento-grade {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 24px;
+  gap: 0 var(--espaco-secao);
 }
-#form-usuario .field small { display: block; margin-top: 6px; color: var(--text-secondary); }
 .novo-equipamento-largura-total { grid-column: 1 / -1; }
-.novo-equipamento .equipamento-detalhe-layout { align-items: stretch; }
-.novo-equipamento .equipamento-detalhe-lateral { grid-template-rows: 1fr 1fr; }
 .novo-equipamento .field {
   margin: 0;
   padding: 12px 0;
   border-top: 1px solid var(--border);
 }
 .novo-equipamento-estado { margin: 0 0 12px; color: var(--text-secondary); font-size: var(--fonte-secundaria); }
-.novo-equipamento-acoes { display: flex; gap: 8px; }
+.novo-equipamento-acoes {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--espaco-acoes);
+  margin-inline-start: auto;
+}
 @media (max-width: 760px) {
-  .novo-equipamento .equipamento-detalhe-lateral { grid-row: auto; grid-template-rows: none; }
   .novo-equipamento-grade { grid-template-columns: minmax(0, 1fr); }
 }
 
+.novo-equipamento-form .novo-equipamento-grade { gap: var(--espaco-campos) var(--espaco-secao); }
+.novo-equipamento-form .field { padding: 0; border: 0; }
+.novo-equipamento-form .equipamento-secao > .field + .field { margin-top: var(--espaco-campos); }
+.novo-equipamento-aquisicao {
+  margin-top: var(--espaco-secao);
+  padding-top: var(--espaco-campos);
+  border-top: 1px solid var(--border);
+}
+
 /* Nova solicitação — mesma escala, cards e controles do restante das telas. */
-.nova-solicitacao .nova-solicitacao-acoes { display: flex; gap: 8px; }
-.nova-solicitacao .equipamento-secao { margin-bottom: 16px; }
+.nova-solicitacao .nova-solicitacao-acoes { display: flex; flex-wrap: wrap; gap: var(--espaco-acoes); }
+.nova-solicitacao .equipamento-secao { margin-bottom: var(--espaco-secao); }
 
 .nova-solicitacao .field.nova-solicitacao-campo-tipo,
 .novo-equipamento .field.nova-solicitacao-campo-tipo { max-width: 420px; margin-bottom: 0; padding-top: 0; border-top: 0; }
@@ -562,7 +574,7 @@
 
 .nova-solicitacao .form-colunas {
   grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
-  gap: 16px;
+  gap: var(--espaco-secao);
   align-items: start;
 }
 .nova-solicitacao .form-colunas-unica { grid-template-columns: minmax(0, 1fr); }
@@ -577,7 +589,7 @@
   background: var(--surface);
   box-shadow: var(--shadow);
 }
-.nova-solicitacao .form-secao + .form-secao { margin-top: 16px; }
+.nova-solicitacao .form-secao + .form-secao { margin-top: var(--espaco-secao); }
 .nova-solicitacao .form-secao-titulo {
   margin: 0 0 16px;
   font-size: var(--fonte-base);
@@ -646,11 +658,13 @@
 
 .equipamento-pagina-cabecalho {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
+  gap: var(--espaco-campos) var(--espaco-secao);
+  margin-bottom: var(--espaco-secao);
 }
+.equipamento-pagina-cabecalho > * { min-width: 0; }
 
 /* No celular o botão do cabeçalho (ex.: Conversar) desce para uma linha própria, sempre à esquerda. */
 @media (max-width: 900px) {
@@ -671,6 +685,7 @@
   font-size: var(--fonte-titulo);
   line-height: 1.25;
   letter-spacing: -.4px;
+  overflow-wrap: anywhere;
 }
 
 .equipamento-tombamento {
@@ -684,16 +699,19 @@
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
   align-items: start;
-  gap: 16px;
+  gap: var(--espaco-secao);
 }
 
 .equipamento-detalhe-principal,
 .equipamento-detalhe-lateral {
   display: grid;
-  gap: 16px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espaco-secao);
 }
 
 .equipamento-secao {
+  min-width: 0;
   padding: var(--espaco-painel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -705,7 +723,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 0 0 16px;
+  margin: 0 0 var(--espaco-campos);
   color: var(--text);
   font-size: var(--fonte-base);
   font-weight: 650;
@@ -726,8 +744,8 @@
 
 .equipamento-dados {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--espaco-secao);
   margin: 0;
 }
 
@@ -750,6 +768,7 @@
   color: var(--text);
   font-size: var(--fonte-secundaria);
   font-weight: 550;
+  overflow-wrap: anywhere;
 }
 
 .equipamento-dados dd .dado-apoio { display: block; margin-top: 2px; color: var(--text-secondary); font-size: var(--fonte-legenda); font-weight: 400; }
@@ -769,7 +788,7 @@
 .equipamento-evento time { color: var(--text-muted); font-size: var(--fonte-legenda); white-space: nowrap; }
 
 @media (max-width: 760px) {
-  .equipamento-detalhe-layout { grid-template-columns: 1fr; }
+  .equipamento-detalhe-layout { grid-template-columns: minmax(0, 1fr); }
   .equipamento-detalhe-lateral { grid-row: 1; }
   .equipamento-dados { grid-template-columns: 1fr; }
   .equipamento-evento { grid-template-columns: 1fr; }
@@ -1337,7 +1356,10 @@ a.trajetoria-numero:focus-visible { outline: 2px solid #005bd3; outline-offset: 
 }
 
 /* Permissões do operador (cadastro de usuário): mesma escala, divisórias e rótulos dos demais formulários. */
-.novo-equipamento .equipamento-secao + .equipamento-secao { margin-top: 16px; }
+.novo-equipamento .equipamento-secao + .equipamento-secao {
+  margin-top: var(--espaco-secao);
+}
+.novo-equipamento-form > .equipamento-secao + .equipamento-secao { margin-top: 0; }
 .novo-equipamento .permissoes-opcao {
   display: flex;
   align-items: center;
@@ -1497,7 +1519,6 @@ div.multi-selecao label.multi-selecao-opcao input:focus-visible { outline: 2px s
 .equipamento-dados dd .dado-apoio + .dado-apoio { margin-top: 0; }
 
 /* Reportar bug: dados do detalhe e anexos */
-.equipamento-dados dd { overflow-wrap: anywhere; }
 .relato-largura-total { grid-column: 1 / -1; }
 .equipamento-dados .relato-texto { font-weight: 400; line-height: 1.6; white-space: pre-wrap; }
 .equipamento-dados .relato-navegador { color: var(--text-secondary); font-size: var(--fonte-secundaria); font-weight: 400; }

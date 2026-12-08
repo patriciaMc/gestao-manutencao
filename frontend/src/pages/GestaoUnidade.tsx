@@ -58,15 +58,17 @@ export function GestaoUnidadesLayout() {
   const caminhoProjetos = unidadeId ? `${ROTA_PROJETOS_UNIDADES}?unidade=${encodeURIComponent(unidadeId)}` : ROTA_PROJETOS_UNIDADES;
 
   return <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidades-titulo">
-    <header className="page-header unidade-cabecalho">
-      <h2 id="gestao-unidades-titulo">{NOME_GESTAO_UNIDADES}</h2>
-      {!emProjetos && pode(usuario, 'CONFIGURACOES_GERENCIAR') &&
-        <Link className="btn btn-primary" to="/configuracoes/unidades/nova">Cadastrar Unidade</Link>}
+    <header className="equipamento-secao unidade-modulo">
+      <div className="page-header">
+        <h2 id="gestao-unidades-titulo">{NOME_GESTAO_UNIDADES}</h2>
+        {!emProjetos && pode(usuario, 'CONFIGURACOES_GERENCIAR') &&
+          <div className="actions-row"><Link className="btn btn-primary" to="/configuracoes/unidades/nova">Cadastrar Unidade</Link></div>}
+      </div>
+      {pode(usuario, 'PROJETOS_GERENCIAR') && <nav className="unidade-navegacao" aria-label="Seções da Gestão de Informações">
+        <Link to={caminhoDados} aria-current={!emProjetos ? 'page' : undefined}>Dados das Unidades</Link>
+        <Link to={caminhoProjetos} aria-current={emProjetos ? 'page' : undefined}>Projetos</Link>
+      </nav>}
     </header>
-    {pode(usuario, 'PROJETOS_GERENCIAR') && <nav className="unidade-navegacao" aria-label="Seções da Gestão de Informações">
-      <Link to={caminhoDados} aria-current={!emProjetos ? 'page' : undefined}>Dados das Unidades</Link>
-      <Link to={caminhoProjetos} aria-current={emProjetos ? 'page' : undefined}>Projetos</Link>
-    </nav>}
     <Outlet />
   </section>;
 }

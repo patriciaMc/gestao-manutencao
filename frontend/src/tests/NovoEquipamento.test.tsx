@@ -24,7 +24,10 @@ function autenticarComo(perfil: string) {
 const rotasBase = {
   '/unidades': { body: [{ id: 'u1', nome: 'UBS Centro' }] },
   '/categorias': {
-    body: [{ id: 'c1', nome: 'Mobiliário', tipos: [{ id: 't1', nome: 'Cadeira', codigo: 'CAD-1', nomesAlternativos: ['Assento de teste'] }] }],
+    body: [{ id: 'c1', nome: 'Mobiliário', tipos: [
+      { id: 't1', nome: 'Cadeira', codigo: 'CAD-1', nomesAlternativos: ['Assento de teste'] },
+      { id: 't2', nome: 'Banco de Teste', codigo: '' },
+    ] }],
   },
   '/dashboard/alertas': { body: [] },
 };
@@ -55,6 +58,7 @@ describe('Novo equipamento (UC02)', () => {
     expect(cadastrar).toBeDisabled();
 
     await waitFor(() => expect(screen.getByLabelText(/unidade de destino/i)).toBeEnabled());
+    expect(screen.getByRole('option', { name: 'Banco de Teste' })).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/número de tombamento/i), '999/2026');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Buscar opções de Tipo de Equipamento' }), 'Assento de teste');
     expect(screen.getByRole('option', { name: 'Cadeira (CAD-1)' })).toBeInTheDocument();

@@ -35,7 +35,7 @@ export function SelectEquipamento({
   }
   const ordenados = [...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR'));
 
-  return (<>
+  return (<div className="seletor-com-busca">
     <input type="search" aria-label={`Buscar opções de ${label}`} placeholder="Digite para buscar"
       value={busca} onChange={(e) => setBusca(e.target.value)} />
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} required={required}>
@@ -50,7 +50,7 @@ export function SelectEquipamento({
         </optgroup>
       ))}
     </select>
-    </>
+    </div>
   );
 }
 
@@ -78,7 +78,7 @@ export function SelectTipoEquipamento({
   const [busca, setBusca] = useState('');
   const excluidos = new Set(idsExcluidos);
 
-  return (<>
+  return (<div className="seletor-com-busca">
     <input type="search" disabled={disabled} aria-label={`Buscar opções de ${label}`} placeholder="Digite para buscar"
       value={busca} onChange={(e) => setBusca(e.target.value)} />
     <select disabled={disabled} aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} required={required}>
@@ -91,13 +91,13 @@ export function SelectTipoEquipamento({
           <optgroup key={categoria.id} label={categoria.nome}>
             {tipos.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.nome} ({t.codigo})
+                {t.nome}{t.codigo?.trim() && ` (${t.codigo.trim()})`}
               </option>
             ))}
           </optgroup>
         );
       })}
     </select>
-    </>
+    </div>
   );
 }

@@ -1,0 +1,26 @@
+.sgp-previa {
+  position: fixed;
+  z-index: 1100;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: 0.6rem 0.8rem;
+  background: #fff;
+  color: #172031;
+  border: 1px solid #9eacc2;
+  border-radius: 8px;
+  font: 0.875rem/1.4 system-ui, sans-serif;
+}
+
+.sgp-previa summary { cursor: pointer; font-weight: 700; padding-block: 2px; }
+.sgp-previa summary:focus-visible { outline: 2px solid #18466f; outline-offset: 4px; }
+.sgp-previa code { overflow-wrap: anywhere; }
+.sgp-previa > span { display: block; margin-top: 4px; }
+.sgp-previa:not([open]) { padding: 6px 10px; }
+.sgp-previa:not([open]) > span { display: none; }
+
+@media (max-width: 600px) {
+  .sgp-previa { position: static; margin: 0.75rem; font-size: 0.75rem; }
+  body:has(.app-shell) { display: flex; flex-direction: column; }
+  body:has(.app-shell) .sgp-previa { order: 1; align-self: flex-end; }
+}

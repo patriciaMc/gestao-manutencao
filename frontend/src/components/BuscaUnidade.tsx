@@ -17,13 +17,15 @@ export function BuscaUnidade({ id, rotulo = 'Unidade', unidades, valor, onChange
     correspondeOpcao(`${unidade.nome} ${unidade.distrito ?? ''}`, busca));
   return <div className="field busca-unidade">
     <label htmlFor={id}>{rotulo}</label>
-    <input type="search" aria-label="Buscar Unidade" placeholder="Nome ou distrito" value={busca}
-      disabled={disabled} onChange={e => setBusca(e.target.value)} />
-    <select id={id} value={valor} required={required} disabled={disabled} onChange={e => onChange(e.target.value)}>
-      <option value="">{opcoes.length || !busca ? 'Selecione uma Unidade' : 'Nenhuma unidade encontrada'}</option>
-      {opcoes.map(unidade => <option key={unidade.id} value={unidade.id}>{unidade.nome}
-        {unidade.temDadosGestao === undefined ? '' : unidade.temDadosGestao ? ' · Dados cadastrados' : ' · Sem ficha de gestão'}
-      </option>)}
-    </select>
+    <div className="seletor-com-busca">
+      <input type="search" aria-label="Buscar Unidade" placeholder="Nome ou distrito" value={busca}
+        disabled={disabled} onChange={e => setBusca(e.target.value)} />
+      <select id={id} value={valor} required={required} disabled={disabled} onChange={e => onChange(e.target.value)}>
+        <option value="">{opcoes.length || !busca ? 'Selecione uma Unidade' : 'Nenhuma unidade encontrada'}</option>
+        {opcoes.map(unidade => <option key={unidade.id} value={unidade.id}>{unidade.nome}
+          {unidade.temDadosGestao === undefined ? '' : unidade.temDadosGestao ? ' · Dados cadastrados' : ' · Sem ficha de gestão'}
+        </option>)}
+      </select>
+    </div>
   </div>;
 }

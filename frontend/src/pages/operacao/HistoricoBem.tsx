@@ -42,9 +42,9 @@ function BuscaBem() {
   return <section className="gestao-page operacao-page">
     <header className="page-header"><h2>Histórico e Comunicação dos Bens</h2></header>
     <section className="equipamento-secao">
-      <form className="operacao-filtros" onSubmit={evento => { evento.preventDefault(); setTermo(busca.trim()); }}>
+      <form className="operacao-filtros operacao-busca" onSubmit={evento => { evento.preventDefault(); setTermo(busca.trim()); }}>
         <label className="field">Buscar Bem<input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Número do patrimônio, item ou unidade" /></label>
-        <div><button className="btn btn-primary">Buscar</button></div>
+        <button className="btn btn-primary">Buscar</button>
       </form>
       {falha && <p role="alert">{falha}</p>}
       {carregando && <p role="status">Consultando bens…</p>}
@@ -127,19 +127,24 @@ function FichaBem({ id }: { id: string }) {
       setReferencia('');
     }, 'Chamado civil vinculado.');
   }
-  return <section className="gestao-page operacao-page">
+  return <section className="gestao-page operacao-page" aria-labelledby="bem-titulo">
     <header className="page-header">
-      <div><h2>{bem.tombamento} · {bem.descricao}</h2><p>{bem.unidade.nome}{bem.setor?.nome && ' · ' + bem.setor.nome} · Aquisição {formatarMoeda(bem.valorAquisicao)}</p></div>
+      <div>
+        <h2 id="bem-titulo">{bem.tombamento} · {bem.descricao}</h2>
+        <p>{bem.unidade.nome}{bem.setor?.nome && ' · ' + bem.setor.nome}
+          {bem.valorAquisicao != null && ' · Aquisição ' + formatarMoeda(bem.valorAquisicao)}</p>
+      </div>
       <div className="actions-row">
         <Link className="btn btn-outline" to="/historico-do-bem">Buscar Outro Bem</Link>
-        {acesso.patrimonio && bem.status !== 'BAIXADO' && <button className="btn btn-primary" type="button" onClick={() => mostrarInfra(!infra)}>
+        {acesso.patrimonio && bem.status !== 'BAIXADO' && <button className="btn btn-primary" type="button"
+          aria-expanded={infra} aria-controls={infra ? 'bem-infraestrutura' : undefined} onClick={() => mostrarInfra(!infra)}>
           {infra ? 'Fechar Formulário' : 'Solicitar Infraestrutura'}
         </button>}
       </div>
     </header>
-    {(erro || falha) && <p role="alert">{erro || falha}</p>}
+    {(erro || falha) && <p role="alert" className="error-banner">{erro || falha}</p>}
     {mensagem && <p role="status">{mensagem}</p>}
-    {infra && <section className="equipamento-secao">
+    {infra && <section className="equipamento-secao" id="bem-infraestrutura">
       <h3>Infraestrutura para Instalação</h3>
       {falhaInfra && <p role="alert">{falhaInfra}</p>}
       <form className="operacao-form" onSubmit={abrirInfra}>
@@ -156,7 +161,7 @@ function FichaBem({ id }: { id: string }) {
           defaultValue={[bem.tipoEquipamento?.requerEletrica && 'Ponto elétrico', bem.tipoEquipamento?.requerHidraulica && 'Ponto hidráulico',
             bem.tipoEquipamento?.requerRede && 'Ponto de rede'].filter(Boolean).join('\n')} /></label>
         <label className="field">Fotos do Local<input type="file" name="fotos" accept="image/jpeg,image/png,image/webp" required multiple /></label>
-        <div><button className="btn btn-primary" disabled={ocupado || !opcoes}>Abrir Chamado Civil</button></div>
+        <div className="actions-row"><button className="btn btn-primary" disabled={ocupado || !opcoes}>Abrir Chamado Civil</button></div>
       </form>
     </section>}
     {proporcao > .5 && maiorCusto && <aside className="operacao-alerta">
@@ -168,23 +173,24 @@ function FichaBem({ id }: { id: string }) {
       }}>Preparar Pedido de Avaliação de Baixa</button></div>
     </aside>}
     <div className="operacao-grade">
-      <section className="equipamento-secao">
-        <h3>Histórico de Chamados</h3>
+      <section className="equipamento-secao bem-painel" aria-labelledby="chamados-bem-titulo">
+        <h3 id="chamados-bem-titulo">Histórico de Chamados</h3>
         <label className="field">Setor<select value={filtro} onChange={e => setFiltro(e.target.value as Area)}>
           {Object.entries(AREAS).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
         </select></label>
-        {eventos.length === 0 && <p>Nenhum chamado vinculado neste setor.</p>}
-        <ul className="operacao-lista">{eventos.map(e => <li key={e.destino}>
+        {eventos.length === 0 ? <p>Nenhum chamado vinculado neste setor.</p>
+        : <ul className="operacao-lista">{eventos.map(e => <li key={e.destino}>
           <strong>{!setor || setor === e.area ? <Link to={e.destino}>{e.numeroExibido}</Link> : e.numeroExibido} · {e.titulo || AREAS[e.area]}</strong>
           <small>{AREAS[e.area]} · {e.unidade} · {e.statusExibido} · {formatarData(e.criadoEm)}</small>
           {e.tombamentoReferencia && e.tombamentoReferencia !== bem.tombamento && <small>Patrimônio no registro {e.tombamentoReferencia}</small>}
-        </li>)}</ul>
-        {acesso.civil && pode(usuario, 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR', 'MANUTENCAO_AVALIAR') && <form className="operacao-form" onSubmit={vincular}>
+        </li>)}</ul>}
+        {acesso.civil && pode(usuario, 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR', 'MANUTENCAO_AVALIAR') &&
+        <form className="operacao-filtros operacao-busca bem-vinculo" onSubmit={vincular}>
           <label className="field">Vincular Chamado Civil da Unidade<input value={referencia} required placeholder="MAN-0001" pattern="(MAN-?)?[0-9]+" onChange={e => setReferencia(e.target.value)} /></label>
-          <div><button className="btn btn-outline" disabled={ocupado}>Vincular Chamado</button></div>
+          <button className="btn btn-outline" disabled={ocupado}>Vincular Chamado</button>
         </form>}
       </section>
-      <section className="equipamento-secao" aria-labelledby="conversa-bem-titulo">
+      <section className="equipamento-secao bem-painel" aria-labelledby="conversa-bem-titulo">
         <h3 id="conversa-bem-titulo">Conversa Interna</h3>
         <form className="operacao-form" onSubmit={enviarRecado}>
           <div className="operacao-filtros">
@@ -197,14 +203,17 @@ function FichaBem({ id }: { id: string }) {
             </select></label>
           </div>
           <label className="field">Recado<textarea required minLength={3} maxLength={3000} rows={3} value={texto} onChange={e => setTexto(e.target.value)} /></label>
-          <div><button className="btn btn-primary" disabled={ocupado || texto.trim().length < 3}>Enviar Recado</button> <button className="btn btn-outline" type="button" onClick={recarregar}>Atualizar</button></div>
+          <div className="actions-row">
+            <button className="btn btn-outline" type="button" onClick={recarregar}>Atualizar</button>
+            <button className="btn btn-primary" disabled={ocupado || texto.trim().length < 3}>Enviar Recado</button>
+          </div>
         </form>
-        <ul className="operacao-lista">{recados.map(recado => <li key={recado.id}>
+        {recados.length === 0 ? <p className="bem-recados">Nenhum recado registrado.</p>
+        : <ul className="operacao-lista bem-recados">{recados.map(recado => <li key={recado.id}>
           <strong>{ASSUNTOS[recado.assunto]} · {AREAS[recado.destino]}</strong>
           <small>{recado.autor.nome} · {formatarData(recado.criadoEm)}</small>
           <p className="operacao-recado">{recado.texto}</p>
-        </li>)}</ul>
-        {recados.length === 0 && <p>Nenhum recado registrado.</p>}
+        </li>)}</ul>}
       </section>
     </div>
   </section>;

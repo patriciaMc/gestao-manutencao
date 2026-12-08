@@ -35,8 +35,8 @@ it('abre o endereço antigo de PBA em Projetos e conserva a unidade ao voltar pa
   simularOperador(['PROJETOS_GERENCIAR']);
   render(<App />);
 
-  const navegacao = within(await screen.findByRole('navigation', { name: 'Seções da Gestão de Informações' }));
-  expect(screen.getByRole('heading', { name: 'Gestão de Informações das Unidades' })).toBeVisible();
+  const titulo = await screen.findByRole('heading', { name: 'Gestão de Informações das Unidades' });
+  const navegacao = within(await within(titulo.closest('header')!).findByRole('navigation', { name: 'Seções da Gestão de Informações' }));
   expect(location.pathname).toBe('/manutencao/unidades/projetos/pbas');
   expect(location.search).toBe('?unidade=u1');
   expect(location.hash).toBe('#historico');
@@ -46,7 +46,11 @@ it('abre o endereço antigo de PBA em Projetos e conserva a unidade ao voltar pa
   expect(lateral.queryByRole('link', { name: 'Projetos' })).not.toBeInTheDocument();
   await userEvent.click(navegacao.getByRole('link', { name: 'Dados das Unidades' }));
   expect(await screen.findByRole('heading', { name: unidade.nome })).toBeVisible();
-  expect(navegacao.getByRole('link', { name: 'Projetos' })).toHaveAttribute('href', '/manutencao/unidades/projetos?unidade=u1');
+  const secoes = within(screen.getByRole('navigation', { name: 'Seções da Gestão de Informações' }));
+  expect(secoes.getByRole('link', { name: 'Dados das Unidades' })).toHaveAttribute('aria-current', 'page');
+  expect(secoes.getByRole('link', { name: 'Projetos' })).toHaveAttribute('href', '/manutencao/unidades/projetos?unidade=u1');
+  await userEvent.click(secoes.getByRole('link', { name: 'Projetos' }));
+  expect(await screen.findByRole('combobox', { name: 'Unidade' })).toHaveValue('u1');
 });
 
 it('preserva a ficha para o Patrimônio e restringe o acesso direto a Projetos', async () => {

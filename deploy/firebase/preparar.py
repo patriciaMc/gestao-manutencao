@@ -19,18 +19,20 @@ if destino.exists():
 copytree(args.build, destino)
 recursos = (
     'financeiro-demo.js', 'inventario-ficticio.js', 'csv-parse-sync.js', 'csv-parse-LICENSE.txt',
-    'importar-inventario-demo.js', 'orcamentos-validacao.js', 'demonstracao.css', 'importar-precos.js',
+    'importar-inventario-demo.js', 'orcamentos-validacao.js', 'importar-precos.js',
     'manual-orcamentos.html', 'sinapi-sc-2026-08-composicoes.json', 'sinapi-sc-2026-08-medicao.json',
     'SINAPI-SC-2026-08-sem-desoneracao.csv',
 )
 for recurso in recursos:
     copy2(args.recursos_demo / recurso, destino / recurso)
-for adaptador in ('patrimonio-demo.js', 'medicoes-demo.js', 'operacao-demo.js', 'governanca-demo.js', 'demonstracao.js', 'atualizacoes.html', 'os-simulada.pdf'):
+for adaptador in ('patrimonio-demo.js', 'medicoes-demo.js', 'operacao-demo.js', 'governanca-demo.js', 'demonstracao.js',
+                 'demonstracao.css', 'atualizacoes.html', 'os-simulada.pdf'):
     copy2(aqui / adaptador, destino / adaptador)
 
 scripts = ('financeiro-demo.js', 'inventario-ficticio.js', 'csv-parse-sync.js', 'importar-inventario-demo.js',
            'orcamentos-validacao.js', 'patrimonio-demo.js', 'medicoes-demo.js', 'operacao-demo.js', 'governanca-demo.js', 'demonstracao.js')
-tags = ['    <link rel="stylesheet" href="/demonstracao.css">']
+digest_css = sha256((destino / 'demonstracao.css').read_bytes()).hexdigest()[:12]
+tags = [f'    <link rel="stylesheet" href="/demonstracao.css?v={digest_css}">']
 for nome in scripts:
     digest = sha256((destino / nome).read_bytes()).hexdigest()[:12]
     tags.append(f'    <script src="/{nome}?v={digest}"></script>')

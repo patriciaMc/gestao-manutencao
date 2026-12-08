@@ -38,6 +38,11 @@
   --espaco-pagina: clamp(14px, 1.4vw, 24px);
   --espaco-painel: clamp(14px, 1.5vw, 20px);
   --espaco-secao: clamp(14px, 1.5vw, 20px);
+  --espaco-campos: 12px;
+  --espaco-rotulo: 6px;
+  --espaco-acoes: 8px;
+  --altura-controle: 36px;
+  --largura-campo: 22.5rem;
   --shadow: 0 1px 0 rgba(0, 0, 0, .05), 0 1px 3px rgba(0, 0, 0, .08);
 }
 
@@ -67,7 +72,8 @@ a:focus-visible {
 }
 
 .field {
-  margin-bottom: 16px;
+  min-width: 0;
+  margin-block-end: var(--espaco-campos);
 }
 
 .btn {
@@ -635,9 +641,12 @@ tr:last-child td {
 
 .actions-row {
   display: flex;
-  gap: 10px;
+  align-items: flex-end;
+  gap: var(--espaco-acoes);
   flex-wrap: wrap;
 }
+
+.actions-row > .btn { flex: 0 0 auto; align-self: flex-end; }
 
 /* Expande suavemente (em vez de saltar) quando um sub-formulário de ação
    aparece — grid-template-rows 0fr→1fr anima mesmo com altura automática */
@@ -935,28 +944,3 @@ tr:last-child td {
     padding-bottom: 16px;
   }
 }
-
-/* Controles proporcionais: ações não crescem com a linha do formulário. */
-.actions-row { align-items: flex-end; }
-.actions-row > .btn { flex: 0 0 auto; align-self: flex-end; }
-.page .btn { min-height: 36px; height: fit-content; box-sizing: border-box; }
-.page .pagina-transicao .field :is(input[type='date'], input[type='datetime-local']) { width: 180px; min-width: 0; max-width: 100%; box-sizing: border-box; }
-.page .pagina-transicao .field input[type='time'] { width: 125px; min-width: 0; max-width: 100%; box-sizing: border-box; }
-.page .pagina-transicao .field input[type='number'] { width: 160px; min-width: 0; max-width: 100%; box-sizing: border-box; }
-.page .pagina-transicao .field :is(input:not([type]), input[type='text'], input[type='email'], input[type='tel'], input[type='url']) { max-width: min(100%, 32rem); box-sizing: border-box; }
-
-/* Padrão aprovado dos formulários: dimensões compactas e espaço livre à direita. */
-.page .pagina-transicao .field > label,
-.page .pagina-transicao label.field { font-size:14px; }
-.page .pagina-transicao .field :is(input:not([type]), input[type='text'], input[type='email'], input[type='tel'], input[type='url'], input[type='password'], input[type='search']) {
-  width:360px; max-width:100%; min-width:0; height:36px; box-sizing:border-box;
-}
-.page .pagina-transicao .field :is(input[type='date'], input[type='datetime-local'], input[type='time'], input[type='number'], select) {
-  height:36px; box-sizing:border-box;
-}
-.page .pagina-transicao .field select { width:360px; max-width:100%; min-width:0; }
-.page .pagina-transicao .field textarea { width:100%; max-width:100%; min-height:90px; box-sizing:border-box; resize:vertical; }
-.page .pagina-transicao .actions-row { gap:10px; }
-.page .pagina-transicao .actions-row > .btn { width:auto; max-width:100%; }
-/* Busca de catálogo precisa acomodar os nomes completos dos serviços. */
-.page .pagina-transicao .medicao-item-busca input { width:100%; max-width:640px; }

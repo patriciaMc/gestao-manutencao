@@ -33,9 +33,19 @@
 .gestao-page .page-header {
   align-items: center;
   margin-bottom: var(--espaco-secao);
-  gap: 10px 16px;
+  gap: var(--espaco-campos) var(--espaco-secao);
 }
 .gestao-page .page-header > * { min-width: 0; }
+.page-header > .actions-row {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+:where(.gestao-page .page-header) > p,
+:where(.gestao-page .page-header > div) > p {
+  margin: var(--espaco-rotulo) 0 0;
+  color: var(--text-secondary);
+  font-size: var(--fonte-secundaria);
+}
 .gestao-page .page-header h2 {
   color: var(--text);
   font-size: var(--fonte-titulo);
@@ -78,8 +88,10 @@
 }
 .gestao-tabela-scroll {
   overflow-x: auto;
-  padding: 0 20px;
+  max-width: 100%;
+  padding-inline: var(--espaco-painel);
 }
+.equipamento-secao > .gestao-tabela-scroll { padding-inline: 0; }
 .gestao-lista table {
   min-width: 920px;
 }

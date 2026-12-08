@@ -105,7 +105,7 @@ export function NovoEquipamento() {
 
   return (
     <section className="gestao-page equipamento-pagina novo-equipamento" aria-labelledby="novo-equipamento-titulo">
-      <div className="equipamento-pagina-cabecalho">
+      <header className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
           <h2 id="novo-equipamento-titulo">Novo Equipamento</h2>
         </div>
@@ -122,7 +122,7 @@ export function NovoEquipamento() {
             {enviando ? 'Salvando…' : 'Salvar'}
           </button>
         </div>
-      </div>
+      </header>
 
       {carregandoOpcoes && <p className="novo-equipamento-estado" role="status">Carregando opções…</p>}
       {falhaOpcoes && (
@@ -131,102 +131,77 @@ export function NovoEquipamento() {
         </div>
       )}
 
-      <form id="form-novo-equipamento" onSubmit={aoEnviar} className="novo-equipamento-form">
-        <div className="equipamento-detalhe-layout">
-          <div className="equipamento-detalhe-principal">
-            <section className="equipamento-secao">
-              <h3>Informações do Equipamento</h3>
-              <div className="novo-equipamento-grade">
-                <div className="field">
-                  <span className="rotulo-campo">Tipo de Equipamento *</span>
-                  <SelectTipoEquipamento categorias={categorias} value={form.tipoEquipamentoId}
-                    label="Tipo de Equipamento" required disabled={bloqueado}
-                    onChange={(tipoEquipamentoId) => setForm({ ...form, tipoEquipamentoId })} />
-                </div>
-                <div className="field">
-                  <label htmlFor="ne-tombamento">Número de Tombamento *</label>
-                  <input
-                    id="ne-tombamento"
-                    value={form.tombamento}
-                    onChange={(e) => setForm({ ...form, tombamento: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="ne-nomenclatura">Nomenclatura do EPública</label>
-                  <input id="ne-nomenclatura" value={form.nomenclaturaEpublica} maxLength={200} disabled={bloqueado}
-                    onChange={(e) => setForm({ ...form, nomenclaturaEpublica: e.target.value })} />
-                </div>
-                <div className="field">
-                  <label htmlFor="ne-data">Data de Aquisição</label>
-                  <input
-                    id="ne-data"
-                    type="date"
-                    value={form.dataAquisicao}
-                    onChange={(e) => setForm({ ...form, dataAquisicao: e.target.value })}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="ne-valor">Valor de Aquisição (R$)</label>
-                  <input id="ne-valor" type="number" min="0" max="9999999999.99" step="0.01"
-                    inputMode="decimal" value={form.valorAquisicao} disabled={bloqueado}
-                    onChange={(e) => setForm({ ...form, valorAquisicao: e.target.value })} />
-                </div>
-                <label><input type="checkbox" checked={emendaParlamentar} onChange={e => setEmendaParlamentar(e.target.checked)} /> Bem de Emenda Parlamentar</label>
-              </div>
-            </section>
+      <form id="form-novo-equipamento" onSubmit={aoEnviar} className="novo-equipamento-form equipamento-detalhe-layout">
+        <section className="equipamento-secao" aria-labelledby="ne-informacoes">
+          <h3 id="ne-informacoes">Informações do Equipamento</h3>
+          <div className="novo-equipamento-grade">
+            <div className="field">
+              <span className="campo-rotulo">Tipo de Equipamento *</span>
+              <SelectTipoEquipamento categorias={categorias} value={form.tipoEquipamentoId}
+                label="Tipo de Equipamento" required disabled={bloqueado}
+                onChange={(tipoEquipamentoId) => setForm({ ...form, tipoEquipamentoId })} />
+            </div>
+            <div className="field">
+              <label htmlFor="ne-tombamento">Número de Tombamento *</label>
+              <input id="ne-tombamento" value={form.tombamento}
+                onChange={(e) => setForm({ ...form, tombamento: e.target.value })} required />
+            </div>
+            <div className="field campo-largo">
+              <label htmlFor="ne-nomenclatura">Nomenclatura do EPública</label>
+              <input id="ne-nomenclatura" value={form.nomenclaturaEpublica} maxLength={200} disabled={bloqueado}
+                onChange={(e) => setForm({ ...form, nomenclaturaEpublica: e.target.value })} />
+            </div>
           </div>
+          <div className="novo-equipamento-aquisicao" role="group" aria-labelledby="ne-aquisicao">
+            <h3 id="ne-aquisicao">Aquisição</h3>
+            <div className="novo-equipamento-grade">
+              <div className="field">
+                <label htmlFor="ne-data">Data de Aquisição</label>
+                <input id="ne-data" type="date" value={form.dataAquisicao}
+                  onChange={(e) => setForm({ ...form, dataAquisicao: e.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor="ne-valor">Valor de Aquisição (R$)</label>
+                <input id="ne-valor" type="number" min="0" max="9999999999.99" step="0.01"
+                  inputMode="decimal" value={form.valorAquisicao} disabled={bloqueado}
+                  onChange={(e) => setForm({ ...form, valorAquisicao: e.target.value })} />
+              </div>
+              <label className="checkbox-linha campo-largo">
+                <input type="checkbox" checked={emendaParlamentar} onChange={e => setEmendaParlamentar(e.target.checked)} />
+                Bem de Emenda Parlamentar
+              </label>
+            </div>
+          </div>
+        </section>
 
-          <aside className="equipamento-detalhe-lateral" aria-label="Situação e localização">
-            <section className="equipamento-secao">
-              <h3>Situação</h3>
-              <div className="field">
-                <label htmlFor="ne-estado">Estado de Conservação *</label>
-                <select
-                  id="ne-estado"
-                  value={form.estadoConservacao}
-                  onChange={(e) => setForm({ ...form, estadoConservacao: e.target.value })}
-                >
-                  {Object.entries(ROTULO_ESTADO).map(([valor, rotulo]) => (
-                    <option key={valor} value={valor}>
-                      {rotulo}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </section>
-
-            <section className="equipamento-secao">
-              <h3>Localização</h3>
-              <div className="field">
-                <label htmlFor="ne-unidade">Unidade de Destino *</label>
-                <select
-                  id="ne-unidade"
-                  value={form.unidadeId}
-                  onChange={(e) => { setSetores([]); setForm({ ...form, unidadeId: e.target.value, setorId: '' }); }}
-                  required
-                  disabled={bloqueado}
-                >
-                  <option value="">Selecione…</option>
-                  {unidades.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.nome}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="ne-setor">Setor da Unidade</label>
-                <select id="ne-setor" disabled={bloqueado || !unidadeId || falhaSetores} value={form.setorId}
-                  onChange={(e) => setForm({ ...form, setorId: e.target.value })}>
-                  <option value="">Sem Setor Informado</option>
-                  {setores.map((setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
-                </select>
-                {falhaSetores && <small role="status">Não foi possível carregar os setores da unidade.</small>}
-              </div>
-            </section>
-          </aside>
-        </div>
+        <section className="equipamento-secao" aria-labelledby="ne-localizacao">
+          <h3 id="ne-localizacao">Localização e Conservação</h3>
+          <div className="field">
+            <label htmlFor="ne-unidade">Unidade de Destino *</label>
+            <select id="ne-unidade" value={form.unidadeId}
+              onChange={(e) => { setSetores([]); setForm({ ...form, unidadeId: e.target.value, setorId: '' }); }}
+              required disabled={bloqueado}>
+              <option value="">Selecione…</option>
+              {unidades.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="ne-setor">Setor da Unidade</label>
+            <select id="ne-setor" disabled={bloqueado || !unidadeId || falhaSetores} value={form.setorId}
+              onChange={(e) => setForm({ ...form, setorId: e.target.value })}>
+              <option value="">Sem Setor Informado</option>
+              {setores.map((setor) => <option key={setor.id} value={setor.id}>{setor.nome}</option>)}
+            </select>
+            {falhaSetores && <small role="status">Não foi possível carregar os setores da unidade.</small>}
+          </div>
+          <div className="field">
+            <label htmlFor="ne-estado">Estado de Conservação *</label>
+            <select id="ne-estado" value={form.estadoConservacao}
+              onChange={(e) => setForm({ ...form, estadoConservacao: e.target.value })}>
+              {Object.entries(ROTULO_ESTADO).map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
+            </select>
+          </div>
+        </section>
       </form>
     </section>
   );
