@@ -71,7 +71,7 @@ export function CatalogoEquipamentos() {
         <fieldset className="equip-catalogo-form" disabled={ocupado}>
           <label className="field">Código<input required maxLength={20} value={codigo} onChange={e => setCodigo(e.target.value)} /></label>
           <label className="field">Descrição<input required maxLength={500} value={descricao} onChange={e => setDescricao(e.target.value)} /></label>
-          <label className="field">Unidade<input required maxLength={20} placeholder="un" value={unidade} onChange={e => setUnidade(e.target.value)} /></label>
+          <label className="field">Unidade de Medida<input required maxLength={20} placeholder="un" value={unidade} onChange={e => setUnidade(e.target.value)} /></label>
           <label className="field">Valor Unitário (R$)<input required type="number" min=".01" step=".01" value={valor} onChange={e => setValor(e.target.value)} /></label>
           <button type="submit" className="btn btn-primary">Salvar Peça</button>
         </fieldset>
@@ -85,7 +85,7 @@ export function CatalogoEquipamentos() {
       </div>
       <p className="cadastro-sub">Use os códigos e valores acordados para este contrato. Salvar um código existente atualiza seu cadastro.</p>
       <div className="medicao-prestador-tabela"><table>
-        <thead><tr>{['Código', 'Descrição', 'Unidade', 'Valor unitário'].map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>
+        <thead><tr>{['Código', 'Descrição', 'Unidade de Medida', 'Valor unitário'].map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>
         <tbody>{(!carregando && dados ? dados.itens : []).map(item => <tr key={item.id}><td>{item.codigo}</td><td>{item.descricao}</td><td>{item.unidade}</td><td>{formatarMoeda(item.preco)}</td></tr>)}</tbody>
       </table></div>
     </>}
