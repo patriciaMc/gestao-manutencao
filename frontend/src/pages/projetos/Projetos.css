@@ -11,6 +11,19 @@
   gap: 0.875rem;
 }
 
+.page .projetos-pagina .projeto-cabecalho {
+  display: block;
+  margin-bottom: 0;
+}
+
+.projeto-cabecalho p,
+.projeto-texto-auxiliar {
+  color: var(--text-secondary);
+  margin-block: 0.375rem 0;
+}
+
+.projeto-texto-auxiliar a { color: var(--primary); }
+
 .projeto-navegacao,
 .projeto-secao-topo {
   display: flex;
@@ -59,15 +72,71 @@
   margin: 0;
 }
 
-.projeto-unidade .field,
+.projeto-unidade .field { width: min(100%, 22.5rem); }
+
 .projeto-filtro-manual {
   min-width: 0;
   width: min(100%, 28rem);
 }
 
-.page .pagina-transicao .projeto-unidade .field select {
+.projeto-unidade .busca-unidade input[type='search'] { margin: 0; }
+
+.projeto-exemplo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  align-items: center;
+  gap: 1rem;
+}
+
+.projeto-exemplo h3,
+.projeto-exemplo h4,
+.projeto-estado h4,
+.projeto-referencia h3 {
+  margin: 0;
+}
+
+.projeto-exemplo p,
+.projeto-estado p,
+.projeto-referencia-aviso p {
+  margin: 0.375rem 0 0;
+}
+
+.projeto-exemplo-dados,
+.projeto-estado,
+.projeto-resumo > div {
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface-subtle);
+}
+
+.projeto-exemplo-dados .projeto-situacao { margin-top: 0.5rem; }
+.projeto-estado { margin: 0.875rem 0 0; }
+
+.projeto-resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.projeto-resumo dt { color: var(--text-secondary); }
+.projeto-resumo dd { margin: 0.25rem 0 0; font-size: 1.25rem; font-weight: 700; }
+
+@media (max-width: 600px) {
+  .projeto-resumo {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+
+  .projeto-resumo > div { padding: 0.5rem; }
+  .projeto-resumo dt { font-size: var(--fonte-secundaria); }
+}
+
+.page .pagina-transicao .projeto-unidade .field :is(input, select) {
   min-width: 0;
   width: 100%;
+  max-width: none;
 }
 
 .projeto-formulario {
@@ -137,6 +206,33 @@
 .projeto-situacao--excesso { background: #fff1d4; color: #734900; }
 .projeto-situacao--falta { background: #fbe8e8; color: #8c2125; }
 .projeto-situacao--regular { background: #e1f1e9; color: #215442; }
+
+.projeto-referencia .projeto-campos,
+.projeto-secao > .projeto-campos { max-width: 46rem; }
+
+.projeto-referencia-aviso {
+  margin: 0.875rem 0;
+  padding: 0.75rem 1rem;
+  border-inline-start: 3px solid #a5671a;
+  border-radius: 0.375rem;
+  background: #fff4df;
+  color: #613e13;
+}
+
+.projeto-como-conta {
+  margin-top: 0.875rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.projeto-como-conta summary {
+  width: fit-content;
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.projeto-referencia th[scope='row'] { font-weight: 500; }
 
 .projeto-lista {
   display: grid;

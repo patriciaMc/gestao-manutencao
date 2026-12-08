@@ -108,6 +108,9 @@ export function GestaoUnidade({ minha, embutida }: { minha?: boolean; embutida?:
 function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; rota: string; minha: boolean; embutida: boolean }) {
   const { usuario } = useAuth();
   const podeEditar = usuario?.perfil === 'OPERADOR' && pode(usuario, 'CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR');
+  const consultaPadronizacao = pode(usuario, 'INVENTARIO_GERENCIAR');
+  const editaPadronizacao = pode(usuario, 'PROJETOS_GERENCIAR');
+  const caminhoPadronizacao = consultaPadronizacao ? '/inventario/padronizacao' : '/projetos';
   const [editandoInfra, setEditandoInfra] = useState(false);
   const [editandoDocumento, setEditandoDocumento] = useState<Partial<Record<Documento['tipo'], boolean>>>({});
   const [infra, setInfra] = useState({ ...INICIAL, ...unidade.dadosGestao });
@@ -234,8 +237,10 @@ function DadosDaUnidade({ unidade, rota, minha, embutida }: { unidade: Unidade; 
         <p className="unidade-identificacao"><strong>{unidade.nome}</strong> · {ROTULO_TIPO_UNIDADE[unidade.tipo] ?? unidade.tipo}</p>
       </div>
       }
-      {podeEditar && <div className="unidade-acao-vistoria">
-        <EmitirVistoria rota={rota} contexto="Gestão das Unidades" />
+      {(podeEditar || consultaPadronizacao || editaPadronizacao) && <div className="unidade-acao-vistoria">
+        {(consultaPadronizacao || editaPadronizacao) && <Link className="btn btn-outline"
+          to={`${caminhoPadronizacao}?unidade=${encodeURIComponent(unidade.id)}`}>Ver Padronização da Unidade</Link>}
+        {podeEditar && <EmitirVistoria rota={rota} contexto="Gestão das Unidades" />}
       </div>}
     </header>
     {mensagem && <p role="status">{mensagem}</p>}

@@ -111,7 +111,13 @@
 .sci-mapa-dados strong { color:var(--text); }
 .unidade-cabecalho--embutido { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block: 14px 0; }
 .unidade-cabecalho--embutido h3 { margin: 0; font-size: 1.15rem; }
-.unidade-acao-vistoria { margin-inline-start: auto; }
+.unidade-acao-vistoria {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
 .unidade-tipo { padding: 2px 8px; border-radius: 5px; background: #eaf1f6; color: #173f67; font-size: .8rem; }
 
 .unidade-busca-gestao {

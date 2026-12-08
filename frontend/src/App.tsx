@@ -145,7 +145,9 @@ function RotasProtegidas() {
           <Route path="/solicitacoes/triagem" element={<TriagemPatrimonial />} />
           <Route path="/solicitacoes/nova" element={<NovaSolicitacao />} />
           <Route path="/solicitacoes/:id" element={<SolicitacaoDetalhe />} />
-          <Route path="/inventario/padronizacao" element={<Restrita permissoes={['INVENTARIO_GERENCIAR']}><Projetos patrimonio /></Restrita>} />
+          <Route path="/inventario/padronizacao" element={<Restrita permissoes={['INVENTARIO_GERENCIAR']}>
+            <Projetos patrimonio podeAcessarProjetos={pode(usuario, 'PROJETOS_GERENCIAR')} />
+          </Restrita>} />
           <Route path="/projetos" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Projetos /></Restrita>} />
           <Route path="/projetos/pbas" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Projetos tela="pbas" /></Restrita>} />
           <Route path="/projetos/layout" element={<Restrita permissoes={['PROJETOS_GERENCIAR']}><Projetos tela="layout" /></Restrita>} />

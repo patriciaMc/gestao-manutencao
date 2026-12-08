@@ -23,6 +23,8 @@ Patrimônio e Manutenção usam o mesmo cadastro de unidades e setores. Os setor
 
 ## Gestão de Patrimônio
 
+Em **Patrimônio › Inventário › Padronização**, **Comparar com o Inventário** apresenta por tipo de item os quantitativos da unidade selecionada. Em **Projetos**, a equipe autorizada anexa a PBA com referência de aprovação e registra o mínimo e a quantidade aprovada. O sistema conta bens ativos ou em manutenção na unidade e empréstimos recebidos. A situação é falta abaixo do mínimo, sobra acima do aprovado e dentro do previsto entre os dois valores. Itens sem padrão cadastrado são sinalizados à parte. **Referência da Proposta** permite consultar as sugestões de 2026 para UBSF por ambiente ou nome do item sem selecionar unidade. A ficha de Gestão das Unidades oferece um atalho para a unidade atual.
+
 Em **Patrimônio › Inventário › Importar em Lote**, quem tem `INVENTARIO_GERENCIAR` pode baixar um modelo CSV e conferir uma planilha CSV ou TSV antes de gravar. Cada linha representa um bem. A confirmação cadastra os bens novos e reutiliza ou cadastra as unidades, setores, famílias e tipos na mesma transação. A família é a categoria do catálogo. O grupo do tipo pode ser equipamento ou periférico. Tombamentos já cadastrados aparecem na conferência e são ignorados. A importação original do e-Pública fica na lista de equipamentos e está disponível ao Galpão e aos operadores autorizados.
 
 | ID | Requisito |
