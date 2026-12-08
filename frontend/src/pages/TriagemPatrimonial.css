@@ -144,33 +144,33 @@
   margin-top: 12px;
 }
 
-.nova-solicitacao--substituicao #form-nova-solicitacao {
+.nova-solicitacao--patrimonio #form-nova-solicitacao {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 16px;
 }
 
-.nova-solicitacao--substituicao #form-nova-solicitacao > :is(.equipamento-secao, .patrimonio-impacto, .form-colunas) {
+.nova-solicitacao--patrimonio #form-nova-solicitacao > :is(.equipamento-secao, .patrimonio-impacto, .form-colunas) {
   min-width: 0;
   margin: 0;
 }
 
-.nova-solicitacao--substituicao .patrimonio-abertura-campos {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  max-width: none;
+.nova-solicitacao--patrimonio .patrimonio-abertura-campos {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  max-width: 68rem;
   margin-top: 16px;
 }
 
-.nova-solicitacao--substituicao .patrimonio-abertura-campos .field {
+.nova-solicitacao.nova-solicitacao--patrimonio .patrimonio-abertura-campos .field {
   margin: 0;
   max-width: 420px;
 }
 
-.nova-solicitacao--substituicao .patrimonio-impacto h3 {
+.nova-solicitacao--patrimonio .patrimonio-impacto h3 {
   margin: 0;
 }
 
-.nova-solicitacao--substituicao .patrimonio-comprovante {
+.nova-solicitacao--patrimonio .patrimonio-comprovante {
   margin: 0 0 12px;
 }
 
@@ -181,7 +181,7 @@
 }
 
 @media (max-width: 700px) {
-  .nova-solicitacao--substituicao .patrimonio-abertura-campos {
+  .nova-solicitacao--patrimonio .patrimonio-abertura-campos {
     grid-template-columns: minmax(0, 1fr);
   }
 

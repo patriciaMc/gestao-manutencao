@@ -367,3 +367,11 @@ Manutencao.solicitanteRegistro guarda uma fotografia da sessão autenticada na c
 Migração 20261206030000_registro_solicitante preparada, sem execução no banco remoto. A demonstração corrige somente os exemplos fictícios conhecidos com nome genérico “Equipe de demonstração”, atribuindo o autor fictício fixo do exemplo; chamados criados pelas sessões reais da demonstração preservam sua autoria. A troca de perfil não altera os dados do registro.
 
 Validação: builds frontend/backend, três testes da apresentação e snapshot, 49 testes backend (registro e manutenção Civil), navegador confirmou descrição integrada, ausência do Item do Contrato, autoria de Unidade preservada ao consultar como Operador e layout móvel sem transbordamento. Fotos visíveis e fluxos de OS/medição preservados.
+
+### Cadastro e operação dos módulos
+
+- O cadastro de usuário interno registra o IP fixo informado pela TI quando aplicável. O controle de acesso à rede municipal permanece sob responsabilidade da Prefeitura. A conta de prestador é vinculada à empresa pelo cadastro de razão social e CNPJ usado em contratos.
+- Na solicitação patrimonial, o perfil Unidade usa sua unidade vinculada. O operador com permissão patrimonial pode escolher uma unidade ativa do cadastro. A ampliação usa tipos do catálogo patrimonial. A triagem permanece dentro de Solicitações Patrimoniais.
+- A gestão de unidades sinaliza a existência de ficha de gestão e permite abrir cada cadastro, com inclusão de novas unidades para o perfil autorizado.
+- O cadastro de tabelas de preços no contrato usa importação de planilha. A categoria, quando informada, vem da linha importada.
+- Na fila do prestador, o número do chamado elegível abre a preparação da medição. Chamados com medição aprovada ficam disponíveis pelo histórico. O prestador pode refazer medições elegíveis preservando o histórico de emissões. A exclusão de uma medição ou de seu PDF assinado pelo prestador é bloqueada.

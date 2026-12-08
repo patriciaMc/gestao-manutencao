@@ -42,7 +42,7 @@ unidadesRouter.get('/', async (req, res) => {
     return { ...unidade,
       distrito: unidade.unidadePrincipal ? unidade.unidadePrincipal.distrito : unidade.distrito,
       predio: unidade.unidadePrincipal ? unidade.unidadePrincipal.predio : unidade.predio,
-      ...(veRegras && { regrasCronograma: dados.regrasCronograma, regrasPorCronograma: dados.regrasPorCronograma }),
+      ...(veRegras && { temDadosGestao: Object.keys(dados).length > 0, regrasCronograma: dados.regrasCronograma, regrasPorCronograma: dados.regrasPorCronograma }),
       ...(usuario.perfil === 'OPERADOR' && usuario.permissoes.includes('RELATORIOS_VISUALIZAR') && localizacao.success
         && { localizacao: localizacao.data }),
     };

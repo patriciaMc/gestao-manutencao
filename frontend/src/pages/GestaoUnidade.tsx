@@ -1,6 +1,7 @@
+import { BuscaUnidade } from '../components/BuscaUnidade';
 import { EmitirVistoria, NormasDaUnidade } from './gestao-unidade/VistoriaUnidade';
 import { useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, baixarArquivoProtegido } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import { ROTULO_TIPO_UNIDADE } from '../utils/format';
@@ -47,29 +48,48 @@ export function GestaoUnidadesManutencao() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { usuario } = useAuth();
-  const unidades = useCarga(() => api.get<Pick<Unidade, 'id' | 'nome'>[]>('/unidades'), true, 'Não foi possível carregar as unidades.');
+  const unidades = useCarga(() => api.get<(Pick<Unidade, 'id' | 'nome'> & { distrito?: string | null; temDadosGestao?: boolean })[]>('/unidades'), true, 'Não foi possível carregar as unidades.');
 
+  const [situacao, setSituacao] = useState('');
+  const cadastradas = unidades.dados ?? [];
+  const visiveis = cadastradas.filter(unidade => !situacao || unidade.temDadosGestao === (situacao === 'CADASTRADA'));
   return <section className="gestao-page equipamento-pagina gestao-unidade" aria-labelledby="gestao-unidades-titulo">
     <header className="page-header unidade-cabecalho">
       <h2 id="gestao-unidades-titulo">Gestão das Unidades</h2>
-      <div className="unidade-seletor">
-        <label className="field unidade-capacidades">Unidade
-          <select value={id ?? ''} disabled={unidades.carregando} onChange={(e) =>
-            void navigate(e.target.value ? `/manutencao/unidades/${encodeURIComponent(e.target.value)}` : '/manutencao/unidades')}>
-            <option value="">{unidades.carregando ? 'Carregando Unidades…' : 'Selecione uma Unidade'}</option>
-            {unidades.dados?.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
-          </select>
-        </label>
-        {unidades.falha && <p role="alert">{unidades.falha}</p>}
-      </div>
+      {pode(usuario, 'CONFIGURACOES_GERENCIAR') &&
+        <Link className="btn btn-primary" to="/configuracoes/unidades/nova">Cadastrar Unidade</Link>}
     </header>
+    <section className="equipamento-secao unidade-busca-gestao" aria-label="Selecionar Unidade">
+      <BuscaUnidade id="gestao-unidade-selecao" unidades={visiveis} valor={id ?? ''} disabled={unidades.carregando}
+        onChange={valor => void navigate(valor ? `/manutencao/unidades/${encodeURIComponent(valor)}` : '/manutencao/unidades')} />
+      <div className="field">
+        <label htmlFor="gestao-unidade-situacao">Ficha de Gestão</label>
+        <select id="gestao-unidade-situacao" value={situacao} onChange={e => setSituacao(e.target.value)}>
+          <option value="">Todas as Unidades</option>
+          <option value="CADASTRADA">Com Dados Cadastrados</option>
+          <option value="PENDENTE">Sem Ficha de Gestão</option>
+        </select>
+      </div>
+      {unidades.falha && <p role="alert">{unidades.falha}</p>}
+    </section>
     {!id && <>
       {pode(usuario, 'CONFIGURACOES_GERENCIAR') && <section className="equipamento-secao" aria-labelledby="sci-importacao-geral">
         <h3 id="sci-importacao-geral">Importação de Segurança Contra Incêndio</h3>
         <p className="unidade-texto-secundario">Importe os registros SCI de várias unidades cadastradas de uma só vez, sem selecionar uma unidade.</p>
         <ImportacaoSCI aoImportar={unidades.recarregar} />
       </section>}
-      <section className="equipamento-secao"><h3>Consultar Dados da Unidade</h3><p>Selecione uma unidade acima para consultar ou editar exclusivamente seu cadastro e suas edificações.</p></section>
+      {cadastradas.length > 0 && <section className="equipamento-secao" aria-labelledby="unidades-cadastradas">
+        <h3 id="unidades-cadastradas">Unidades Cadastradas</h3>
+        <div className="gestao-tabela-scroll"><table>
+          <thead><tr><th scope="col">Unidade</th><th scope="col">Distrito</th><th scope="col">Ficha de Gestão</th></tr></thead>
+          <tbody>{visiveis.map(unidade => <tr key={unidade.id}>
+            <td><Link to={`/manutencao/unidades/${encodeURIComponent(unidade.id)}`}>{unidade.nome}</Link></td>
+            <td>{unidade.distrito || '—'}</td>
+            <td>{unidade.temDadosGestao ? 'Dados cadastrados' : 'Sem ficha de gestão'}</td>
+          </tr>)}</tbody>
+        </table></div>
+        {visiveis.length === 0 && <p>Nenhuma unidade para este filtro.</p>}
+      </section>}
     </>}
     {id && <GestaoUnidade key={id} embutida />}
   </section>;

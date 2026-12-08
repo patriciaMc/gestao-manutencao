@@ -57,7 +57,6 @@ const ROTAS_TERCEIRIZADA: Array<[string, RegExp]> = [
   ['GET', new RegExp(`^/manutencoes/${ID}/(historico|trajetoria)$`)],
   ['POST', new RegExp(`^/manutencoes/${ID}/(orcamento|registrar-retorno|relatorio|gerar-os|preparar-os|documentos|cotacoes|solicitar-reencaminhamento)$`)],
   ['DELETE', new RegExp(`^/manutencoes/${ID}/relatorio/${ID}$`)],
-  ['DELETE', new RegExp(`^/manutencoes/${ID}/documentos/${ID}/medicao-assinada$`)],
   // Fotos do chamado civil e documentos da OS (a rota confere se o chamado é de um contrato do prestador)
   ['GET', /^\/uploads\/laudos\/[0-9a-f-]{36}\.pdf$/],
   ['GET', /^\/uploads\/solicitacoes\/[0-9a-f-]{36}\.(jpg|png|webp)$/],
@@ -73,7 +72,6 @@ const ROTAS_TERCEIRIZADA: Array<[string, RegExp]> = [
   ['POST', new RegExp(`^/medicao-prestador/${ID}/pdf-assinado$`)],
   ['GET', /^\/medicao-prestador\/perfil$/],
   ['PATCH', /^\/medicao-prestador\/perfil$/],
-  ['DELETE', new RegExp(`^/medicao-prestador/chamado/${ID}$`)],
   ['PATCH', new RegExp(`^/medicao-prestador/chamado/${ID}/relatorio$`)],
   ['POST', new RegExp(`^/medicao-prestador/chamado/${ID}/precificar$`)],
   ['GET', /^\/sinapi$/],

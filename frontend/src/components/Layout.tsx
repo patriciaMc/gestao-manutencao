@@ -498,14 +498,13 @@ export function Layout() {
                       {tab.para === '/inventario' && inventarioComSubmenu && (
                         <div id="sidebar-inventario" className="sidebar-grupo-opcoes" role="group" aria-label="Ações do inventário" hidden={!inventarioAberto}>
                           {usuario.perfil === 'OPERADOR' &&
-                            <Link to="/inventario#tabela-equipamentos" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Abrir Lista de Equipamentos</Link>}
+                            <Link to="/inventario#tabela-equipamentos" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Lista de Equipamentos</Link>}
                           {pode(usuario, 'INVENTARIO_GERENCIAR') && (
-                            <NavLink to="/inventario/padronizacao" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Padronização por unidade</NavLink>
+                            <NavLink to="/inventario/padronizacao" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Padronização por Unidade</NavLink>
                           )}
                           {pode(usuario, 'CONFIGURACOES_GERENCIAR') && <>
                             <Link to="/configuracoes/unidades/nova" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Cadastrar Unidade</Link>
-                            <Link to="/configuracoes/itens/categorias/nova" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Cadastrar Categoria</Link>
-                            <Link to="/configuracoes/itens/tipos/novo" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Cadastrar Tipo de Item</Link>
+                            <Link to="/configuracoes/itens" className="sidebar-sublink sidebar-triagem" onClick={fecharSidebar}>Catálogo Patrimonial</Link>
                           </>}
                           {(usuario.perfil === 'GALPAO' || pode(usuario, 'INVENTARIO_GERENCIAR')) && <>
                             {pode(usuario, 'INVENTARIO_GERENCIAR') ? (

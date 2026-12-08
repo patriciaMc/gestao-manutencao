@@ -99,6 +99,7 @@ export function UsuarioFormulario() {
     setForm(valores);
   }, [dados, editando, id]);
 
+  const empresaSelecionada = dados?.prestadores?.find(p => p.id === form.prestadorId);
   const contaTerceiros = form.perfil === 'TERCEIRIZADA';
   const cadastroMunicipal = Boolean(form.perfil && !contaTerceiros);
   const [setores, setSetores] = useState<Setor[]>([]);
@@ -235,7 +236,7 @@ export function UsuarioFormulario() {
   return (
     <PaginaCadastro
       id="usuario"
-      titulo={editando ? (usuario?.nome ?? 'Usuário') : 'Novo usuário'}
+      titulo={editando ? (usuario?.nome ?? 'Usuário') : 'Novo Usuário'}
       formId="form-usuario"
       onCancelar={voltar}
       onEnviar={aoEnviar}
@@ -249,7 +250,7 @@ export function UsuarioFormulario() {
       <section className="equipamento-secao">
         <h3>Dados do Usuário</h3>
         <div className="novo-equipamento-grade">
-          {(editando || cadastroMunicipal) && (
+          {(editando || form.perfil) && (
             <div className="field">
               <label htmlFor="usuario-nome">Nome Completo</label>
               <input
@@ -291,7 +292,7 @@ export function UsuarioFormulario() {
               Mínimo de 15 caracteres.
             </small>
           </div>
-          {(editando || form.perfil) && (
+          {cadastroMunicipal && (
             <div className="field">
               <label htmlFor="usuario-matricula">Matrícula</label>
               <input id="usuario-matricula" value={form.matricula} disabled={editando || bloqueado} maxLength={100}
@@ -313,17 +314,18 @@ export function UsuarioFormulario() {
                 .filter(([valor]) => (editando || valor !== 'SEM_ACESSO') && (valor !== 'TERCEIRIZADA' || !editando || usuario?.perfil === 'TERCEIRIZADA'))
                 .map(([valor, rotulo]) => (
                   <option key={valor} value={valor}>
-                    {valor === 'UNIDADE' ? 'Unidade de atendimento' : rotulo}
+                    {valor === 'TERCEIRIZADA' ? 'Prestador de Serviço' : valor === 'UNIDADE' ? 'Unidade de Atendimento' : rotulo}
                   </option>
                 ))}
               {usuario?.perfil !== 'TERCEIRIZADA' && (Object.keys(MODELOS_INTERNOS) as (keyof typeof MODELOS_INTERNOS)[])
                 .map(tipo => <option key={tipo} value={tipo}>{ROTULO_TIPO_CONTA[tipo]}</option>)}
             </select>
           </div>
-          {form.perfil && <div className="field">
-            <label htmlFor="usuario-ip-fixo">IP fixo</label>
+          {cadastroMunicipal && <div className="field">
+            <label htmlFor="usuario-ip-fixo">IP Fixo para a Intranet</label>
             <input id="usuario-ip-fixo" value={form.ipFixo} onChange={e => setForm({ ...form, ipFixo: e.target.value })}
               disabled={bloqueado} maxLength={45} autoComplete="off" placeholder="IPv4 ou IPv6" />
+            <small>Informe o IP autorizado pela TI da Prefeitura, quando aplicável.</small>
           </div>}
           {form.perfil === 'UNIDADE' && <div className="field">
             <label htmlFor="usuario-tipo-unidade">Atribuição na unidade</label>
@@ -383,25 +385,6 @@ export function UsuarioFormulario() {
                 onChange={(e) => setForm({ ...form, usuarioSei: e.target.value })} />
             </div>
           </>}
-          {form.perfil === 'TERCEIRIZADA' && (
-            <div className="field">
-              <label htmlFor="usuario-prestador">Prestador de Serviço</label>
-              <select
-                id="usuario-prestador"
-                value={form.prestadorId}
-                onChange={(e) => setForm({ ...form, prestadorId: e.target.value })}
-                disabled={bloqueado}
-                required
-              >
-                <option value="">{dados?.prestadores === null ? 'Não Foi Possível Carregar os Prestadores' : 'Selecione…'}</option>
-                {(dados?.prestadores ?? []).map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.nome}{p.cnpj && ` · CNPJ ${p.cnpj}`}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
           {editando && (
             <div className="field">
               <label htmlFor="usuario-status">Status</label>
@@ -429,6 +412,32 @@ export function UsuarioFormulario() {
           </div>
         </div>
       </section>
+      {contaTerceiros && <section className="equipamento-secao">
+            <h3>Empresa Prestadora</h3>
+            <div className="field">
+              <label htmlFor="usuario-prestador">Empresa Conforme o Contrato</label>
+              <select
+                id="usuario-prestador"
+                value={form.prestadorId}
+                onChange={(e) => setForm({ ...form, prestadorId: e.target.value })}
+                disabled={bloqueado}
+                required
+              >
+                <option value="">{dados?.prestadores === null ? 'Não Foi Possível Carregar os Prestadores' : 'Selecione…'}</option>
+                {(dados?.prestadores ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nome}{p.cnpj && ` · CNPJ ${p.cnpj}`}
+                  </option>
+                ))}
+              </select>
+              <small>Selecione a razão social e confira o CNPJ. Os contratos serão vinculados à empresa selecionada.</small>
+            </div>
+            {empresaSelecionada && <dl className="equipamento-dados equipamento-dados--lateral">
+              <div><dt>CNPJ</dt><dd>{empresaSelecionada.cnpj || 'Não informado'}</dd></div>
+              <div><dt>E-mail da Empresa</dt><dd>{empresaSelecionada.email || 'Não informado'}</dd></div>
+              <div><dt>Telefone</dt><dd>{empresaSelecionada.telefone || 'Não informado'}</dd></div>
+            </dl>}
+          </section>}
       {form.tipoConta === 'SAP' && <section className="equipamento-secao">
         <h3>Cadastro e aprovação de acesso</h3>
         <div className="actions-row">

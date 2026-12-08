@@ -519,7 +519,7 @@
     const doPrestador = (chamado) => Boolean(atual.prestadorId && chamado?.contrato?.prestadorId === atual.prestadorId);
     function chamadoParaPerfil(chamado) {
       if (atual.perfil !== 'TERCEIRIZADA' || chamado.tipo !== 'CIVIL') return chamado;
-      const medicaoPrestadorEmitida = carregarInventario('medicoes-prestador-' + atual.prestadorId, [])
+      const medicaoPrestadorEmitida = carregarInventario('medicoes-prestador-demo-20261207-' + atual.prestadorId, [])
         .some((medicao) => vinculaMedicao(medicao, chamado.id));
       return { ...chamado, custoFinal: null, orcamentoValor: null, medicaoPrestadorEmitida,
         contrato: chamado.contrato ? { id: chamado.contrato.id, numero: chamado.contrato.numero,
@@ -599,7 +599,7 @@
         return erro('Acesso restrito.', 403);
       }
       return json(carregar().filter(m => m.tipo === url.searchParams.get('tipo') && m.conferidoMedicaoEm).flatMap(m => {
-        const registro = carregarInventario('medicoes-prestador-' + m.contrato?.prestadorId, []).find(r => vinculaMedicao(r, m.id));
+        const registro = carregarInventario('medicoes-prestador-demo-20261207-' + m.contrato?.prestadorId, []).find(r => vinculaMedicao(r, m.id));
         const linhas = registro?.documento.chamados.find(c => c.id === m.id)?.linhas;
         const centavos = linhas ? linhas.reduce((soma, l) => soma + Math.round(l.total * 100), 0)
           : m.custoFinal == null ? null : Math.round(Number(m.custoFinal) * 100);
@@ -613,7 +613,7 @@
       if (!atual.permissoes.includes('MANUTENCAO_CONSULTAR') ||
           !['MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR'].some(p => atual.permissoes.includes(p))) return erro('Acesso restrito.', 403);
       const chamado = carregar().find(m => m.id === enviarCopiaMedicao[1]);
-      const registros = carregarInventario('medicoes-prestador-' + chamado?.contrato?.prestadorId, []);
+      const registros = carregarInventario('medicoes-prestador-demo-20261207-' + chamado?.contrato?.prestadorId, []);
       if (!chamado || !registros.some(r => vinculaMedicao(r, chamado.id))) return erro('Medição ainda não emitida.', 409);
       return json({ setor: 'SIMULADA', prestador: 'SIMULADA' });
     }
@@ -626,7 +626,7 @@
       }
       const chamado = carregar().find((m) => m.id === conferenciaMedicao[1]);
       if (!chamado) return erro('Chamado não encontrado.', 404);
-      const registros = carregarInventario('medicoes-prestador-' + chamado.contrato?.prestadorId, []);
+      const registros = carregarInventario('medicoes-prestador-demo-20261207-' + chamado.contrato?.prestadorId, []);
       const registro = registros.find(r => vinculaMedicao(r, chamado.id));
       if (conferenciaMedicao[2]) {
         const arquivo = registro ? await pbaLocal('medicao-assinada-' + registro.id).catch(() => null) : null;
@@ -694,7 +694,7 @@
         }
       }
       const chavePerfil = 'perfil-medicao-' + atual.prestadorId;
-      const chaveMedicoes = 'medicoes-prestador-' + atual.prestadorId;
+      const chaveMedicoes = 'medicoes-prestador-demo-20261207-' + atual.prestadorId;
       const dadosFicticios = atual.prestadorId === perfilPrestador.prestadorId
         ? { responsavelMedicao: 'Responsável técnico de demonstração', creaMedicao: 'SC-000000 (fictício)' }
         : { responsavelMedicao: null, creaMedicao: null };
@@ -715,16 +715,6 @@
         const perfil = { responsavelMedicao, creaMedicao, logoMedicao: dados.logoMedicao === null ? null : logoMedicao };
         salvarInventario(chavePerfil, perfil);
         return json({ ...empresa, ...perfil });
-      }
-      const idRemover = /^\/medicao-prestador\/chamado\/([^/]+)$/.exec(rota)?.[1];
-      if (idRemover && metodo === 'DELETE') {
-        const chamado = carregar().find((m) => m.id === idRemover && doPrestador(m) && m.tipo === 'CIVIL');
-        const medicao = medicoes.find((m) => vinculaMedicao(m, idRemover));
-        if (!chamado || !medicao) return erro('Medição do chamado não encontrada.', 404);
-        if (chamado.conferidoMedicaoEm || chamado.status === 'CONCLUIDA') return erro('A medição já foi conferida.', 409);
-        salvarInventario(chaveMedicoes, medicoes.map((m) => m.id === medicao.id
-          ? { ...m, chamadosInativos: [...(m.chamadosInativos ?? []), idRemover] } : m));
-        return new Response(null, { status: 204 });
       }
       const rotaRelatorio = /^\/medicao-prestador\/chamado\/([^/]+)\/relatorio$/.exec(rota);
       if (rotaRelatorio && metodo === 'PATCH') {
@@ -803,7 +793,7 @@
         } catch (falha) { return falha.regraContrato ? erro(falha.message,422) : erro('Não foi possível carregar os itens da tabela.', 503); }
       }
       const linhaDePlanilha = (item) => ({
-        ...regraSinapiDoChamado(item), id: item.id, tipo: item.tipo, numero: item.numero, titulo: item.titulo, medido: usados.has(item.id), contrato: item.contrato?.numero ?? '',
+        ...regraSinapiDoChamado(item), id: item.id, tipo: item.tipo, numero: item.numero, titulo: item.titulo, aprovada: Boolean(item.conferidoMedicaoEm), medido: usados.has(item.id), contrato: item.contrato?.numero ?? '',
         unidade: item.unidade.nome, local: item.localAfetado, os: item.ordemServico?.numero ?? null, osExecutada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.executadaEm),
         osAssinada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.documentos.some((doc) => doc.tipo === 'OS_ASSINADA' && !doc.recusadoEm)),
         relatorioExecucao: item.ordemServico?.relatorioExecucao ?? item.ordemServico?.observacaoExecucao ?? null,
@@ -2063,7 +2053,7 @@
         .map((item) => {
           const dados = fichas[item.id]?.dadosGestao ?? {};
           const pontoFicticio = !('localizacao' in dados) && pontosTeste[item.id];
-          return { ...window.sgpPatrimonioDemo.vinculada(item, unidadesCadastradas), ...(veRegras && { regrasCronograma: dados.regrasCronograma, regrasPorCronograma: dados.regrasPorCronograma }),
+          return { ...window.sgpPatrimonioDemo.vinculada(item, unidadesCadastradas), ...(veRegras && { temDadosGestao: Object.keys(dados).length > 0, regrasCronograma: dados.regrasCronograma, regrasPorCronograma: dados.regrasPorCronograma }),
             ...(veMapa && { localizacao: pontoFicticio || dados.localizacao, localizacaoFicticia: Boolean(pontoFicticio) }) };
         }));
     }
@@ -2546,16 +2536,6 @@
           return json(chamadoParaPerfil(atualizarChamado(id, { status: 'EXECUTADO', ordemServico: { ...os, entradaEm: dados.entradaEm, saidaEm: dados.saidaEm,
             resultado: dados.resultado, observacaoExecucao: dados.observacao, executadaEm: new Date().toISOString() } })));
         }
-        const removerMedicao = /^documentos\/([^/]+)\/medicao-assinada$/.exec(acao ?? '');
-        if (metodo === 'DELETE' && removerMedicao) {
-          if (!os || !['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'].includes(chamado.status)) {
-            return erro('A medição assinada só pode ser removida antes da aprovação final.', 409);
-          }
-          const documento = os.documentos.find((doc) => doc.id === removerMedicao[1] && doc.tipo === 'RELATORIO' && !doc.recusadoEm);
-          if (!documento) return erro('Medição assinada não encontrada.', 404);
-          atualizarChamado(id, { ordemServico: { ...os, documentos: os.documentos.filter((doc) => doc.id !== documento.id) } });
-          return new Response(null, { status: 204 });
-        }
         if (acao === 'documentos' && metodo === 'POST') {
           const tipo = opcoes.body?.get('tipo');
           const relatorio = tipo === 'RELATORIO';
@@ -2614,7 +2594,7 @@
             !['MANUTENCAO_MEDICAO_CONFERIR','MANUTENCAO_FISCALIZAR'].some(p => atual.permissoes.includes(p))) return erro('Acesso restrito.', 403);
         if (chamado.tipo !== 'EQUIPAMENTO') return erro('Use a conferência civil para este chamado.', 422);
         if (chamado.conferidoMedicaoEm) return json({ conferidoMedicaoEm: chamado.conferidoMedicaoEm });
-        const registro = carregarInventario('medicoes-prestador-' + chamado.contrato?.prestadorId, []).find(r => vinculaMedicao(r, id));
+        const registro = carregarInventario('medicoes-prestador-demo-20261207-' + chamado.contrato?.prestadorId, []).find(r => vinculaMedicao(r, id));
         if (!registro || !['AGUARDANDO_MEDICAO','CONCLUIDA'].includes(chamado.status)) return erro('Aguarde a conclusão do atendimento e a emissão da medição.', 409);
         const conferidoMedicaoEm = new Date().toISOString();
         atualizarChamado(id, { conferidoMedicaoEm });

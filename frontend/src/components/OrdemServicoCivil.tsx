@@ -172,7 +172,6 @@ function LinhaDocumento({
   executar,
   ocupado,
   campoVisivel = false,
-  podeRemover = false,
 }: {
   m: Manutencao;
   tipo: DocumentoOS['tipo'];
@@ -181,7 +180,6 @@ function LinhaDocumento({
   executar: Executar;
   ocupado: boolean;
   campoVisivel?: boolean;
-  podeRemover?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const doTipo = documentos.filter((d) => d.tipo === tipo);
@@ -205,12 +203,6 @@ function LinhaDocumento({
         {valido ? (
           <>
             Enviado em {formatarData(valido.enviadoEm)} · <LinkArquivoProtegido caminho={valido.arquivo}>Ver PDF</LinkArquivoProtegido>
-            {podeRemover && <> · <button type="button" className="btn btn-outline btn-sm" disabled={ocupado}
-              onClick={() => {
-                if (window.confirm('Remover o PDF da medição assinada? Você poderá anexar outro arquivo.')) {
-                  void executar(() => api.delete(`/manutencoes/${m.id}/documentos/${valido.id}/medicao-assinada`));
-                }
-              }}>Remover</button></>}
           </>
         ) : (
           campoVisivel ? 'Anexe o PDF assinado para finalizar a medição.' : 'Pendente'
@@ -264,15 +256,6 @@ export function OrdemServicoCivil({
 }) {
   const [medicaoAberta, setMedicaoAberta] = useState(false);
   const [refazerMedicao, setRefazerMedicao] = useState(false);
-  async function removerMedicao() {
-    if (!window.confirm('Remover a medição deste chamado? A emissão ficará no histórico.')) return;
-    await executar(async () => {
-      await api.delete(`/medicao-prestador/chamado/${m.id}`);
-      setRefazerMedicao(false);
-      setMedicaoAberta(false);
-      setDadosAbertos(true);
-    });
-  }
   const [dadosAbertos, setDadosAbertos] = useState(true);
   const [arquivos, setArquivos] = useState<Partial<Record<DocumentoOS['tipo'], File>>>({});
   const os = m.ordemServico;
@@ -402,7 +385,6 @@ export function OrdemServicoCivil({
             {STATUS_COM_DOCUMENTOS.includes(m.status) && !m.conferidoMedicaoEm && <>
               <button type="button" className="btn btn-primary" disabled={ocupado}
                 onClick={() => { setRefazerMedicao(true); setDadosAbertos(false); setMedicaoAberta(true); }}>Refazer medição</button>
-              <button type="button" className="btn btn-outline" disabled={ocupado} onClick={() => void removerMedicao()}>Remover medição</button>
             </>}
             <Link className="btn btn-outline" to={`/medicao/prestador?emitidas=1&chamado=${encodeURIComponent(m.id)}`}>Ver histórico de medições</Link>
           </div>}
@@ -410,7 +392,6 @@ export function OrdemServicoCivil({
             <dl className="equipamento-dados equipamento-dados--lateral">
               <LinhaDocumento m={m} tipo="RELATORIO" documentos={os.documentos}
                 podeEnviar={ehTerceirizada && osAssinada && STATUS_COM_DOCUMENTOS.includes(m.status)}
-                podeRemover={ehTerceirizada && STATUS_COM_DOCUMENTOS.includes(m.status)}
                 executar={executar} ocupado={ocupado} />
             </dl>}
           </div>
@@ -419,7 +400,7 @@ export function OrdemServicoCivil({
               onClick={() => { setDadosAbertos(false); setMedicaoAberta(true); }}>Iniciar Medição</button>
             {relatorioAlterado && <p>Salve o relatório antes de iniciar a medição.</p>}
           </div>}
-          {medicaoAberta && <FilaMedicaoPrestador chamadoId={m.id} osAssinada={osAssinada} inline refazer={refazerMedicao} aoRemover={removerMedicao} />}
+          {medicaoAberta && <FilaMedicaoPrestador chamadoId={m.id} osAssinada={osAssinada} inline refazer={refazerMedicao} />}
         </section>}
 
       {/* Versão de papel: só aparece ao imprimir; a assinatura é física */}

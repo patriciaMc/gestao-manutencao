@@ -8,6 +8,7 @@ import { AuthPayload } from '../../middlewares/auth';
 import { tentarReservarDoEstoque } from './solicitacoes.comum';
 
 export interface DadosCriacao {
+  unidadeOrigemId?: string;
   processoSei?: string;
   layout?: { id: string; origem: 'PROJETOS' | 'CRONOGRAMAS' };
   tipo: TipoSolicitacao;
@@ -135,10 +136,16 @@ export async function criar(usuario: AuthPayload, dados: DadosCriacao, documento
     return criadasCessao.map((s) => s.id);
   }
 
-  if (!usuario.unidadeId) {
-    throw new AppError('Usuário não está vinculado a uma unidade.', 403);
+  const unidadeSolicitada = dados.unidadeOrigemId;
+  if (usuario.perfil !== 'OPERADOR' && unidadeSolicitada && unidadeSolicitada !== usuario.unidadeId) {
+    throw new AppError('A solicitação deve usar a unidade vinculada ao usuário.', 403);
   }
-  const unidadeOrigemId = usuario.unidadeId;
+  const unidadeOrigemId = usuario.perfil === 'OPERADOR' ? unidadeSolicitada ?? usuario.unidadeId : usuario.unidadeId;
+  if (!unidadeOrigemId) throw new AppError('Selecione a unidade solicitante.', 422);
+  if (usuario.perfil === 'OPERADOR' && unidadeSolicitada &&
+    !await prisma.unidade.findFirst({ where: { id: unidadeOrigemId, ativo: true }, select: { id: true } })) {
+    throw new AppError('Selecione uma unidade ativa cadastrada.', 422);
+  }
   let vinculoLayout = {};
   if (dados.layout) {
     const { id, origem } = dados.layout;
@@ -186,6 +193,10 @@ export async function criar(usuario: AuthPayload, dados: DadosCriacao, documento
     }
     if (!dados.justificativa?.trim()) {
       throw new AppError('Informe a justificativa.', 422);
+    }
+    const tipos = [...new Set(dados.itens.map(item => item.tipoEquipamentoId!))];
+    if (await prisma.tipoEquipamento.count({ where: { id: { in: tipos } } }) !== tipos.length) {
+      throw new AppError('Selecione itens cadastrados no catálogo patrimonial.', 422);
     }
     const justificativaAmpliacao = dados.justificativa;
     const criadas = await prisma.$transaction(

@@ -67,7 +67,7 @@
     }
 
     if (rota === '/solicitacoes/layouts-elegiveis' && metodo === 'GET') {
-      return atual.perfil === 'UNIDADE' || patrimonio ? json(alteracoes(atual.unidadeId)) : erro('Acesso restrito.', 403);
+      return atual.perfil === 'UNIDADE' || patrimonio ? json(alteracoes(patrimonio ? url.searchParams.get('unidadeId') || atual.unidadeId : atual.unidadeId)) : erro('Acesso restrito.', 403);
     }
     if (rota === '/solicitacoes/triagem' && metodo === 'GET') {
       if (!patrimonio) return erro('Acesso restrito.', 403);
@@ -83,10 +83,11 @@
           && (patrimonio || [item.unidadeOrigem.id, item.unidadeDestino?.id].includes(atual.unidadeId))));
       }
       if (metodo !== 'POST' || (!patrimonio && atual.perfil !== 'UNIDADE')) return erro('Acesso restrito.', 403);
-      const origem = selecao.get(atual.unidadeId);
-      if (!origem) return erro('Selecione uma unidade solicitante.', 422);
       const multipart = opcoes.body instanceof FormData;
       const dados = multipart ? JSON.parse(opcoes.body.get('dados')) : JSON.parse(opcoes.body);
+      if (!patrimonio && dados.unidadeOrigemId && dados.unidadeOrigemId !== atual.unidadeId) return erro('A solicitação deve usar a unidade vinculada ao usuário.', 403);
+      const origem = selecao.get(patrimonio && dados.unidadeOrigemId ? dados.unidadeOrigemId : atual.unidadeId);
+      if (!origem || origem.ativo === false) return erro('Selecione uma unidade ativa cadastrada.', 422);
       const { tipo, ambienteUso, impactoAtendimento, finalidadePatrimonial, exigenciaLegal } = dados;
       const tiposSei = ['AMPLIACAO', 'SUBSTITUICAO', 'EMPRESTIMO'];
       const processoSei = dados.processoSei?.trim();

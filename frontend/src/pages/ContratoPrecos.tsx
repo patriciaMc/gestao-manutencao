@@ -11,7 +11,6 @@ type Tabela = {
   id: string; nome: string; origem: 'SINAPI' | 'ORCAMENTO'; dataBase: string; validaAte: string; ativo?: boolean; emitidaEm?: string | null; localidade?: string | null;
   descontoPercentual: string; bdiPercentual: string; _count: { itens: number };
 };
-const ITEM_VAZIO = { codigo: '', descricao: '', unidade: '', tipo: 'SERVICO', preco: '', categoria: '' };
 const TIPOS: Record<TipoItemPreco, string> = {
   SERVICO: 'Serviço',
   MATERIAL: 'Material',
@@ -59,7 +58,6 @@ export function ContratoPrecos() {
   );
   const permiteSinapi = !Array.isArray(prestadores) ||
     prestadores.find((item) => item.id === contrato?.prestadorId)?.manutencaoPredial !== false;
-  const categorias = [...new Set(contrato?.itens.flatMap((item) => item.categoriaCivil ? [item.categoriaCivil.nome] : []) ?? [])];
   const rota = `/contratos/${id}/precos`;
   const { dados, carregando, falha, recarregar } = useCarga(
     () => api.get<Tabela[]>(rota), true, 'Não foi possível consultar as tabelas.',
@@ -77,10 +75,8 @@ export function ContratoPrecos() {
   const [bdi, setBdi] = useState('0');
   const [desconto, setDesconto] = useState('0');
   const [tipoPadrao, setTipoPadrao] = useState('');
-  const [categoriaPadrao, setCategoriaPadrao] = useState('');
   const [arquivo, setArquivo] = useState<File>();
   const campoArquivo = useRef<HTMLInputElement>(null);
-  const [itens, setItens] = useState([{ ...ITEM_VAZIO }]);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState('');
@@ -108,7 +104,7 @@ export function ContratoPrecos() {
 
   async function salvar(evento: FormEvent) {
     evento.preventDefault();
-    if (enviando) return;
+    if (enviando || !arquivo) return;
     setErro('');
     setSucesso('');
     setEnviando(true);
@@ -116,18 +112,11 @@ export function ContratoPrecos() {
       const campos = { nome: nome.trim(), origem, dataBase, desconto, bdi,
         ...(origem === 'SINAPI' && validade ? { validaAte: validade } : {}),
         ...(origem === 'SINAPI' && emitidaEm ? { emitidaEm } : {}),
-        ...(origem === 'SINAPI' && localidade.trim() ? { localidade: localidade.trim() } : {}),
-        ...(categoriaPadrao ? { categoria: categoriaPadrao } : {}) };
-      let corpo: FormData | Record<string, unknown>;
-      if (arquivo) {
-        const dadosArquivo = new FormData();
-        Object.entries(campos).forEach(([chave, valor]) => dadosArquivo.append(chave, valor));
-        dadosArquivo.append('arquivo', arquivo);
-        if (tipoPadrao) dadosArquivo.append('tipoPadrao', tipoPadrao);
-        corpo = dadosArquivo;
-      } else {
-        corpo = { ...campos, itens: itens.map((item) => ({ ...item, categoria: item.categoria || undefined, preco: Number(item.preco.replace(',', '.')) })) };
-      }
+        ...(origem === 'SINAPI' && localidade.trim() ? { localidade: localidade.trim() } : {}) };
+      const corpo = new FormData();
+      Object.entries(campos).forEach(([chave, valor]) => corpo.append(chave, valor));
+      corpo.append('arquivo', arquivo);
+      if (tipoPadrao) corpo.append('tipoPadrao', tipoPadrao);
       const tabela = await api.post<Tabela>(rota, corpo);
       setSucesso(`${tabela._count.itens} item(ns) cadastrados. Validade até ${data(tabela.validaAte)}.`);
       setArquivo(undefined);
@@ -136,7 +125,6 @@ export function ContratoPrecos() {
       setValidade('');
       setEmitidaEm('');
       setLocalidade('');
-      setItens([{ ...ITEM_VAZIO }]);
       setBusca('');
       setResultado({});
       setSelecionada(tabela.id);
@@ -184,8 +172,6 @@ export function ContratoPrecos() {
     }
   }
 
-  const atualizarItem = (indice: number, campo: keyof typeof ITEM_VAZIO, valor: string) =>
-    setItens((atuais) => atuais.map((item, i) => i === indice ? { ...item, [campo]: valor } : item));
 
   const tabelaSelecionada = dados?.find((tabela) => tabela.id === selecionada);
 
@@ -238,13 +224,6 @@ export function ContratoPrecos() {
               <input value={bdi} onChange={(e) => setBdi(e.target.value)} inputMode="decimal" required />
             </label>
           </>}
-          {!!categorias?.length && <label className="field">Categoria Padrão dos Itens
-            <select value={categoriaPadrao} onChange={(e) => setCategoriaPadrao(e.target.value)}>
-              <option value="">Sem Categoria Padrão</option>
-              {categorias.map((categoria) => <option key={categoria}>{categoria}</option>)}
-            </select>
-            <small>Usada quando o item não informa categoria.</small>
-          </label>}
         </div>
         <section className="precos-bloco" aria-labelledby="precos-importar">
           <div className="precos-acoes">
@@ -253,10 +232,10 @@ export function ContratoPrecos() {
               download="modelo-tabela-precos.csv">Baixar Modelo CSV</a>
           </div>
           <label className="field">Arquivo de Itens
-            <input ref={campoArquivo} type="file" accept=".csv,.tsv,.txt" aria-describedby="precos-arquivo-ajuda"
+            <input ref={campoArquivo} type="file" required accept=".csv,.tsv,.txt" aria-describedby="precos-arquivo-ajuda"
               onChange={(e) => void escolherArquivo(e.target.files?.[0])} />
           </label>
-          <p id="precos-arquivo-ajuda">Use CSV ou texto tabulado da planilha PCI. No CSV, use SERVICO, MATERIAL ou COMPOSICAO na coluna tipo. A categoria da linha tem prioridade sobre a categoria padrão.</p>
+          <p id="precos-arquivo-ajuda">Use CSV ou texto tabulado da planilha PCI. No CSV, use SERVICO, MATERIAL ou COMPOSICAO na coluna tipo.</p>
           {arquivo && <label className="field">Tipo Padrão para Itens sem Classificação
             <select value={tipoPadrao} onChange={(e) => setTipoPadrao(e.target.value)}>
               <option value="">O Arquivo Informa o Tipo de Cada Item</option>
@@ -264,28 +243,8 @@ export function ContratoPrecos() {
             </select>
           </label>}
         </section>
-        {!arquivo && <section className="precos-bloco" aria-labelledby="precos-itens">
-          <h4 id="precos-itens">{origem === 'SINAPI' ? 'Itens da Referência SINAPI' : 'Itens do Orçamento'}</h4>
-          {itens.map((item, indice) => <div key={indice} className="novo-equipamento-grade precos-item" role="group" aria-label={`Item ${indice + 1}`}>
-            <label className="field">Código<input required maxLength={20} value={item.codigo} onChange={(e) => atualizarItem(indice, 'codigo', e.target.value)} /></label>
-            <label className="field">Descrição<input required maxLength={1500} value={item.descricao} onChange={(e) => atualizarItem(indice, 'descricao', e.target.value)} /></label>
-            <label className="field">Unidade<input required maxLength={20} value={item.unidade} onChange={(e) => atualizarItem(indice, 'unidade', e.target.value)} /></label>
-            <label className="field">Tipo<select value={item.tipo} onChange={(e) => atualizarItem(indice, 'tipo', e.target.value)}>
-              {Object.entries(TIPOS).map(([tipo, rotulo]) => <option key={tipo} value={tipo}>{rotulo}</option>)}
-            </select></label>
-            {!!categorias?.length && <label className="field">Categoria
-              <select value={item.categoria} onChange={(e) => atualizarItem(indice, 'categoria', e.target.value)}>
-                <option value="">Usar Categoria Padrão</option>
-                {categorias.map((categoria) => <option key={categoria}>{categoria}</option>)}
-              </select>
-            </label>}
-            <label className="field">Valor Unitário (R$)<input type="number" step="0.01" min="0" required value={item.preco} onChange={(e) => atualizarItem(indice, 'preco', e.target.value)} /></label>
-            {itens.length > 1 && <button className="btn btn-outline" type="button" onClick={() => setItens((atuais) => atuais.filter((_, i) => i !== indice))}>Remover Item {indice + 1}</button>}
-          </div>)}
-          <button type="button" className="btn btn-outline" onClick={() => setItens((atuais) => [...atuais, { ...ITEM_VAZIO }])}>Adicionar Item</button>
-        </section>}
         <div className="precos-rodape">
-          <button type="submit" className="btn btn-primary">{enviando ? 'Salvando…' : 'Salvar Tabela'}</button>
+          <button type="submit" className="btn btn-primary" disabled={!arquivo}>{enviando ? 'Salvando…' : 'Salvar Tabela'}</button>
         </div>
       </fieldset>
       {erro && <p role="alert">{erro}</p>}

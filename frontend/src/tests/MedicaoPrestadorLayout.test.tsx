@@ -124,7 +124,7 @@ it('lista uma vez o chamado disponível para medir mesmo com várias emissões e
   const emitidaEm = '2026-12-03T14:00:00Z';
   mockFetch({
     '/medicao-prestador?modalidade=EQUIPAMENTO': { body: { empresa,
-      chamados: [{ ...chamado, medido: false, osExecutada: true, osAssinada: true }],
+      chamados: [{ ...chamado, medido: false, osExecutada: true, osAssinada: true }, { ...outro, medido: true, aprovada: true }],
       medicoes: [
         { id: 'med1', numero: '2', emitidaEm, chamados: [chamado, outro], chamadosAtivos: [outro.id] },
         { id: 'med2', numero: '1', emitidaEm, chamados: [chamado], chamadosAtivos: [] },
@@ -139,8 +139,10 @@ it('lista uma vez o chamado disponível para medir mesmo com várias emissões e
   expect(linhaChamado.getByRole('link', { name: 'Ver Histórico' })).toBeVisible();
   expect(screen.queryByRole('heading', { name: 'Medições Emitidas' })).not.toBeInTheDocument();
   expect(screen.queryByText('Mais Detalhes')).not.toBeInTheDocument();
+  expect(screen.queryByText('MAN-0016')).not.toBeInTheDocument();
 
-  await userEvent.click(link);
+  expect(link).toHaveAttribute('href', '/medicao/prestador?modalidade=EQUIPAMENTO&preparar=m1');
+  await userEvent.click(linhaChamado.getByRole('link', { name: 'Ver Histórico' }));
   const lista = await screen.findByRole('list');
   const [maisRecente, anterior] = within(lista).getAllByRole('listitem');
   expect(maisRecente).toHaveTextContent('Medição 2');

@@ -264,17 +264,10 @@ describe('Executado: dados da execução', () => {
   });
 });
 
-it('o prestador remove somente o PDF vigente da medição, sem alterar a situação do chamado', async () => {
-  prismaMock.manutencao.findFirst.mockResolvedValue(chamado({ status: 'AGUARDANDO_MEDICAO', ordemServico: { id: 'os-1' } }));
-  prismaMock.documentoOS.findFirst.mockResolvedValue({ arquivo: '/uploads/laudos/arquivo-teste.pdf' } as never);
-  prismaMock.documentoOS.deleteMany.mockResolvedValue({ count: 1 });
-  const resposta = await request(app).delete(`/manutencoes/${MAN}/documentos/${DOC}/medicao-assinada`).set(terc());
-  expect(resposta.status).toBe(204);
-  expect(prismaMock.manutencao.findFirst).toHaveBeenCalledWith(expect.objectContaining({
-    where: { id: MAN, tipo: 'CIVIL', contrato: { prestadorId: 'prestador-1' } },
-  }));
-  expect(prismaMock.documentoOS.deleteMany).toHaveBeenCalledWith({
-    where: { id: DOC, ordemServicoId: 'os-1', tipo: 'RELATORIO', recusadoEm: null },
-  });
-  expect(prismaMock.manutencao.update).not.toHaveBeenCalled();
+it('impede o prestador de excluir a medição emitida e o PDF assinado', async () => {
+  const pdf = await request(app).delete(`/manutencoes/${MAN}/documentos/${DOC}/medicao-assinada`).set(terc());
+  const medicao = await request(app).delete(`/medicao-prestador/chamado/${MAN}`).set(terc());
+  expect(pdf.status).toBe(403);
+  expect(medicao.status).toBe(403);
+  expect(prismaMock.documentoOS.deleteMany).not.toHaveBeenCalled();
 });

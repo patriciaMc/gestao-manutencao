@@ -626,13 +626,6 @@ manutencoesRouter.post(
   },
 );
 
-manutencoesRouter.delete('/:id/documentos/:documentoId/medicao-assinada', permitir(Perfil.TERCEIRIZADA), async (req, res) => {
-  const documentoId = z.string().uuid().safeParse(req.params.documentoId);
-  if (!documentoId.success) throw new AppError('Documento inválido.', 422);
-  await os.removerMedicaoAssinada(req.usuario!, req.params.id, documentoId.data);
-  res.status(204).end();
-});
-
 // Civil — o fiscal recusa um documento enviado; o prestador envia outro
 manutencoesRouter.post(
   '/:id/documentos/:documentoId/recusar',

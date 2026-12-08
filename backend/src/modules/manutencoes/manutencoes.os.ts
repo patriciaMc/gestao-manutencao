@@ -1,6 +1,3 @@
-import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
-import { LAUDOS_DIR } from '../../lib/uploads';
 import { TipoDocumentoOS } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/AppError';
@@ -101,37 +98,6 @@ export async function enviarDocumento(usuario: AuthPayload, id: string, dados: {
   });
   if (completos) await avisos.avisoReparoConcluido(atualizada);
   return atualizada;
-}
-
-export async function removerMedicaoAssinada(usuario: AuthPayload, id: string, documentoId: string) {
-  const prestadorId = usuario.prestadorId;
-  if (!prestadorId) throw new AppError('Conta sem empresa vinculada.', 403);
-  const arquivo = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT m.id FROM manutencao m JOIN contrato c ON c.id = m.contrato_id
-      WHERE m.id = ${id} AND c.prestador_id = ${prestadorId} FOR UPDATE OF m`;
-    const atual = await tx.manutencao.findFirst({
-      where: { id, tipo: 'CIVIL', contrato: { prestadorId } },
-      select: { status: true, ordemServico: { select: { id: true } } },
-    });
-    if (!atual?.ordemServico) throw new AppError('Documento não encontrado.', 404);
-    if (!['EXECUTADO', 'AGUARDANDO_RETORNO', 'AGUARDANDO_MEDICAO'].includes(atual.status)) {
-      throw new AppError('A medição assinada só pode ser removida antes da aprovação final.', 409);
-    }
-    const onde = { id: documentoId, ordemServicoId: atual.ordemServico.id, tipo: TipoDocumentoOS.RELATORIO, recusadoEm: null };
-    const documento = await tx.documentoOS.findFirst({ where: onde, select: { arquivo: true } });
-    if (!documento || !(await tx.documentoOS.deleteMany({ where: onde })).count) {
-      throw new AppError('Medição assinada não encontrada.', 404);
-    }
-    await registrarAuditoria({
-      usuarioId: usuario.sub, acao: 'REMOVER_MEDICAO_ASSINADA', entidade: 'manutencao', entidadeId: id,
-      dadosAntes: { documentoId, tipo: TipoDocumentoOS.RELATORIO },
-    }, tx);
-    return documento.arquivo;
-  });
-  const nome = /^\/uploads\/laudos\/([0-9a-f-]{36}\.pdf)$/.exec(arquivo)?.[1];
-  if (nome) await rm(join(LAUDOS_DIR, nome), { force: true }).catch(() => {
-    console.error('Falha ao limpar o PDF removido da medição.');
-  });
 }
 
 // O fiscal recusa um documento enviado: o prestador precisa enviar outro. O chamado volta a "executado" (documentação pendente).

@@ -29,7 +29,11 @@ solicitacoesRouter.get('/triagem', permitirCom('SOLICITACOES_GERENCIAR'), async 
 });
 
 solicitacoesRouter.get('/layouts-elegiveis', permitirCom('SOLICITACOES_GERENCIAR', Perfil.UNIDADE), async (req, res) => {
-  res.json(req.usuario!.unidadeId ? await listarLayouts(req.usuario!.unidadeId) : []);
+  const usuario = req.usuario!;
+  const unidadeId = usuario.perfil === Perfil.OPERADOR && req.query.unidadeId
+    ? z.string().uuid().parse(req.query.unidadeId)
+    : usuario.unidadeId;
+  res.json(unidadeId ? await listarLayouts(unidadeId) : []);
 });
 
 solicitacoesRouter.get('/:id/conferencia-layout', permitirCom('SOLICITACOES_GERENCIAR'), async (req, res) => {
@@ -46,6 +50,7 @@ solicitacoesRouter.get('/:id/historico', restringirOperador('SOLICITACOES_GERENC
 });
 
 const criarSchema = z.object({
+  unidadeOrigemId: z.string().uuid().optional(),
   tipo: z.nativeEnum(TipoSolicitacao),
   processoSei: z.string().trim().min(1).max(60).optional(),
   layout: z.object({ id: z.string().uuid(), origem: z.enum(['PROJETOS', 'CRONOGRAMAS']) }).optional(),

@@ -81,4 +81,28 @@ rodar('Triagem patrimonial no PostgreSQL', () => {
     expect((await api.get(comprovante).set(unidade)).status).toBe(200);
     expect((await api.get(comprovante).set(auth('UNIDADE', { unidadeId: 'outra' }))).status).toBe(403);
   });
+
+  it('permite à equipe abrir pedido para unidade cadastrada e valida o catálogo', async () => {
+    const chave = randomUUID();
+    const destino = await prisma.unidade.create({ data: { nome: chave, tipo: 'UBSF' } });
+    const operador = await prisma.usuario.create({
+      data: { nome: 'Operador de teste', email: `${chave}@example.invalid`, perfil: 'OPERADOR', matricula: chave },
+    });
+    const dados = {
+      tipo: 'AMPLIACAO', titulo: 'Pedido para outra unidade', justificativa: 'Ampliação para teste',
+      processoSei: '26.0.000123-4', ambienteUso: 'ADMINISTRATIVO', impactoAtendimento: 'SEM_IMPACTO',
+      itens: [{ tipoEquipamentoId, quantidade: 1 }], unidadeOrigemId: destino.id,
+    };
+    const sessaoOperador = auth('OPERADOR', { sub: operador.id });
+    const sessaoUnidade = auth('UNIDADE', { sub: usuarioId, unidadeId });
+    expect((await api.post('/solicitacoes').set(sessaoUnidade).send(dados)).status).toBe(403);
+    expect((await api.post('/solicitacoes').set(sessaoOperador).send({
+      ...dados, itens: [{ tipoEquipamentoId: randomUUID(), quantidade: 1 }],
+    })).status).toBe(422);
+    const pedido = await api.post('/solicitacoes').set(sessaoOperador).send(dados);
+    expect(pedido.status).toBe(201);
+    const registro = await prisma.solicitacao.findUniqueOrThrow({ where: { id: pedido.body.ids[0] } });
+    expect(registro).toMatchObject({ unidadeOrigemId: destino.id, criadoPorId: operador.id });
+  });
+
 });

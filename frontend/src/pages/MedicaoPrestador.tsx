@@ -180,7 +180,7 @@ function PerfilEmissao({ empresa }: { empresa: EmpresaMedicao }) {
   </form>;
 }
 
-export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, inline = false, equipamento = false, aoRemover }: { chamadoId?: string; osAssinada?: boolean; refazer?: boolean; inline?: boolean; equipamento?: boolean; aoRemover?: () => Promise<void> }) {
+export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, inline = false, equipamento = false }: { chamadoId?: string; osAssinada?: boolean; refazer?: boolean; inline?: boolean; equipamento?: boolean }) {
   const { dados, carregando, falha, recarregar } = useCarga(async () => {
     const dados = await api.get<DadosMedicao>(equipamento ? '/medicao-prestador?modalidade=EQUIPAMENTO' : '/medicao-prestador');
     if (refazer && chamadoId && !ultimo) {
@@ -247,7 +247,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
     return numeroBusca ? String(item.numero).includes(numeroBusca)
       : correspondeOpcao([codigoManutencao(item.numero), item.titulo, item.unidade].join(' '), busca);
   }
-  const candidatos = chamados.filter((item) => !item.medido && (!novaMedicao || item.osExecutada !== false));
+  const candidatos = chamados.filter((item) => !item.medido && !item.aprovada && (!novaMedicao || item.osExecutada !== false));
   const medicoesPorChamado = new Map<string, { chamado: ResumoChamado; medicoes: ResumoMedicao[] }>();
   for (const medicao of dados?.medicoes ?? []) {
     for (const chamado of medicao.chamados ?? []) {
@@ -263,7 +263,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
   if (!emitidas) for (const chamado of candidatos) chamadosDaLista.set(chamado.id, chamado);
   if (!novaMedicao) {
     for (const { chamado } of medicoesPorChamado.values()) {
-      if (!chamadosDaLista.has(chamado.id)) chamadosDaLista.set(chamado.id, chamadosPorId.get(chamado.id) ?? chamado);
+      if (!chamadosDaLista.has(chamado.id) && (emitidas || !chamadosPorId.get(chamado.id)?.aprovada)) chamadosDaLista.set(chamado.id, chamadosPorId.get(chamado.id) ?? chamado);
     }
   }
   const visiveis = [...chamadosDaLista.values()].filter(correspondeChamado);
@@ -271,7 +271,7 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
   function rotaHistorico(id: string) {
     return `${rotaMedicao}${equipamento ? '&' : '?'}emitidas=1&chamado=${encodeURIComponent(id)}`;
   }
-  const escolhidos = chamados.filter((chamado) => selecionados.includes(chamado.id) && (!chamado.medido || refazer) && chamado.osExecutada !== false && (Boolean(chamadoId) || (chamado.osAssinada !== false && chamado.linhas.length > 0)));
+  const escolhidos = chamados.filter((chamado) => selecionados.includes(chamado.id) && !chamado.aprovada && (!chamado.medido || refazer) && chamado.osExecutada !== false && (Boolean(chamadoId) || (chamado.osAssinada !== false && chamado.linhas.length > 0)));
   useEffect(() => {
     if (refazer && dados && rascunho === undefined && !ultimo) setRascunho(dados.chamados[0]?.linhas);
   }, [refazer, dados, rascunho, ultimo]);
@@ -409,9 +409,9 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
   return <section className={`gestao-page ${!chamadoId ? 'medicao-prestador-pagina' : ''}`} aria-labelledby="medicao-prestador">
     {!chamadoId && <header className="page-header">
       <div><h2 id="medicao-prestador">{historicoChamado ? 'Histórico de Medições do Chamado' : equipamento ? 'Medição de equipamentos' : 'Medição do Prestador'}</h2>{historico && <><NumeroChamado codigo={codigoManutencao(historico.chamado.numero)} /><p>{[historico.chamado.titulo, historico.chamado.unidade].filter(Boolean).join(' · ')}</p></>}</div>
-      {equipamento && !historicoChamado && <div className="actions-row">
-        <Link className="btn btn-outline" to="/medicao/prestador?modalidade=EQUIPAMENTO&catalogo=1">Catálogo de peças</Link>
-        <Link className="btn btn-outline" to={`/medicao/prestador?modalidade=EQUIPAMENTO${emitidas ? '' : '&emitidas=1'}`}>{emitidas ? 'Todos os chamados' : 'Medições emitidas'}</Link>
+      {!historicoChamado && <div className="actions-row">
+        {equipamento && <Link className="btn btn-outline" to="/medicao/prestador?modalidade=EQUIPAMENTO&catalogo=1">Catálogo de Peças</Link>}
+        <Link className="btn btn-outline" to={`${rotaMedicao}${emitidas ? '' : `${equipamento ? '&' : '?'}emitidas=1`}`}>{emitidas ? 'Voltar à Fila' : 'Histórico de Medições'}</Link>
       </div>}
       {historicoChamado && <div className="actions-row">
         <Link className="btn btn-outline" to={rotaMedicao}>Voltar à medição</Link>
@@ -426,7 +426,6 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
     {erro && <p role="alert">{erro}</p>}
     {mensagem && <p role="status">{mensagem}</p>}
     {ultimo && <div className="actions-row">
-      {chamadoId && aoRemover && <button type="button" className="btn btn-outline" onClick={() => void aoRemover()}>Remover medição</button>}
       <button type="button" className="btn btn-outline" onClick={() => void baixar(undefined, 'pdf')}>Baixar PDF</button>
       <button type="button" className="btn btn-outline" onClick={() => void baixar(undefined, 'csv')}>Baixar CSV</button>
     </div>}
@@ -457,7 +456,8 @@ export function FilaMedicaoPrestador({ chamadoId, osAssinada, refazer = false, i
             const temHistorico = medicoesPorChamado.has(chamado.id);
             return <tr key={chamado.id}>
               <td><NumeroChamado codigo={codigoManutencao(chamado.numero)}
-                para={temHistorico && !novaMedicao ? rotaHistorico(chamado.id) : `/manutencoes/${chamado.id}`} />
+                para={item && item.osExecutada !== false ? `${rotaMedicao}${equipamento ? '&' : '?'}preparar=${encodeURIComponent(item.id)}`
+                  : temHistorico && !novaMedicao ? rotaHistorico(chamado.id) : `/manutencoes/${chamado.id}`} />
                 {chamado.titulo && ` · ${chamado.titulo}`}</td>
               <td>{chamado.unidade}</td><td>{chamadosPorId.get(chamado.id)?.contrato || '—'}
                 {item?.periodo && !incluido && <small className="medicao-competencia-linha">Medição nº {item.periodo.numero} · {mesMedicao(item.periodo.competencia)}</small>}

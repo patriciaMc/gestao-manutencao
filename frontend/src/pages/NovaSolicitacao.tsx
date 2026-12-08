@@ -1,3 +1,4 @@
+import { BuscaUnidade } from '../components/BuscaUnidade';
 import { NumeroChamado } from '../components/NumeroChamado';
 import { CamposPlaca, modeloPlaca, placaInicial, type VinculoVila } from '../components/CamposPlaca';
 import { CampoPrioridadeCivil } from '../components/PrioridadeCivil';
@@ -359,11 +360,16 @@ function FormularioNovaSolicitacao() {
 
   const eManutencao = tipo === 'MANUTENCAO' || tipo === 'MANUTENCAO_CIVIL';
   const aceitaLayoutPatrimonial = tipo === 'AMPLIACAO' || tipo === 'SUBSTITUICAO';
+  const operadorPatrimonio = Boolean(tipo && !eManutencao && tipo !== 'CESSAO_USO' && pode(usuario, 'SOLICITACOES_GERENCIAR'));
+  const unidadePatrimonio = operadorPatrimonio ? unidadeTriagem : usuario?.unidadeId;
+  const unidadePatrimonialPendente = operadorPatrimonio && !unidadePatrimonio;
+  const unidadeVinculada = unidades.find(unidade => unidade.id === usuario?.unidadeId)?.nome ?? usuario?.unidadeNome;
   const exigeSeiPatrimonial = aceitaLayoutPatrimonial || tipo === 'EMPRESTIMO';
   const [layoutPatrimonial, setLayoutPatrimonial] = useState('');
   const cargaLayouts = useCarga(() => api.get<Array<{
     id: string; origem: 'PROJETOS' | 'CRONOGRAMAS'; titulo: string; processoSei: string | null;
-  }>>('/solicitacoes/layouts-elegiveis'), aceitaLayoutPatrimonial, 'Não foi possível carregar as alterações de layout.');
+  }>>('/solicitacoes/layouts-elegiveis' + (operadorPatrimonio ? `?unidadeId=${encodeURIComponent(unidadeTriagem)}` : '')),
+    aceitaLayoutPatrimonial && !unidadePatrimonialPendente, 'Não foi possível carregar as alterações de layout.', unidadePatrimonio);
   const layouts = cargaLayouts.dados ?? [];
   const layoutSelecionado = layouts.find((item) => item.id === layoutPatrimonial);
   const faltaSei = (comunicadoLayout || exigeSeiPatrimonial) && !processoSei.trim();
@@ -378,7 +384,7 @@ function FormularioNovaSolicitacao() {
 
   async function aoEnviar(e: FormEvent) {
     e.preventDefault();
-    if (classificacaoIncompleta) return;
+    if (classificacaoIncompleta || unidadePatrimonialPendente) return;
     if (vinculoIncompleto || (solicitaVistoria && !vistoriaInterna && !prestadorId)) return;
     if (faltaSei || !tipo || bloqueioPreventiva || (consultaPreventiva && verificandoPreventiva) || (tipo === 'MANUTENCAO' && !equipamentoSelecionado)) return;
     const descricaoComSei = exibirSei && processoSei.trim()
@@ -466,6 +472,7 @@ function FormularioNovaSolicitacao() {
       }
       const solicitacao = {
         tipo,
+        ...(operadorPatrimonio && { unidadeOrigemId: unidadePatrimonio }),
         ...(exigeClassificacao ? {
           ambienteUso,
           impactoAtendimento,
@@ -675,7 +682,7 @@ function FormularioNovaSolicitacao() {
   const infoTipo = CATALOGO_TIPOS.find((item) => item.tipo === tipoBase);
 
   return (
-    <section className={`gestao-page equipamento-pagina nova-solicitacao${eManutencao ? ' nova-solicitacao--manutencao' : tipo === 'SUBSTITUICAO' ? ' nova-solicitacao--substituicao' : ''}`} aria-labelledby="nova-solicitacao-titulo">
+    <section className={`gestao-page equipamento-pagina nova-solicitacao${eManutencao ? ' nova-solicitacao--manutencao' : ` nova-solicitacao--patrimonio${tipo === 'SUBSTITUICAO' ? ' nova-solicitacao--substituicao' : ''}`}`} aria-labelledby="nova-solicitacao-titulo">
       <div className="equipamento-pagina-cabecalho">
         <div className="equipamento-titulo-linha">
           <h2 id="nova-solicitacao-titulo">
@@ -691,7 +698,7 @@ function FormularioNovaSolicitacao() {
             type="submit"
             form="form-nova-solicitacao"
             className="btn btn-primary"
-            disabled={faltaSei || !tipo || bloqueioPreventiva || (consultaPreventiva && verificandoPreventiva) || (!eManutencao && !form.titulo.trim()) || manutencaoIncompleta || classificacaoIncompleta || semAlteracoes(inicial, form)}
+            disabled={faltaSei || !tipo || bloqueioPreventiva || (consultaPreventiva && verificandoPreventiva) || (!eManutencao && !form.titulo.trim()) || manutencaoIncompleta || classificacaoIncompleta || unidadePatrimonialPendente || semAlteracoes(inicial, form)}
           >
             Enviar
           </button>
@@ -773,21 +780,21 @@ function FormularioNovaSolicitacao() {
             </div>
           )}
           {eManutencao && operadorAbreManutencao && (
-            <div className="field nova-solicitacao-campo-tipo">
-              <label htmlFor="manutencao-unidade">Unidade</label>
-              <select id="manutencao-unidade" value={unidadeTriagem} required onChange={(evento) => {
-                setUnidadeTriagem(evento.target.value);
+            <div className="nova-solicitacao-campo-tipo">
+              <BuscaUnidade id="manutencao-unidade" unidades={unidades} valor={unidadeTriagem} required onChange={id => {
+                setUnidadeTriagem(id);
                 setBuscaManual(false);
                 setSetoresDaUnidade([]);
                 setAbertos([]);
                 setAcrescentarEm(null);
                 setForm({ ...form, setorIds: [], setorEquipamentoId: '', localAfetado: '', equipamentoManutencaoId: '', buscaTombamento: '', categoriaEquipamentoId: '', tipoEquipamentoManutencaoId: '' });
-              }}>
-                <option value="">Selecione...</option>
-                {unidades.map((unidade) => <option key={unidade.id} value={unidade.id}>{unidade.nome}</option>)}
-              </select>
+              }} />
             </div>
           )}
+          {eManutencao && !operadorAbreManutencao && unidadeVinculada && <div className="field nova-solicitacao-campo-tipo">
+            <label htmlFor="manutencao-unidade-vinculada">Unidade Solicitante</label>
+            <input id="manutencao-unidade-vinculada" readOnly value={unidadeVinculada} />
+          </div>}
           {tipo === 'MANUTENCAO_CIVIL' && <div className="field nova-solicitacao-campo-tipo">
             <label htmlFor="civil-tipo-manutencao">Tipo de Manutenção</label>
             <input id="civil-tipo-manutencao" value={infraestrutura?.nome ?? opcaoCivil?.nome ?? 'Corretiva'} readOnly disabled={usuario?.perfil === 'UNIDADE'} />
@@ -845,6 +852,18 @@ function FormularioNovaSolicitacao() {
               required
             />
           </div>
+          {operadorPatrimonio ? <BuscaUnidade id="patrimonio-unidade" rotulo="Unidade Solicitante *" required
+            unidades={unidades.filter(unidade => unidade.ativo !== false)} valor={unidadeTriagem} onChange={id => { setUnidadeTriagem(id);
+              setLayoutPatrimonial('');
+              setForm(atual => ({ ...atual, unidadeDestinoId: '',
+                itensSubstituicao: atual.itensSubstituicao.map(item => ({ ...item, equipamentoId: '' })),
+                itensRecolha: atual.itensRecolha.map(item => ({ ...item, equipamentoId: '' })),
+                itensEmprestimo: atual.itensEmprestimo.map(item => ({ ...item, equipamentoId: '' })),
+              })); }} />
+            : unidadeVinculada && tipo !== 'CESSAO_USO' && <div className="field">
+              <label htmlFor="patrimonio-unidade-vinculada">Unidade Solicitante</label>
+              <input id="patrimonio-unidade-vinculada" readOnly value={unidadeVinculada} />
+            </div>}
           {exigeClassificacao && <div className="field">
             <label htmlFor="patrimonio-ambiente">Ambiente de Uso *</label>
             <select id="patrimonio-ambiente" value={ambienteUso} onChange={(e) => setAmbienteUso(e.target.value)} required>
@@ -931,7 +950,7 @@ function FormularioNovaSolicitacao() {
                     <div className="itens-celula" data-rotulo="Item a substituir">
                       <SelectEquipamento
                         label="Item a substituir"
-                        equipamentos={equipamentos}
+                        equipamentos={equipamentos.filter(item => item.unidade.id === unidadePatrimonio)}
                         value={item.equipamentoId}
                         idsExcluidos={idsEmUso('itensSubstituicao', 'equipamentoId', i)}
                         onChange={(id) => editarItem('itensSubstituicao', i, { equipamentoId: id })}
@@ -1039,7 +1058,7 @@ function FormularioNovaSolicitacao() {
                     <div className="itens-celula" data-rotulo="Item">
                       <SelectEquipamento
                         label="Item"
-                        equipamentos={equipamentos}
+                        equipamentos={equipamentos.filter(item => item.unidade.id === unidadePatrimonio)}
                         value={item.equipamentoId}
                         idsExcluidos={idsEmUso('itensRecolha', 'equipamentoId', i)}
                         onChange={(id) => editarItem('itensRecolha', i, { equipamentoId: id })}
@@ -1058,22 +1077,9 @@ function FormularioNovaSolicitacao() {
             <div className="form-secao">
               <div className="form-secao-titulo">Itens a Emprestar</div>
               <div className="info-grid itens-alinhado">
-                <div className="field">
-                  <label htmlFor="emprestimo-unidade">Unidade de Destino *</label>
-                  <select
-                    id="emprestimo-unidade"
-                    value={form.unidadeDestinoId}
-                    onChange={(e) => setForm({ ...form, unidadeDestinoId: e.target.value })}
-                    required
-                  >
-                    <option value="">Selecione...</option>
-                    {unidades.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.nome}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <BuscaUnidade id="emprestimo-unidade" rotulo="Unidade de Destino *"
+                  unidades={unidades.filter(unidade => unidade.id !== unidadePatrimonio)} valor={form.unidadeDestinoId}
+                  onChange={id => setForm({ ...form, unidadeDestinoId: id })} required />
                 <div className="field">
                   <label htmlFor="emprestimo-data">Data Final do Empréstimo *</label>
                   <input
@@ -1095,7 +1101,7 @@ function FormularioNovaSolicitacao() {
                     <div className="itens-celula" data-rotulo="Item">
                       <SelectEquipamento
                         label="Item"
-                        equipamentos={equipamentos}
+                        equipamentos={equipamentos.filter(item => item.unidade.id === unidadePatrimonio)}
                         value={item.equipamentoId}
                         idsExcluidos={idsEmUso('itensEmprestimo', 'equipamentoId', i)}
                         onChange={(id) => editarItem('itensEmprestimo', i, { equipamentoId: id })}

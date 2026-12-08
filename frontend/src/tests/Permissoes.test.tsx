@@ -144,7 +144,7 @@ describe('Cadastro de usuário: permissões do operador', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Adicionar Sugestões de SAP' }));
     await userEvent.type(screen.getByLabelText('E-mail'), 'sap@exemplo.org');
     await userEvent.type(screen.getByLabelText('Matrícula'), '00027');
-    await userEvent.type(screen.getByLabelText('IP fixo'), '192.0.2.20');
+    await userEvent.type(screen.getByLabelText('IP Fixo para a Intranet'), '192.0.2.20');
     await userEvent.type(screen.getByLabelText('Número de Usuário da Prefeitura'), 'sap.pessoa');
     expect(screen.getByRole('link', { name: 'Solicitações de perfil' })).toHaveAttribute('href', '/configuracoes/usuarios/pedidos-acesso');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));

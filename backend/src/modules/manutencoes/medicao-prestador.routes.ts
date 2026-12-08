@@ -55,7 +55,7 @@ function planilha(item: ChamadoParaMedicao) {
   const periodos = item.contrato?.periodosMedicao ?? [];
   const periodo = periodoDoChamado(item, periodos);
   return {
-    id: item.id, tipo: item.tipo, numero: item.numero, titulo: item.titulo, medido: Boolean(item.medicaoPrestador), osExecutada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.executadaEm), osAssinada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.documentos.length), contrato: item.contrato?.numero ?? '',
+    id: item.id, tipo: item.tipo, numero: item.numero, titulo: item.titulo, aprovada: Boolean(item.conferidoMedicaoEm), medido: Boolean(item.medicaoPrestador), osExecutada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.executadaEm), osAssinada: item.tipo === 'EQUIPAMENTO' || Boolean(item.ordemServico?.documentos.length), contrato: item.contrato?.numero ?? '',
     cronogramaConfigurado: periodos.length > 0, periodo,
     regraSinapi: item.contrato?.regraSinapi, orientacaoSinapi: item.contrato?.orientacaoSinapi, unidade: item.unidade.nome, local: item.localAfetado, os: item.ordemServico?.numero ?? null,
     relatorioExecucao: item.ordemServico?.relatorioExecucao ?? item.ordemServico?.observacaoExecucao ?? null,
@@ -185,28 +185,6 @@ medicaoPrestadorRouter.post('/chamado/:id/precificar', validarBody(itemMedicao),
   });
   if (!chamado) throw new AppError('Chamado indisponível para medição.', 404);
   res.json(await precificarItem(chamado, req.body));
-});
-
-medicaoPrestadorRouter.delete('/chamado/:id', async (req, res) => {
-  const { prestadorId, sub } = req.usuario!;
-  if (!prestadorId) throw new AppError('Conta sem empresa vinculada.', 403);
-  const id = z.string().uuid().parse(req.params.id);
-  await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM prestador_servico WHERE id = ${prestadorId} FOR UPDATE`;
-    await tx.$queryRaw`SELECT m.id FROM manutencao m JOIN contrato c ON c.id = m.contrato_id
-      WHERE m.id = ${id} AND c.prestador_id = ${prestadorId} FOR UPDATE OF m`;
-    const chamado = await tx.manutencao.findFirst({
-      where: { id, tipo: 'CIVIL', contrato: { prestadorId }, medicaoPrestador: { medicao: { prestadorId } } },
-      select: { status: true, conferidoMedicaoEm: true, medicaoPrestador: { select: { medicaoId: true } } },
-    });
-    if (!chamado?.medicaoPrestador) throw new AppError('Medição do chamado não encontrada.', 404);
-    if (chamado.conferidoMedicaoEm || chamado.status === 'CONCLUIDA') throw new AppError('A medição já foi conferida.', 409);
-    const medicaoId = chamado.medicaoPrestador.medicaoId;
-    await tx.medicaoPrestadorChamado.delete({ where: { manutencaoId: id } });
-    await registrarAuditoria({ usuarioId: sub, acao: 'REMOVER_MEDICAO_DO_CHAMADO', entidade: 'medicao_prestador',
-      entidadeId: medicaoId, dadosAntes: { manutencaoId: id } }, tx);
-  });
-  res.status(204).end();
 });
 
 const nomeCatalogo = 'Catálogo de peças de equipamentos';

@@ -12,7 +12,7 @@ export type ChamadoMedicao = {
   cronogramaConfigurado?: boolean; periodo?: PeriodoMedicao | null;
   regraSinapi?: string; orientacaoSinapi?: string | null;
   id: string; numero: number; titulo: string | null; medido?: boolean; osExecutada?: boolean; osAssinada?: boolean; contrato: string; unidade: string; local: string | null;
-  os: number | null; relatorioExecucao?: string | null; encerradoEm: string | null; linhas: LinhaMedicao[];
+  os: number | null; relatorioExecucao?: string | null; encerradoEm: string | null; aprovada?: boolean; linhas: LinhaMedicao[];
 };
 export type DocumentoMedicao = {
   numero: string; periodo?: ReferenciaMedicao; emissao?: number; empresa: EmpresaMedicao; chamados: ChamadoMedicao[]; total: number; emitidaEm: string; emitidoPor: string;
