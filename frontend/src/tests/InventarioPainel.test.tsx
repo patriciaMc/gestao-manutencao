@@ -116,8 +116,10 @@ it('agrupa os atalhos do Patrimônio e destaca a página atual', async () => {
 
   await userEvent.click(patrimonio.getByRole('button', { name: 'Solicitações' }));
   expect(patrimonio.getByRole('link', { name: 'Triagem' })).toHaveAttribute('href', '/solicitacoes/triagem');
-  expect(patrimonio.getByRole('link', { name: 'Atas' })).toHaveAttribute('href', '/atas');
-  expect(patrimonio.getByRole('link', { name: 'Relatórios' })).toHaveAttribute('href', '/relatorios/inventario');
+  await userEvent.click(patrimonio.getByRole('button', { name: 'Administração' }));
+  const administracao = within(patrimonio.getByRole('group', { name: 'Administração' }));
+  expect(administracao.getByRole('link', { name: 'Atas' })).toHaveAttribute('href', '/atas');
+  expect(administracao.getByRole('link', { name: 'Relatórios' })).toHaveAttribute('href', '/relatorios/inventario?visao=dashboard');
   localStorage.clear();
 });
 

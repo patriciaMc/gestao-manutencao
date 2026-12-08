@@ -5,7 +5,7 @@ import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { setorDoPrestador } from '../utils/perfisPrestador';
 import { setorDaTriagem } from '../utils/perfisTriagem';
 import { ehRelatorioPatrimonial } from '../utils/relatorios';
-import { modalidadeContratualAtiva, secaoContratualAtiva, secoesContratuais } from '../utils/contratosNavegacao';
+import { emAdministracaoPatrimonial, modalidadeContratualAtiva, secaoContratualAtiva, secoesContratuais, secoesPatrimoniais } from '../utils/contratosNavegacao';
 import { pode, podeConsultarMedicao, podeGerenciarCatalogo, type Permissao } from '../utils/permissoes';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import './Gestao.css';
@@ -34,7 +34,6 @@ import {
   IconeInicio,
   IconeInventario,
   IconeLogout,
-  IconeRelatorios,
   IconeMenu,
   IconeUnidades,
   IconeUsuarios,
@@ -54,8 +53,9 @@ const TABS: TabDef[] = [
   { para: '/inventario', rotulo: 'Inventário', icone: <IconeInventario />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO'] },
   { para: '/solicitacoes', rotulo: 'Solicitações patrimoniais', icone: <IconeSolicitacoes />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO'], permissoes: ['SOLICITACOES_GERENCIAR', 'MANUTENCAO_ESCREVER'] },
   { para: '/estoque', rotulo: 'Estoque', icone: <IconeEstoque />, perfis: ['OPERADOR', 'GALPAO'], permissoes: ['ESTOQUE_GERENCIAR'] },
-  { para: '/atas', rotulo: 'Atas', icone: <IconeAtas />, perfis: ['OPERADOR'], permissoes: ['ATAS_GERENCIAR'] },
 ];
+
+const ORDEM_ADMINISTRACAO = ['atas', 'contratos', 'monitoramento', 'relatorios'];
 
 // Navegação própria da página de Configurações; grupos abrem seus submenus enquanto a seção está ativa
 interface SecaoConfiguracoes {
@@ -184,7 +184,7 @@ export function Layout() {
   const setorAdministracao = setorDaAdministracao(usuario);
   const moduloDaConta = setorTriagem?.modulo ?? setorPrestador?.modulo ?? setorAdministracao?.modulo;
   const veSolicitacoesPatrimoniais = !moduloDaConta || moduloDaConta === 'patrimonio';
-  const tabs = TABS.filter((t) => (t.para !== '/solicitacoes' || veSolicitacoesPatrimoniais) && (t.para !== '/atas' || !setorAdministracao) && t.perfis.includes(usuario.perfil) && (!t.permissoes || usuario.perfil !== 'OPERADOR' || pode(usuario, ...t.permissoes)));
+  const tabs = TABS.filter((t) => (t.para !== '/solicitacoes' || veSolicitacoesPatrimoniais) && t.perfis.includes(usuario.perfil) && (!t.permissoes || usuario.perfil !== 'OPERADOR' || pode(usuario, ...t.permissoes)));
   const gerenciaCatalogo = podeGerenciarCatalogo(usuario);
   const secoesConfiguracoes = SECOES_CONFIGURACOES
     .filter((item) => pode(usuario, ...item.permissoes) || (item.prefixo === '/configuracoes/itens' && gerenciaCatalogo))
@@ -192,15 +192,14 @@ export function Layout() {
       ...item, sub: [...(item.sub ?? []), { para: '/configuracoes/itens/padrao', rotulo: 'Padrão de Nomenclatura' }],
     } : item);
   const secaoContratual = secaoContratualAtiva(location.pathname);
-  const modalidadeDaSecao = modalidadeContratualAtiva(location.pathname, location.search);
+  const administracaoPatrimonial = setorAdministracao ? setorAdministracao.modulo === 'patrimonio'
+    : emAdministracaoPatrimonial(location.pathname, location.search);
+  const modalidadeDaSecao = setorAdministracao?.modalidade ?? modalidadeContratualAtiva(location.pathname, location.search) ?? 'CIVIL';
   const secoesAdministracao = secoesContratuais(usuario);
-  const veSecaoContratual = secoesAdministracao.length > 0;
-  const caminhoPagamento = setorAdministracao?.modalidade ? `${ROTA_MEDICOES_PAGAMENTO}?modalidade=${setorAdministracao.modalidade}` : ROTA_MEDICOES_PAGAMENTO;
-  const veMedicoesPagamento = setorAdministracao?.modulo !== 'patrimonio' && podeConsultarMedicao(usuario);
-  const emAdministracao = emMedicoesPagamento || Boolean(secaoContratual && (!modalidadeDaSecao || setorAdministracao)) ||
-    location.pathname === '/relatorios/visao-geral';
-  const administracaoId = 'sidebar-opcoes-administracao';
-  const administracaoAberta = grupoAberto(administracaoId, true);
+  const secoesAdministracaoPatrimonial = veSolicitacoesPatrimoniais ? secoesPatrimoniais(usuario) : [];
+  const veMedicoesPagamento = moduloDaConta !== 'patrimonio' && podeConsultarMedicao(usuario);
+  const secaoPatrimonialAtiva = ehRelatorioPatrimonial(location.pathname.split('/relatorios/')[1]) ? 'relatorios'
+    : administracaoPatrimonial ? secaoContratual : undefined;
   const emConfiguracoes = location.pathname.startsWith('/configuracoes');
   const emConversas = location.pathname.startsWith('/conversas');
   const { conversas, erro: erroConversas } = useConversas(emConversas || sinoAberto);
@@ -392,42 +391,17 @@ export function Layout() {
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /><span className="sidebar-rotulo">Minha Unidade</span>
           </NavLink>}
-          {(veSecaoContratual || veMedicoesPagamento) && (
-            <div className="sidebar-modulo" role="group" aria-label="Administração">
-              <button className="sidebar-modulo-titulo sidebar-modulo-toggle" type="button" aria-expanded={administracaoAberta}
-                aria-controls={administracaoId} onClick={() => alternarGrupo(administracaoId, administracaoAberta)}>
-                <span className="sidebar-rotulo">Administração{setorAdministracao && ` · ${setorAdministracao.nome}`}</span><IconeChevron />
-              </button>
-              <div id={administracaoId} className="sidebar-modulo-opcoes" hidden={!administracaoAberta}>
-                <div className="sidebar-submenu">
-                  {['atas', 'contratos', 'monitoramento', 'relatorios'].flatMap(id => secoesAdministracao.filter(secao => secao.id === id))
-                    .map(secao => {
-                      const relatorios = secao.id === 'relatorios';
-                      const destino = relatorios && !setorAdministracao ? '/relatorios/visao-geral' : secao.para;
-                      const ativo = emAdministracao && (relatorios ? location.pathname === destino : secao.id === secaoContratual);
-                      return <Link key={secao.id} to={destino} onClick={fecharSidebar}
-                        className={`sidebar-sublink${ativo ? ' active' : ''}`} aria-current={ativo ? 'page' : undefined}>
-                        <span className="sidebar-rotulo">{secao.nome}</span>
-                      </Link>;
-                    })}
-                  {veMedicoesPagamento && <Link to={caminhoPagamento} onClick={fecharSidebar}
-                    className={`sidebar-sublink${emMedicoesPagamento ? ' active' : ''}`}
-                    aria-current={emMedicoesPagamento ? 'page' : undefined}>
-                    <span className="sidebar-rotulo">{NOME_MEDICOES_PAGAMENTO}</span>
-                  </Link>}
-                </div>
-              </div>
-            </div>
-          )}
           {[
-            { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque', '/atas'] },
+            { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque'] },
             { nome: 'Manutenção', rotas: [] },
-          ].filter(modulo => modulo.nome !== 'Patrimônio' || !setorAdministracao?.modalidade).map((modulo) => {
+          ].filter(modulo => modulo.nome !== 'Patrimônio' || veSolicitacoesPatrimoniais).map((modulo) => {
             const itens = modulo.rotas.flatMap((rota) => tabs.filter((tab) => tab.para === rota));
             const veChamados = pode(usuario, 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR') ||
               usuario.perfil === 'UNIDADE' || usuario.perfil === 'TERCEIRIZADA';
-            const veManutencao = modulo.nome === 'Manutenção' && moduloDaConta !== 'patrimonio' && (veChamados || (!setorAdministracao && veSecaoContratual));
-            if (!itens.length && !veManutencao) return null;
+            const veManutencao = modulo.nome === 'Manutenção' && moduloDaConta !== 'patrimonio' &&
+              (veChamados || secoesAdministracao.length > 0 || veMedicoesPagamento);
+            const veAdministracaoPatrimonial = modulo.nome === 'Patrimônio' && secoesAdministracaoPatrimonial.length > 0;
+            if (!itens.length && !veManutencao && !veAdministracaoPatrimonial) return null;
             const busca = new URLSearchParams(location.search);
             const podeAbrirPatrimonial = usuario.perfil === 'UNIDADE' || pode(usuario, 'SOLICITACOES_GERENCIAR', 'MANUTENCAO_ESCREVER');
             const podeListarPatrimoniais = usuario.perfil !== 'OPERADOR' || pode(usuario, 'SOLICITACOES_GERENCIAR');
@@ -442,6 +416,10 @@ export function Layout() {
             const inventarioAtivo = location.pathname.startsWith('/inventario');
             const inventarioAberto = grupoAberto('sidebar-inventario', inventarioAtivo);
             const cadastrosAbertos = grupoAberto('sidebar-cadastros-patrimonio', false);
+            const administracaoPatrimonioId = 'sidebar-administracao-patrimonio';
+            const chaveAdministracaoPatrimonio = secaoPatrimonialAtiva ? `${administracaoPatrimonioId}:${location.key}` : administracaoPatrimonioId;
+            const administracaoPatrimonioAberta = grupoAberto(chaveAdministracaoPatrimonio,
+              Boolean(secaoPatrimonialAtiva) || setorAdministracao?.modulo === 'patrimonio');
             const moduloId = modulo.nome === 'Patrimônio' ? 'sidebar-opcoes-patrimonio' : 'sidebar-opcoes-manutencao';
             const moduloAberto = grupoAberto(moduloId, true);
             return <div key={modulo.nome} className="sidebar-modulo" role="group" aria-label={modulo.nome}>
@@ -479,6 +457,7 @@ export function Layout() {
                     const agendaAtiva = location.pathname === '/avaliacao-tecnica/agenda' && busca.get('tipo') === modalidadeAvaliacao;
                     const cronogramasAtivos = location.pathname.startsWith('/programacoes') && busca.get('modalidade') === modalidadeAvaliacao;
                     const contratosAtivos = location.pathname.startsWith('/contratos') && (setorPrestador?.modalidade ?? busca.get('modalidade')) === modalidadeAvaliacao;
+                    const secoesDoModulo = secoesContratuais(usuario, modalidadeAvaliacao);
                     const rotas = [
                       { id: 'chamados', rotulo: 'Chamados', links: [
                         { exibir: usuario.perfil === 'UNIDADE' || pode(usuario, 'MANUTENCAO_ESCREVER'),
@@ -508,12 +487,16 @@ export function Layout() {
                         { exibir: podeMedir, para: `/medicao/${chave}`, rotulo: 'Medição', ativo: medicaoAtiva },
                         { exibir: podeMedir, para: `/gestao-medicoes/${chave}`, rotulo: 'Gestão de Medição', ativo: gestaoAtiva },
                       ] },
-                      { id: 'contratos', rotulo: ehPrestador ? 'Contratos' : 'Contratos e Atas', links: ehPrestador ? [
+                      ehPrestador ? { id: 'contratos', rotulo: 'Contratos', links: [
                         { exibir: true, para: `/contratos?modalidade=${modalidadeAvaliacao}`, rotulo: 'Contratos', ativo: contratosAtivos },
-                      ] : (setorAdministracao ? [] : secoesContratuais(usuario, modalidadeAvaliacao)).map(secao => ({
-                        exibir: true, para: secao.para, rotulo: secao.nome,
-                        ativo: secaoContratual === secao.id && modalidadeDaSecao === modalidadeAvaliacao,
-                      })) },
+                      ] } : { id: 'administracao', rotulo: 'Administração', links: [
+                        ...ORDEM_ADMINISTRACAO.flatMap(id => secoesDoModulo.filter(secao => secao.id === id)).map(secao => ({
+                          exibir: true, para: secao.para, rotulo: secao.nome,
+                          ativo: !administracaoPatrimonial && secaoContratual === secao.id && modalidadeDaSecao === modalidadeAvaliacao,
+                        })),
+                        { exibir: veMedicoesPagamento, para: `${ROTA_MEDICOES_PAGAMENTO}?modalidade=${modalidadeAvaliacao}`,
+                          rotulo: NOME_MEDICOES_PAGAMENTO, ativo: emMedicoesPagamento && modalidadeDaSecao === modalidadeAvaliacao },
+                      ] },
                     ];
                     const rotaAtiva = ativo || rotas.some(({ links }) => links.some(link => link.exibir && link.ativo));
                     const chaveAbertura = rotaAtiva ? `${chave}:${location.key}` : chave;
@@ -538,7 +521,8 @@ export function Layout() {
                           const grupoId = `${submenuId}-${id}`;
                           const grupoAtivo = linksVisiveis.some(link => link.ativo);
                           const chaveGrupo = grupoAtivo ? `${grupoId}:${location.key}` : grupoId;
-                          const grupoExpandido = grupoAberto(chaveGrupo, grupoAtivo || id === 'chamados');
+                          const grupoExpandido = grupoAberto(chaveGrupo, grupoAtivo || id === 'chamados' ||
+                            (id === 'administracao' && setorAdministracao?.modulo === chave));
                           return <OpcoesManutencao key={id} id={grupoId} nome={rotulo} aberto={grupoExpandido}
                             ativo={grupoAtivo} alternar={() => alternarGrupo(chaveGrupo, grupoExpandido)}>
                             {linksVisiveis.map(link => (
@@ -608,20 +592,17 @@ export function Layout() {
                       {tab.icone} Estoque
                     </NavLink>
                   ))}
-                  {itens.filter(tab => tab.para === '/atas').map(tab => {
-                    const atual = location.pathname.startsWith('/atas') && !modalidadeDaSecao;
-                    return <Link key={tab.para} to={tab.para} onClick={fecharSidebar} aria-current={atual ? 'page' : undefined}
-                      className={`sidebar-sublink sidebar-sublink--com-icone${atual ? ' active' : ''}`}>
-                      {tab.icone} Atas
-                    </Link>;
-                  })}
-                  {pode(usuario, 'RELATORIOS_VISUALIZAR') && (
-                    <Link to="/relatorios/inventario" onClick={fecharSidebar}
-                      aria-current={ehRelatorioPatrimonial(location.pathname.split('/relatorios/')[1]) ? 'page' : undefined}
-                      className={`sidebar-sublink sidebar-sublink--com-icone${ehRelatorioPatrimonial(location.pathname.split('/relatorios/')[1]) ? ' active' : ''}`}>
-                      <IconeRelatorios /> Relatórios
-                    </Link>
-                  )}
+                  {veAdministracaoPatrimonial && <GrupoPatrimonio id={administracaoPatrimonioId} nome="Administração"
+                    icone={<IconeAtas />} aberto={administracaoPatrimonioAberta} ativo={Boolean(secaoPatrimonialAtiva)}
+                    alternar={() => alternarGrupo(chaveAdministracaoPatrimonio, administracaoPatrimonioAberta)}>
+                    {secoesAdministracaoPatrimonial.map(secao => {
+                      const atual = secaoPatrimonialAtiva === secao.id;
+                      return <Link key={secao.id} to={secao.para} onClick={fecharSidebar}
+                        aria-current={atual ? 'page' : undefined} className={`sidebar-sublink${atual ? ' active' : ''}`}>
+                        {secao.nome}
+                      </Link>;
+                    })}
+                  </GrupoPatrimonio>}
                 </div>
               )}
               </div>

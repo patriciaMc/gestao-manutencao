@@ -830,11 +830,13 @@
       };
       if (metodo === 'GET' && !id) {
         const modalidade = url.searchParams.get('modalidade');
-        if (modalidade !== null && modalidade !== 'CIVIL' && modalidade !== 'EQUIPAMENTO') return erro('Modalidade inválida.', 422);
+        if (modalidade !== null && !['CIVIL', 'EQUIPAMENTO', 'PATRIMONIO'].includes(modalidade)) return erro('Modalidade inválida.', 422);
         if (setorAdministrativo && modalidade && modalidade !== setorAdministrativo) return erroSetor();
+        if (!ata && modalidade === 'PATRIMONIO') return erro('Selecione uma modalidade de manutenção para os contratos.', 422);
+        const modalidadeAta = modalidade === 'PATRIMONIO' ? null : modalidade;
         const busca = (url.searchParams.get('busca') || '').toLowerCase();
         const inicio = (Math.max(1, Number(url.searchParams.get('pagina')) || 1) - 1) * 20;
-        const registros = instrumentos.filter(i => setorAdministrativo || !modalidade || (ata ? i.modalidade === modalidade
+        const registros = instrumentos.filter(i => setorAdministrativo || !modalidade || (ata ? (i.modalidade ?? null) === modalidadeAta
           : i.itens?.some(item => item.modalidade === modalidade))).map(resumo)
           .filter(i => [i.numero, i.fornecedor, i.processoSei].some(v => v?.toLowerCase().includes(busca)))
           .sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR'));

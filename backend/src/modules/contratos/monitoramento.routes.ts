@@ -55,7 +55,7 @@ const unificar = z.strictObject({
 });
 const paginacao = z.object({
   busca: z.string().trim().max(100).default(''),
-  modalidade: z.enum(['CIVIL', 'EQUIPAMENTO']).optional(),
+  modalidade: z.enum(['CIVIL', 'EQUIPAMENTO', 'PATRIMONIO']).optional(),
   pagina: z.coerce.number().int().min(1).max(10000).default(1),
 });
 const versaoSolicitada = z.object({ versao: z.coerce.number().int().positive().optional() });
@@ -103,6 +103,8 @@ for (const tipo of ['contratos', 'atas'] as const) {
     const { busca, pagina, modalidade } = entrada.data;
     const setor = setorAdministrativo(req.usuario!);
     if (setor && modalidade && modalidade !== setor) throw new AppError('Selecione a modalidade do seu setor.', 403);
+    if (!ata && modalidade === 'PATRIMONIO') throw new AppError('Selecione uma modalidade de manutenção para os contratos.', 422);
+    const modalidadeManutencao = modalidade === 'PATRIMONIO' ? null : modalidade;
     const textoBusca = { contains: busca, mode: 'insensitive' } as const;
     const filtros = { orderBy: [{ numero: 'asc' as const }, { id: 'asc' as const }], take: porPagina + 1, skip: (pagina - 1) * porPagina };
     const selecao = { id: true, numero: true, processoSei: true, valorTotal: true, ativo: true,
@@ -110,14 +112,14 @@ for (const tipo of ['contratos', 'atas'] as const) {
     const registros = ata
       ? await prisma.ata.findMany({
         ...filtros,
-        where: { modalidade, ...atasDoSetor(req.usuario!), OR: busca ? [
+        where: { modalidade: modalidadeManutencao, ...atasDoSetor(req.usuario!), OR: busca ? [
           { numero: textoBusca }, { processoSei: textoBusca }, { fornecedor: textoBusca }, { descricao: textoBusca },
         ] : undefined },
         select: { ...selecao, fornecedor: true, saldo: true, vencimento: true },
       })
       : await prisma.contrato.findMany({
         ...filtros,
-        where: { itens: !setor && modalidade ? { some: { modalidade } } : undefined, ...contratosDoSetor(req.usuario!), OR: busca ? [
+        where: { itens: !setor && modalidadeManutencao ? { some: { modalidade: modalidadeManutencao } } : undefined, ...contratosDoSetor(req.usuario!), OR: busca ? [
           { numero: textoBusca }, { processoSei: textoBusca }, { prestador: { nome: textoBusca } }, { objeto: textoBusca },
         ] : undefined },
         select: { ...selecao, prestador: { select: { nome: true } }, objeto: true, vigenciaInicio: true, vigenciaFim: true, status: true },

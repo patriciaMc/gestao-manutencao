@@ -117,6 +117,10 @@ rodar('Monitoramento de Contratos e Atas no PostgreSQL', () => {
     expect((await listar('/atas', equipamentos)).body).toMatchObject([{ modalidade: 'EQUIPAMENTO' }]);
     expect((await listar('/monitoramento/atas', civil)).body.registros).toMatchObject([{ id: ataCivil.body.id }]);
     expect((await listar('/monitoramento/atas?modalidade=EQUIPAMENTO', civil)).status).toBe(403);
+    expect((await listar('/monitoramento/atas?modalidade=PATRIMONIO', civil)).status).toBe(403);
+    const geral = auth('OPERADOR', { sub: autorId, permissoes: ['ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR'] });
+    expect((await listar('/monitoramento/atas?modalidade=PATRIMONIO', geral)).body.registros).toMatchObject([{ id: ataId }]);
+    expect((await listar('/monitoramento/contratos?modalidade=PATRIMONIO', geral)).status).toBe(422);
     expect((await api.patch('/atas/' + ataCivil.body.id).set(civil).send({ modalidade: 'EQUIPAMENTO' })).status).toBe(403);
     expect((await api.patch('/atas/' + ataId).set(civil).send({ descricao: 'Outro setor' })).status).toBe(404);
     expect((await api.put('/monitoramento/atas/' + ataId).set(civil).send(corpo)).status).toBe(404);

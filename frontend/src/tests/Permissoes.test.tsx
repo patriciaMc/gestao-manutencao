@@ -38,7 +38,9 @@ describe('Menu e rotas conforme as permissões do operador', () => {
   it('mostra no menu só as áreas liberadas', async () => {
     mockFetch({ ...operador(['ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR']) });
     abrir('/');
-    const administracao = within(await screen.findByRole('group', { name: 'Administração' }));
+    const patrimonio = within(await screen.findByRole('group', { name: 'Patrimônio' }));
+    await userEvent.click(patrimonio.getByRole('button', { name: 'Administração' }));
+    const administracao = within(patrimonio.getByRole('group', { name: 'Administração' }));
     expect(administracao.getByRole('link', { name: 'Atas' })).toHaveAttribute('href', '/atas');
     expect(administracao.getByRole('link', { name: 'Relatórios' })).toBeInTheDocument();
     expect(administracao.queryByRole('link', { name: 'Conferência para Pagamento' })).not.toBeInTheDocument();
@@ -69,12 +71,16 @@ describe('Menu e rotas conforme as permissões do operador', () => {
     });
     abrir('/administracao/medicoes');
     expect(await screen.findByRole('heading', { name: 'Conferência para Pagamento · Civil' })).toBeVisible();
-    const administracao = within(screen.getByRole('group', { name: 'Administração' }));
+    const civil = within(screen.getByRole('group', { name: 'Civil' }));
+    const administracao = within(civil.getByRole('group', { name: 'Administração' }));
     expect(administracao.getAllByRole('link').map(link => link.textContent)).toEqual(['Contratos', 'Conferência para Pagamento']);
     expect(administracao.getByRole('link', { name: 'Conferência para Pagamento' })).toHaveAttribute('aria-current', 'page');
 
     const modalidades = within(screen.getByRole('navigation', { name: 'Modalidade da Conferência para Pagamento' }));
     await userEvent.click(modalidades.getByRole('link', { name: 'Equipamentos' }));
+    const equipamentos = within(screen.getByRole('group', { name: 'Equipamentos' }));
+    expect(within(equipamentos.getByRole('group', { name: 'Administração' }))
+      .getByRole('link', { name: 'Conferência para Pagamento' })).toHaveAttribute('aria-current', 'page');
     await userEvent.click(screen.getByRole('link', { name: 'Conferir Medições' }));
     expect(await screen.findByRole('heading', { name: 'Conferir Medições · Equipamentos' })).toBeVisible();
     await userEvent.click(screen.getByRole('link', { name: 'Planilhas para o SEI' }));
@@ -86,8 +92,7 @@ describe('Menu e rotas conforme as permissões do operador', () => {
     const chamadas = mockFetch({ ...operador(['MANUTENCAO_CONSULTAR']) });
     abrir('/administracao/medicoes?etapa=conferencia');
     await waitFor(() => expect(window.location.pathname).toBe('/'));
-    const administracao = within(await screen.findByRole('group', { name: 'Administração' }));
-    expect(administracao.queryByRole('link', { name: 'Conferência para Pagamento' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Conferência para Pagamento' })).not.toBeInTheDocument();
     expect(chamadas.some(({ url }) => url.includes('/manutencoes?tipo=') || url.includes('/manutencoes/gestao-medicoes'))).toBe(false);
   });
 

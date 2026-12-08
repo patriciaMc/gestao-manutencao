@@ -65,4 +65,9 @@ it('mantém a consulta de contratos e atas com registros incompletos ou antigos'
   expect((await civil.json()).registros).toEqual([expect.objectContaining({ id: 'ata-demo-civil' })]);
   const equipamento = await demo.chamar('/monitoramento/atas?modalidade=EQUIPAMENTO');
   expect((await equipamento.json()).registros).toEqual([expect.objectContaining({ id: 'ata-demo-equipamento' })]);
+  const patrimonio = await demo.chamar('/monitoramento/atas?modalidade=PATRIMONIO');
+  expect((await patrimonio.json()).registros).toEqual([
+    expect.objectContaining({ id: 'ata-cadastrada' }),
+    expect.objectContaining({ id: 'ata-legada' }),
+  ]);
 });

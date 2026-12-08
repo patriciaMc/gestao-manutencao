@@ -8,8 +8,8 @@ import { useCarga } from '../../hooks/useCarga';
 import { formatarDataHora } from '../../utils/format';
 import { pode } from '../../utils/permissoes';
 import { setorDaAdministracao } from '../../utils/perfisAdministrativos';
-import { comModalidadeContratual, modalidadeContratual, PERMISSOES_MONITORAR_ATAS, PERMISSOES_MONITORAR_CONTRATOS } from '../../utils/contratosNavegacao';
-import type { TipoManutencao } from '../../types';
+import { comModalidadeContratual, modalidadeDeMonitoramento, PERMISSOES_MONITORAR_ATAS, PERMISSOES_MONITORAR_CONTRATOS,
+  type EscopoMonitoramento } from '../../utils/contratosNavegacao';
 import { ABAS, COLUNAS, COLUNAS_RESUMO, OBRIGATORIO, VAZIO, calcularMonitoramento, centavos, normalizarDecimal, reais,
   type Aba, type Dados, type Instrumento, type Linha, type Registro, type TipoInstrumento, type Versao } from './dados';
 import './Monitoramento.css';
@@ -31,14 +31,16 @@ export function MonitoramentoLista() {
   const { usuario } = useAuth();
   const [parametros, setParametros] = useSearchParams();
   const setor = setorDaAdministracao(usuario);
-  const contratos = setor?.modulo !== 'patrimonio' && pode(usuario, ...PERMISSOES_MONITORAR_CONTRATOS);
+  const modalidade = setor ? setor.modalidade ?? 'PATRIMONIO' : modalidadeDeMonitoramento(parametros.get('modalidade'));
+  const patrimonial = modalidade === 'PATRIMONIO';
+  const contratos = !patrimonial && pode(usuario, ...PERMISSOES_MONITORAR_CONTRATOS);
   const atas = pode(usuario, ...PERMISSOES_MONITORAR_ATAS);
-  const tipo: TipoInstrumento = atas && (parametros.get('tipo') === 'atas' || !contratos) ? 'atas' : 'contratos';
-  const modalidade = setor ? setor.modalidade : modalidadeContratual(parametros.get('modalidade'));
+  const tipo: TipoInstrumento = patrimonial || (atas && (parametros.get('tipo') === 'atas' || !contratos)) ? 'atas' : 'contratos';
   const busca = parametros.get('busca') ?? '';
   const pagina = Math.max(1, Number(parametros.get('pagina')) || 1);
   const caminho = comModalidadeContratual(`/monitoramento/${tipo}?busca=${encodeURIComponent(busca)}&pagina=${pagina}`, modalidade);
-  const { dados, carregando, falha, recarregar } = useCarga(() => api.get<Lista>(caminho), true,
+  const podeConsultar = tipo === 'atas' ? atas : contratos;
+  const { dados, carregando, falha, recarregar } = useCarga(() => api.get<Lista>(caminho), podeConsultar,
     'Não foi possível carregar os instrumentos.', caminho);
   const podeCadastrar = tipo === 'atas' ? pode(usuario, 'ATAS_GERENCIAR') : !setor && pode(usuario, 'CONTRATOS_GERENCIAR');
 
@@ -56,9 +58,10 @@ export function MonitoramentoLista() {
   }
 
   const area = modalidade === 'CIVIL' ? ' · Civil' : modalidade === 'EQUIPAMENTO' ? ' · Equipamentos' : '';
+  if (!podeConsultar) return <Navigate to="/" replace />;
   return <section className="gestao-page monitoramento" aria-labelledby="monitoramento-lista">
-    <header className="page-header"><h2 id="monitoramento-lista">{setor?.modulo === 'patrimonio' ? 'Monitoramento de Atas Patrimoniais' : 'Monitoramento de Contratos e Atas' + area}</h2>
-      {podeCadastrar && <Link className="btn btn-primary" to={comModalidadeContratual(tipo === 'atas' ? '/atas/nova' : '/contratos/novo', modalidade)}>
+    <header className="page-header"><h2 id="monitoramento-lista">{patrimonial ? 'Monitoramento de Atas Patrimoniais' : 'Monitoramento de Contratos e Atas' + area}</h2>
+      {podeCadastrar && <Link className="btn btn-primary" to={comModalidadeContratual(tipo === 'atas' ? '/atas/nova' : '/contratos/novo', patrimonial ? null : modalidade)}>
         {tipo === 'atas' ? 'Nova Ata' : 'Novo Contrato'}
       </Link>}
     </header>
@@ -109,15 +112,15 @@ export function MonitoramentoDetalhe() {
   const { usuario } = useAuth();
   const [parametros] = useSearchParams();
   const setor = setorDaAdministracao(usuario);
-  const modalidade = setor ? setor.modalidade : modalidadeContratual(parametros.get('modalidade'));
+  const modalidade = setor ? setor.modalidade ?? 'PATRIMONIO' : modalidadeDeMonitoramento(parametros.get('modalidade'));
   const lista = comModalidadeContratual('/monitoramento', modalidade);
   if (!id || (rota !== 'atas' && rota !== 'contratos')) return <Navigate to={lista} replace />;
   const permissoes = rota === 'atas' ? PERMISSOES_MONITORAR_ATAS : PERMISSOES_MONITORAR_CONTRATOS;
-  if ((rota === 'contratos' && setor?.modulo === 'patrimonio') || !pode(usuario, ...permissoes)) return <Navigate to={lista} replace />;
+  if ((rota === 'contratos' && modalidade === 'PATRIMONIO') || !pode(usuario, ...permissoes)) return <Navigate to={lista} replace />;
   return <Detalhe key={rota + id} tipo={rota} id={id} modalidade={modalidade} />;
 }
 
-function Detalhe({ tipo, id, modalidade }: { tipo: TipoInstrumento; id: string; modalidade: TipoManutencao | null }) {
+function Detalhe({ tipo, id, modalidade }: { tipo: TipoInstrumento; id: string; modalidade: EscopoMonitoramento }) {
   const { usuario } = useAuth();
   const ata = tipo === 'atas';
   const editar = pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR', ...(ata
@@ -137,7 +140,7 @@ function Detalhe({ tipo, id, modalidade }: { tipo: TipoInstrumento; id: string; 
 }
 
 function Acompanhamento({ instrumento, registro, historico: inicial, tipo, caminho, editar, modalidade }: Visao & {
-  tipo: TipoInstrumento; caminho: string; editar: boolean; modalidade: TipoManutencao | null;
+  tipo: TipoInstrumento; caminho: string; editar: boolean; modalidade: EscopoMonitoramento;
 }) {
   const { usuario } = useAuth();
   const [historico, setHistorico] = useState(inicial);
@@ -308,7 +311,7 @@ function Acompanhamento({ instrumento, registro, historico: inicial, tipo, camin
             : instrumento.inicio ? `Início em ${data(instrumento.inicio)}` : 'Vigência não informada'}
             {instrumento.processoSei && ` · SEI ${instrumento.processoSei}`}</p></div>
         <div className="actions-row">
-          {podeVerFicha && <Link className="btn btn-outline" to={comModalidadeContratual(`/${tipo}/${instrumento.id}`, modalidade)}>Abrir {tipo === 'atas' ? 'Ata' : 'Contrato'}</Link>}
+          {podeVerFicha && <Link className="btn btn-outline" to={comModalidadeContratual(`/${tipo}/${instrumento.id}`, modalidade === 'PATRIMONIO' ? null : modalidade)}>Abrir {tipo === 'atas' ? 'Ata' : 'Contrato'}</Link>}
           {podeVerFinanceiro && <Link className="btn btn-outline" to={comModalidadeContratual(`/contratos/${instrumento.id}/financeiro`, modalidade)}>Financeiro Oficial</Link>}
           <StatusPill valor={corStatus(instrumento.situacao)}>{NOME_STATUS[instrumento.situacao]}</StatusPill>
         </div>

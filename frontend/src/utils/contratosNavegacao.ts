@@ -4,6 +4,7 @@ import type { TipoManutencao, Usuario } from '../types';
 import { pode, type Permissao } from './permissoes';
 
 type UsuarioNavegacao = Pick<Usuario, 'perfil' | 'permissoes' | 'tipoConta'> | null | undefined;
+export type EscopoMonitoramento = TipoManutencao | 'PATRIMONIO' | null;
 
 export const PERMISSOES_LISTAR_CONTRATOS = ['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR'] satisfies Permissao[];
 export const PERMISSOES_MONITORAR_CONTRATOS = [
@@ -23,7 +24,11 @@ export function modalidadeContratual(valor: string | null): TipoManutencao | nul
   return valor === 'CIVIL' || valor === 'EQUIPAMENTO' ? valor : null;
 }
 
-export function comModalidadeContratual(caminho: string, modalidade: TipoManutencao | null) {
+export function modalidadeDeMonitoramento(valor: string | null): EscopoMonitoramento {
+  return valor === 'PATRIMONIO' ? valor : modalidadeContratual(valor);
+}
+
+export function comModalidadeContratual(caminho: string, modalidade: EscopoMonitoramento) {
   if (!modalidade) return caminho;
   return `${caminho}${caminho.includes('?') ? '&' : '?'}modalidade=${modalidade}`;
 }
@@ -44,6 +49,25 @@ export function secoesContratuais(usuario: UsuarioNavegacao, modalidade: TipoMan
       ? setor?.relatorio ?? (modalidadeDaConta === 'EQUIPAMENTO' ? '/relatorios/manutencao-equipamentos' : secao.para)
       : comModalidadeContratual(secao.para, modalidadeDaConta),
   }));
+}
+
+export function secoesPatrimoniais(usuario: UsuarioNavegacao) {
+  return secoesContratuais(usuario).flatMap(secao => {
+    if (secao.id === 'atas') return [secao];
+    if (secao.id === 'monitoramento' && pode(usuario, ...PERMISSOES_MONITORAR_ATAS)) {
+      return [{ ...secao, para: '/monitoramento?tipo=atas&modalidade=PATRIMONIO' }];
+    }
+    if (secao.id === 'relatorios') {
+      return [{ ...secao, para: setorDaAdministracao(usuario)?.relatorio ?? '/relatorios/inventario?visao=dashboard' }];
+    }
+    return [];
+  });
+}
+
+export function emAdministracaoPatrimonial(caminho: string, busca: string) {
+  const secao = secaoContratualAtiva(caminho);
+  return (secao === 'atas' && !modalidadeContratualAtiva(caminho, busca)) ||
+    (secao === 'monitoramento' && new URLSearchParams(busca).get('modalidade') === 'PATRIMONIO');
 }
 
 export function secaoContratualAtiva(caminho: string) {

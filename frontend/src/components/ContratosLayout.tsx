@@ -1,7 +1,7 @@
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { setorDaAdministracao } from '../utils/perfisAdministrativos';
 import { useAuth } from '../auth/AuthContext';
-import { modalidadeContratual, modalidadeContratualAtiva, secaoContratualAtiva, secoesContratuais } from '../utils/contratosNavegacao';
+import { emAdministracaoPatrimonial, modalidadeContratual, modalidadeContratualAtiva, secaoContratualAtiva, secoesContratuais, secoesPatrimoniais } from '../utils/contratosNavegacao';
 
 export function ContratosLayout() {
   const { usuario } = useAuth();
@@ -9,7 +9,9 @@ export function ContratosLayout() {
   const atual = secaoContratualAtiva(pathname);
   if (!atual || usuario?.perfil !== 'OPERADOR') return <Outlet />;
 
-  const secoes = secoesContratuais(usuario, modalidadeContratualAtiva(pathname, search));
+  const setor = setorDaAdministracao(usuario);
+  const secoes = (setor ? setor.modulo === 'patrimonio' : emAdministracaoPatrimonial(pathname, search))
+    ? secoesPatrimoniais(usuario) : secoesContratuais(usuario, modalidadeContratualAtiva(pathname, search));
   return <>
     {secoes.length > 0 && <nav className="navegacao-secao" aria-label="Seções de Contratos e Atas">
       <div className="navegacao-secao-opcoes">
