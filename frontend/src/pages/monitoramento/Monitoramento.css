@@ -16,7 +16,6 @@
   min-width: 0;
 }
 .monitoramento-barra,
-.monitoramento-busca,
 .monitoramento-ferramentas {
   display: flex;
   flex-wrap: wrap;
@@ -50,8 +49,26 @@
   gap: 16px 28px;
   align-items: flex-start;
 }
-.monitoramento-busca .field {
-  min-width: min(16rem, 100%);
+.monitoramento-busca {
+  display: grid;
+  width: min(100%, 24rem);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+.monitoramento-busca label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  font-size: var(--fonte-secundaria);
+  font-weight: 600;
+}
+.monitoramento-busca input {
+  min-width: 0;
+  width: 100%;
+}
+.monitoramento-busca .btn {
+  min-height: 36px;
 }
 .monitoramento-valores,
 .monitoramento-edicao {

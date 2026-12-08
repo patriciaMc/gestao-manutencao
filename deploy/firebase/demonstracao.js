@@ -719,14 +719,18 @@
         return erro('Acesso restrito.', 403);
       }
       const instrumentos = ata ? atasCadastradas() : contratosCadastrados();
+      const prestadores = new Map(prestadoresCadastrados().map(empresa => [empresa.id, empresa.nome]));
       const historicos = carregarInventario('monitoramento-instrumentos', { [contratoDemo.id]: [acompanhamentoDemo] });
       const resumo = (i) => {
-        const fim = (ata ? i.vencimento : i.vigenciaFim).slice(0, 10);
-        const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
-        return { id: i.id, numero: i.numero, processoSei: i.processoSei,
-          fornecedor: ata ? i.fornecedor : i.prestador.nome, inicio: ata ? null : i.vigenciaInicio.slice(0, 10),
-          fim, saldoOficial: ata ? i.saldo : null, valorOficial: i.valorTotal,
-          situacao: !i.ativo ? 'INATIVO' : fim < hoje || i.status === 'EXPIRADO' ? 'VENCIDO' : 'ATIVO' };
+        const fim = (ata ? i.vencimento : i.vigenciaFim)?.slice(0, 10) || null;
+        const hoje = hojeDemo();
+        // A edição da demonstração salva prestadorId. Os registros antigos podem ter uma cópia do prestador.
+        const nomeSalvo = ata ? i.fornecedor : i.prestador?.id === i.prestadorId ? i.prestador?.nome : undefined;
+        const fornecedor = prestadores.get(i.prestadorId) || nomeSalvo || 'Fornecedor não localizado';
+        return { id: i.id, numero: i.numero, processoSei: i.processoSei ?? null, fornecedor,
+          inicio: ata ? null : i.vigenciaInicio?.slice(0, 10) || null,
+          fim, saldoOficial: ata ? i.saldo ?? null : null, valorOficial: i.valorTotal ?? null,
+          situacao: !i.ativo ? 'INATIVO' : i.status === 'EXPIRADO' || (fim && fim < hoje) ? 'VENCIDO' : fim ? 'ATIVO' : 'SEM_VIGENCIA' };
       };
       if (metodo === 'GET' && !id) {
         const busca = (url.searchParams.get('busca') || '').toLowerCase();

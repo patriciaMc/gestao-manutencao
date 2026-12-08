@@ -6,7 +6,7 @@ export type Versao = { versao: number; arquivo: string | null; criadoEm: string;
 export type Registro = Versao & { dados: Dados };
 export type Instrumento = {
   id: string; numero: string; fornecedor: string; processoSei: string | null; inicio: string | null;
-  fim: string; valorOficial: string | null; saldoOficial: string | null; situacao: string;
+  fim: string | null; valorOficial: string | null; saldoOficial: string | null; situacao: string;
 };
 
 export const VAZIO: Dados = { itens: [], empenhos: [], notas: [], certificacoes: [], observacoes: '' };

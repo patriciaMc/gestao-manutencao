@@ -15,7 +15,9 @@ type Visao = { instrumento: Instrumento; registro: Registro | null; historico: V
 type Lista = { registros: Array<Instrumento & { versao: number | null }>; mais: boolean };
 const ABAS_ORDENADAS = Object.keys(ABAS) as Aba[];
 const PAGINA_LINHAS = 20;
-const NOME_STATUS: Record<string, string> = { ATIVO: 'Ativo', INATIVO: 'Inativo', VENCIDO: 'Vencido' };
+const NOME_STATUS: Record<string, string> = {
+  ATIVO: 'Ativo', INATIVO: 'Inativo', VENCIDO: 'Vencido', SEM_VIGENCIA: 'Sem Vigência',
+};
 const corStatus = (situacao: string) => situacao === 'VENCIDO' ? 'EXPIRADO' : situacao;
 
 function data(valor: string | null) {
@@ -56,7 +58,7 @@ export function MonitoramentoLista() {
             aria-current={tipo === 'atas' ? 'page' : undefined} to="/monitoramento?tipo=atas">Atas</Link>}
         </nav>
         <form className="monitoramento-busca" onSubmit={pesquisar} key={tipo + busca}>
-          <label className="field">Pesquisar
+          <label>Pesquisar
             <input name="busca" defaultValue={busca} maxLength={100} placeholder="Número, fornecedor ou SEI" />
           </label>
           <button type="submit" className="btn btn-outline">Buscar</button>
@@ -281,7 +283,9 @@ function Acompanhamento({ instrumento, registro, historico: inicial, tipo, camin
     <section className="equipamento-secao monitoramento-secao">
       <div className="monitoramento-barra">
         <div><h3>{instrumento.fornecedor}</h3>
-          <p>{instrumento.inicio ? `${data(instrumento.inicio)} a ${data(instrumento.fim)}` : `Vence em ${data(instrumento.fim)}`}
+          <p>{instrumento.inicio && instrumento.fim ? `${data(instrumento.inicio)} a ${data(instrumento.fim)}`
+            : instrumento.fim ? `Vence em ${data(instrumento.fim)}`
+            : instrumento.inicio ? `Início em ${data(instrumento.inicio)}` : 'Vigência não informada'}
             {instrumento.processoSei && ` · SEI ${instrumento.processoSei}`}</p></div>
         <div className="actions-row">
           {podeVerFicha && <Link className="btn btn-outline" to={`/${tipo}/${instrumento.id}`}>Abrir {tipo === 'atas' ? 'Ata' : 'Contrato'}</Link>}
