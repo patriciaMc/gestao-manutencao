@@ -2040,7 +2040,19 @@
       if (rota === '/conversas') return json(resumos);
       if (rota === '/conversas/nao-lidas') return json({ total: resumos.reduce((total, item) => total + item.naoLidas, 0) });
     }
-    const unidadesCadastradas = carregarInventario('unidades', unidadesIniciais);
+    const unidadesBrutas = carregarInventario('unidades', unidadesIniciais);
+    const prediosSalvos = carregarInventario('predios-compartilhados', []);
+    const prediosLegados = unidadesBrutas.filter((item) => item.predio && !item.predioCompartilhadoId &&
+      unidadesBrutas.some((sub) => sub.unidadePrincipalId === item.id && sub.predioCompartilhadoId === undefined))
+      .map(({ id, predio: nome, distrito, endereco }) => ({ id, nome, distrito: distrito ?? null, endereco: endereco ?? null }));
+    const predios = [...new Map([
+      ...prediosLegados, ...unidadesBrutas.flatMap((item) => item.predioCompartilhado ? [item.predioCompartilhado] : []), ...prediosSalvos,
+    ].map((item) => [item.id, item])).values()];
+    const unidadesCadastradas = unidadesBrutas.map((item) => {
+      const predio = predios.find((p) => p.id === (item.predioCompartilhadoId === undefined
+        ? item.unidadePrincipalId ?? item.id : item.predioCompartilhadoId));
+      return predio ? { ...item, predioCompartilhado: predio, predioCompartilhadoId: predio.id } : item;
+    });
     const catalogo = carregarInventario('categorias', catalogoInicial);
     const unidadePorId = new Map(unidadesCadastradas.map((item) => [item.id, item]));
     const setores = setoresCadastrados();
@@ -2099,6 +2111,10 @@
       }
       return erro('Documento não encontrado.', 404);
     }
+    if (metodo === 'GET' && rota === '/unidades/predios') {
+      if (!atual.permissoes.includes('CONFIGURACOES_GERENCIAR')) return erro('Acesso restrito.', 403);
+      return json([...predios].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')));
+    }
     if (metodo === 'GET' && rota === '/unidades') {
       const fichas = carregarInventario('gestao-unidades', {});
       const veRegras = atual.perfil === 'OPERADOR' && atual.permissoes.some((p) => ['CONFIGURACOES_GERENCIAR', 'MANUTENCAO_TRIAR'].includes(p));
@@ -2127,8 +2143,25 @@
       if (nome.length < 2) return erro('Informe o nome da unidade.', 422);
       if (unidadesCadastradas.some((item) => item.id !== anterior.id && item.nome === nome)) return erro('Já existe unidade com este nome.', 409);
       const atualizado = { ...anterior, ...dados, nome, id: anterior.id };
+      let predio;
+      try { predio = window.sgpPatrimonioDemo.resolverPredio(dados, predios, anterior); }
+      catch (falha) { return erro(falha.message, 422); }
+      delete atualizado.novoPredio;
+      if (dados.novoPredio || dados.predioCompartilhadoId !== undefined) {
+        Object.assign(atualizado, { predioCompartilhadoId: predio?.id ?? null, predioCompartilhado: predio ?? null, unidadePrincipalId: null });
+        if (predio) Object.assign(atualizado, { distrito: null, predio: null });
+      }
+      if (dados.responsavelId !== undefined) {
+        const responsavel = carregarInventario('contas-ficticias', []).find(item => item.id === dados.responsavelId);
+        if (dados.responsavelId && (!responsavel?.ativo || responsavel.unidadeId !== atualizado.id ||
+          (predio && (responsavel.perfil !== 'UNIDADE' || responsavel.tipoConta !== 'COORDENACAO')))) {
+          return erro('Selecione um responsável vinculado a esta unidade.', 422);
+        }
+        atualizado.responsavel = responsavel ? { id: responsavel.id, nome: responsavel.nome } : null;
+      }
       const vinculoInvalido = window.sgpPatrimonioDemo.validarVinculo(atualizado, unidadesCadastradas);
       if (vinculoInvalido) return erro(vinculoInvalido, 422);
+      if (dados.novoPredio) salvarInventario('predios-compartilhados', [...predios, predio]);
       salvarInventario('unidades', unidadesCadastradas.map((item) => item.id === anterior.id ? atualizado : item));
       return json(atualizado);
     }
@@ -2231,11 +2264,21 @@
       const dados = JSON.parse(opcoes.body);
       const id = crypto.randomUUID();
       if (rota === '/unidades') {
+        if (!atual.permissoes.includes('CONFIGURACOES_GERENCIAR')) return erro('Acesso restrito.', 403);
         const nova = { ...dados, nome: dados.nome?.trim(), id, ativo: true };
         if (!nova.nome || nova.nome.length < 2) return erro('Informe o nome da unidade.', 422);
         if (unidadesCadastradas.some(item => item.nome === nova.nome)) return erro('Já existe unidade com este nome.', 409);
         const vinculoInvalido = window.sgpPatrimonioDemo.validarVinculo(nova, unidadesCadastradas);
         if (vinculoInvalido) return erro(vinculoInvalido, 422);
+        let predio;
+        try { predio = window.sgpPatrimonioDemo.resolverPredio(dados, predios); }
+        catch (falha) { return erro(falha.message, 422); }
+        delete nova.novoPredio;
+        if (predio) {
+          if (dados.responsavelId) return erro('Vincule a conta de Coordenação após cadastrar a unidade.', 422);
+          Object.assign(nova, { predioCompartilhadoId: predio.id, predioCompartilhado: predio, distrito: null, predio: null });
+        }
+        if (dados.novoPredio) salvarInventario('predios-compartilhados', [...predios, predio]);
         salvarInventario('unidades', [...unidadesCadastradas, nova]);
         return json(nova, 201);
       }

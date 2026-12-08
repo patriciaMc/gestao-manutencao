@@ -25,13 +25,17 @@ const localizacaoSchema = z.object({
 
 unidadesRouter.use(autenticar);
 
+unidadesRouter.get('/predios', permitirCom('CONFIGURACOES_GERENCIAR'), async (_req, res) => {
+  res.json(await prisma.predioCompartilhado.findMany({ orderBy: [{ nome: 'asc' }, { id: 'asc' }] }));
+});
+
 // Todas as unidades — usado nos selects de destino de cessão/empréstimo.
 // ?incluirInativos=true retorna também as inativas (usado na tela de config).
 unidadesRouter.get('/', async (req, res) => {
   const incluirInativos = req.query.incluirInativos === 'true';
   const unidades = await prisma.unidade.findMany({
     where: incluirInativos ? undefined : { ativo: true },
-    include: { responsavel: { select: { id: true, nome: true } }, unidadePrincipal: unidadePrincipalResumo },
+    include: { responsavel: { select: { id: true, nome: true } }, unidadePrincipal: unidadePrincipalResumo, predioCompartilhado: true },
     orderBy: { nome: 'asc' },
   });
   const usuario = req.usuario!;
@@ -40,8 +44,10 @@ unidadesRouter.get('/', async (req, res) => {
     const dados = objetoGestao(dadosGestao);
     const localizacao = localizacaoSchema.safeParse(dados.localizacao);
     return { ...unidade,
-      distrito: unidade.unidadePrincipal ? unidade.unidadePrincipal.distrito : unidade.distrito,
-      predio: unidade.unidadePrincipal ? unidade.unidadePrincipal.predio : unidade.predio,
+      distrito: unidade.predioCompartilhado ? unidade.predioCompartilhado.distrito
+        : unidade.unidadePrincipal ? unidade.unidadePrincipal.distrito : unidade.distrito,
+      predio: unidade.predioCompartilhado?.nome ?? (unidade.unidadePrincipal ? unidade.unidadePrincipal.predio : unidade.predio),
+      endereco: unidade.endereco ?? unidade.predioCompartilhado?.endereco ?? null,
       ...(veRegras && { temDadosGestao: Object.keys(dados).length > 0, regrasCronograma: dados.regrasCronograma, regrasPorCronograma: dados.regrasPorCronograma }),
       ...(usuario.perfil === 'OPERADOR' && usuario.permissoes.includes('RELATORIOS_VISUALIZAR') && localizacao.success
         && { localizacao: localizacao.data }),
@@ -106,12 +112,15 @@ unidadesRouter.get('/:id/gestao', acessoGestao, async (req, res) => {
   const unidade = await prisma.unidade.findUnique({
     where: { id },
     select: { id: true, nome: true, tipo: true, endereco: true, emailBase: true, responsavel: { select: { nome: true } }, dadosGestao: true,
+      predioCompartilhado: { select: { endereco: true } },
       setores: { where: { ativo: true }, select: { id: true, nome: true }, orderBy: { nome: 'asc' } },
       documentosGestao: { select: metadadosDocumento, orderBy: [{ data: 'desc' }, { criadoEm: 'desc' }] },
     },
   });
   if (!unidade) throw new AppError('Unidade não encontrada.', 404);
-  res.json(req.usuario!.perfil === 'UNIDADE' ? { ...unidade, dadosGestao: dadosVisiveisUnidade(unidade.dadosGestao) } : unidade);
+  const { predioCompartilhado, ...dados } = unidade;
+  dados.endereco ??= predioCompartilhado?.endereco ?? null;
+  res.json(req.usuario!.perfil === 'UNIDADE' ? { ...dados, dadosGestao: dadosVisiveisUnidade(dados.dadosGestao) } : dados);
 });
 
 unidadesRouter.patch('/:id/gestao', editarGestao, async (req, res) => {
@@ -177,17 +186,46 @@ unidadesRouter.get('/:id/gestao/documentos/:documentoId', permitirCom([...permis
   res.type(documento.formato).send(documento.arquivo);
 });
 
+const predioCompartilhadoSchema = z.object({
+  nome: z.string().trim().min(2).max(160),
+  distrito: z.string().trim().min(1).max(120).nullable(),
+  endereco: z.string().trim().min(1).max(300),
+}).strict();
+
 const unidadeSchema = z.object({
   nome: z.string().min(2),
   tipo: z.nativeEnum(TipoUnidade),
   distrito: z.string().trim().min(1).max(120).nullish(),
   predio: z.string().trim().min(1).max(160).nullish(),
   unidadePrincipalId: z.string().uuid().nullish(),
+  predioCompartilhadoId: z.string().uuid().nullish(),
+  novoPredio: predioCompartilhadoSchema.optional(),
   complexidade: z.nativeEnum(ComplexidadeUnidade).nullish(),
   endereco: z.string().nullable().optional(),
   emailBase: z.string().email().nullable().optional(),
   responsavelId: z.string().uuid().optional(),
 });
+
+async function resolverPredio(
+  tx: Prisma.TransactionClient,
+  dados: Pick<z.infer<typeof unidadeSchema>, 'novoPredio' | 'predioCompartilhadoId' | 'unidadePrincipalId'>,
+  usuarioId: string,
+) {
+  if ((dados.novoPredio && dados.predioCompartilhadoId) ||
+    (dados.unidadePrincipalId && (dados.novoPredio || dados.predioCompartilhadoId))) {
+    throw new AppError('Escolha apenas um vínculo com prédio.', 422);
+  }
+  if (dados.novoPredio) {
+    const predio = await tx.predioCompartilhado.create({ data: dados.novoPredio });
+    await registrarAuditoria({ usuarioId, acao: 'CRIAR_PREDIO_COMPARTILHADO', entidade: 'predio_compartilhado',
+      entidadeId: predio.id, dadosDepois: predio }, tx);
+    return predio.id;
+  }
+  if (dados.predioCompartilhadoId && !await tx.predioCompartilhado.findUnique({
+    where: { id: dados.predioCompartilhadoId }, select: { id: true },
+  })) throw new AppError('Prédio compartilhado não encontrado.', 422);
+  return dados.predioCompartilhadoId;
+}
 
 async function validarUnidadePrincipal(tx: Prisma.TransactionClient, principalId: string, id?: string) {
   const principal = await tx.unidade.findUnique({ where: { id: principalId } });
@@ -197,10 +235,11 @@ async function validarUnidadePrincipal(tx: Prisma.TransactionClient, principalId
   if (id && await tx.unidade.count({ where: { unidadePrincipalId: id } })) {
     throw new AppError('Desvincule as subunidades antes de mudar a unidade principal deste prédio.', 422);
   }
+  return principal;
 }
 
-async function buscarUsuarioAtivo(responsavelId: string) {
-  const responsavel = await prisma.usuario.findUnique({ where: { id: responsavelId } });
+async function buscarUsuarioAtivo(responsavelId: string, tx: Pick<Prisma.TransactionClient, 'usuario'> = prisma) {
+  const responsavel = await tx.usuario.findUnique({ where: { id: responsavelId } });
   if (!responsavel || !responsavel.ativo) {
     throw new AppError('O responsável deve ser um usuário ativo do sistema.', 422);
   }
@@ -208,10 +247,13 @@ async function buscarUsuarioAtivo(responsavelId: string) {
 }
 
 // Na edição, o responsável deve já estar vinculado à própria unidade
-async function validarResponsavel(responsavelId: string, unidadeId: string) {
-  const responsavel = await buscarUsuarioAtivo(responsavelId);
+async function validarResponsavel(tx: Prisma.TransactionClient, responsavelId: string, unidadeId: string, exigeCoordenacao: boolean) {
+  const responsavel = await buscarUsuarioAtivo(responsavelId, tx);
   if (responsavel.unidadeId !== unidadeId) {
     throw new AppError('O responsável deve ser um usuário vinculado a esta unidade.', 422);
+  }
+  if (exigeCoordenacao && (responsavel.perfil !== 'UNIDADE' || responsavel.tipoConta !== 'COORDENACAO')) {
+    throw new AppError('Selecione uma conta de Coordenação vinculada a esta unidade.', 422);
   }
 }
 
@@ -220,12 +262,15 @@ unidadesRouter.post(
   permitirCom('CONFIGURACOES_GERENCIAR'),
   validarBody(unidadeSchema),
   async (req, res) => {
-    const existe = await prisma.unidade.findUnique({ where: { nome: req.body.nome } });
+    const { novoPredio, predioCompartilhadoId, ...dados }: z.infer<typeof unidadeSchema> = req.body;
+    const existe = await prisma.unidade.findUnique({ where: { nome: dados.nome } });
     if (existe) throw new AppError('Já existe unidade com este nome.', 409);
-    // Na criação o vínculo nasce junto: o responsável selecionado passa a
-    // pertencer à nova unidade (a unidade ainda não existia para havê-lo).
-    if (req.body.responsavelId) {
-      await buscarUsuarioAtivo(req.body.responsavelId);
+    if (dados.responsavelId && (novoPredio || predioCompartilhadoId)) {
+      throw new AppError('Cadastre a unidade e vincule uma conta de Coordenação a ela antes de indicar o responsável.', 422);
+    }
+    // O cadastro fora de um prédio compartilhado mantém o vínculo inicial do responsável.
+    if (dados.responsavelId) {
+      await buscarUsuarioAtivo(dados.responsavelId);
       const jaResponsavel = await prisma.unidade.findFirst({
         where: { responsavelId: req.body.responsavelId },
         select: { nome: true },
@@ -238,13 +283,14 @@ unidadesRouter.post(
       }
     }
     const unidade = await prisma.$transaction(async (tx) => {
-      if (req.body.unidadePrincipalId) {
+      let predioId = await resolverPredio(tx, { novoPredio, predioCompartilhadoId, unidadePrincipalId: dados.unidadePrincipalId }, req.usuario!.sub);
+      if (dados.unidadePrincipalId) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(70261001)`;
-        await validarUnidadePrincipal(tx, req.body.unidadePrincipalId);
+        predioId = (await validarUnidadePrincipal(tx, dados.unidadePrincipalId)).predioCompartilhadoId;
       }
       const criada = await tx.unidade.create({
-        data: { ...req.body, ...(req.body.unidadePrincipalId && { distrito: null, predio: null }) },
-        include: { responsavel: { select: { id: true, nome: true } } },
+        data: { ...dados, predioCompartilhadoId: predioId, ...((predioId || dados.unidadePrincipalId) && { distrito: null, predio: null }) },
+        include: { responsavel: { select: { id: true, nome: true } }, predioCompartilhado: true },
       });
       if (req.body.responsavelId) {
         await tx.usuario.update({
@@ -264,6 +310,7 @@ unidadesRouter.post(
             distrito: criada.distrito,
             predio: criada.predio,
             unidadePrincipalId: criada.unidadePrincipalId,
+            predioCompartilhadoId: criada.predioCompartilhadoId,
             complexidade: criada.complexidade,
             responsavelId: criada.responsavelId,
             responsavelVinculadoAutomaticamente: Boolean(req.body.responsavelId),
@@ -291,18 +338,25 @@ unidadesRouter.patch(
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(70261001)`;
       const antes = await tx.unidade.findUnique({ where: { id: req.params.id } });
       if (!antes) throw new AppError('Unidade não encontrada.', 404);
-      if (req.body.responsavelId) await validarResponsavel(req.body.responsavelId, req.params.id);
-      const principalId = req.body.unidadePrincipalId === undefined ? antes.unidadePrincipalId : req.body.unidadePrincipalId;
+      const { novoPredio, predioCompartilhadoId, ...dados } = req.body;
+      const predioId = await resolverPredio(tx, { novoPredio, predioCompartilhadoId, unidadePrincipalId: dados.unidadePrincipalId }, req.usuario!.sub);
+      const mudouPredio = predioId !== undefined && (predioId !== antes.predioCompartilhadoId || Boolean(antes.unidadePrincipalId));
+      const principalId = mudouPredio ? null : dados.unidadePrincipalId === undefined ? antes.unidadePrincipalId : dados.unidadePrincipalId;
+      let predioAtualizado = predioId;
       if (principalId && principalId !== antes.unidadePrincipalId) {
-        await validarUnidadePrincipal(tx, principalId, antes.id);
+        predioAtualizado = (await validarUnidadePrincipal(tx, principalId, antes.id)).predioCompartilhadoId;
       }
-      if (!principalId && req.body.predio === null && await tx.unidade.count({ where: { unidadePrincipalId: antes.id } })) {
+      const predioVinculado = predioAtualizado === undefined ? antes.predioCompartilhadoId : predioAtualizado;
+      if (dados.responsavelId) await validarResponsavel(tx, dados.responsavelId, req.params.id, Boolean(predioVinculado));
+      if (!principalId && dados.predio === null && !antes.predioCompartilhadoId &&
+        await tx.unidade.count({ where: { unidadePrincipalId: antes.id } })) {
         throw new AppError('Informe o nome do prédio enquanto houver subunidades vinculadas.', 422);
       }
       const atualizada = await tx.unidade.update({
         where: { id: antes.id },
-        data: { ...req.body, ...(principalId && { distrito: null, predio: null }) },
-        include: { responsavel: { select: { id: true, nome: true } }, unidadePrincipal: unidadePrincipalResumo },
+        data: { ...dados, unidadePrincipalId: principalId, predioCompartilhadoId: predioAtualizado,
+          ...((principalId || (mudouPredio && predioVinculado)) && { distrito: null, predio: null }) },
+        include: { responsavel: { select: { id: true, nome: true } }, unidadePrincipal: unidadePrincipalResumo, predioCompartilhado: true },
       });
       await registrarAuditoria({
         usuarioId: req.usuario!.sub, acao: 'ATUALIZAR_UNIDADE', entidade: 'unidade',

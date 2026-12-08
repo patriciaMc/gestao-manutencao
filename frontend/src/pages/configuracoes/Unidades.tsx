@@ -17,6 +17,7 @@ const VISUALIZACOES = [
 export function Unidades() {
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [distrito, setDistrito] = useState('');
+  const [predioId, setPredioId] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -37,6 +38,9 @@ export function Unidades() {
 
   const distritos = [...new Set(unidades.flatMap((u) => u.distrito ? [u.distrito] : []))]
     .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const predios = [...new Map(unidades.flatMap((u) =>
+    u.predioCompartilhado ? [[u.predioCompartilhado.id, u.predioCompartilhado] as const] : [],
+  )).values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
   return (<>
     <ListaCadastro
@@ -57,12 +61,21 @@ export function Unidades() {
         <div className="field">
           <label htmlFor="filtro-distrito-unidades">Distrito</label>
           <select id="filtro-distrito-unidades" value={distrito} onChange={(e) => setDistrito(e.target.value)}>
-            <option value="">Todos os distritos</option>
+          <option value="">Todos os Distritos</option>
             {distritos.map((nome) => <option key={nome} value={nome}>{nome}</option>)}
           </select>
         </div>
+        <div className="field">
+          <label htmlFor="filtro-predio-unidades">Prédio Compartilhado</label>
+          <select id="filtro-predio-unidades" value={predioId} onChange={(e) => setPredioId(e.target.value)}>
+            <option value="">Todos os Prédios</option>
+            {predios.map((item) => <option key={item.id} value={item.id}>
+              {[item.nome, item.distrito, item.endereco].filter(Boolean).join(' · ')}
+            </option>)}
+          </select>
+        </div>
       </div>}
-      itens={distrito ? unidades.filter((u) => u.distrito === distrito) : unidades}
+      itens={unidades.filter((u) => (!distrito || u.distrito === distrito) && (!predioId || u.predioCompartilhadoId === predioId))}
       carregando={carregando}
       erro={erro}
       onRecarregar={carregar}
@@ -83,15 +96,15 @@ export function Unidades() {
                 {u.nome}
               </Link>
               <div className="cadastro-sub">{ROTULO_TIPO_UNIDADE[u.tipo] ?? u.tipo}</div>
-              {u.unidadePrincipal && <div className="cadastro-sub">Subunidade de {u.unidadePrincipal.nome}</div>}
+              {u.unidadePrincipal && !u.predioCompartilhado && <div className="cadastro-sub">Subunidade de {u.unidadePrincipal.nome}</div>}
             </>
           ),
         },
         { titulo: 'Distrito', celula: (u) => u.distrito ?? '—' },
         { titulo: 'Prédio', celula: (u) => u.predio ?? '—' },
         { titulo: 'Classificação', celula: (u) => u.complexidade ? ROTULO_COMPLEXIDADE_UNIDADE[u.complexidade] : '—' },
-        { titulo: 'Endereço', celula: (u) => u.endereco ?? '—', larga: true },
-        { titulo: 'Responsável', celula: (u) => u.responsavel?.nome ?? '—' },
+        { titulo: 'Endereço', celula: (u) => u.endereco ?? u.predioCompartilhado?.endereco ?? '—', larga: true },
+        { titulo: 'Coordenação / Responsável', celula: (u) => u.responsavel?.nome ?? '—' },
         { titulo: 'E-mail', celula: (u) => u.emailBase ?? '—', larga: true },
         {
           titulo: 'Status',

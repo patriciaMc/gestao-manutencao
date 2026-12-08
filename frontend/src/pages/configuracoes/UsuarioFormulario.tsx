@@ -46,6 +46,7 @@ export function UsuarioFormulario() {
   const editando = Boolean(id);
   const navigate = useNavigate();
   const location = useLocation();
+  const coordenacaoDaUnidade = new URLSearchParams(location.search).get('coordenacaoDaUnidade');
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useMensagemTemporaria(8000);
   const [inicial, setInicial] = useState(VAZIO);
@@ -69,7 +70,15 @@ export function UsuarioFormulario() {
   );
 
   useEffect(() => {
-    if (!dados || !editando) return;
+    if (!dados) return;
+    if (!editando) {
+      if (coordenacaoDaUnidade && dados.unidades.some((unidade) => unidade.id === coordenacaoDaUnidade)) {
+        const valores = { ...VAZIO, perfil: 'UNIDADE', tipoConta: 'COORDENACAO' as const, unidadeId: coordenacaoDaUnidade };
+        setInicial(valores);
+        setForm(valores);
+      }
+      return;
+    }
     const encontrado = dados.usuarios.find((u) => u.id === id);
     if (!encontrado) {
       setNaoEncontrado(true);
@@ -97,7 +106,7 @@ export function UsuarioFormulario() {
     setInicial(valores);
     setModulosAbertos([]);
     setForm(valores);
-  }, [dados, editando, id]);
+  }, [dados, editando, id, coordenacaoDaUnidade]);
 
   const empresaSelecionada = dados?.prestadores?.find(p => p.id === form.prestadorId);
   const contaTerceiros = form.perfil === 'TERCEIRIZADA';
@@ -163,7 +172,9 @@ export function UsuarioFormulario() {
           ...(form.perfil === 'OPERADOR' ? { permissoes: form.permissoes } : {}),
         });
       }
-      void navigate('/configuracoes/usuarios', { replace: true });
+      const voltarParaUnidade = !editando && coordenacaoDaUnidade === form.unidadeId &&
+        form.perfil === 'UNIDADE' && form.tipoConta === 'COORDENACAO';
+      void navigate(voltarParaUnidade ? `/configuracoes/unidades/${form.unidadeId}` : '/configuracoes/usuarios', { replace: true });
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Erro ao salvar o usuário.');
       setEnviando(false);

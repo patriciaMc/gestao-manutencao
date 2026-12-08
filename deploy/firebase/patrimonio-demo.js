@@ -1,6 +1,10 @@
 // Persistência da demonstração no navegador. As permissões reais ficam na API Express.
 (() => {
   const vinculada = (unidade, unidades) => {
+    if (unidade.predioCompartilhado) {
+      const { nome, distrito, endereco } = unidade.predioCompartilhado;
+      return { ...unidade, distrito, predio: nome, endereco: unidade.endereco ?? endereco };
+    }
     const principal = unidades.find(item => item.id === unidade.unidadePrincipalId);
     if (!principal) return unidade;
     const { id, nome, distrito, predio } = principal;
@@ -10,7 +14,7 @@
   function validarVinculo(unidade, unidades) {
     const filhas = unidades.some(item => item.unidadePrincipalId === unidade.id);
     if (!unidade.unidadePrincipalId) {
-      return filhas && !unidade.predio ? 'Informe o prédio da unidade principal.' : null;
+      return filhas && !unidade.predio && !unidade.predioCompartilhadoId ? 'Informe o prédio da unidade principal.' : null;
     }
     const principal = unidades.find(item => item.id === unidade.unidadePrincipalId);
     if (!principal?.ativo || !principal.predio || principal.unidadePrincipalId || principal.id === unidade.id || filhas) {
@@ -19,6 +23,26 @@
     unidade.distrito = null;
     unidade.predio = null;
     return null;
+  }
+
+  function resolverPredio(dados, predios, anterior) {
+    const { novoPredio, predioCompartilhadoId } = dados;
+    if (novoPredio && (predioCompartilhadoId || dados.unidadePrincipalId) ||
+      predioCompartilhadoId && dados.unidadePrincipalId) throw new Error('Escolha apenas um vínculo com prédio.');
+    if (novoPredio) {
+      const nome = novoPredio.nome?.trim();
+      const endereco = novoPredio.endereco?.trim();
+      const distrito = novoPredio.distrito?.trim() || null;
+      if (!nome || nome.length < 2 || nome.length > 160 || !endereco || endereco.length > 300 || distrito?.length > 120) {
+        throw new Error('Confira o nome, o distrito e o endereço do prédio.');
+      }
+      return { id: crypto.randomUUID(), nome, distrito, endereco };
+    }
+    if (predioCompartilhadoId === null) return null;
+    if (predioCompartilhadoId === undefined) return anterior?.predioCompartilhado;
+    const predio = predios.find(item => item.id === predioCompartilhadoId);
+    if (!predio) throw new Error('Prédio compartilhado não encontrado.');
+    return predio;
   }
 
   async function atender(ctx) {
@@ -260,5 +284,5 @@
     return null;
   }
 
-  window.sgpPatrimonioDemo = { atender, vinculada, validarVinculo };
+  window.sgpPatrimonioDemo = { atender, vinculada, validarVinculo, resolverPredio };
 })();

@@ -279,6 +279,16 @@ enum ComplexidadeUnidade {
   APOIO
 }
 
+model PredioCompartilhado {
+  id       String    @id @default(uuid())
+  nome     String
+  distrito String?
+  endereco String?
+  unidades Unidade[]
+
+  @@map("predio_compartilhado")
+}
+
 model Unidade {
   id            String      @id @default(uuid())
   nome          String      @unique
@@ -288,6 +298,8 @@ model Unidade {
   emailBase     String?     @map("email_base")
   distrito      String?
   predio        String?
+  predioCompartilhadoId String? @map("predio_compartilhado_id")
+  predioCompartilhado PredioCompartilhado? @relation(fields: [predioCompartilhadoId], references: [id], onDelete: Restrict)
   unidadePrincipalId String? @map("unidade_principal_id")
   unidadePrincipal Unidade? @relation("UnidadesDoPredio", fields: [unidadePrincipalId], references: [id], onDelete: Restrict)
   subunidades Unidade[] @relation("UnidadesDoPredio")
@@ -317,6 +329,7 @@ model Unidade {
   programacoesManutencao  ProgramacaoManutencao[]
 
   @@index([unidadePrincipalId])
+  @@index([predioCompartilhadoId])
   @@map("unidade")
 }
 

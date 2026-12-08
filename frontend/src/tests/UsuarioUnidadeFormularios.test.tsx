@@ -39,12 +39,14 @@ const usuario = {
   unidadeNome: 'UBS Centro',
   ativo: true,
 };
+const predioCompartilhado = { id: 'predio-cac', nome: 'CAC', distrito: 'Norte', endereco: 'Rua B, 20' };
 
 type Rota = { status?: number; body: unknown } | ((init?: RequestInit) => { status?: number; body: unknown });
 
 // mockFetch usa a primeira rota cujo trecho aparece na URL: as específicas vêm antes
 function rotas(extra: Record<string, Rota> = {}) {
   return mockFetch({
+    '/unidades/predios': { body: [] },
     ...extra,
     ...gestor,
     '/usuarios': { body: [usuario] },
@@ -209,7 +211,7 @@ describe('Formulário de unidade', () => {
 
     await userEvent.type(await campo('Nome da Unidade'), 'UPA Norte');
     await userEvent.type(screen.getByLabelText('Distrito'), 'Norte');
-    await userEvent.type(screen.getByLabelText('Nome do prédio'), 'Prédio da UPA');
+    await userEvent.type(screen.getByLabelText('Nome do Prédio'), 'Prédio da UPA');
     await userEvent.type(screen.getByLabelText('Endereço'), 'Av. B, 20');
     await userEvent.type(screen.getByLabelText('E-mail'), 'norte@joinville.sc.gov.br');
     await userEvent.selectOptions(screen.getByLabelText('Responsável'), 'u2');
@@ -225,23 +227,59 @@ describe('Formulário de unidade', () => {
     });
   });
 
-  it('preenche distrito e prédio a partir da unidade principal ao cadastrar subunidade', async () => {
-    const chamadas = rotas({ '/unidades': (init) => init?.method === 'POST'
-      ? { status: 201, body: {} }
-      : { body: [{ ...unidade, distrito: 'Norte', predio: 'Prédio da UBS' }] } });
+  it('cadastra o prédio CAC junto com a primeira unidade, com nomes separados', async () => {
+    const chamadas = rotas();
     abrir('/configuracoes/unidades/nova');
-    await userEvent.type(await campo('Nome da Unidade'), 'Ambulatório da UBS Centro');
-    await userEvent.selectOptions(screen.getByLabelText('Unidade principal'), 'un1');
-    expect(screen.getByLabelText('Distrito')).toHaveValue('Norte');
-    expect(screen.getByLabelText('Nome do prédio')).toHaveValue('Prédio da UBS');
-    expect(screen.getByLabelText('Nome do prédio')).toHaveAttribute('readonly');
-    await userEvent.type(screen.getByLabelText('Endereço'), 'Rua B, 20');
+
+    await userEvent.type(await campo('Nome da Unidade'), 'Ambulatório de Especialidades');
+    await userEvent.selectOptions(screen.getByLabelText('Prédio Compartilhado'), 'novo');
+    await userEvent.type(screen.getByLabelText('Nome do Prédio'), 'CAC');
+    await userEvent.type(screen.getByLabelText('Distrito'), 'Norte');
+    await userEvent.type(screen.getByLabelText('Endereço do Prédio'), 'Rua B, 20');
     await userEvent.type(screen.getByLabelText('E-mail'), 'ambulatorio@example.invalid');
-    await userEvent.selectOptions(screen.getByLabelText('Responsável'), 'u2');
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(window.location.pathname).toBe('/configuracoes/unidades'));
     const post = chamadas.find((chamada) => chamada.init?.method === 'POST');
-    expect(JSON.parse(String(post?.init?.body))).toMatchObject({ unidadePrincipalId: 'un1' });
+    expect(JSON.parse(String(post?.init?.body))).toMatchObject({
+      nome: 'Ambulatório de Especialidades',
+      novoPredio: { nome: 'CAC', distrito: 'Norte', endereco: 'Rua B, 20' },
+    });
+  });
+
+  it('abre a nova unidade com o prédio compartilhado já selecionado', async () => {
+    const chamadas = rotas({ '/unidades': (init) => init?.method === 'POST'
+      ? { status: 201, body: {} }
+      : { body: [unidade] }, '/unidades/predios': { body: [predioCompartilhado] } });
+    abrir('/configuracoes/unidades/nova?predio=predio-cac');
+    await userEvent.type(await campo('Nome da Unidade'), 'Farmácia');
+    expect(screen.getByLabelText('Prédio Compartilhado')).toHaveValue('predio-cac');
+    expect(screen.getByText('Rua B, 20')).toBeVisible();
+    await userEvent.type(screen.getByLabelText('E-mail'), 'ambulatorio@example.invalid');
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/configuracoes/unidades'));
+    const post = chamadas.find((chamada) => chamada.init?.method === 'POST');
+    const corpo = JSON.parse(String(post?.init?.body));
+    expect(corpo).toMatchObject({ predioCompartilhadoId: 'predio-cac', nome: 'Farmácia' });
+    expect(corpo).not.toHaveProperty('unidadePrincipalId');
+  });
+
+  it('mostra apenas a coordenação da própria unidade no prédio compartilhado', async () => {
+    rotas({
+      '/unidades/predios': { body: [predioCompartilhado] },
+      '/unidades': { body: [{ ...unidade, responsavel: null, responsavelId: null, predioCompartilhadoId: 'predio-cac' }] },
+      '/usuarios': { body: [
+        { ...usuario, tipoConta: 'COORDENACAO' },
+        { ...usuario, id: 'apoio', nome: 'Apoio Local', email: 'apoio@example.invalid', tipoConta: 'APOIO' },
+        { ...usuario, id: 'externo', nome: 'Coordenação Vizinha', email: 'vizinha@example.invalid', tipoConta: 'COORDENACAO', unidadeId: 'outra' },
+      ] },
+    });
+    abrir('/configuracoes/unidades/un1');
+    expect(await campo('Coordenador Responsável')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: /Rodrigo Unidade/ })).toBeVisible();
+    expect(screen.queryByRole('option', { name: /Apoio Local|Coordenação Vizinha/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'Cadastrar Coordenação' }));
+    expect(await campo('Atribuição na unidade')).toHaveValue('COORDENACAO');
+    expect(screen.getByLabelText('Unidade', { exact: true })).toHaveValue('un1');
   });
 
   it('edita e exclui a unidade com confirmação', async () => {

@@ -80,7 +80,9 @@ Na manutenção civil, o prestador pode incluir uma anotação para a equipe ao 
 
 ## Unidades por distrito e prédio
 
-Em **Configurações → Unidades**, quem gerencia configurações pode informar o distrito e o nome do prédio. Para cadastrar uma subunidade, selecione a unidade principal ativa que já tem prédio. A subunidade herda o distrito e o prédio e conserva seu próprio cadastro, inventário e PBA. O filtro por distrito inclui as subunidades do mesmo prédio.
+Em **Configurações → Unidades → Nova Unidade**, informe o nome do serviço ou setor em **Dados da Unidade**. Em **Prédio e Localização**, selecione **Cadastrar Prédio Compartilhado** para registrar o nome do prédio, o distrito e o endereço junto com a primeira unidade. Selecione o mesmo prédio ao cadastrar as demais unidades. O prédio é um cadastro físico, e cada unidade tem seu próprio cadastro, inventário, PBA e usuários. A lista pode ser filtrada por distrito ou prédio.
+
+Em **Configurações → Usuários**, vincule uma conta do tipo **Coordenação** a cada unidade. O atalho **Cadastrar Coordenação** abre esse formulário com a unidade preenchida. Ao voltar ao cadastro da unidade, escolha o **Coordenador Responsável**. O vínculo com o prédio mantém o acesso restrito à própria unidade. Os agrupamentos cadastrados pelo vínculo antigo são aproveitados na migração.
 
 As etiquetas de inventário, individuais e em lote, exibem o número do patrimônio. O endereço do QR Code inclui o tombamento para identificação na leitura. O detalhe continua sujeito às permissões de inventário.
 

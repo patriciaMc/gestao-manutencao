@@ -52,11 +52,20 @@ export interface RegrasCronograma {
   abastecimento: boolean;
 }
 
+export interface PredioCompartilhado {
+  id: string;
+  nome: string;
+  distrito: string | null;
+  endereco: string | null;
+}
+
 export interface Unidade {
   distrito?: string | null;
   predio?: string | null;
   unidadePrincipalId?: string | null;
   unidadePrincipal?: { id: string; nome: string } | null;
+  predioCompartilhado?: PredioCompartilhado | null;
+  predioCompartilhadoId?: string | null;
   localizacao?: { latitude: number; longitude: number } | null;
   localizacaoFicticia?: boolean;
   regrasCronograma?: RegrasCronograma;

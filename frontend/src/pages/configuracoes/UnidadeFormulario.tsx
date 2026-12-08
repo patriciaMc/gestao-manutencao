@@ -1,19 +1,20 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { pode } from '../../utils/permissoes';
 import { api } from '../../api/client';
 import { PaginaCadastro } from '../../components/PaginaCadastro';
 import { useCarga } from '../../hooks/useCarga';
 import { useMensagemTemporaria } from '../../hooks/useMensagemTemporaria';
-import type { ComplexidadeUnidade, Unidade } from '../../types';
+import type { ComplexidadeUnidade, PredioCompartilhado, Unidade } from '../../types';
 import { semAlteracoes } from '../../utils/form';
 import { ROTULO_COMPLEXIDADE_UNIDADE, ROTULO_TIPO_UNIDADE } from '../../utils/format';
 import type { UsuarioLista } from './Usuarios';
 import { SetoresDaUnidade } from './SetoresDaUnidade';
 import { RegrasCronogramaUnidade } from './RegrasCronogramaUnidade';
 
-const VAZIO = { nome: '', tipo: 'UBSF', complexidade: '' as ComplexidadeUnidade | '', endereco: '', distrito: '', predio: '', unidadePrincipalId: '', emailBase: '', responsavelId: '', ativo: true };
+const VAZIO = { nome: '', tipo: 'UBSF', complexidade: '' as ComplexidadeUnidade | '', endereco: '', distrito: '', predio: '',
+  vinculoPredio: '', enderecoPredio: '', distritoPredio: '', nomePredio: '', emailBase: '', responsavelId: '', ativo: true };
 
 export function UnidadeFormulario() {
   const { id } = useParams();
@@ -31,31 +32,43 @@ export function UnidadeFormulario() {
 
   const { dados, carregando, falha } = useCarga(
     async () => {
-      const [usuarios, unidades] = await Promise.all([
+      const [usuarios, unidades, predios] = await Promise.all([
         podeListarResponsaveis ? api.get<UsuarioLista[]>('/usuarios') : Promise.resolve([] as UsuarioLista[]),
         api.get<Unidade[]>('/unidades?incluirInativos=true'),
+        api.get<PredioCompartilhado[]>('/unidades/predios'),
       ]);
-      return { usuarios, unidades };
+      return { usuarios, unidades, predios };
     },
     true,
     'Não foi possível carregar os dados. Recarregue a página para tentar novamente.',
   );
 
   useEffect(() => {
-    if (!dados || !editando) return;
+    if (!dados) return;
+    if (!editando) {
+      const predioId = new URLSearchParams(location.search).get('predio');
+      const valores = { ...VAZIO, vinculoPredio: dados.predios.find((item) => item.id === predioId)?.id ?? '' };
+      setInicial(valores);
+      setForm(valores);
+      return;
+    }
     const encontrada = dados.unidades.find((u) => u.id === id);
     if (!encontrada) {
       setNaoEncontrada(true);
       return;
     }
     const valores: typeof VAZIO = {
+      ...VAZIO,
       nome: encontrada.nome,
       tipo: encontrada.tipo,
       complexidade: encontrada.complexidade ?? '',
       endereco: encontrada.endereco ?? '',
       distrito: encontrada.distrito ?? '',
       predio: encontrada.predio ?? '',
-      unidadePrincipalId: encontrada.unidadePrincipalId ?? '',
+      vinculoPredio: encontrada.predioCompartilhadoId ?? (encontrada.unidadePrincipalId ? 'legado' : ''),
+      nomePredio: encontrada.predioCompartilhadoId ? '' : encontrada.predio ?? '',
+      distritoPredio: encontrada.distrito ?? '',
+      enderecoPredio: encontrada.endereco ?? '',
       emailBase: encontrada.emailBase ?? '',
       responsavelId: encontrada.responsavel?.id ?? encontrada.responsavelId ?? '',
       ativo: encontrada.ativo,
@@ -63,7 +76,7 @@ export function UnidadeFormulario() {
     setUnidade(encontrada);
     setInicial(valores);
     setForm(valores);
-  }, [dados, editando, id]);
+  }, [dados, editando, id, location.search]);
 
   function voltar() {
     if (location.key !== 'default') void navigate(-1);
@@ -79,19 +92,19 @@ export function UnidadeFormulario() {
     if (enviando) return;
     setErro(null);
     setEnviando(true);
+    const mudouPredio = form.vinculoPredio !== inicial.vinculoPredio || (!editando && Boolean(form.vinculoPredio));
     const payload = {
       nome: form.nome,
       tipo: form.tipo,
       ...(form.complexidade !== inicial.complexidade && { complexidade: form.complexidade || null }),
-      endereco: form.endereco || null,
-      ...(form.distrito !== inicial.distrito && { distrito: form.distrito.trim() || null }),
-      ...(form.predio !== inicial.predio && { predio: form.predio.trim() || null }),
-      ...(form.unidadePrincipalId !== inicial.unidadePrincipalId && {
-        unidadePrincipalId: form.unidadePrincipalId || null,
-        ...(!form.unidadePrincipalId && { distrito: form.distrito.trim() || null, predio: form.predio.trim() || null }),
-      }),
+      ...(!compartilhado && { endereco: form.endereco || null }),
+      ...(compartilhado && mudouPredio && { endereco: null }),
+      ...(!form.vinculoPredio && (mudouPredio || form.distrito !== inicial.distrito) && { distrito: form.distrito.trim() || null }),
+      ...(!form.vinculoPredio && (mudouPredio || form.predio !== inicial.predio) && { predio: form.predio.trim() || null }),
+      ...(novoPredio ? { novoPredio: { nome: form.nomePredio.trim(), distrito: form.distritoPredio.trim() || null, endereco: form.enderecoPredio.trim() } }
+        : mudouPredio && { predioCompartilhadoId: form.vinculoPredio || null }),
       emailBase: form.emailBase || null,
-      ...(!unidade && form.responsavelId ? { responsavelId: form.responsavelId }
+      ...(!unidade && !compartilhado && form.responsavelId ? { responsavelId: form.responsavelId }
         : unidade && inicial.responsavelId !== form.responsavelId ? { responsavelId: form.responsavelId || null } : {}),
     };
     try {
@@ -124,14 +137,22 @@ export function UnidadeFormulario() {
   const bloqueado = carregando || Boolean(falha) || naoEncontrada;
 
   const unidades = dados?.unidades ?? [];
-  const principal = unidades.find((item) => item.id === form.unidadePrincipalId);
+  const predios = dados?.predios ?? [];
+  const predio = predios.find((item) => item.id === form.vinculoPredio);
+  const novoPredio = form.vinculoPredio === 'novo';
+  const compartilhado = novoPredio || Boolean(predio);
+  const legado = form.vinculoPredio === 'legado';
+  const responsaveis = (dados?.usuarios ?? []).filter((u) => (u.ativo || u.id === form.responsavelId) && (
+    !editando || u.id === unidade?.responsavelId || u.id === unidade?.responsavel?.id ||
+    (u.unidadeId === id && (!compartilhado || (u.perfil === 'UNIDADE' && u.tipoConta === 'COORDENACAO')))
+  ));
   const distritos = [...new Set(unidades.flatMap((item) => item.distrito ? [item.distrito] : []))]
     .sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
   return (
     <PaginaCadastro
       id="unidade"
-      titulo={editando ? (unidade?.nome ?? 'Unidade') : 'Nova unidade'}
+      titulo={editando ? (unidade?.nome ?? 'Unidade') : 'Nova Unidade'}
       formId="form-unidade"
       onCancelar={voltar}
       onEnviar={aoEnviar}
@@ -142,11 +163,13 @@ export function UnidadeFormulario() {
       carregando={carregando}
       falha={falha ?? (naoEncontrada ? 'Unidade não encontrada.' : null)}
       acoesExtras={
-        unidade && (
+        unidade && <>
+          {unidade.predioCompartilhadoId && <Link className="btn btn-outline"
+            to={`/configuracoes/unidades/nova?predio=${unidade.predioCompartilhadoId}`}>Adicionar Unidade ao Prédio</Link>}
           <button type="button" className="btn btn-outline" disabled={enviando} onClick={excluir}>
             Excluir
           </button>
-        )
+        </>
       }
     >
       <section className="equipamento-secao">
@@ -156,39 +179,12 @@ export function UnidadeFormulario() {
             <label htmlFor="unidade-nome">Nome da Unidade</label>
             <input
               id="unidade-nome"
-              placeholder="Ex.: UBS Aventureiro"
+              placeholder="Ex.: Ambulatório de Especialidades"
               value={form.nome}
               onChange={(e) => setForm({ ...form, nome: e.target.value })}
               disabled={bloqueado}
               required
             />
-          </div>
-          <div className="field">
-            <label htmlFor="unidade-principal">Unidade principal</label>
-            <select id="unidade-principal" value={form.unidadePrincipalId} disabled={bloqueado}
-              onChange={(e) => setForm({ ...form, unidadePrincipalId: e.target.value })}>
-              <option value="">Sem vínculo com outra unidade</option>
-              {unidades.filter((item) => item.id !== id && (
-                item.id === form.unidadePrincipalId || (item.ativo && item.predio && !item.unidadePrincipalId)
-              )).map((item) => <option key={item.id} value={item.id}>{item.nome} · {item.predio}</option>)}
-            </select>
-            <small>Selecione para cadastrar uma subunidade no mesmo prédio.</small>
-          </div>
-          <div className="field">
-            <label htmlFor="unidade-distrito">Distrito</label>
-            <input id="unidade-distrito" list="unidade-distritos" maxLength={120}
-              value={principal ? principal.distrito ?? '' : form.distrito}
-              disabled={bloqueado} readOnly={Boolean(principal)}
-              onChange={(e) => setForm({ ...form, distrito: e.target.value })} />
-            <datalist id="unidade-distritos">
-              {distritos.map((distrito) => <option key={distrito} value={distrito} />)}
-            </datalist>
-          </div>
-          <div className="field">
-            <label htmlFor="unidade-predio">Nome do prédio</label>
-            <input id="unidade-predio" maxLength={160} value={principal ? principal.predio ?? '' : form.predio}
-              disabled={bloqueado} readOnly={Boolean(principal)}
-              onChange={(e) => setForm({ ...form, predio: e.target.value })} />
           </div>
           <div className="field">
             <label htmlFor="unidade-tipo">Tipo</label>
@@ -215,16 +211,6 @@ export function UnidadeFormulario() {
               ))}
             </select>
           </div>
-          <div className="field novo-equipamento-largura-total">
-            <label htmlFor="unidade-endereco">Endereço</label>
-            <input
-              id="unidade-endereco"
-              value={form.endereco}
-              onChange={(e) => setForm({ ...form, endereco: e.target.value })}
-              disabled={bloqueado}
-              required={!editando}
-            />
-          </div>
           <div className="field">
             <label htmlFor="unidade-email">E-mail</label>
             <input
@@ -236,27 +222,6 @@ export function UnidadeFormulario() {
               disabled={bloqueado}
               required={!editando}
             />
-          </div>
-          <div className="field">
-            <label htmlFor="unidade-responsavel">Responsável</label>
-            <select
-              id="unidade-responsavel"
-              value={form.responsavelId}
-              onChange={(e) => setForm({ ...form, responsavelId: e.target.value })}
-              disabled={bloqueado || !podeListarResponsaveis}
-              required={!editando && podeListarResponsaveis}
-            >
-              <option value="">Selecione…</option>
-              {unidade?.responsavel && !dados?.usuarios.some((item) => item.id === unidade.responsavel?.id) &&
-                <option value={unidade.responsavel.id}>{unidade.responsavel.nome}</option>}
-              {(dados?.usuarios ?? [])
-                .filter((u) => u.ativo || u.id === form.responsavelId)
-                .map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.nome} — {u.email}
-                  </option>
-                ))}
-            </select>
           </div>
           {editando && (
             <div className="field">
@@ -273,6 +238,75 @@ export function UnidadeFormulario() {
             </div>
           )}
         </div>
+      </section>
+      <section className="equipamento-secao unidade-cadastro-secao">
+        <h3>Prédio e Localização</h3>
+        <div className="novo-equipamento-grade">
+          <div className="field">
+            <label htmlFor="unidade-vinculo-predio">Prédio Compartilhado</label>
+            <select id="unidade-vinculo-predio" value={form.vinculoPredio} disabled={bloqueado}
+              aria-describedby="unidade-vinculo-ajuda"
+              onChange={(e) => setForm({ ...form, vinculoPredio: e.target.value, responsavelId: editando ? form.responsavelId : '' })}>
+              <option value="">Sem Prédio Compartilhado</option>
+              {legado && <option value="legado">Vínculo Atual · {unidade?.predio}</option>}
+              <option value="novo">Cadastrar Prédio Compartilhado</option>
+              {predios.map((item) => <option key={item.id} value={item.id}>
+                {[item.nome, item.distrito, item.endereco].filter(Boolean).join(' · ')}
+              </option>)}
+            </select>
+            <small id="unidade-vinculo-ajuda">Selecione o mesmo prédio para cada unidade ou setor que funciona nele.</small>
+          </div>
+          {predio ? (
+            <dl className="unidade-predio-resumo">
+              <div><dt>Distrito</dt><dd>{predio.distrito ?? 'Sem distrito cadastrado'}</dd></div>
+              <div><dt>Endereço do Prédio</dt><dd>{predio.endereco ?? 'Sem endereço cadastrado'}</dd></div>
+            </dl>
+          ) : <>
+            <div className="field">
+              <label htmlFor="unidade-predio">Nome do Prédio</label>
+              <input id="unidade-predio" maxLength={160} placeholder="Ex.: CAC"
+                value={novoPredio ? form.nomePredio : form.predio} disabled={bloqueado} readOnly={legado}
+                required={novoPredio} minLength={novoPredio ? 2 : undefined}
+                onChange={(e) => setForm(novoPredio ? { ...form, nomePredio: e.target.value } : { ...form, predio: e.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="unidade-distrito">Distrito</label>
+              <input id="unidade-distrito" list="unidade-distritos" maxLength={120}
+                value={novoPredio ? form.distritoPredio : form.distrito} disabled={bloqueado} readOnly={legado}
+                onChange={(e) => setForm(novoPredio ? { ...form, distritoPredio: e.target.value } : { ...form, distrito: e.target.value })} />
+              <datalist id="unidade-distritos">
+                {distritos.map((distrito) => <option key={distrito} value={distrito} />)}
+              </datalist>
+            </div>
+            <div className="field">
+              <label htmlFor="unidade-endereco">{novoPredio ? 'Endereço do Prédio' : 'Endereço'}</label>
+              <input id="unidade-endereco" value={novoPredio ? form.enderecoPredio : form.endereco}
+                disabled={bloqueado} required={novoPredio || !editando}
+                maxLength={novoPredio ? 300 : undefined}
+                onChange={(e) => setForm(novoPredio ? { ...form, enderecoPredio: e.target.value } : { ...form, endereco: e.target.value })} />
+            </div>
+          </>}
+        </div>
+      </section>
+      <section className="equipamento-secao unidade-cadastro-secao">
+        <h3>{compartilhado ? 'Coordenação da Unidade' : 'Responsável pela Unidade'}</h3>
+        {compartilhado && !editando ? <p>Após salvar, vincule uma conta de Coordenação a esta unidade em Configurações → Usuários.</p> : (
+          <div className="field">
+            <label htmlFor="unidade-responsavel">{compartilhado ? 'Coordenador Responsável' : 'Responsável'}</label>
+            <select id="unidade-responsavel" value={form.responsavelId}
+              onChange={(e) => setForm({ ...form, responsavelId: e.target.value })}
+              disabled={bloqueado || !podeListarResponsaveis} required={!editando && podeListarResponsaveis}>
+              <option value="">Selecione…</option>
+              {unidade?.responsavel && !responsaveis.some((item) => item.id === unidade.responsavel?.id) &&
+                <option value={unidade.responsavel.id}>{unidade.responsavel.nome}</option>}
+              {responsaveis.map((u) => <option key={u.id} value={u.id}>{u.nome} — {u.email}</option>)}
+            </select>
+            {compartilhado && podeListarResponsaveis && <small>
+              Selecione uma conta de Coordenação vinculada a esta unidade.{' '}
+              <Link to={`/configuracoes/usuarios/novo?coordenacaoDaUnidade=${id}`}>Cadastrar Coordenação</Link>
+            </small>}
+          </div>
+        )}
       </section>
       {unidade && <RegrasCronogramaUnidade key={unidade.id} unidade={unidade} />}
       {unidade && <SetoresDaUnidade key={unidade.id} unidadeId={unidade.id} tipoUnidade={unidade.tipo} onErro={setErro} />}

@@ -50,6 +50,44 @@ rodar('Unidades e aprovação patrimonial de alteração de layout', () => {
     });
   });
 
+  it('compartilha o prédio e mantém a coordenação e o acesso separados por unidade', async () => {
+    const chave = randomUUID();
+    const predio = { nome: 'CAC', distrito: 'Distrito Norte', endereco: 'Rua de teste, 20' };
+    const cadastro = await api.post('/unidades').set(operador).send({
+      nome: `Ambulatório ${chave}`, tipo: 'SERVICO_ESPECIAL', novoPredio: predio,
+    });
+    expect(cadastro.status).toBe(201);
+    const predioId = cadastro.body.predioCompartilhadoId;
+    const segunda = await api.post('/unidades').set(operador).send({
+      nome: `Farmácia ${chave}`, tipo: 'FARMACIA', predioCompartilhadoId: predioId,
+    });
+    expect(segunda.status).toBe(201);
+    expect(segunda.body.unidadePrincipalId).toBeNull();
+    expect(segunda.body.predioCompartilhado).toMatchObject({ ...predio, id: predioId });
+    const criarConta = (unidadeId: string) => prisma.usuario.create({ data: {
+      nome: 'Coordenação de teste', email: `${randomUUID()}@example.invalid`, perfil: 'UNIDADE', tipoConta: 'COORDENACAO',
+      unidadeId, matricula: randomUUID(),
+    } });
+    const primeiraConta = await criarConta(cadastro.body.id);
+    const segundaConta = await criarConta(segunda.body.id);
+    const definirResponsavel = (unidadeId: string, responsavelId: string) =>
+      api.patch(`/unidades/${unidadeId}`).set(operador).send({ responsavelId });
+
+    expect((await definirResponsavel(segunda.body.id, primeiraConta.id)).status).toBe(422);
+    expect((await definirResponsavel(cadastro.body.id, primeiraConta.id)).status).toBe(200);
+    expect((await definirResponsavel(segunda.body.id, segundaConta.id)).status).toBe(200);
+    const autenticacao = auth('UNIDADE', { sub: primeiraConta.id, unidadeId: cadastro.body.id });
+    expect((await api.get(`/unidades/${segunda.body.id}/gestao`).set(autenticacao)).status).toBe(403);
+
+    const unidades = await api.get('/unidades').set(operador);
+    expect(unidades.body.filter((item: { predioCompartilhadoId?: string }) => item.predioCompartilhadoId === predioId)).toEqual(
+      expect.arrayContaining([primeiraConta, segundaConta].map((conta) => expect.objectContaining({
+        id: conta.unidadeId, predio: predio.nome, distrito: predio.distrito, endereco: predio.endereco,
+        responsavelId: conta.id,
+      }))),
+    );
+  });
+
   it('exige SEI, valida a unidade e autoriza excedente em transação com o histórico', async () => {
     const chave = randomUUID();
     const unidade = await prisma.unidade.create({ data: { nome: chave, tipo: 'UBSF' } });
