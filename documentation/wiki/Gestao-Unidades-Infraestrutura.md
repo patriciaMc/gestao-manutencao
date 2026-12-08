@@ -29,3 +29,9 @@ Em **Patrimônio → Inventário → Padronização por unidade**, quem gerencia
 A aba **Alterações de layout** registra estudos da unidade, descrição, situação, processo SEI e vínculo opcional à PBA. Ela também consulta as alterações já registradas no cronograma de Manutenção para a unidade. Estudos cadastrados em Projetos são registros do setor.
 
 A aba **Placas e manuais** aceita PDF de até 5 MB com título, revisão e aplicação. Pode ser usado por todas as unidades, apenas na Vila da Saúde ou nas demais unidades com identidade padrão. A abertura da solicitação de placas oferece os PDFs das revisões mais recentes compatíveis com o vínculo da unidade. Projetos mantém as revisões cadastradas disponíveis para consulta.
+
+## Ficha Técnica para Manutenção Civil
+
+Em **Gestão de Informações das Unidades → Dados das Unidades**, a ficha técnica tem três níveis. A visão geral registra a área ocupada pela unidade. Prédios e blocos reaproveitam as edificações cadastradas em Segurança contra Incêndio. Salas e setores usam o cadastro oficial de ambientes da unidade. A ficha recebe dimensões, acabamentos, informação de cobertura, drenagem, acesso e observações conforme o nível. Todos os campos são opcionais. Registre a fonte e a data quando disponíveis.
+
+Os registros técnicos ficam em `Unidade.dadosGestao.fichaCivil`, com as edições auditadas pelo fluxo da ficha de gestão. Cada salvamento substitui os campos do local selecionado e preserva os demais locais. As informações preenchidas saem no caderno de vistoria interno. As referências da PBA e de regularização continuam nos respectivos cadastros.
