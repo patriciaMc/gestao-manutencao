@@ -1622,3 +1622,50 @@ model TarefaPessoal {
   @@index([usuarioId, estado, prazo])
   @@map("tarefa_pessoal")
 }
+
+model GovernancaCaso {
+  id             String            @id @default(uuid())
+  setor          String
+  tipo           String
+  alvoId         String            @map("alvo_id")
+  referencia     String
+  unidadeNome    String            @map("unidade_nome")
+  titulo         String
+  plano          String
+  indicador      String
+  meta           String
+  prazo          DateTime          @db.Date
+  etapa          String            @default("ATESTAR")
+  rodada         Int               @default(1)
+  revisao        Int               @default(0)
+  baseValidada   String?           @map("base_validada")
+  criadoEm       DateTime          @default(now()) @map("criado_em")
+  eventos        GovernancaEvento[]
+
+  @@unique([tipo, alvoId])
+  @@index([setor, criadoEm])
+  @@map("governanca_caso")
+}
+
+model GovernancaEvento {
+  id         String         @id @default(uuid())
+  casoId     String         @map("caso_id")
+  caso       GovernancaCaso @relation(fields: [casoId], references: [id], onDelete: Restrict)
+  ordem      Int
+  rodada     Int
+  acao       String
+  atorId     String         @map("ator_id")
+  atorNome   String         @map("ator_nome")
+  texto      String
+  criadoEm   DateTime       @default(now()) @map("criado_em")
+
+  @@unique([casoId, ordem])
+  @@map("governanca_evento")
+}
+
+model GovernancaPolitica {
+  setor       String  @id
+  obrigatoria Boolean @default(false)
+
+  @@map("governanca_politica")
+}

@@ -1,3 +1,4 @@
+import { Governanca } from './pages/operacao/Governanca';
 import { HistoricoBem } from './pages/operacao/HistoricoBem';
 import { Planejador } from './pages/operacao/Planejador';
 import { GestaoBens } from './pages/operacao/GestaoBens';
@@ -231,6 +232,7 @@ function RotasProtegidas() {
           <Route path="/configuracoes/relatos" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><Relatos /></Restrita>} />
           <Route path="/configuracoes/relatos/:id" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><RelatoDetalhe /></Restrita>} />
           <Route path="/historico-do-bem/:id?" element={<HistoricoBem />} />
+          <Route path="/gestao-pdca" element={<Governanca />} />
           <Route path="/planejador" element={<Planejador />} />
           <Route path="/patrimonio/depreciacao" element={<GestaoBens modulo="depreciacao" />} />
           <Route path="/patrimonio/emendas" element={<GestaoBens modulo="emendas" />} />

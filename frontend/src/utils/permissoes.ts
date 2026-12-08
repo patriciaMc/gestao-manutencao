@@ -33,6 +33,12 @@ export const GRUPOS_PERMISSOES = [
     { id: 'PADRONIZACAO_GERENCIAR', rotulo: 'Definir Padronização Patrimonial' },
   ] },
   { grupo: 'Projetos', permissoes: [{ id: 'PROJETOS_GERENCIAR', rotulo: 'Registrar PBAs e Gerenciar Projetos e Placas' }] },
+  { grupo: 'Gestão PDCA e Ringi', permissoes: [
+    { id: 'GOVERNANCA_GERIR', rotulo: 'Gerir Casos, Ciclos e Regras do Setor' },
+    { id: 'GOVERNANCA_ATESTAR', rotulo: 'Registrar Diagnóstico e Atestar Tecnicamente' },
+    { id: 'GOVERNANCA_VALIDAR', rotulo: 'Validar Orçamentos e Condições' },
+    { id: 'GOVERNANCA_AUTORIZAR', rotulo: 'Autorizar Decisões do Ringi' },
+  ] },
   { grupo: 'Configurações', permissoes: [{ id: 'CONFIGURACOES_GERENCIAR', rotulo: 'Gerenciar Configurações' }] },
   { grupo: 'Usuários', permissoes: [{ id: 'USUARIOS_ADMINISTRAR', rotulo: 'Administrar Usuários e Permissões' }] },
 ] as const;
@@ -69,3 +75,5 @@ export function podeConsultarMedicao(usuario: Parameters<typeof pode>[0]) {
 export function podeGerenciarCatalogo(usuario: Pick<Usuario, 'perfil' | 'tipoConta'> | null | undefined) {
   return usuario?.perfil === 'OPERADOR' && ['GESTOR', 'GESTOR_PATRIMONIO', 'DESENVOLVEDOR'].includes(usuario.tipoConta ?? '');
 }
+
+export const PERMISSOES_GOVERNANCA = ['GOVERNANCA_GERIR', 'GOVERNANCA_ATESTAR', 'GOVERNANCA_VALIDAR', 'GOVERNANCA_AUTORIZAR'] as const;

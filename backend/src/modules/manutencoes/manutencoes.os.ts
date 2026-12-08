@@ -1,3 +1,4 @@
+import { registrarExecucaoGovernanca } from '../../lib/governanca';
 import { TipoDocumentoOS } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/AppError';
@@ -34,6 +35,7 @@ export async function gerarOS(usuario: AuthPayload, id: string, dados: { equipe:
         422,
       );
     }
+    await registrarExecucaoGovernanca(tx, 'OS', id, manutencao.tipo, usuario.sub, 'Ordem de serviço gerada.', !jaExecutado, true, jaExecutado);
     if (aguardando) {
       const mudou = await tx.manutencao.updateMany({ where: { id, status: 'AGUARDANDO_EXECUCAO' }, data: { status: 'EM_EXECUCAO' } });
       if (mudou.count === 0) throw new AppError('O chamado mudou de situação. Atualize a página.', 409);

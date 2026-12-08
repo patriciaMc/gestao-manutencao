@@ -1,3 +1,4 @@
+import { registrarExecucaoGovernanca } from '../../lib/governanca';
 // Decisão do Administrador: aprovar/negar, vínculo com ata, reserva de estoque e conclusão.
 
 import { Prisma } from '@prisma/client';
@@ -281,6 +282,7 @@ export async function concluirSolicitacao(usuario: AuthPayload, id: string) {
     // Recolha: só agora, na validação final do Administrador, o equipamento muda de
     // unidade — o galpão já foi escolhido na aprovação (feedback 26/08).
     if (solicitacao.tipo === 'RECOLHA') {
+      await registrarExecucaoGovernanca(tx, 'MOVIMENTACAO', id, 'PATRIMONIO', usuario.sub, 'Recolha validada pelo Patrimônio.');
       const galpaoId = solicitacao.unidadeDestinoId!;
       await tx.equipamento.update({
         where: { id: solicitacao.equipamentoId! },

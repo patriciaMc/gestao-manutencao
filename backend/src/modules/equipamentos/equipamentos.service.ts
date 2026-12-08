@@ -1,3 +1,4 @@
+import { registrarExecucaoGovernanca } from '../../lib/governanca';
 import { EstadoConservacao, MotivoBaixa, Prisma, StatusEquipamento } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/AppError';
@@ -331,6 +332,8 @@ export async function darBaixa(
     throw new AppError('Este equipamento já está baixado.', 422);
   }
   const atualizado = await prisma.$transaction(async (tx) => {
+    await registrarExecucaoGovernanca(tx, 'BAIXA', id, 'PATRIMONIO', usuarioId,
+      'Baixa manual. Motivo: ' + dados.motivo + (dados.observacao ? '. ' + dados.observacao : ''));
     const baixado = await tx.equipamento.update({
       where: { id },
       data: { status: 'BAIXADO', motivoBaixa: dados.motivo },

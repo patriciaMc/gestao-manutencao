@@ -6,7 +6,7 @@ import { setorDoPrestador } from '../utils/perfisPrestador';
 import { setorDaTriagem } from '../utils/perfisTriagem';
 import { ehRelatorioPatrimonial } from '../utils/relatorios';
 import { emAdministracaoPatrimonial, modalidadeContratualAtiva, secaoContratualAtiva, secoesContratuais, secoesPatrimoniais } from '../utils/contratosNavegacao';
-import { pode, podeConsultarMedicao, podeGerenciarCatalogo, type Permissao } from '../utils/permissoes';
+import { PERMISSOES_GOVERNANCA, pode, podeConsultarMedicao, podeGerenciarCatalogo, type Permissao } from '../utils/permissoes';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import './Gestao.css';
 import './Polaris.css';
@@ -195,6 +195,8 @@ export function Layout() {
       ? 'Início'
       : location.pathname.startsWith('/historico-do-bem')
       ? 'Histórico e Comunicação dos Bens'
+      : location.pathname === '/gestao-pdca'
+      ? 'Gestão PDCA'
       : location.pathname === '/planejador'
       ? 'Meu Planejador'
       : location.pathname.startsWith('/sla/')
@@ -356,6 +358,10 @@ export function Layout() {
             <NavLink key={tab.para} to={tab.para} end onClick={fecharSidebar}
               className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone}<span className="sidebar-rotulo">{capitalizarPalavras(tab.rotulo)}</span></NavLink>
           ))}
+          {PERMISSOES_GOVERNANCA.some(p => pode(usuario, p)) && <NavLink to="/gestao-pdca"
+            className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
+            <IconeRelatorios /><span>Gestão PDCA</span>
+          </NavLink>}
           {usuario.perfil !== 'SEM_ACESSO' && !impersonando && <NavLink to="/planejador" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
             <IconeAtas /><span className="sidebar-rotulo">Meu Planejador</span>
           </NavLink>}

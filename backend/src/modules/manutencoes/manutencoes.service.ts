@@ -1,3 +1,4 @@
+import { concluirExecucaoOS, registrarExecucaoGovernanca } from '../../lib/governanca';
 import { exigirModalidadePrestador, modalidadePrestador } from '../../lib/escopo-prestador';
 import { exigirSetorDoChamado, setorDosChamados } from '../../lib/escopo-triagem';
 import { createHash } from 'node:crypto';
@@ -1261,6 +1262,7 @@ export async function emitirBaixa(usuario: AuthPayload, id: string, laudo: strin
       },
       include: includePadrao,
     });
+    await registrarExecucaoGovernanca(tx, 'BAIXA', equipamentoId, 'PATRIMONIO', usuario.sub, 'Baixa por impossibilidade de manutenção. Laudo: ' + laudo);
     await tx.equipamento.update({
       where: { id: equipamentoId },
       data: { status: 'BAIXADO' },
@@ -1352,6 +1354,7 @@ export async function registrarRetorno(usuario: AuthPayload, id: string, custoFi
     if (atual.status !== 'EM_EXECUCAO') throw new AppError('O chamado já saiu da execução.', 409);
     if (!atual.ordemServico) throw new AppError('Gere a ordem de serviço antes de registrar o retorno.', 422);
     const retornoEm = new Date();
+    await concluirExecucaoOS(tx, id, usuario.sub);
     await tx.ordemServico.update({ where: { id: atual.ordemServico.id }, data: { executadaEm: retornoEm } });
     const m = await tx.manutencao.update({
       where: { id },
@@ -1825,6 +1828,7 @@ async function finalizarCivil(usuario: AuthPayload, manutencao: ManutencaoCarreg
     if (execucao) {
       if (execucao.saidaEm <= execucao.entradaEm) throw new AppError('A saída precisa ser depois da entrada.', 422);
       if (execucao.saidaEm.getTime() > Date.now() + 5 * 60_000) throw new AppError('A saída não pode estar no futuro.', 422);
+      await concluirExecucaoOS(tx, id, usuario.sub);
       await tx.ordemServico.update({
         where: { id: ordem.id },
         data: {

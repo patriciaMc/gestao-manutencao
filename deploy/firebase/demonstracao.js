@@ -5,17 +5,18 @@
   const tokenUnidade = 'sessao-ficticia-unidade';
   const tokenTecnico = 'sessao-ficticia-tecnico';
   const unidade = { id: 'unidade-demo', nome: 'UBSF Jardim Âmbar', tipo: 'UBSF' };
+  const pdca = ['GOVERNANCA_GERIR', 'GOVERNANCA_ATESTAR', 'GOVERNANCA_VALIDAR', 'GOVERNANCA_AUTORIZAR'];
   const usuario = {
     id: 'operador-demo', nome: 'Patricia Maciel · Teste', email, matricula: 'DEMO',
     perfil: 'OPERADOR', unidadeId: unidade.id, unidadeNome: unidade.nome,
-    permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_FISCALIZAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'ESTOQUE_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'USUARIOS_ADMINISTRAR', 'CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'SOLICITACOES_GERENCIAR', 'RELATORIOS_VISUALIZAR', 'PROJETOS_GERENCIAR'],
+    permissoes: [...pdca, 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_FISCALIZAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'ESTOQUE_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'USUARIOS_ADMINISTRAR', 'CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'SOLICITACOES_GERENCIAR', 'RELATORIOS_VISUALIZAR', 'PROJETOS_GERENCIAR'],
   };
   const perfilUnidade = { ...usuario, id: 'usuario-unidade-demo', nome: 'Unidade · Teste', email: 'unidade@exemplo.org', perfil: 'UNIDADE', permissoes: [] };
   const colegaUnidade = { ...perfilUnidade, id: 'colega-unidade-demo', nome: 'Colega da unidade · Teste', email: 'colega@exemplo.org' };
   const perfilOutraUnidade = { ...perfilUnidade, id: 'unidade-vale-demo', nome: 'UBSF Vila do Ipê · Teste',
     email: 'unidade-vale@exemplo.org', unidadeId: 'unidade-vale', unidadeNome: 'UBSF Vila do Ipê' };
   const perfilTecnico = { ...usuario, id: 'tecnico-demo', nome: 'Técnico · Teste', email: 'tecnico@exemplo.org', tipoConta: 'TECNICO',
-    permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_MEDICAO_PREPARAR'] };
+    permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'GOVERNANCA_ATESTAR'] };
   const tokenPrestador = 'sessao-ficticia-prestador';
   const perfilPrestador = {
     id: 'usuario-prestador-demo', nome: 'Prestador · Teste', email: 'prestador@exemplo.org',
@@ -286,9 +287,9 @@
     { tipoConta: 'PROJETOS_PBA', nome: 'Projetos e PBA', email: 'projetos-pba@example.invalid',
       perfil: 'OPERADOR', permissoes: ['PROJETOS_GERENCIAR'] },
     { tipoConta: 'GESTOR_PATRIMONIO', nome: 'Gestor de Patrimônio', email: 'gestor-patrimonio@example.invalid',
-      perfil: 'OPERADOR', permissoes: ['INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'SOLICITACOES_GERENCIAR'] },
+      perfil: 'OPERADOR', permissoes: [...pdca, 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'SOLICITACOES_GERENCIAR'] },
     { tipoConta: 'GESTOR_MANUTENCAO', nome: 'Gestor do Setor de Manutenção', email: 'gestor-manutencao@example.invalid',
-      perfil: 'OPERADOR', permissoes: [...permissoesTriagem, 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR',
+      perfil: 'OPERADOR', permissoes: [...pdca, ...permissoesTriagem, 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR',
         'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR',
         'CONTRATOS_GERENCIAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR',
         'RELATORIOS_VISUALIZAR', 'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER'] },
@@ -297,7 +298,7 @@
     ].map(([setor, nome, email]) => ({
       tipoConta: 'ADMINISTRATIVO_' + setor, nome: 'Administrativo de ' + nome,
       email: 'administrativo-' + email + '@example.invalid', perfil: 'OPERADOR',
-      permissoes: ['ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR', 'RELATORIOS_VISUALIZAR',
+      permissoes: ['GOVERNANCA_VALIDAR', 'ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR', 'RELATORIOS_VISUALIZAR',
         ...(setor === 'PATRIMONIO' ? [] : ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'CONTRATOS_FINANCEIRO_CONSULTAR'])],
     })),
     { tipoConta: 'ADMINISTRATIVO', nome: 'Administrativo', email: 'administrativo@example.invalid',
@@ -794,6 +795,13 @@
     const autorizacao = new Headers(opcoes.headers).get('Authorization');
     const atual = autorizacao?.startsWith('Bearer ') ? perfis.get(autorizacao.slice(7)) : null;
     if (!atual) return erro('Sessão expirada.', 401);
+    if (/^\/governanca(?:\/|$)/.test(rota)) {
+      return window.sgpGovernancaDemo({
+        rota, metodo, url, opcoes, atual, chamados: carregar(),
+        solicitacoes: carregarInventario('solicitacoes-patrimoniais', [solicitacaoChatDemo]),
+        bens: carregarInventario('bens', bensIniciais), carregar: carregarInventario, salvar: salvarInventario, json, erro,
+      });
+    }
     if (/^\/(planejador|bens-integrados|gestao-bens|monitoramento-sla)(?:\/|$)/.test(rota)) {
       return window.sgpOperacaoDemo.atender({
         rota, metodo, url, opcoes, atual, perfis, carregar: carregarInventario, salvar: salvarInventario,

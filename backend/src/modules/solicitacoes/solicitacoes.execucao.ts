@@ -1,3 +1,4 @@
+import { registrarExecucaoGovernanca } from '../../lib/governanca';
 // Execução do fluxo depois da aprovação: saída, recebimento, retorno, lançamento no Branet, recolha, anexo e ajuste de tombamento.
 
 import { prisma } from '../../lib/prisma';
@@ -28,8 +29,9 @@ export async function confirmarSaida(usuario: AuthPayload, id: string) {
   // Fica "emprestado" (AGUARDANDO_RETORNO) até a origem confirmar o
   // retorno — não existe mais transferência permanente.
   const atualizada = await prisma.$transaction(async (tx) => {
+    await registrarExecucaoGovernanca(tx, 'MOVIMENTACAO', id, 'PATRIMONIO', usuario.sub, 'Saída para empréstimo confirmada pela unidade de origem.');
     const s = await tx.solicitacao.update({
-      where: { id },
+      where: { id, status: 'AGUARDANDO_SAIDA' },
       data: { status: 'AGUARDANDO_RETORNO' },
       include: includePadrao,
     });
@@ -238,8 +240,9 @@ export async function marcarLancadoBranet(
 
   if (solicitacao.tipo === 'CESSAO_USO') {
     const atualizada = await prisma.$transaction(async (tx) => {
+      await registrarExecucaoGovernanca(tx, 'MOVIMENTACAO', id, 'PATRIMONIO', usuario.sub, 'Cessão de uso registrada no pedido ' + numeroPedidoBranet + '.');
       const s = await tx.solicitacao.update({
-        where: { id },
+        where: { id, status: 'RESERVADO' },
         data: { status: 'CONCLUIDA', numeroPedidoBranet, pedidoEntregaRegistradoEm: new Date() },
         include: includePadrao,
       });
@@ -275,6 +278,7 @@ export async function marcarLancadoBranet(
   }
 
   const atualizada = await prisma.$transaction(async (tx) => {
+    await registrarExecucaoGovernanca(tx, 'COMPRA', id, 'PATRIMONIO', usuario.sub, 'Pedido registrado no Branet sob nº ' + numeroPedidoBranet + '.');
     for (const item of itens) {
       const equipamento = await tx.equipamento.create({
         data: {
@@ -303,6 +307,8 @@ export async function marcarLancadoBranet(
     // Substituição: baixa o equipamento antigo (se ainda não baixado — RN07
     // já baixa automaticamente antes de criar a solicitação)
     if (solicitacao.tipo === 'SUBSTITUICAO' && solicitacao.equipamento && solicitacao.equipamento.status !== 'BAIXADO') {
+      await registrarExecucaoGovernanca(tx, 'BAIXA', solicitacao.equipamento.id, 'PATRIMONIO', usuario.sub,
+        'Baixa por substituição no pedido ' + numeroPedidoBranet + '.');
       await tx.equipamento.update({
         where: { id: solicitacao.equipamento.id },
         data: { status: 'BAIXADO', motivoBaixa: 'SUBSTITUICAO' },
