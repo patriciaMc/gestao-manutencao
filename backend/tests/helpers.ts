@@ -6,6 +6,7 @@ export function tokenPara(
   perfil: Perfil,
   opcoes: {
     sub?: string;
+    tipoConta?: string | null;
     unidadeId?: string | null;
     prestadorId?: string | null;
     nome?: string;
@@ -18,6 +19,7 @@ export function tokenPara(
     {
       nome: opcoes.nome ?? 'Usuário Teste',
       perfil,
+      tipoConta: opcoes.tipoConta ?? null,
       unidadeId: opcoes.unidadeId ?? null,
       prestadorId: opcoes.prestadorId ?? null,
       ...(perfil === 'OPERADOR' ? { permissoes: opcoes.permissoes ?? [...TODAS_PERMISSOES] } : {}),

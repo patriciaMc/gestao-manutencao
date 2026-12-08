@@ -62,12 +62,12 @@ const SECOES_MODELOS: { rotulo: string; modelos: ModeloInterno[] }[] = [
 const ORIENTACAO_MODELO: Partial<Record<ModeloInterno, string>> = {
   PROJETOS_PBA: 'Anexa a planta aprovada e registra os itens e as quantidades de cada setor.',
   TECNICO: 'Abre chamados em nome das unidades, realiza avaliações e vistorias e prepara medições.',
-  TRIAGEM_CIVIL: 'Recebe mensagens da Manutenção Civil. As funções de triagem são compartilhadas com Equipamentos.',
-  TRIAGEM_EQUIPAMENTOS: 'Recebe mensagens da Manutenção de Equipamentos. As funções de triagem são compartilhadas com Civil.',
+  TRIAGEM_CIVIL: 'Consulta, abre e faz a triagem de chamados da Manutenção Civil. Recebe mensagens desse setor.',
+  TRIAGEM_EQUIPAMENTOS: 'Consulta, abre e faz a triagem de chamados de Manutenção de Equipamentos. Recebe mensagens desse setor.',
   GESTOR_MANUTENCAO: 'Acompanha Civil e Equipamentos, com acesso à triagem, medição, contratos, atas, monitoramento e relatórios.',
   GESTOR_PATRIMONIO: 'Gerencia o catálogo patrimonial e acompanha solicitações, inventário, estoque, atas e relatórios.',
   DESENVOLVEDOR: 'Gerencia a nomenclatura no Catálogo Patrimonial. Os demais acessos são definidos abaixo.',
-  TRIAGEM_PATRIMONIO: 'Consulta e gerencia solicitações patrimoniais.',
+  TRIAGEM_PATRIMONIO: 'Consulta, abre e faz a triagem de solicitações do setor de Patrimônio.',
   ADMINISTRATIVO: 'Acompanha contratos e atas, consulta dados financeiros e relatórios e prepara medições.',
 };
 const VAZIO = { ipFixo: '', numeroUsuarioPrefeitura: '', setorId: '', funcao: '', usuarioSei: '', senha: '', nome: '', email: '', matricula: '', perfil: '', tipoConta: '' as TipoConta | '', unidadeId: '', prestadorId: '', ativo: true, usuarioTeste: false, permissoes: [] as string[] };

@@ -107,6 +107,7 @@ describe('Permissões do Operador', () => {
   });
 
   it('o token de uma sessão do Operador traz as permissões; token adulterado não concede o que não existe', async () => {
+    prismaMock.usuario.findUnique.mockResolvedValue({ tipoConta: null } as never);
     const forjado = jwt.sign({ nome: 'X', perfil: 'OPERADOR', permissoes: ['VIRAR_ROOT'] }, 'segredo-de-teste', { subject: 'u1' });
     const res = await request(app).get('/atas').set('Authorization', `Bearer ${forjado}`);
     expect(res.status).toBe(403);

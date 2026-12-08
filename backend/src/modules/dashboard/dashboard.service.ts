@@ -1,3 +1,4 @@
+import { setorTriagem } from '../../lib/escopo-triagem';
 import { Perfil, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AuthPayload } from '../../middlewares/auth';
@@ -596,6 +597,19 @@ function ordenarAlertas(lista: AlertaHome[]) {
 
 /** Pendências e riscos da Home, filtrados pelo perfil e escopo do token. */
 export async function alertas(usuario: AuthPayload): Promise<AlertaHome[]> {
+  const setor = setorTriagem(usuario);
+  if (setor) {
+    const patrimonio = setor === 'PATRIMONIO';
+    const permissoes = usuario.permissoes;
+    const podeTriar = patrimonio ? permissoes.includes('SOLICITACOES_GERENCIAR')
+      : permissoes.includes('MANUTENCAO_CONSULTAR') && permissoes.includes('MANUTENCAO_TRIAR');
+    if (!podeTriar) return [];
+    const total = patrimonio ? await prisma.solicitacao.count({ where: { status: 'PENDENTE_APROVACAO' } })
+      : await prisma.manutencao.count({ where: { tipo: setor, status: { in: ['PENDENTE_APROVACAO', 'AVALIADO'] } } });
+    const destino = patrimonio ? '/solicitacoes/triagem' : `/solicitacoes?tipo=${setor === 'CIVIL' ? 'TRIAGEM_CIVIL' : 'TRIAGEM_EQUIPAMENTOS'}`;
+    const aviso = item('FILA_DECISAO', 'AVISO', `${total} ${plural(total, 'chamado na fila do setor', 'chamados na fila do setor')}`, total, destino);
+    return aviso ? [aviso] : [];
+  }
   switch (usuario.perfil) {
     case Perfil.OPERADOR:
       return alertasOperador();

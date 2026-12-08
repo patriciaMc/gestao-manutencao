@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { Perfil, Prisma, StatusManutencao, StatusSolicitacao } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../errors/AppError';
+import { exigirSetorTriagem, setorTriagem } from '../../lib/escopo-triagem';
 import { numeroDaBusca } from '../../lib/numero';
 import { codigoManutencao, codigoSolicitacao, criarAvisos } from '../../services/avisos.service';
 import { notificar } from '../../services/notificacao.service';
@@ -31,6 +32,7 @@ async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id:
     throw new AppError('Seu perfil não participa desta conversa.', 403);
   }
   if (contexto === 'solicitacao') {
+    exigirSetorTriagem(usuario, 'PATRIMONIO');
     const s = await prisma.solicitacao.findUnique({
       where: { id },
       select: { unidadeOrigemId: true, unidadeDestinoId: true, unidadeOrigem: { select: { emailBase: true } } },
@@ -46,6 +48,7 @@ async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id:
     select: { tipo: true, unidadeId: true, unidade: { select: { emailBase: true } }, contrato: { select: { prestadorId: true } } },
   });
   if (!m) throw new AppError('Manutenção não encontrada.', 404);
+  exigirSetorTriagem(usuario, m.tipo);
   if (
     usuario.perfil === Perfil.TERCEIRIZADA &&
     (!usuario.prestadorId || m.contrato?.prestadorId !== usuario.prestadorId)
@@ -66,7 +69,8 @@ async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id:
 }
 
 function podeConversarComPrestador(usuario: AuthPayload, tipo: string) {
-  return usuario.perfil === Perfil.OPERADOR && usuario.permissoes.includes('MANUTENCAO_CONSULTAR') &&
+  const setor = setorTriagem(usuario);
+  return (!setor || setor === tipo) && usuario.perfil === Perfil.OPERADOR && usuario.permissoes.includes('MANUTENCAO_CONSULTAR') &&
     (usuario.permissoes.includes(tipo === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER') ||
       usuario.permissoes.includes('MANUTENCAO_TRIAR') || usuario.permissoes.includes('MANUTENCAO_FISCALIZAR'));
 }
@@ -82,9 +86,10 @@ export async function buscarChamados(usuario: AuthPayload, busca: string) {
   if ((!numeroSol || numeroSol < 1) && (!numeroMan || numeroMan < 1)) {
     throw new AppError('Informe um número de chamado, como MAN-0001 ou SOL-0001.', 422);
   }
-  const consultarSolicitacao = PERFIS.solicitacao.includes(usuario.perfil)
+  const setor = setorTriagem(usuario);
+  const consultarSolicitacao = (!setor || setor === 'PATRIMONIO') && PERFIS.solicitacao.includes(usuario.perfil)
     && (usuario.perfil !== Perfil.OPERADOR || usuario.permissoes.includes('SOLICITACOES_GERENCIAR'));
-  const consultarManutencao = PERFIS.manutencao.includes(usuario.perfil)
+  const consultarManutencao = setor !== 'PATRIMONIO' && PERFIS.manutencao.includes(usuario.perfil)
     && (usuario.perfil !== Perfil.OPERADOR || usuario.permissoes.some((p) =>
       ['MANUTENCAO_CONSULTAR', 'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER'].includes(p)));
   const [sol, man] = await Promise.all([
@@ -97,9 +102,10 @@ export async function buscarChamados(usuario: AuthPayload, busca: string) {
       where: { numero: numeroMan,
         ...(usuario.perfil === Perfil.UNIDADE && { unidadeId: usuario.unidadeId ?? '' }),
         ...(usuario.perfil === Perfil.TERCEIRIZADA && { contrato: { prestadorId: usuario.prestadorId! } }),
-        ...(usuario.perfil === Perfil.OPERADOR && !usuario.permissoes.includes('MANUTENCAO_CONSULTAR') && {
-          tipo: { in: (['CIVIL', 'EQUIPAMENTO'] as const).filter((tipo) =>
-            usuario.permissoes.includes(tipo === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER')) },
+        ...(usuario.perfil === Perfil.OPERADOR && {
+          tipo: { in: (['CIVIL', 'EQUIPAMENTO'] as const).filter(tipo => (!setor || tipo === setor) &&
+            (usuario.permissoes.includes('MANUTENCAO_CONSULTAR') ||
+              usuario.permissoes.includes(tipo === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER'))) },
         }),
       }, select: { id: true, numero: true, titulo: true, tipo: true },
     }) : null,
@@ -121,7 +127,12 @@ async function avisarSetor(contexto: ContextoChat, id: string, respostaPrestador
   const permissao = manutencao
     ? manutencao.tipo === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER'
     : 'SOLICITACOES_GERENCIAR';
-  const where = { perfil: Perfil.OPERADOR, ativo: true };
+  const triagensDosOutrosSetores = ['TRIAGEM_CIVIL', 'TRIAGEM_EQUIPAMENTOS', 'TRIAGEM_PATRIMONIO'].filter(tipo =>
+    tipo !== (manutencao ? manutencao.tipo === 'CIVIL' ? 'TRIAGEM_CIVIL' : 'TRIAGEM_EQUIPAMENTOS' : 'TRIAGEM_PATRIMONIO'));
+  const where: Prisma.UsuarioWhereInput = {
+    perfil: Perfil.OPERADOR, ativo: true,
+    OR: [{ tipoConta: null }, { tipoConta: { notIn: triagensDosOutrosSetores } }],
+  };
   let destinatarios = await prisma.usuario.findMany({
     where: { ...where, permissoes: { has: permissao } }, select: { id: true },
   });
@@ -228,8 +239,9 @@ function filtrosDeVisibilidade(usuario: AuthPayload) {
   const unidadeId = usuario.unidadeId ?? '';
   const ehUnidade = usuario.perfil === Perfil.UNIDADE;
   const ehGestor = usuario.perfil === Perfil.OPERADOR;
+  const setor = setorTriagem(usuario);
 
-  const solicitacao: Prisma.SolicitacaoWhereInput | null = PERFIS.solicitacao.includes(usuario.perfil)
+  const solicitacao: Prisma.SolicitacaoWhereInput | null = (!setor || setor === 'PATRIMONIO') && PERFIS.solicitacao.includes(usuario.perfil)
     ? {
         mensagens: { some: {} },
         ...(ehUnidade ? { OR: [{ unidadeOrigemId: unidadeId }, { unidadeDestinoId: unidadeId }] } : {}),
@@ -248,8 +260,9 @@ function filtrosDeVisibilidade(usuario: AuthPayload) {
       }
     : null;
 
-  const manutencao: Prisma.ManutencaoWhereInput | null = usuario.perfil !== Perfil.TERCEIRIZADA && PERFIS.manutencao.includes(usuario.perfil)
+  const manutencao: Prisma.ManutencaoWhereInput | null = setor !== 'PATRIMONIO' && usuario.perfil !== Perfil.TERCEIRIZADA && PERFIS.manutencao.includes(usuario.perfil)
     ? {
+        ...(setor && { tipo: setor }),
         mensagens: { some: { prestadorId: null } },
         ...(ehUnidade ? { unidadeId } : {}),
         ...(ehGestor

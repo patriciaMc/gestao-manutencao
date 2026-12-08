@@ -336,7 +336,10 @@ it('avisa o setor de equipamentos quando a unidade envia a mensagem', async () =
     .set(auth('UNIDADE', { unidadeId: 'unidade-1' })).send({ texto: mensagem.texto });
   expect(res.status).toBe(201);
   expect(prismaMock.usuario.findMany).toHaveBeenCalledWith({
-    where: { perfil: 'OPERADOR', ativo: true, permissoes: { has: 'CONVERSAS_EQUIPAMENTOS_RECEBER' } },
+    where: {
+      perfil: 'OPERADOR', ativo: true, permissoes: { has: 'CONVERSAS_EQUIPAMENTOS_RECEBER' },
+      OR: [{ tipoConta: null }, { tipoConta: { notIn: ['TRIAGEM_CIVIL', 'TRIAGEM_PATRIMONIO'] } }],
+    },
     select: { id: true },
   });
   expect(prismaMock.avisoUsuario.createMany.mock.calls[0][0]?.data).toMatchObject([{

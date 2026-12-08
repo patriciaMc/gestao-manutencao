@@ -1,3 +1,4 @@
+import { exigirSetorTriagem, setorTriagem } from '../../lib/escopo-triagem';
 import { createHash } from 'node:crypto';
 import { valoresDoItemCivil } from '../sinapi/precos';
 import { comprometidoPorItem, saldoDoItem, totalComprometido } from '../contratos/saldo';
@@ -85,6 +86,10 @@ export async function listar(
   usuario: AuthPayload,
   filtros: { status?: StatusManutencao; busca?: string; tipo?: TipoManutencao; unidadeId?: string; semInteracao?: boolean },
 ) {
+  if (filtros.tipo) exigirSetorTriagem(usuario, filtros.tipo);
+  const escopo = setorTriagem(usuario);
+  if (escopo === 'PATRIMONIO') return [];
+  const tipo = escopo ?? filtros.tipo;
   if (usuario.perfil === 'TERCEIRIZADA' && !usuario.prestadorId) return [];
   if (usuario.perfil === 'UNIDADE' && filtros.unidadeId && filtros.unidadeId !== usuario.unidadeId) return [];
   const semInteracaoIds = filtros.semInteracao ? await idsSemInteracao() : undefined;
@@ -95,7 +100,7 @@ export async function listar(
     // Terceirizada: só as manutenções cobertas por contratos do seu prestador (o prestador vem do token)
     ...(usuario.perfil === 'TERCEIRIZADA' && prestadorId ? { contrato: { prestadorId } } : {}),
     ...(filtros.status ? { status: filtros.status } : {}),
-    ...(filtros.tipo ? { tipo: filtros.tipo } : {}),
+    ...(tipo ? { tipo } : {}),
     ...(semInteracaoIds ? { id: { in: semInteracaoIds } } : {}),
     ...(filtros.busca
       ? {
@@ -148,6 +153,7 @@ export async function buscarPorId(usuario: AuthPayload, id: string) {
     include: includePadrao,
   });
   if (!manutencao) throw new AppError('Manutenção não encontrada.', 404);
+  exigirSetorTriagem(usuario, manutencao.tipo);
   if (usuario.perfil === 'UNIDADE' && manutencao.unidadeId !== usuario.unidadeId) {
     throw new AppError('Esta manutenção não pertence à sua unidade.', 403);
   }
@@ -257,6 +263,7 @@ export async function solicitar(
     fotos?: string[];
   },
 ) {
+  exigirSetorTriagem(usuario, 'EQUIPAMENTO');
   if (dados.contratoItemId && usuario.perfil !== 'OPERADOR') throw new AppError('Somente a equipe interna pode escolher o item de contrato.', 403);
   return prisma.$transaction(async (tx) => {
     // Serializa a abertura com a alteração de localização do mesmo bem.
@@ -990,6 +997,7 @@ export async function historicoTriagem(usuario: AuthPayload, id: string) {
 }
 
 export async function historicoNovaTriagem(usuario: AuthPayload, tipo: TipoManutencao, unidadePedida?: string, categoria?: string) {
+  exigirSetorTriagem(usuario, tipo);
   const unidadeId = usuario.perfil === 'UNIDADE' ? usuario.unidadeId : unidadePedida;
   if (!unidadeId) throw new AppError('Informe a unidade.', 422);
   return consultarHistoricoTriagem(unidadeId, tipo, categoria);
@@ -1494,6 +1502,7 @@ async function validarRespostas(categoriaId: string, respostas: Record<string, s
 const STATUS_QUE_ACEITAM_PROBLEMA: StatusManutencao[] = ['PENDENTE_APROVACAO', 'AGUARDANDO_AVALIACAO_TECNICA', 'AGUARDANDO_VISTORIA', 'AVALIADO'];
 
 export async function abertosDaCategoria(usuario: AuthPayload, categoriaCivilId: string, unidadeIdPedida?: string) {
+  exigirSetorTriagem(usuario, 'CIVIL');
   const unidadeId = usuario.perfil === 'UNIDADE' ? usuario.unidadeId : unidadeIdPedida;
   if (!unidadeId) throw new AppError('Informe a unidade.', 422);
   const abertos = await prisma.manutencao.findMany({
@@ -1572,6 +1581,7 @@ export async function solicitarCivil(
     vistoriaInterna?: boolean;
   },
 ) {
+  exigirSetorTriagem(usuario, 'CIVIL');
   // O perfil Unidade abre para sua unidade. A equipe interna autorizada escolhe a unidade solicitante.
   if ((dados.contratoItemId || dados.prioridadeCivil || dados.vistoriaInterna) && usuario.perfil !== 'OPERADOR') throw new AppError('Somente a equipe interna pode escolher o contrato ou a prioridade.', 403);
   if (dados.vistoriaInterna && (dados.contratoItemId || dados.prioridadeCivil)) {

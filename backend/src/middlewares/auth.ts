@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { Perfil } from '@prisma/client';
 import { env } from '../config/env';
 import { AppError } from '../errors/AppError';
+import { prisma } from '../lib/prisma';
 import { Permissao, permissoesValidas } from '../lib/permissoes';
 
 export interface ImpersonadoPor {
@@ -16,6 +17,7 @@ export interface AuthPayload {
   sub: string;
   nome: string;
   perfil: Perfil;
+  tipoConta?: string | null;
   unidadeId: string | null;
   // Só no perfil TERCEIRIZADA: o prestador de serviço do usuário (sempre vem do token, nunca do corpo/query)
   prestadorId: string | null;
@@ -127,6 +129,7 @@ export function autenticar(req: Request, _res: Response, next: NextFunction) {
       sub: String(payload.sub),
       nome: String(payload.nome),
       perfil: payload.perfil as Perfil,
+      tipoConta: typeof payload.tipoConta === 'string' ? payload.tipoConta : payload.tipoConta === null ? null : undefined,
       unidadeId: (payload.unidadeId as string | null) ?? null,
       prestadorId: (payload.prestadorId as string | null) ?? null,
       permissoes: payload.perfil === 'OPERADOR' ? permissoesValidas(payload.permissoes) : [],
@@ -141,5 +144,14 @@ export function autenticar(req: Request, _res: Response, next: NextFunction) {
   if (req.usuario.perfil === 'SEM_ACESSO' && !rotaPermitida(ROTAS_SEM_ACESSO, req.method, req.originalUrl)) {
     throw new AppError('Seu acesso ainda não foi liberado. Procure o administrador do sistema.', 403);
   }
-  contextoPedido.run(req.usuario, () => next());
+  // Sessões emitidas antes da inclusão do tipo de conta ainda precisam respeitar o escopo de triagem.
+  const usuario = req.usuario;
+  if (usuario.perfil === 'OPERADOR' && usuario.tipoConta === undefined) {
+    void prisma.usuario.findUnique({ where: { id: usuario.sub }, select: { tipoConta: true } }).then(atual => {
+      usuario.tipoConta = atual?.tipoConta ?? null;
+      contextoPedido.run(usuario, () => next());
+    }).catch(next);
+    return;
+  }
+  contextoPedido.run(usuario, () => next());
 }

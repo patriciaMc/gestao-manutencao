@@ -756,6 +756,13 @@
     const autorizacao = new Headers(opcoes.headers).get('Authorization');
     const atual = autorizacao?.startsWith('Bearer ') ? perfis.get(autorizacao.slice(7)) : null;
     if (!atual) return erro('Sessão expirada.', 401);
+    const setorTriagem = atual.perfil === 'OPERADOR' ? {
+      TRIAGEM_CIVIL: 'CIVIL', TRIAGEM_EQUIPAMENTOS: 'EQUIPAMENTO', TRIAGEM_PATRIMONIO: 'PATRIMONIO',
+    }[atual.tipoConta] : null;
+    const permiteTriagem = setor => !setorTriagem || setorTriagem === setor;
+    const erroSetor = () => erro('Este chamado pertence a outro setor de triagem.', 403);
+    if (/^\/solicitacoes(?:\/|$)/.test(rota) && !permiteTriagem('PATRIMONIO')) return erroSetor();
+    if (/^\/manutencoes(?:\/|$)/.test(rota) && setorTriagem === 'PATRIMONIO') return erroSetor();
     const rotaMonitoramento = rota.match(/^\/monitoramento\/(contratos|atas)(?:\/([^/]+))?$/);
     if (rotaMonitoramento) {
       const [, tipo, id] = rotaMonitoramento;
@@ -1637,10 +1644,10 @@
     if (!categoriasCivisAtuais.some((c) => c.nome.trim().toLowerCase() === 'confecção de placas')) {
       categoriasCivisAtuais.push(categorias.find((c) => c.id === 'categoria-40'));
     }
-    const veManutencao = (chamado) => atual.perfil === 'TERCEIRIZADA' ? doPrestador(chamado)
-      : atual.perfil !== 'GALPAO' && (atual.perfil !== 'UNIDADE' || chamado.unidade.id === atual.unidadeId);
-    const veSolicitacao = atual.perfil !== 'UNIDADE' ||
-      [solicitacaoChatDemo.unidadeOrigem.id, solicitacaoChatDemo.unidadeDestino?.id].includes(atual.unidadeId);
+    const veManutencao = (chamado) => permiteTriagem(chamado.tipo) && (atual.perfil === 'TERCEIRIZADA' ? doPrestador(chamado)
+      : atual.perfil !== 'GALPAO' && (atual.perfil !== 'UNIDADE' || chamado.unidade.id === atual.unidadeId));
+    const veSolicitacao = permiteTriagem('PATRIMONIO') && (atual.perfil !== 'UNIDADE' ||
+      [solicitacaoChatDemo.unidadeOrigem.id, solicitacaoChatDemo.unidadeDestino?.id].includes(atual.unidadeId));
     const configuracaoMedicao = /^\/contratos\/([^/]+)\/configuracao-medicao(\/itens)?$/.exec(rota);
     if (configuracaoMedicao) {
       if (!atual.permissoes.includes('CONTRATOS_GERENCIAR')) return erro('Acesso restrito.', 403);
@@ -2518,7 +2525,9 @@
       }
     }
     if (metodo === 'GET' && rota === '/manutencoes/historico-triagem') {
-      return historicoRelacionados({ tipo: url.searchParams.get('tipo'), unidadeId: atual.perfil === 'UNIDADE' ? atual.unidadeId : url.searchParams.get('unidadeId'), categoria: url.searchParams.get('categoriaId') });
+      const tipo = url.searchParams.get('tipo');
+      if (!permiteTriagem(tipo)) return erroSetor();
+      return historicoRelacionados({ tipo, unidadeId: atual.perfil === 'UNIDADE' ? atual.unidadeId : url.searchParams.get('unidadeId'), categoria: url.searchParams.get('categoriaId') });
     }
     const rotaAviso = rota.match(/^\/avisos(?:\/([^/]+))?(?:\/ler)?$/);
     if (rotaAviso) {
@@ -3084,11 +3093,13 @@
     if (metodo === 'GET' && rotasLista.has(rota)) return json(rotasLista.get(rota));
 
     if (metodo === 'GET' && rota === '/manutencoes/civil/abertos') {
+      if (!permiteTriagem('CIVIL')) return erroSetor();
       return json(carregar().filter((m) => veManutencao(m) && abertos(m) && m.categoriaCivilId === url.searchParams.get('categoriaCivilId')));
     }
     if (metodo === 'GET' && rota === '/manutencoes') {
       const status = url.searchParams.get('status');
       const tipo = url.searchParams.get('tipo');
+      if (tipo && !permiteTriagem(tipo)) return erroSetor();
       const unidadeFiltro = url.searchParams.get('unidadeId');
       const semInteracao = url.searchParams.get('semInteracao') === 'true';
       const busca = (url.searchParams.get('busca') ?? '').toLowerCase();
@@ -3120,8 +3131,8 @@
         const empresa = prestador?.id ? prestador : cadastrados.find((p) => p.id === prestadorId);
         if (!empresa) return [];
         return [{ id, numero, ativo, status, vigenciaInicio, vigenciaFim, prestador: { id: empresa.id, nome: empresa.nome },
-          itens: (itens ?? []).map(({ valor, saldo, descontoPercentual, ...item }) => item) }];
-      }));
+          itens: (itens ?? []).filter(item => permiteTriagem(item.modalidade)).map(({ valor, saldo, descontoPercentual, ...item }) => item) }];
+      }).filter(contrato => !setorTriagem || contrato.itens.length));
     }
     if (metodo === 'GET' && rota === '/manutencoes/civil/modelo-placa') {
       if (atual.perfil !== 'UNIDADE' && !atual.permissoes.includes('MANUTENCAO_ESCREVER')) return erro('Acesso restrito.', 403);
@@ -3132,6 +3143,8 @@
     }
     if (metodo === 'POST' && ['/manutencoes', '/manutencoes/civil'].includes(rota)) {
       const civil = rota.endsWith('/civil');
+      if (!permiteTriagem(civil ? 'CIVIL' : 'EQUIPAMENTO')) return erroSetor();
+      if (atual.perfil !== 'UNIDADE' && (atual.perfil !== 'OPERADOR' || !atual.permissoes.includes('MANUTENCAO_ESCREVER'))) return erro('Acesso restrito.', 403);
       if (civil && atual.perfil === 'UNIDADE' && preventivaAtiva(atual.unidadeId)) {
         return erro('Sua unidade está em preventiva civil. Comunique a necessidade pelo chat do chamado vinculado.', 409);
       }
@@ -3241,7 +3254,9 @@
     const detalhe = rota.match(/^\/manutencoes\/([^/]+)(?:\/(.+))?$/);
     if (detalhe) {
       const [, id, acao] = detalhe;
-      const chamado = carregar().find((m) => m.id === id && veManutencao(m));
+      const registro = carregar().find((m) => m.id === id);
+      if (registro && !permiteTriagem(registro.tipo)) return erroSetor();
+      const chamado = registro && veManutencao(registro) ? registro : null;
       const os = chamado?.ordemServico;
 
       if (metodo === 'GET' && acao?.startsWith('documentos/') && acao.endsWith('/arquivo')) {

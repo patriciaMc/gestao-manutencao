@@ -1,3 +1,4 @@
+import { setorDaTriagem } from '../utils/perfisTriagem';
 import { NumeroChamado } from '../components/NumeroChamado';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -103,12 +104,16 @@ export function Inicio() {
     void carregarAvisos();
   }, [carregarAlertas, carregarAvisos]);
 
+  const setor = setorDaTriagem(usuario);
+  const mostraFila = setor && (setor.modalidade ? pode(usuario, 'MANUTENCAO_CONSULTAR') && pode(usuario, 'MANUTENCAO_TRIAR')
+    : pode(usuario, 'SOLICITACOES_GERENCIAR'));
   return (
     <section className="gestao-page inicio-page" aria-labelledby="inicio-titulo">
       <header className="page-header inicio-cabecalho">
         <div>
           <h2 id="inicio-titulo">Bem-vindo, {primeiroNome}</h2>
         </div>
+        {mostraFila && <Link className="btn btn-primary" to={setor.fila}>Abrir {setor.titulo}</Link>}
         {usuario?.perfil === 'SEM_ACESSO' && <Link className="btn btn-primary" to="/solicitar-perfil">Solicitar Perfil de Acesso</Link>}
       </header>
 

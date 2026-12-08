@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { BarraConsulta } from '../components/BarraConsulta';
@@ -9,6 +9,7 @@ import { useCarga } from '../hooks/useCarga';
 import type { Solicitacao } from '../types';
 import { codigoSolicitacao, formatarData, ROTULO_TIPO_SOLICITACAO } from '../utils/format';
 import { pode } from '../utils/permissoes';
+import { setorDaTriagem } from '../utils/perfisTriagem';
 import { AMBIENTES_PATRIMONIAIS, ORIENTACAO_TRIAGEM } from '../utils/triagemPatrimonial';
 import './TriagemPatrimonial.css';
 
@@ -29,13 +30,15 @@ function normalizar(busca: string) {
 
 export function TriagemPatrimonial() {
   const { usuario } = useAuth();
-  const autorizado = pode(usuario, 'SOLICITACOES_GERENCIAR');
+  const setor = setorDaTriagem(usuario);
+  const autorizado = (!setor || setor.modulo === 'patrimonio') && pode(usuario, 'SOLICITACOES_GERENCIAR');
   const carga = useCarga(() => api.get<Pendente[]>('/solicitacoes/triagem'), autorizado, 'Não foi possível carregar a triagem.');
   const [busca, setBusca] = useState('');
   const [prioridade, setPrioridade] = useState('');
   const [unidadeId, setUnidadeId] = useState('');
   const [pagina, setPagina] = useState(1);
 
+  if (setor?.modalidade) return <Navigate to={setor.fila} replace />;
   if (!autorizado) return <p role="alert">Seu perfil não tem acesso à triagem patrimonial.</p>;
 
   const pendentes = carga.dados ?? [];

@@ -7,6 +7,7 @@ import { EscolhaAberturaPatrimonio, FORMULARIOS_PATRIMONIO } from './EscolhaAber
 import { EscolhaAberturaManutencao } from './EscolhaAberturaManutencao';
 import { ATENDIMENTOS_CIVIS, ATENDIMENTOS_EQUIPAMENTOS, COMUNICADO_LAYOUT, GRUPOS_EQUIPAMENTOS, INFRAESTRUTURA_PATRIMONIO, categoriaDaInfraestrutura, pertenceAoGrupo } from '../utils/aberturaManutencao';
 import { pode } from '../utils/permissoes';
+import { setorDaTriagem } from '../utils/perfisTriagem';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
@@ -53,6 +54,20 @@ export function NovaSolicitacao() {
   const { usuario } = useAuth();
   const [params] = useSearchParams();
   const modulo = params.get('modulo');
+  const setor = setorDaTriagem(usuario);
+  const naturezaParam = params.get('natureza');
+  if (setor && (modulo !== setor.modulo || (setor.modalidade && naturezaParam && naturezaParam !== setor.modalidade))) {
+    const pedidoDoSetor = !modulo && (setor.modalidade
+      ? naturezaParam === setor.modalidade || (setor.modalidade === 'EQUIPAMENTO' && params.has('equipamento'))
+      : FORMULARIOS_PATRIMONIO.some(formulario => formulario.tipo === params.get('tipo')));
+    const ajuste = pedidoDoSetor ? new URLSearchParams(params) : new URLSearchParams();
+    ajuste.set('modulo', setor.modulo);
+    if (setor.modalidade) {
+      ajuste.set('natureza', setor.modalidade);
+      ajuste.set('tipo', 'MANUTENCAO');
+    }
+    return <Navigate to={`/solicitacoes/nova?${ajuste}`} replace />;
+  }
   if (usuario?.perfil === 'TERCEIRIZADA') {
     const equipamentos = modulo === 'equipamentos' || params.get('natureza') === 'EQUIPAMENTO';
     return <Navigate replace to={`/solicitacoes?modulo=${equipamentos ? 'equipamentos' : 'civil'}`} />;

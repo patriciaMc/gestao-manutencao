@@ -1,3 +1,4 @@
+import { exigirSetorTriagem, setorTriagem } from '../../lib/escopo-triagem';
 import { limitarFrequencia } from '../../middlewares/rateLimit';
 import { prisma } from '../../lib/prisma';
 import { Router } from 'express';
@@ -27,7 +28,10 @@ import { conferenciaMedicaoRouter, decisaoMedicaoSchema } from './conferencia-me
 
 export const manutencoesRouter = Router();
 
-manutencoesRouter.use(autenticar);
+manutencoesRouter.use(autenticar, (req, _res, next) => {
+  if (setorTriagem(req.usuario!) === 'PATRIMONIO') return next(new AppError('Esta rota pertence à triagem de manutenção.', 403));
+  next();
+});
 manutencoesRouter.use(conferenciaMedicaoRouter);
 
 // O QR apenas localiza a OS. A declaração exige envio explícito e conta autorizada.
@@ -111,13 +115,15 @@ manutencoesRouter.get('/historico-triagem', permitirCom('MANUTENCAO_ESCREVER', P
   res.json(await service.historicoNovaTriagem(req.usuario!, tipo, unidadeId, categoriaId));
 });
 
-manutencoesRouter.get('/contratos-abertura', permitirCom(['MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR']), async (_req, res) => {
+manutencoesRouter.get('/contratos-abertura', permitirCom(['MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR']), async (req, res) => {
+  const modalidade = setorTriagem(req.usuario!);
+  const cobertura = modalidade === 'CIVIL' || modalidade === 'EQUIPAMENTO' ? { modalidade } : undefined;
   res.json(await prisma.contrato.findMany({
-    where: { ativo: true, status: { not: 'EXPIRADO' } },
+    where: { ativo: true, status: { not: 'EXPIRADO' }, ...(cobertura && { itens: { some: cobertura } }) },
     select: {
       id: true, numero: true, ativo: true, status: true, vigenciaInicio: true, vigenciaFim: true,
       prestador: { select: { id: true, nome: true } },
-      itens: { orderBy: [{ criadoEm: 'asc' }, { id: 'asc' }], select: {
+      itens: { ...(cobertura && { where: cobertura }), orderBy: [{ criadoEm: 'asc' }, { id: 'asc' }], select: {
         id: true, modalidade: true, preventiva: true, corretiva: true, somenteCobertura: true, categoriaManual: true,
         tipoEquipamentoId: true, categoriaCivilId: true, categoriaEquipamentoId: true,
         categoriaCivil: { select: { nome: true } }, categoriaEquipamento: { select: { nome: true } },
@@ -216,6 +222,10 @@ const solicitarCivilSchema = z.object({
 manutencoesRouter.post(
   '/civil',
   permitirCom('MANUTENCAO_ESCREVER', Perfil.UNIDADE),
+  (req, _res, next) => {
+    exigirSetorTriagem(req.usuario!, 'CIVIL');
+    next();
+  },
   uploadAberturaCivil.fields([{ name: 'fotos', maxCount: MAX_FOTOS_CIVIL }, { name: 'artePlaca', maxCount: 1 }]),
   assinaturaAberturaCivil,
   async (req, res, next) => {
@@ -279,6 +289,10 @@ manutencoesRouter.post(
 manutencoesRouter.post(
   '/',
   permitirCom('MANUTENCAO_ESCREVER', Perfil.UNIDADE),
+  (req, _res, next) => {
+    exigirSetorTriagem(req.usuario!, 'EQUIPAMENTO');
+    next();
+  },
   uploadFotosCivil.array('fotos', MAX_FOTOS_CIVIL),
   assinaturaImagem,
   async (req, res, next) => {

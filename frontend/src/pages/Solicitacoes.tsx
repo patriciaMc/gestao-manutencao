@@ -2,8 +2,9 @@ import { NumeroChamado } from '../components/NumeroChamado';
 import { correspondeAoMapa, MapaCalorChamados, type ChamadoMapa, type SelecaoMapa } from '../components/MapaCalorChamados';
 import { limiteComToleranciaCivil } from '../utils/slaCivil';
 import { pode } from '../utils/permissoes';
+import { setorDaTriagem } from '../utils/perfisTriagem';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { ExportarRelatorio } from '../components/ExportarRelatorio';
@@ -243,14 +244,27 @@ const situacoes = [
 
 export function Solicitacoes() {
   const { usuario } = useAuth();
+  const [params] = useSearchParams();
+  const setor = setorDaTriagem(usuario);
+  if (setor && params.get('modulo') !== setor.modulo &&
+    !(setor.modalidade && !params.get('modulo') && params.get('tipo') === usuario?.tipoConta)) {
+    const para = setor.modalidade && pode(usuario, 'MANUTENCAO_TRIAR') ? setor.fila : `/solicitacoes?modulo=${setor.modulo}`;
+    return <Navigate to={para} replace />;
+  }
+  return <ListaSolicitacoes />;
+}
+
+function ListaSolicitacoes() {
+  const { usuario } = useAuth();
+  const setor = setorDaTriagem(usuario);
   const perfilUnidade = usuario?.perfil === 'UNIDADE';
   const perfilPrestador = usuario?.perfil === 'TERCEIRIZADA';
   const [mapaAberto, setMapaAberto] = useState(false);
   const [selecaoMapa, setSelecaoMapa] = useState<SelecaoMapa | null>(null);
   // A terceirizada só tem manutenções; Galpão só solicitações; Administrador e Unidade, as duas
-  const veManutencoes = pode(usuario, 'MANUTENCAO_CONSULTAR') || usuario?.perfil === 'UNIDADE' || usuario?.perfil === 'TERCEIRIZADA';
+  const veManutencoes = setor?.modulo !== 'patrimonio' && (pode(usuario, 'MANUTENCAO_CONSULTAR') || usuario?.perfil === 'UNIDADE' || usuario?.perfil === 'TERCEIRIZADA');
   const podeTriar = veManutencoes && pode(usuario, 'MANUTENCAO_TRIAR');
-  const veSolicitacoes = usuario?.perfil !== 'TERCEIRIZADA';
+  const veSolicitacoes = usuario?.perfil !== 'TERCEIRIZADA' && (!setor || setor.modulo === 'patrimonio');
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const buscandoChamados = location.hash === '#buscar-chamados';
@@ -511,7 +525,8 @@ export function Solicitacoes() {
 
   const opcoesTipo: Array<[string, string]> = modalidadeModulo ? [[TIPO_MANUTENCAO, modalidadeModulo === 'CIVIL' ? 'Civil' : 'Equipamentos']] : [
     ['', 'Todas'],
-    ...(!patrimonial && podeTriar ? ([['TRIAGEM_CIVIL', 'Triagem Civil'], ['TRIAGEM_EQUIPAMENTOS', 'Triagem Equipamentos']] as Array<[string, string]>) : []),
+    ...(!patrimonial && podeTriar ? ([['TRIAGEM_CIVIL', 'Triagem Civil'], ['TRIAGEM_EQUIPAMENTOS', 'Triagem de Equipamentos']] as Array<[string, string]>)
+      .filter(([fila]) => !setor || fila === usuario?.tipoConta) : []),
     ...(veSolicitacoes ? TIPOS_DE_SOLICITACAO : []),
     ...(!patrimonial && veManutencoes ? ([[TIPO_MANUTENCAO, ROTULO_TIPO_SOLICITACAO[TIPO_MANUTENCAO]]] as Array<[string, string]>) : []),
   ];

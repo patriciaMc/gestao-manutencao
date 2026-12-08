@@ -9,11 +9,15 @@ import { AppError } from '../../errors/AppError';
 import { assinaturaAnexo, uploadAnexoSolicitacao } from '../../lib/uploads';
 import { conferirLayout, listarLayouts } from './solicitacoes.layout';
 import { prisma } from '../../lib/prisma';
+import { exigirSetorTriagem } from '../../lib/escopo-triagem';
 import * as service from './solicitacoes.service';
 
 export const solicitacoesRouter = Router();
 
-solicitacoesRouter.use(autenticar);
+solicitacoesRouter.use(autenticar, (req, _res, next) => {
+  exigirSetorTriagem(req.usuario!, 'PATRIMONIO');
+  next();
+});
 
 solicitacoesRouter.get('/', restringirOperador('SOLICITACOES_GERENCIAR'), async (req, res) => {
   const solicitacoes = await service.listar(req.usuario!, {

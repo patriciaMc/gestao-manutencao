@@ -19,6 +19,7 @@ function gerarSessao(usuario: UsuarioComUnidade, impersonadoPor?: ImpersonadoPor
     {
       nome: usuario.nome,
       perfil: usuario.perfil,
+      tipoConta: usuario.tipoConta,
       unidadeId: usuario.unidadeId,
       prestadorId: usuario.prestadorId,
       permissoes: permissoesDoUsuario(usuario),

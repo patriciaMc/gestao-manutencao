@@ -1,5 +1,6 @@
 import { NumeroChamado } from './NumeroChamado';
 import { capitalizarPalavras } from '../utils/format';
+import { setorDaTriagem } from '../utils/perfisTriagem';
 import { ehRelatorioPatrimonial } from '../utils/relatorios';
 import { modalidadeContratualAtiva, secaoContratualAtiva, secoesContratuais } from '../utils/contratosNavegacao';
 import { pode, podeConsultarMedicao, podeGerenciarCatalogo, type Permissao } from '../utils/permissoes';
@@ -174,7 +175,9 @@ export function Layout() {
 
   if (!usuario) return null;
 
-  const tabs = TABS.filter((t) => t.perfis.includes(usuario.perfil) && (!t.permissoes || usuario.perfil !== 'OPERADOR' || pode(usuario, ...t.permissoes)));
+  const setorTriagem = setorDaTriagem(usuario);
+  const veSolicitacoesPatrimoniais = !setorTriagem || setorTriagem.modulo === 'patrimonio';
+  const tabs = TABS.filter((t) => (t.para !== '/solicitacoes' || veSolicitacoesPatrimoniais) && t.perfis.includes(usuario.perfil) && (!t.permissoes || usuario.perfil !== 'OPERADOR' || pode(usuario, ...t.permissoes)));
   const gerenciaCatalogo = podeGerenciarCatalogo(usuario);
   const secoesConfiguracoes = SECOES_CONFIGURACOES
     .filter((item) => pode(usuario, ...item.permissoes) || (item.prefixo === '/configuracoes/itens' && gerenciaCatalogo))
@@ -400,7 +403,7 @@ export function Layout() {
             const itens = modulo.rotas.flatMap((rota) => tabs.filter((tab) => tab.para === rota));
             const veChamados = pode(usuario, 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR') ||
               usuario.perfil === 'UNIDADE' || usuario.perfil === 'TERCEIRIZADA';
-            const veManutencao = modulo.nome === 'Manutenção' && (veChamados || veSecaoContratual);
+            const veManutencao = modulo.nome === 'Manutenção' && setorTriagem?.modulo !== 'patrimonio' && (veChamados || veSecaoContratual);
             if (!itens.length && !veManutencao) return null;
             const busca = new URLSearchParams(location.search);
             const podeAbrirPatrimonial = usuario.perfil === 'UNIDADE' || pode(usuario, 'SOLICITACOES_GERENCIAR', 'MANUTENCAO_ESCREVER');
@@ -412,7 +415,7 @@ export function Layout() {
             const listaPatrimonialAtiva = listaSolicitacoes && busca.get('modulo') === 'patrimonio';
             const solicitacoesAtivas = listaPatrimonialAtiva || abrindoPatrimonial ||
               (location.pathname.startsWith('/solicitacoes/') && location.pathname !== '/solicitacoes/nova');
-            const solicitacoesAbertas = grupoAberto('sidebar-solicitacoes-patrimoniais', solicitacoesAtivas);
+            const solicitacoesAbertas = grupoAberto('sidebar-solicitacoes-patrimoniais', solicitacoesAtivas || setorTriagem?.modulo === 'patrimonio');
             const inventarioAtivo = location.pathname.startsWith('/inventario');
             const inventarioAberto = grupoAberto('sidebar-inventario', inventarioAtivo);
             const cadastrosAbertos = grupoAberto('sidebar-cadastros-patrimonio', false);
@@ -426,7 +429,9 @@ export function Layout() {
               <div id={moduloId} className="sidebar-modulo-opcoes" hidden={!moduloAberto}>
               {veManutencao && (
                 <div className="sidebar-submenu" role="group" aria-label="Submódulos de Manutenção">
-                  {([['civil', 'Civil', 'TRIAGEM_CIVIL'], ['equipamentos', 'Equipamentos', 'TRIAGEM_EQUIPAMENTOS']] as const).map(([chave, nome, fila]) => {
+                  {([['civil', 'Civil', 'TRIAGEM_CIVIL'], ['equipamentos', 'Equipamentos', 'TRIAGEM_EQUIPAMENTOS']] as const)
+                    .filter(([chave]) => !setorTriagem || chave === setorTriagem.modulo)
+                    .map(([chave, nome, fila]) => {
                     const ativo = listaSolicitacoes && busca.get('modulo') === chave;
                     const triagemAtiva = listaSolicitacoes && busca.get('tipo') === fila;
                     const devolutivasAtivas = triagemAtiva && busca.get('status') === 'DEVOLUTIVAS';
@@ -483,7 +488,7 @@ export function Layout() {
                     ];
                     const rotaAtiva = ativo || rotas.some(({ links }) => links.some(link => link.exibir && link.ativo));
                     const chaveAbertura = rotaAtiva ? `${chave}:${location.key}` : chave;
-                    const aberto = grupoAberto(chaveAbertura, rotaAtiva || submenusVisitados.includes(submenuId));
+                    const aberto = grupoAberto(chaveAbertura, rotaAtiva || setorTriagem?.modulo === chave || submenusVisitados.includes(submenuId));
                     return <Fragment key={chave}>
                       <div className="sidebar-grupo-cabecalho">
                         {veChamados ? <Link to={`/solicitacoes?modulo=${chave}`} onClick={fecharSidebar}

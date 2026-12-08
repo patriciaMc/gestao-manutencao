@@ -2,6 +2,7 @@ import path from 'path';
 import { Router } from 'express';
 import { Perfil } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
+import { exigirSetorTriagem, setorTriagem } from '../../lib/escopo-triagem';
 import { FOTOS_DIR, LAUDOS_DIR, RELATOS_DIR } from '../../lib/uploads';
 import { autenticar } from '../../middlewares/auth';
 import { AppError } from '../../errors/AppError';
@@ -35,6 +36,7 @@ arquivosRouter.get('/solicitacoes/:arquivo', autenticar, async (req, res) => {
     select: { unidadeOrigemId: true },
   });
   if (exigencias.length) {
+    exigirSetorTriagem(req.usuario!, 'PATRIMONIO');
     const podeConferir = perfil === Perfil.OPERADOR && req.usuario!.permissoes.includes('SOLICITACOES_GERENCIAR');
     const unidadeSolicitante = perfil === Perfil.UNIDADE && exigencias.some((s) => s.unidadeOrigemId === unidadeId);
     if (!podeConferir && !unidadeSolicitante) throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
@@ -45,6 +47,7 @@ arquivosRouter.get('/solicitacoes/:arquivo', autenticar, async (req, res) => {
     select: { unidadeOrigemId: true, unidadeDestinoId: true },
   });
   if (solicitacao) {
+    exigirSetorTriagem(req.usuario!, 'PATRIMONIO');
     // Terceirizada não participa de solicitações (a lista de permissão já barra, mas a regra fica explícita aqui)
     if (perfil === Perfil.TERCEIRIZADA) throw new AppError('Arquivo não encontrado.', 404);
     // Unidade só vê as que envolvem a própria unidade
@@ -58,9 +61,13 @@ arquivosRouter.get('/solicitacoes/:arquivo', autenticar, async (req, res) => {
   const manutencoes = await prisma.manutencao.findMany({
     // Foto do chamado ou de um problema acrescentado a ele
     where: { OR: [{ fotos: { has: url } }, { problemasExtras: { some: { fotos: { has: url } } } }] },
-    select: { unidadeId: true, contrato: { select: { prestadorId: true } } },
+    select: { tipo: true, unidadeId: true, contrato: { select: { prestadorId: true } } },
   });
   if (manutencoes.length === 0) throw new AppError('Arquivo não encontrado.', 404);
+  const setor = setorTriagem(req.usuario!);
+  if (setor && !manutencoes.some(m => m.tipo === setor)) {
+    throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
+  }
   if (perfil === Perfil.GALPAO) throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
   if (perfil === Perfil.UNIDADE && !manutencoes.some((m) => m.unidadeId === unidadeId)) {
     throw new AppError('Esta manutenção não pertence à sua unidade.', 403);
@@ -79,9 +86,10 @@ arquivosRouter.get('/laudos/:arquivo', autenticar, async (req, res) => {
   // Cotações do orçamento prévio: prestador do contrato e quem trabalha com manutenção (a Unidade não vê valores de orçamento)
   const cotacao = await prisma.cotacaoOrcamento.findFirst({
     where: { arquivo: `/uploads/laudos/${nome}` },
-    select: { manutencao: { select: { contrato: { select: { prestadorId: true } } } } },
+    select: { manutencao: { select: { tipo: true, contrato: { select: { prestadorId: true } } } } },
   });
   if (cotacao) {
+    exigirSetorTriagem(req.usuario!, cotacao.manutencao.tipo);
     if (perfil === Perfil.GALPAO || perfil === Perfil.UNIDADE) throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
     if (perfil === Perfil.TERCEIRIZADA && (!prestadorId || cotacao.manutencao.contrato?.prestadorId !== prestadorId)) {
       throw new AppError('Esta manutenção não pertence a um contrato do seu prestador.', 403);
@@ -90,10 +98,11 @@ arquivosRouter.get('/laudos/:arquivo', autenticar, async (req, res) => {
   }
   const documento = await prisma.documentoOS.findFirst({
     where: { arquivo: `/uploads/laudos/${nome}` },
-    select: { ordemServico: { select: { manutencao: { select: { unidadeId: true, contrato: { select: { prestadorId: true } } } } } } },
+    select: { ordemServico: { select: { manutencao: { select: { tipo: true, unidadeId: true, contrato: { select: { prestadorId: true } } } } } } },
   });
   if (documento) {
     const chamado = documento.ordemServico.manutencao;
+    exigirSetorTriagem(req.usuario!, chamado.tipo);
     if (perfil === Perfil.GALPAO) throw new AppError('Seu perfil não possui permissão para este arquivo.', 403);
     if (perfil === Perfil.UNIDADE && chamado.unidadeId !== unidadeId) throw new AppError('Esta manutenção não pertence à sua unidade.', 403);
     if (perfil === Perfil.TERCEIRIZADA && (!prestadorId || chamado.contrato?.prestadorId !== prestadorId)) {
@@ -103,9 +112,10 @@ arquivosRouter.get('/laudos/:arquivo', autenticar, async (req, res) => {
   }
   const manutencao = await prisma.manutencao.findFirst({
     where: { laudoBaixa: `/uploads/laudos/${nome}` },
-    select: { unidadeId: true },
+    select: { tipo: true, unidadeId: true },
   });
   if (!manutencao) throw new AppError('Arquivo não encontrado.', 404);
+  exigirSetorTriagem(req.usuario!, manutencao.tipo);
   if (perfil === Perfil.UNIDADE && manutencao.unidadeId !== unidadeId) {
     throw new AppError('Esta manutenção não pertence à sua unidade.', 403);
   }

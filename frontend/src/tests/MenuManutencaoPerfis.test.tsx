@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../App';
 import { mockFetch } from './mock-fetch';
+import type { TipoConta } from '../types';
 
-function abrir(rota: string) {
+function abrir(rota: string, tipoConta?: TipoConta, permissoes?: string[]) {
   const chamadas = mockFetch({
     '/auth/me': { body: {
-      id: 'operador', nome: 'Operador de Teste', perfil: 'OPERADOR', email: 'operador@example.org', unidadeId: null,
+      id: 'operador', nome: 'Operador de Teste', perfil: 'OPERADOR', email: 'operador@example.org', unidadeId: null, tipoConta, ...(permissoes && { permissoes }),
     } },
     '/usuarios': { body: [] },
     '/unidades': { body: [
@@ -41,6 +42,27 @@ describe('Menu de Manutenção e modelos de acesso', () => {
     await userEvent.click(menu.getByRole('button', { name: 'Planejamento' }));
     expect(menu.getByRole('group', { name: 'Planejamento' })).toHaveTextContent('Agenda de Visitas');
     expect(menu.getByRole('group', { name: 'Chamados' })).toHaveTextContent('Triagem');
+  });
+
+  it.each([
+    ['TRIAGEM_CIVIL', 'TRIAGEM_EQUIPAMENTOS', 'Civil', 'Equipamentos'],
+    ['TRIAGEM_EQUIPAMENTOS', 'TRIAGEM_CIVIL', 'Equipamentos', 'Civil'],
+  ] as const)('direciona %s para a própria fila', async (tipo, outraFila, setor, outroSetor) => {
+    const chamadas = abrir(`/solicitacoes?tipo=${outraFila}`, tipo, ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR', 'MANUTENCAO_ESCREVER']);
+    await waitFor(() => expect(window.location.search).toBe(`?tipo=${tipo}`));
+    const menu = within(await screen.findByRole('group', { name: 'Submódulos de Manutenção' }));
+    expect(menu.getByRole('link', { name: setor })).toBeInTheDocument();
+    expect(menu.queryByRole('link', { name: outroSetor })).toBeNull();
+    await waitFor(() => expect(menu.getByRole('link', { name: 'Triagem' })).toHaveAttribute('aria-current', 'page'));
+    expect(chamadas.some(({ url }) => url.includes('/solicitacoes?'))).toBe(false);
+  });
+
+  it('mostra para a triagem patrimonial a abertura e a triagem do Patrimônio', async () => {
+    abrir('/', 'TRIAGEM_PATRIMONIO', ['SOLICITACOES_GERENCIAR']);
+    const solicitacoes = within(await screen.findByRole('group', { name: 'Solicitações' }));
+    expect(solicitacoes.getByRole('link', { name: 'Triagem' })).toHaveAttribute('href', '/solicitacoes/triagem');
+    expect(solicitacoes.getByRole('link', { name: 'Nova Solicitação' })).toHaveAttribute('href', '/solicitacoes/nova?modulo=patrimonio');
+    expect(screen.queryByRole('group', { name: 'Submódulos de Manutenção' })).toBeNull();
   });
 
   it('ajusta as permissões iniciais de um modelo de triagem', async () => {
