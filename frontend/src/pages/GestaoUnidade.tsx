@@ -1,3 +1,4 @@
+import { FichaCivil, type DadosFichaCivil } from './gestao-unidade/FichaCivil';
 import { BuscaUnidade } from '../components/BuscaUnidade';
 import { EmitirVistoria, NormasDaUnidade } from './gestao-unidade/VistoriaUnidade';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -33,6 +34,7 @@ const TIPOS_RESERVATORIO = { CAIXA_DAGUA: 'Caixa-d’água', CISTERNA: 'Cisterna
 
 interface Infraestrutura extends DadosSimples {
   edificacoes?: Edificacao[];
+  fichaCivil?: DadosFichaCivil;
   localizacao?: { latitude: number; longitude: number } | null;
   hidrantes: Presenca;
   bombasIncendio: Presenca;
@@ -311,6 +313,8 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
         </Link>
       </p>}
     </details>
+    {!minha && confereSetores && <FichaCivil rota={rota} inicial={unidade.dadosGestao?.fichaCivil}
+      setores={unidade.setores} edificacoes={unidade.dadosGestao?.edificacoes ?? []} podeEditar={podeEditar} />}
     {confereSetores && <SetoresPba unidadeId={unidade.id} edita={editaPba}
       aoAtualizar={aoAtualizarSetores} revisaoSetores={unidade.setores.map(setor => `${setor.id}:${setor.nome}`).join('|')} />}
     <DadosSimplesUnidade unidade={unidade} rota={rota} inicial={unidade.dadosGestao ?? {}} podeEditar={podeEditar} />
@@ -387,7 +391,7 @@ function DadosDaUnidade({ unidade, rota, minha, embutida, aoAtualizarSetores }: 
       {podeEditar && <AcoesEdicao editando={editandoResiduos} salvando={salvando} editar={() => setEditandoResiduos(true)}
         cancelar={() => { setResiduos(infra.residuos); setEditandoResiduos(false); }} />}
     </form></details>
-    {!minha && <SegurancaIncendio rota={rota} inicial={unidade.dadosGestao?.edificacoes ?? []} podeEditar={podeEditar} />}
+    {!minha && <SegurancaIncendio rota={rota} inicial={unidade.dadosGestao?.edificacoes ?? []} podeEditar={podeEditar} aoSalvar={aoAtualizarSetores} />}
     {(['PBA', 'LAUDO'] as const).map((tipo) => {
       const pba = tipo === 'PBA';
       const registrados = documentos.filter((item) => item.tipo === tipo);

@@ -27,6 +27,24 @@ rodar('Unidades e aprovação patrimonial de alteração de layout', () => {
 
   afterAll(async () => { await prisma?.$disconnect(); });
 
+  it('salva medidas opcionais por local, preserva a ficha e recusa ambientes de outra unidade', async () => {
+    const unidade = await prisma.unidade.create({ data: { nome: 'Unidade Civil ' + randomUUID(), tipo: 'UBSF', dadosGestao: { telefone: '4000' } } });
+    const outra = await prisma.unidade.create({ data: { nome: 'Outra Unidade ' + randomUUID(), tipo: 'UBSF' } });
+    const sala = await prisma.setor.create({ data: { unidadeId: unidade.id, nome: 'Recepção' } });
+    const externa = await prisma.setor.create({ data: { unidadeId: outra.id, nome: 'Consultório' } });
+    const rota = '/unidades/' + unidade.id + '/gestao';
+    const salvar = (fichaCivil: unknown) => api.patch(rota).set(operador).send({ fichaCivil });
+    expect((await salvar({ tipo: 'UNIDADE', dados: { areaConstruidaM2: 486.5 } })).status).toBe(200);
+    expect((await salvar({ tipo: 'AMBIENTE', id: sala.id, dados: { peDireitoM: 2.8 } })).status).toBe(200);
+    expect((await salvar({ tipo: 'AMBIENTE', id: externa.id, dados: { peDireitoM: 3 } })).status).toBe(422);
+    expect((await salvar({ tipo: 'UNIDADE', dados: { areaConstruidaM2: -1 } })).status).toBe(422);
+    expect((await api.get(rota).set(operador)).body.dadosGestao).toMatchObject({
+      telefone: '4000', fichaCivil: { unidade: { areaConstruidaM2: 486.5 }, ambientes: { [sala.id]: { peDireitoM: 2.8 } } },
+    });
+    expect((await api.get(rota).set(auth('UNIDADE', { unidadeId: unidade.id }))).body.dadosGestao).toEqual({ telefone: '4000' });
+    expect((await salvar({ tipo: 'AMBIENTE', id: sala.id, dados: {} })).body.fichaCivil.ambientes[sala.id]).toEqual({});
+  });
+
   it('cadastra subunidade no prédio principal, herda correções e impede ciclos e exclusão da raiz', async () => {
     const chave = randomUUID();
     const principal = await api.post('/unidades').set(operador).send({

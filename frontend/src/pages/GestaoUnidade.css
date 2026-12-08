@@ -154,3 +154,24 @@
 @media (max-width: 620px) {
   .unidade-busca-gestao { grid-template-columns: minmax(0, var(--largura-campo)); }
 }
+
+.ficha-civil > p { margin-top: var(--espaco-campos); }
+.ficha-civil-filtros, .ficha-civil-campos, .ficha-civil-resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--espaco-campos);
+  margin: var(--espaco-campos) 0;
+}
+.ficha-civil-filtros { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 22.5rem)); }
+.ficha-civil-filtros .field, .ficha-civil-campos .field { margin: 0; }
+.ficha-civil-campos { padding: 0; border: 0; }
+.ficha-civil-observacoes { grid-column: 1 / -1; }
+.ficha-civil-resumo > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+.ficha-civil-resumo dt { font-size: var(--fonte-secundaria); color: var(--text-secondary); }
+.ficha-civil-resumo dd { margin: 4px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }

@@ -63,3 +63,27 @@ export function regrasDoCronograma(dados: unknown, tipo: z.infer<typeof tipoCron
     (chave === 'HIDRANTES' ? regras.TESTE_HIDROSTATICO : undefined) ??
     (tipo === 'RESERVATORIOS' ? gestao.regrasCronograma : undefined));
 }
+
+const medidaCivil = z.number().positive().max(10_000_000);
+const referenciaCivil = {
+  dataLevantamento: z.iso.date(),
+  fonte: texto,
+  observacoes: z.string().trim().max(1500),
+};
+const medidasAmbiente = z.object({
+  areaUtilM2: medidaCivil, comprimentoM: medidaCivil, larguraM: medidaCivil,
+  peDireitoM: medidaCivil, pavimento: texto, piso: texto, paredes: texto, forro: texto,
+  ...referenciaCivil,
+}).partial().strict();
+const dadosEdificacao = z.object({
+  areaConstruidaM2: medidaCivil, areaTerrenoM2: medidaCivil, areaExternaM2: medidaCivil,
+  peDireitoM: medidaCivil, pavimentos: z.number().int().min(1).max(200), anoReferencia: z.number().int().min(1000).max(9999),
+  cobertura: texto, fachada: texto, drenagem: texto, acessibilidade: texto, acessoServico: texto,
+  ...referenciaCivil,
+}).partial().strict();
+
+export const atualizacaoFichaCivilSchema = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('UNIDADE'), dados: dadosEdificacao }).strict(),
+  z.object({ tipo: z.literal('EDIFICACAO'), id: z.string().uuid(), dados: dadosEdificacao }).strict(),
+  z.object({ tipo: z.literal('AMBIENTE'), id: z.string().uuid(), dados: medidasAmbiente }).strict(),
+]);

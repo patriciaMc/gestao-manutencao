@@ -2831,11 +2831,18 @@
       if (!daUnidade) return erro('Unidade não encontrada.', 404);
       const fichas = carregarInventario('gestao-unidades', {});
       const ficha = fichas[idUnidade] ?? { dadosGestao: null, documentosGestao: [] };
+      const { fichaCivil: fichaSalva, ...outrosDados } = ficha.dadosGestao ?? {};
+      const fichaCivil = fichaSalva ?? (idUnidade === 'unidade-demo' ? {
+        unidade: { areaConstruidaM2: 486.5, pavimentos: 1, cobertura: 'Telhado de duas águas', fonte: 'Levantamento fictício da demonstração' },
+        ambientes: { 'unidade-demo-setor-1': { areaUtilM2: 28.8, peDireitoM: 2.8, piso: 'Cerâmica', fonte: 'Levantamento fictício da demonstração' } },
+      } : undefined);
+      const dadosVisiveis = ficha.dadosGestao || (!propria && fichaCivil)
+        ? { ...outrosDados, ...(!propria && fichaCivil && { fichaCivil }) } : null;
       if (metodo === 'GET' && !documentoId) return json({ id: daUnidade.id, nome: daUnidade.nome, tipo: daUnidade.tipo,
         endereco: daUnidade.endereco ?? `Via Cenário, ${100 + unidadesCadastradas.findIndex((item) => item.id === idUnidade)}`,
         emailBase: daUnidade.emailBase ?? `unidade${unidadesCadastradas.findIndex((item) => item.id === idUnidade) + 1}@exemplo.invalid`,
         responsavel: daUnidade.responsavel ?? { nome: 'Responsável da unidade' },
-        setores: setoresCadastrados().filter((s) => s.ativo && s.unidadeId === idUnidade), ...ficha });
+        setores: setoresCadastrados().filter((s) => s.ativo && s.unidadeId === idUnidade), ...ficha, dadosGestao: dadosVisiveis });
       const enviandoPba = metodo === 'POST' && rota.endsWith('/documentos') && opcoes.body.get('tipo') === 'PBA';
       if (metodo !== 'GET' && (atual.perfil !== 'OPERADOR' ||
         !(enviandoPba ? atual.permissoes.includes('PROJETOS_GERENCIAR')
@@ -2843,9 +2850,24 @@
         return erro('Acesso restrito à edição da unidade.', 403);
       }
       if (metodo === 'PATCH') {
-        const { regraCronograma, ...alteracoes } = JSON.parse(opcoes.body);
+        const { regraCronograma, fichaCivil: alteracaoCivil, ...alteracoes } = JSON.parse(opcoes.body);
         if ((regraCronograma || 'regrasCronograma' in alteracoes) && !atual.permissoes.includes('CONFIGURACOES_GERENCIAR')) return erro('Acesso restrito.', 403);
-        const dadosGestao = { ...ficha.dadosGestao, ...alteracoes, ...(regraCronograma && {
+        let fichaAtualizada = fichaCivil;
+        if (alteracaoCivil) {
+          const { tipo, id, dados } = alteracaoCivil;
+          if (tipo === 'UNIDADE') fichaAtualizada = { ...fichaCivil, unidade: dados };
+          else {
+            const ed = tipo === 'EDIFICACAO';
+            const locais = ed ? ficha.dadosGestao?.edificacoes ?? []
+              : setoresCadastrados().filter(s => s.ativo && s.unidadeId === idUnidade);
+            if ((!ed && tipo !== 'AMBIENTE') || !locais.some(local => local.id === id)) {
+              return erro('Selecione um local cadastrado nesta unidade.', 422);
+            }
+            const chave = ed ? 'edificacoes' : 'ambientes';
+            fichaAtualizada = { ...fichaCivil, [chave]: { ...fichaCivil?.[chave], [id]: dados } };
+          }
+        }
+        const dadosGestao = { ...ficha.dadosGestao, ...alteracoes, ...(fichaAtualizada && { fichaCivil: fichaAtualizada }), ...(regraCronograma && {
           regrasPorCronograma: { ...ficha.dadosGestao?.regrasPorCronograma, [regraCronograma.tipo]: regraCronograma.regras },
         }) };
         salvarInventario('gestao-unidades', { ...fichas, [idUnidade]: { ...ficha, dadosGestao } });

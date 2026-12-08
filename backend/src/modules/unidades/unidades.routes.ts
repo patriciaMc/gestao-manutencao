@@ -2,7 +2,7 @@ import multer from 'multer';
 import { importarSCI, MODELOS } from './sci-importacao.service';
 import { limitarFrequencia } from '../../middlewares/rateLimit';
 import { env } from '../../config/env';
-import { dadosSimplesSchema, dadosVisiveisUnidade, edificacoesSchema, objetoGestao, regrasCronogramaSchema, tipoCronogramaSchema } from './gestao-unidade.schema';
+import { atualizacaoFichaCivilSchema, dadosSimplesSchema, dadosVisiveisUnidade, edificacoesSchema, objetoGestao, regrasCronogramaSchema, tipoCronogramaSchema } from './gestao-unidade.schema';
 import { detectarFormato } from '../../lib/uploads';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -86,6 +86,7 @@ const cadastroGestao = z.object({
   sprinklers: z.enum(['SIM', 'NAO', 'DESCONHECIDO']),
   reservatorios: z.array(z.union([reservatorio, capacidadeReservatorio])).max(30),
 }).extend(dadosSimplesSchema.shape).extend({
+  fichaCivil: atualizacaoFichaCivilSchema,
   edificacoes: edificacoesSchema.optional(), regrasCronograma: regrasCronogramaSchema,
   regraCronograma: z.object({ tipo: tipoCronogramaSchema, regras: regrasCronogramaSchema }).strict(),
 }).partial().strict();
@@ -143,9 +144,24 @@ unidadesRouter.patch('/:id/gestao', editarGestao, async (req, res) => {
     const unidade = await tx.unidade.findUnique({ where: { id }, select: { dadosGestao: true } });
     if (!unidade) throw new AppError('Unidade não encontrada.', 404);
     const anteriores = objetoGestao(unidade.dadosGestao);
-    const campos = { ...dados };
+    const { fichaCivil, ...campos } = dados;
+    const fichaAnterior = objetoGestao(anteriores.fichaCivil);
+    let fichaAtualizada = fichaAnterior;
+    if (fichaCivil?.tipo === 'UNIDADE') fichaAtualizada = { ...fichaAnterior, unidade: fichaCivil.dados };
+    if (fichaCivil?.tipo === 'EDIFICACAO') {
+      const edificacoes = Array.isArray(anteriores.edificacoes) ? anteriores.edificacoes : [];
+      if (!edificacoes.some(e => objetoGestao(e).id === fichaCivil.id)) {
+        throw new AppError('A edificação precisa estar cadastrada nesta unidade.', 422);
+      }
+      fichaAtualizada = { ...fichaAnterior, edificacoes: { ...objetoGestao(fichaAnterior.edificacoes), [fichaCivil.id]: fichaCivil.dados } };
+    }
+    if (fichaCivil?.tipo === 'AMBIENTE') {
+      const setor = await tx.setor.findFirst({ where: { id: fichaCivil.id, unidadeId: id, ativo: true }, select: { id: true } });
+      if (!setor) throw new AppError('O ambiente precisa estar ativo nesta unidade.', 422);
+      fichaAtualizada = { ...fichaAnterior, ambientes: { ...objetoGestao(fichaAnterior.ambientes), [fichaCivil.id]: fichaCivil.dados } };
+    }
     if ('regraCronograma' in campos) delete campos.regraCronograma;
-    const mesclado = { ...anteriores, ...campos, ...(regra && {
+    const mesclado = { ...anteriores, ...campos, ...(fichaCivil && { fichaCivil: fichaAtualizada }), ...(regra && {
       regrasPorCronograma: { ...objetoGestao(anteriores.regrasPorCronograma), [regra.tipo]: regra.regras },
     }) } as Prisma.InputJsonObject;
     await tx.unidade.update({ where: { id }, data: { dadosGestao: mesclado } });

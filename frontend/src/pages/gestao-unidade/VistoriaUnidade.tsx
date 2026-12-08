@@ -1,3 +1,4 @@
+import { dadosPreenchidos } from './FichaCivil';
 import { NumeroChamado } from '../../components/NumeroChamado';
 import { useId, useRef, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -62,6 +63,11 @@ function Documento({ unidade, layouts, relatorio, contexto, selecao }: { unidade
   const documentos = [...(unidade.documentosGestao ?? [])].sort((a, b) => b.data.localeCompare(a.data));
   const edificacoes = infra?.edificacoes ?? [];
   const reservatorios = infra?.reservatorios ?? [];
+  const fichasCivis = [
+    { id: unidade.id, nome: 'Visão Geral da Unidade', itens: dadosPreenchidos('UNIDADE', infra?.fichaCivil?.unidade) },
+    ...edificacoes.map(e => ({ ...e, itens: dadosPreenchidos('EDIFICACAO', infra?.fichaCivil?.edificacoes?.[e.id]) })),
+    ...unidade.setores.map(s => ({ ...s, itens: dadosPreenchidos('AMBIENTE', infra?.fichaCivil?.ambientes?.[s.id]) })),
+  ].filter(ficha => ficha.itens.length);
   const emissao = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeZone: 'America/Sao_Paulo' }).format(new Date());
   const legenda = <p className="legenda">C · Conforme ·  NC · Não Conforme ·  NA · Não se Aplica ·  NV · Não Verificado</p>;
 
@@ -81,6 +87,12 @@ function Documento({ unidade, layouts, relatorio, contexto, selecao }: { unidade
         <ul>{e.sistemas?.filter((s) => s.existencia !== 'DESCONHECIDO' || s.instalado != null).map((s) => <li key={s.tipo}>{s.tipo} · Previsto {s.previsto ?? '—'} · Instalado {s.instalado ?? '—'} · {s.condicao === 'DESCONHECIDO' ? 'Condição não informada' : s.condicao}</li>)}</ul>
         {e.observacoes && <p>{e.observacoes}</p>}
       </div>)}
+      {fichasCivis.length > 0 && <>
+        <h3>Ficha Técnica de Manutenção Civil</h3>
+        {fichasCivis.map(ficha => <div key={ficha.id}><h4>{ficha.nome}</h4>
+          <ul>{ficha.itens.map(([rotulo, valor]) => <li key={rotulo}><strong>{rotulo}</strong> · {valor}</li>)}</ul>
+        </div>)}
+      </>}
       <h3>PBA e Laudos Cadastrados</h3>
       {documentos.length ? <ul>{documentos.map((d) => <li key={d.id}>{d.tipo === 'PBA' ? 'PBA' : 'Laudo'} · {data(d.data)} · {d.titulo}{d.referencia && ' · ' + d.referencia}</li>)}</ul> : <p>Sem documentos cadastrados.</p>}
       <h3>Alterações de Layout Abertas</h3>
