@@ -38,12 +38,20 @@ export function Relatorios() {
         {patrimonial && <Link className="btn btn-outline" to="/inventario">Voltar ao Inventário</Link>}
       </div>
       {patrimonial ? <NavegacaoPatrimonio atual={atual.valor} /> : modalidade ? (
-        <nav className="navegacao-secao" aria-label="Visões do relatório">
-          <div className="navegacao-secao-opcoes">
+        <div className="navegacao-secao relatorios-atalhos-modalidade">
+          <nav className="navegacao-secao-opcoes" aria-label="Modalidade dos Relatórios">
+            <Link className={modalidade === 'CIVIL' ? 'btn btn-primary' : 'btn btn-outline'}
+              aria-current={modalidade === 'CIVIL' ? 'page' : undefined}
+              to={caminhoRelatorio('manutencao-civil') + (mapa ? '?visao=mapa' : '')}>Manutenção Civil</Link>
+            <Link className={modalidade === 'EQUIPAMENTO' ? 'btn btn-primary' : 'btn btn-outline'}
+              aria-current={modalidade === 'EQUIPAMENTO' ? 'page' : undefined}
+              to={caminhoRelatorio('manutencao-equipamentos') + (mapa ? '?visao=mapa' : '')}>Equipamentos</Link>
+          </nav>
+          <nav className="navegacao-secao-opcoes" aria-label="Visões do Relatório">
             <Link className="btn btn-outline" to={caminhoRelatorio(atual.valor)} aria-current={!mapa ? 'page' : undefined}>Dashboard</Link>
             <Link className="btn btn-outline" to={caminhoRelatorio(atual.valor) + '?visao=mapa'} aria-current={mapa ? 'page' : undefined}>Mapa</Link>
-          </div>
-        </nav>
+          </nav>
+        </div>
       ) : <nav className="navegacao-secao" aria-label="Escolher relatório">
         <div className="navegacao-secao-opcoes">
           <Link className="btn btn-outline" to={caminhoRelatorio('quantitativos')} aria-current={atual.valor === 'quantitativos' ? 'page' : undefined}>Quantitativos</Link>

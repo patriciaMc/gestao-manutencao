@@ -159,3 +159,29 @@
     display: block;
   }
 }
+
+.instrumentos-ferramentas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.instrumentos-ferramentas .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin: 0;
+  width: min(100%, 16rem);
+}
+
+.instrumentos-ferramentas .actions-row {
+  flex-wrap: wrap;
+  margin: 0;
+}
+
+.page .pagina-transicao .instrumentos-ferramentas .field select {
+  width: 100%;
+  min-width: 0;
+}

@@ -1,6 +1,7 @@
 import { NumeroChamado } from './NumeroChamado';
 import { capitalizarPalavras } from '../utils/format';
 import { ehRelatorioPatrimonial } from '../utils/relatorios';
+import { secaoContratualAtiva, secoesContratuais } from '../utils/contratosNavegacao';
 import { pode, podeConsultarMedicao, podeGerenciarCatalogo, type Permissao } from '../utils/permissoes';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import './Gestao.css';
@@ -19,7 +20,6 @@ import { NOME_GESTAO_UNIDADES, ROTA_GESTAO_UNIDADES } from '../utils/rotasGestao
 import {
   IconeBug,
   IconeChevron,
-  IconeAtas,
   IconeConfiguracoes,
   IconeConversas,
   IconeSino,
@@ -44,15 +44,11 @@ interface TabDef {
   permissoes?: Permissao[];
 }
 
-// Abas conforme o header do frame "Gestor" do Figma (6 abas; Atas é
-// acessada pelo card "Controle de Atas" do painel e pelo menu do usuário)
 const TABS: TabDef[] = [
   { para: '/', rotulo: 'Início', icone: <IconeInicio />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO', 'TERCEIRIZADA', 'SEM_ACESSO'] },
   { para: '/inventario', rotulo: 'Inventário', icone: <IconeInventario />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO'] },
   { para: '/solicitacoes', rotulo: 'Solicitações patrimoniais', icone: <IconeSolicitacoes />, perfis: ['OPERADOR', 'UNIDADE', 'GALPAO'], permissoes: ['SOLICITACOES_GERENCIAR', 'MANUTENCAO_ESCREVER'] },
   { para: '/estoque', rotulo: 'Estoque', icone: <IconeEstoque />, perfis: ['OPERADOR', 'GALPAO'], permissoes: ['ESTOQUE_GERENCIAR'] },
-  { para: '/atas', rotulo: 'Atas', icone: <IconeAtas />, perfis: ['OPERADOR'], permissoes: ['ATAS_GERENCIAR'] },
-  { para: '/contratos', rotulo: 'Contratos', icone: <IconeContratos />, perfis: ['OPERADOR', 'TERCEIRIZADA'], permissoes: ['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR'] },
 ];
 
 // Navegação própria da página de Configurações; grupos abrem seus submenus enquanto a seção está ativa
@@ -182,6 +178,8 @@ export function Layout() {
     .map((item) => item.prefixo === '/configuracoes/itens' && gerenciaCatalogo ? {
       ...item, sub: [...(item.sub ?? []), { para: '/configuracoes/itens/padrao', rotulo: 'Padrão de Nomenclatura' }],
     } : item);
+  const secaoContratual = secaoContratualAtiva(location.pathname);
+  const entradaContratual = secoesContratuais(usuario)[0];
   const emConfiguracoes = location.pathname.startsWith('/configuracoes');
   const emConversas = location.pathname.startsWith('/conversas');
   const { conversas, erro: erroConversas } = useConversas(emConversas || sinoAberto);
@@ -212,8 +210,8 @@ export function Layout() {
           ? 'Minha Unidade'
         : location.pathname.startsWith('/estoque')
           ? 'Estoque'
-        : location.pathname.startsWith('/monitoramento')
-          ? 'Monitoramento de Contratos e Atas'
+        : secaoContratual && usuario.perfil === 'OPERADOR'
+          ? 'Contratos e Atas'
         : location.pathname.startsWith('/atas')
           ? 'Atas'
         : location.pathname.startsWith('/contratos')
@@ -357,14 +355,14 @@ export function Layout() {
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
             <IconeUnidades /><span className="sidebar-rotulo">Minha Unidade</span>
           </NavLink>}
-          {pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_GERENCIAR',
-            'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'ATAS_GERENCIAR') && (
-            <NavLink to="/monitoramento" onClick={fecharSidebar} className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
-              <IconeContratos /><span className="sidebar-rotulo">Monitoramento de Contratos e Atas</span>
-            </NavLink>
+          {entradaContratual && (
+            <Link to={entradaContratual.para} onClick={fecharSidebar} aria-current={secaoContratual ? 'location' : undefined}
+              className={`sidebar-link${secaoContratual ? ' active' : ''}`}>
+              <IconeContratos /><span className="sidebar-rotulo">Contratos e Atas</span>
+            </Link>
           )}
           {[
-            { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque', '/atas'] },
+            { nome: 'Patrimônio', rotas: ['/inventario', '/solicitacoes', '/estoque'] },
             { nome: 'Manutenção', rotas: [] },
           ].map((modulo) => {
             const itens = modulo.rotas.flatMap((rota) => tabs.filter((tab) => tab.para === rota));
@@ -403,7 +401,6 @@ export function Layout() {
                     const aberturaAtiva = location.pathname === '/solicitacoes/nova' &&
                       (busca.get('modulo') === chave || busca.get('natureza') === modalidadeAvaliacao);
                     const buscaAtiva = ativo && location.hash === '#buscar-chamados';
-                    const atasAtivas = location.pathname.startsWith('/atas') && busca.get('modalidade') === modalidadeAvaliacao;
                     const podeAvaliar = usuario.perfil === 'OPERADOR' && pode(usuario, 'MANUTENCAO_CONSULTAR') &&
                       pode(usuario, 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR');
                     const submenuId = `sidebar-opcoes-${chave}`;
@@ -413,9 +410,6 @@ export function Layout() {
                     const podeTriar = pode(usuario, 'MANUTENCAO_TRIAR');
                     const podeMedir = podeConsultarMedicao(usuario);
                     const podeConsultarOrcamentos = ehPrestador || pode(usuario, 'MANUTENCAO_CONSULTAR');
-                    const podeVerContratos = ehPrestador || pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR');
-                    const podeVerRelatorios = pode(usuario, 'RELATORIOS_VISUALIZAR');
-                    const podeVerAtas = pode(usuario, 'ATAS_GERENCIAR');
                     const medicaoPrestadorAtiva = modalidadePrestador === modalidadeAvaliacao && location.pathname === '/medicao/prestador';
                     const orcamentosAtivos = modalidadePrestador === modalidadeAvaliacao && location.pathname.startsWith('/orcamentos');
                     const medicaoAtiva = location.pathname === `/medicao/${chave}`;
@@ -424,8 +418,6 @@ export function Layout() {
                     const agendaAtiva = location.pathname === '/avaliacao-tecnica/agenda' && busca.get('tipo') === modalidadeAvaliacao;
                     const cronogramasAtivos = location.pathname.startsWith('/programacoes') && busca.get('modalidade') === modalidadeAvaliacao;
                     const contratosAtivos = location.pathname.startsWith('/contratos') && busca.get('modalidade') === modalidadeAvaliacao;
-                    const rotaRelatorios = `/relatorios/${chave === 'civil' ? 'manutencao-civil' : 'manutencao-equipamentos'}`;
-                    const relatoriosAtivos = location.pathname === rotaRelatorios;
                     const rotas = [
                       { id: 'chamados', rotulo: 'Chamados', links: [
                         { exibir: usuario.perfil === 'UNIDADE' || pode(usuario, 'MANUTENCAO_ESCREVER'),
@@ -450,9 +442,7 @@ export function Layout() {
                         { exibir: podeMedir, para: `/gestao-medicoes/${chave}`, rotulo: 'Gestão de Medição', ativo: gestaoAtiva },
                       ] },
                       { id: 'contratos', rotulo: 'Contratos e Relatórios', links: [
-                        { exibir: podeVerContratos, para: `/contratos?modalidade=${modalidadeAvaliacao}`, rotulo: 'Contratos', ativo: contratosAtivos },
-                        { exibir: podeVerAtas, para: `/atas?modalidade=${modalidadeAvaliacao}`, rotulo: 'Atas', ativo: atasAtivas },
-                        { exibir: podeVerRelatorios, para: rotaRelatorios, rotulo: 'Relatórios', ativo: relatoriosAtivos },
+                        { exibir: ehPrestador, para: `/contratos?modalidade=${modalidadeAvaliacao}`, rotulo: 'Contratos', ativo: contratosAtivos },
                       ] },
                     ];
                     const rotaAtiva = ativo || rotas.some(({ links }) => links.some(link => link.exibir && link.ativo));
@@ -541,13 +531,6 @@ export function Layout() {
                       {tab.icone} Estoque
                     </NavLink>
                   ))}
-                  {pode(usuario, 'ATAS_GERENCIAR') && (
-                    <Link to="/atas" onClick={fecharSidebar}
-                      aria-current={location.pathname.startsWith('/atas') && !busca.has('modalidade') ? 'page' : undefined}
-                      className={`sidebar-sublink sidebar-sublink--com-icone${location.pathname.startsWith('/atas') && !busca.has('modalidade') ? ' active' : ''}`}>
-                      <IconeAtas /> Atas
-                    </Link>
-                  )}
                   {pode(usuario, 'RELATORIOS_VISUALIZAR') && (
                     <Link to="/relatorios/inventario" onClick={fecharSidebar}
                       aria-current={ehRelatorioPatrimonial(location.pathname.split('/relatorios/')[1]) ? 'page' : undefined}

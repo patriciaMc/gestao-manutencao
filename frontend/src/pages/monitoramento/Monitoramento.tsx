@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { CampoAnexo } from '../../components/CampoAnexo';
@@ -7,6 +7,7 @@ import { StatusPill } from '../../components/StatusPill';
 import { useCarga } from '../../hooks/useCarga';
 import { formatarDataHora } from '../../utils/format';
 import { pode } from '../../utils/permissoes';
+import { PERMISSOES_MONITORAR_ATAS, PERMISSOES_MONITORAR_CONTRATOS } from '../../utils/contratosNavegacao';
 import { ABAS, COLUNAS, COLUNAS_RESUMO, OBRIGATORIO, VAZIO, calcularMonitoramento, centavos, normalizarDecimal, reais,
   type Aba, type Dados, type Instrumento, type Linha, type Registro, type TipoInstrumento, type Versao } from './dados';
 import './Monitoramento.css';
@@ -27,8 +28,8 @@ function data(valor: string | null) {
 export function MonitoramentoLista() {
   const { usuario } = useAuth();
   const [parametros, setParametros] = useSearchParams();
-  const contratos = pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR');
-  const atas = pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR', 'ATAS_GERENCIAR');
+  const contratos = pode(usuario, ...PERMISSOES_MONITORAR_CONTRATOS);
+  const atas = pode(usuario, ...PERMISSOES_MONITORAR_ATAS);
   const tipo: TipoInstrumento = atas && (parametros.get('tipo') === 'atas' || !contratos) ? 'atas' : 'contratos';
   const busca = parametros.get('busca') ?? '';
   const pagina = Math.max(1, Number(parametros.get('pagina')) || 1);
@@ -93,8 +94,11 @@ export function MonitoramentoLista() {
 
 export function MonitoramentoDetalhe() {
   const { tipo: rota, id } = useParams();
-  const tipo = rota === 'atas' ? 'atas' : 'contratos';
-  return <Detalhe key={tipo + id} tipo={tipo} id={id ?? ''} />;
+  const { usuario } = useAuth();
+  if (!id || (rota !== 'atas' && rota !== 'contratos')) return <Navigate to="/monitoramento" replace />;
+  const permissoes = rota === 'atas' ? PERMISSOES_MONITORAR_ATAS : PERMISSOES_MONITORAR_CONTRATOS;
+  if (!pode(usuario, ...permissoes)) return <Navigate to="/monitoramento" replace />;
+  return <Detalhe key={rota + id} tipo={rota} id={id} />;
 }
 
 function Detalhe({ tipo, id }: { tipo: TipoInstrumento; id: string }) {

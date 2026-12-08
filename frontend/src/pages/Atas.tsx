@@ -11,6 +11,7 @@ import { EsqueletoTabela } from '../components/Esqueletos';
 import { useAlertaNativo } from '../hooks/useAlertaNativo';
 import { StatusPill } from '../components/StatusPill';
 import { BarraConsulta } from '../components/BarraConsulta';
+import { FiltroModalidadeContratual } from '../components/ContratosLayout';
 
 const POR_PAGINA = 10;
 const VISUALIZACOES: Array<{ valor: '' | SituacaoAta; rotulo: string }> = [
@@ -83,7 +84,6 @@ export function Atas() {
           <h2 id="atas-titulo">{modalidade === 'CIVIL' ? 'Atas de Manutenção Civil' : modalidade === 'EQUIPAMENTO' ? 'Atas de Equipamentos' : 'Atas'}</h2>
         </div>
         <div className="inventario-lista-acoes">
-          <Link to="/monitoramento?tipo=atas" className="btn btn-outline">Monitoramento</Link>
           <Link to={`/atas/nova${sufixo}`} className="btn btn-primary">
             Nova Ata
           </Link>
@@ -91,10 +91,9 @@ export function Atas() {
       </div>
 
 
-      {pode(usuario, 'CONTRATOS_GERENCIAR') && <nav className="actions-row cadastros-atalhos" aria-label="Cadastros relacionados">
-        <Link className="btn btn-outline" to={`/contratos${sufixo}`}>Contratos</Link>
-        <Link className="btn btn-outline" to="/contratos/prestadores">Fornecedores</Link>
-      </nav>}
+      <div className="cadastros-atalhos instrumentos-ferramentas">
+        <FiltroModalidadeContratual atas />
+      </div>
       <div className="gestao-lista inventario-lista">
         <BarraConsulta
           pesquisa="Pesquisar e filtrar atas"

@@ -11,6 +11,7 @@ import { EsqueletoTabela } from '../components/Esqueletos';
 import { useAlertaNativo } from '../hooks/useAlertaNativo';
 import { StatusPill } from '../components/StatusPill';
 import { BarraConsulta } from '../components/BarraConsulta';
+import { FiltroModalidadeContratual } from '../components/ContratosLayout';
 
 const POR_PAGINA = 10;
 const SECOES_FINANCEIRAS = [
@@ -112,15 +113,16 @@ export function Contratos() {
       </div>
 
 
-      {!ehPrestador && (usuario?.perfil === 'OPERADOR' || prestadorId || modalidade) && <nav className="actions-row cadastros-atalhos" aria-label="Atalhos de contratos">
-        {(podeConsultarFinanceiro || pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR')) && <Link className="btn btn-outline" to="/monitoramento?tipo=contratos">Monitoramento</Link>}
-        {(prestadorId || modalidade) && <Link to="/contratos" className="btn btn-outline">Todos os Contratos</Link>}
-        {usuario?.perfil === 'OPERADOR' && pode(usuario, 'ATAS_GERENCIAR') && <Link className="btn btn-outline" to="/atas">Atas</Link>}
-        {usuario?.perfil === 'OPERADOR' && !somenteLeitura && <>
-          <Link className="btn btn-outline" to="/contratos/prestadores">Cadastro de Prestadores</Link>
-          <Link className="btn btn-outline" to="/configuracoes/servicos/tipos">Serviços de Contrato</Link>
-        </>}
-      </nav>}
+      {!ehPrestador && <div className="cadastros-atalhos instrumentos-ferramentas">
+        <FiltroModalidadeContratual />
+        {(prestadorId || !somenteLeitura) && <nav className="actions-row" aria-label="Atalhos de Contratos">
+          {prestadorId && <Link to={modalidade ? `/contratos?modalidade=${modalidade}` : '/contratos'} className="btn btn-outline">Todos os Prestadores</Link>}
+          {!somenteLeitura && <>
+            <Link className="btn btn-outline" to="/contratos/prestadores">Cadastro de Prestadores</Link>
+            <Link className="btn btn-outline" to="/contratos/prestadores/tipos">Serviços de Contrato</Link>
+          </>}
+        </nav>}
+      </div>}
       <div className="gestao-lista inventario-lista">
         <BarraConsulta
           pesquisa="Pesquisar e filtrar contratos"

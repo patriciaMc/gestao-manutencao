@@ -1,0 +1,27 @@
+import { matchPath } from 'react-router-dom';
+import { pode, type Permissao } from './permissoes';
+
+type UsuarioNavegacao = Parameters<typeof pode>[0];
+
+export const PERMISSOES_LISTAR_CONTRATOS = ['CONTRATOS_GERENCIAR', 'MANUTENCAO_CONSULTAR'] satisfies Permissao[];
+export const PERMISSOES_MONITORAR_CONTRATOS = [
+  'MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR',
+] satisfies Permissao[];
+export const PERMISSOES_MONITORAR_ATAS = ['MONITORAMENTO_CONTRATUAL_EDITAR', 'ATAS_GERENCIAR'] satisfies Permissao[];
+export const PERMISSOES_MONITORAMENTO = [...PERMISSOES_MONITORAR_CONTRATOS, 'ATAS_GERENCIAR'] satisfies Permissao[];
+
+const SECOES = [
+  { id: 'contratos', nome: 'Contratos', para: '/contratos', permissoes: PERMISSOES_LISTAR_CONTRATOS },
+  { id: 'atas', nome: 'Atas', para: '/atas', permissoes: ['ATAS_GERENCIAR'] },
+  { id: 'monitoramento', nome: 'Monitoramento', para: '/monitoramento', permissoes: PERMISSOES_MONITORAMENTO },
+  { id: 'relatorios', nome: 'Relatórios', para: '/relatorios/manutencao-civil', permissoes: ['RELATORIOS_VISUALIZAR'] },
+] satisfies { id: string; nome: string; para: string; permissoes: Permissao[] }[];
+
+export function secoesContratuais(usuario: UsuarioNavegacao) {
+  return SECOES.filter(secao => pode(usuario, ...secao.permissoes));
+}
+
+export function secaoContratualAtiva(caminho: string) {
+  if (matchPath('/relatorios/manutencao-equipamentos', caminho)) return 'relatorios';
+  return SECOES.find(secao => matchPath(secao.id === 'relatorios' ? secao.para : secao.para + '/*', caminho))?.id;
+}

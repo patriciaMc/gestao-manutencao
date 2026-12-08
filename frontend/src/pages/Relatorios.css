@@ -617,3 +617,10 @@
 @media (min-width: 821px) {
   .relatorios-patrimonio-dashboard .inventario-graficos > section:last-child { grid-column: auto; }
 }
+
+.relatorios-atalhos-modalidade {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+}
