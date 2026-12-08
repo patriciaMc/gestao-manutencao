@@ -53,6 +53,7 @@ const unificar = z.strictObject({
 });
 const paginacao = z.object({
   busca: z.string().trim().max(100).default(''),
+  modalidade: z.enum(['CIVIL', 'EQUIPAMENTO']).optional(),
   pagina: z.coerce.number().int().min(1).max(10000).default(1),
 });
 const versaoSolicitada = z.object({ versao: z.coerce.number().int().positive().optional() });
@@ -95,18 +96,28 @@ for (const tipo of ['contratos', 'atas'] as const) {
   const editar = permitirCom(ata ? [...gerenciarAtas] : [...escreverContratos]);
 
   monitoramentoRouter.get('/' + tipo, ler, async (req, res) => {
-    const { busca, pagina } = paginacao.parse(req.query);
+    const entrada = paginacao.safeParse(req.query);
+    if (!entrada.success) throw new AppError('Confira a modalidade, a busca e a página do monitoramento.', 422);
+    const { busca, pagina, modalidade } = entrada.data;
     const textoBusca = { contains: busca, mode: 'insensitive' } as const;
     const filtros = { orderBy: [{ numero: 'asc' as const }, { id: 'asc' as const }], take: porPagina + 1, skip: (pagina - 1) * porPagina };
     const selecao = { id: true, numero: true, processoSei: true, valorTotal: true, ativo: true,
       monitoramentos: { orderBy: { versao: 'desc' as const }, take: 1, select: { versao: true } } };
     const registros = ata
-      ? await prisma.ata.findMany({ ...filtros, where: busca ? { OR: [
-        { numero: textoBusca }, { processoSei: textoBusca }, { fornecedor: textoBusca }, { descricao: textoBusca },
-      ] } : undefined, select: { ...selecao, fornecedor: true, saldo: true, vencimento: true } })
-      : await prisma.contrato.findMany({ ...filtros, where: busca ? { OR: [
-        { numero: textoBusca }, { processoSei: textoBusca }, { prestador: { nome: textoBusca } }, { objeto: textoBusca },
-      ] } : undefined, select: { ...selecao, prestador: { select: { nome: true } }, objeto: true, vigenciaInicio: true, vigenciaFim: true, status: true } });
+      ? await prisma.ata.findMany({
+        ...filtros,
+        where: { modalidade, OR: busca ? [
+          { numero: textoBusca }, { processoSei: textoBusca }, { fornecedor: textoBusca }, { descricao: textoBusca },
+        ] : undefined },
+        select: { ...selecao, fornecedor: true, saldo: true, vencimento: true },
+      })
+      : await prisma.contrato.findMany({
+        ...filtros,
+        where: { itens: modalidade ? { some: { modalidade } } : undefined, OR: busca ? [
+          { numero: textoBusca }, { processoSei: textoBusca }, { prestador: { nome: textoBusca } }, { objeto: textoBusca },
+        ] : undefined },
+        select: { ...selecao, prestador: { select: { nome: true } }, objeto: true, vigenciaInicio: true, vigenciaFim: true, status: true },
+      });
     res.json({ mais: registros.length > porPagina, registros: registros.slice(0, porPagina).map(({ monitoramentos, ...registro }) =>
       ({ ...resumoInstrumento(registro), versao: monitoramentos[0]?.versao ?? null })) });
   });

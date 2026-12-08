@@ -12,6 +12,7 @@ import { useAlertaNativo } from '../hooks/useAlertaNativo';
 import { StatusPill } from '../components/StatusPill';
 import { BarraConsulta } from '../components/BarraConsulta';
 import { FiltroModalidadeContratual } from '../components/ContratosLayout';
+import { comModalidadeContratual, modalidadeContratual } from '../utils/contratosNavegacao';
 
 const POR_PAGINA = 10;
 const SECOES_FINANCEIRAS = [
@@ -25,8 +26,7 @@ const VISUALIZACOES = [
 export function Contratos() {
   const { usuario } = useAuth();
   const [parametros] = useSearchParams();
-  const filtroModalidade = parametros.get('modalidade');
-  const modalidade = filtroModalidade === 'CIVIL' || filtroModalidade === 'EQUIPAMENTO' ? filtroModalidade : null;
+  const modalidade = modalidadeContratual(parametros.get('modalidade'));
   const ehPrestador = usuario?.perfil === 'TERCEIRIZADA';
   const prestadorId = ehPrestador ? usuario.prestadorId : parametros.get('prestadorId');
   const permitido =
@@ -118,8 +118,8 @@ export function Contratos() {
         {(prestadorId || !somenteLeitura) && <nav className="actions-row" aria-label="Atalhos de Contratos">
           {prestadorId && <Link to={modalidade ? `/contratos?modalidade=${modalidade}` : '/contratos'} className="btn btn-outline">Todos os Prestadores</Link>}
           {!somenteLeitura && <>
-            <Link className="btn btn-outline" to="/contratos/prestadores">Cadastro de Prestadores</Link>
-            <Link className="btn btn-outline" to="/contratos/prestadores/tipos">Serviços de Contrato</Link>
+            <Link className="btn btn-outline" to={comModalidadeContratual('/contratos/prestadores', modalidade)}>Cadastro de Prestadores</Link>
+            <Link className="btn btn-outline" to={comModalidadeContratual('/contratos/prestadores/tipos', modalidade)}>Serviços de Contrato</Link>
           </>}
         </nav>}
       </div>}
@@ -167,7 +167,7 @@ export function Contratos() {
                         </span>
                       </button>
                       {aberto && !somenteLeitura && <Link className="btn btn-outline"
-                        to={`/contratos/prestadores/${encodeURIComponent(chave)}`}>Ficha do Prestador</Link>}
+                        to={comModalidadeContratual(`/contratos/prestadores/${encodeURIComponent(chave)}`, modalidade)}>Ficha do Prestador</Link>}
                     </div>
                   </th>
                 </tr>}
@@ -178,7 +178,7 @@ export function Contratos() {
                       <td className="gestao-equipamento cartao-nome">
                         <Link
                           className="inventario-equipamento-link"
-                          to={`/contratos/${c.id}`}
+                          to={comModalidadeContratual(`/contratos/${c.id}`, modalidade)}
                           aria-label={`${somenteLeitura ? 'Ver' : 'Editar'} contrato ${c.numero}`}
                         >
                           {c.numero}

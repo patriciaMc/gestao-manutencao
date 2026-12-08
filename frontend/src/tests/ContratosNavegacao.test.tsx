@@ -34,7 +34,10 @@ const secoes = () => within(screen.getByRole('navigation', { name: 'Seções de 
 
 it('mantém um módulo ativo ao alternar entre monitoramento e relatórios', async () => {
   abrir('/contratos?modalidade=CIVIL', ['CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR']);
-  expect(menu().getByRole('link', { name: 'Contratos e Atas' })).toHaveAttribute('aria-current', 'location');
+  const civil = within(menu().getByRole('group', { name: 'Civil' }));
+  const grupoCivil = within(civil.getByRole('group', { name: 'Contratos e Atas' }));
+  expect(grupoCivil.getByRole('link', { name: 'Contratos' })).toHaveAttribute('aria-current', 'page');
+  expect(grupoCivil.getByRole('link', { name: 'Atas' })).toHaveAttribute('href', '/atas?modalidade=CIVIL');
   expect(menu().queryByRole('link', { name: 'Monitoramento de Contratos e Atas' })).toBeNull();
   expect(screen.getByRole('combobox', { name: 'Modalidade' })).toHaveValue('CIVIL');
   expect(secoes().getAllByRole('link').map(link => link.textContent)).toEqual(['Contratos', 'Atas', 'Monitoramento', 'Relatórios']);
@@ -42,16 +45,27 @@ it('mantém um módulo ativo ao alternar entre monitoramento e relatórios', asy
   await userEvent.click(secoes().getByRole('link', { name: 'Monitoramento' }));
   expect(screen.getByRole('heading', { name: 'Acompanhamento de Instrumentos' })).toBeVisible();
   expect(secoes().getByRole('link', { name: 'Monitoramento' })).toHaveAttribute('aria-current', 'page');
+  expect(secoes().getByRole('link', { name: 'Monitoramento' })).toHaveAttribute('href', '/monitoramento?modalidade=CIVIL');
   await userEvent.click(secoes().getByRole('link', { name: 'Relatórios' }));
   expect(screen.getByRole('heading', { name: 'Painel do Relatório' })).toBeVisible();
   expect(secoes().getByRole('link', { name: 'Relatórios' })).toHaveAttribute('aria-current', 'page');
   expect(secoes().getByRole('link', { name: 'Monitoramento' })).not.toHaveAttribute('aria-current');
 });
 
-it('dá entrada direta ao monitoramento para quem só tem a função de acompanhar instrumentos', () => {
-  abrir('/monitoramento/atas/a1', ['MONITORAMENTO_CONTRATUAL_EDITAR']);
-  expect(menu().getByRole('link', { name: 'Contratos e Atas' })).toHaveAttribute('href', '/monitoramento');
+it('mostra só o monitoramento no setor de quem pode acompanhar instrumentos', async () => {
+  abrir('/monitoramento/atas/a1?modalidade=EQUIPAMENTO', ['MONITORAMENTO_CONTRATUAL_EDITAR']);
+  const equipamentos = within(menu().getByRole('group', { name: 'Equipamentos' }));
+  const contrato = within(equipamentos.getByRole('group', { name: 'Contratos e Atas' }));
+  expect(contrato.getAllByRole('link').map(link => link.textContent)).toEqual(['Monitoramento']);
+  expect(contrato.getByRole('link', { name: 'Monitoramento' })).toHaveAttribute('href', '/monitoramento?modalidade=EQUIPAMENTO');
   expect(secoes().getAllByRole('link').map(link => link.textContent)).toEqual(['Monitoramento']);
+  expect(menu().queryByRole('link', { name: 'Buscar chamados de equipamentos' })).toBeNull();
+
+  await userEvent.click(menu().getByRole('button', { name: 'Expandir opções de Civil' }));
+  const civil = within(menu().getByRole('group', { name: 'Civil' }));
+  await userEvent.click(civil.getByRole('button', { name: 'Contratos e Atas' }));
+  await userEvent.click(civil.getByRole('link', { name: 'Monitoramento' }));
+  expect(secoes().getByRole('link', { name: 'Monitoramento' })).toHaveAttribute('href', '/monitoramento?modalidade=CIVIL');
 });
 
 it('oferece a seção de contratos ao técnico com permissão de consulta de chamados', () => {

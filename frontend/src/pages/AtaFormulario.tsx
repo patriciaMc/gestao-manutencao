@@ -1,3 +1,4 @@
+import { comModalidadeContratual } from '../utils/contratosNavegacao';
 import { pode } from '../utils/permissoes';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -121,7 +122,7 @@ export function AtaFormulario() {
           <h2 id="ata-titulo">{editando ? `Ata ${ata?.numero ?? ''}`.trim() : 'Nova Ata'}</h2>
         </div>
         <div className="novo-equipamento-acoes">
-          {ata && <Link className="btn btn-outline" to={`/monitoramento/atas/${ata.id}`}>Monitoramento</Link>}
+          {ata && <Link className="btn btn-outline" to={comModalidadeContratual(`/monitoramento/atas/${ata.id}`, ata.modalidade ?? null)}>Monitoramento</Link>}
           <button type="button" className="btn btn-outline" onClick={voltar}>
             Cancelar
           </button>

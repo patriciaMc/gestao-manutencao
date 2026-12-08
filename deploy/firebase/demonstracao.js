@@ -287,6 +287,11 @@
       perfil: 'OPERADOR', permissoes: ['PROJETOS_GERENCIAR'] },
     { tipoConta: 'GESTOR_PATRIMONIO', nome: 'Gestor de Patrimônio', email: 'gestor-patrimonio@example.invalid',
       perfil: 'OPERADOR', permissoes: ['INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'SOLICITACOES_GERENCIAR'] },
+    { tipoConta: 'GESTOR_MANUTENCAO', nome: 'Gestor do Setor de Manutenção', email: 'gestor-manutencao@example.invalid',
+      perfil: 'OPERADOR', permissoes: [...permissoesTriagem, 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR',
+        'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR',
+        'CONTRATOS_GERENCIAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR',
+        'RELATORIOS_VISUALIZAR', 'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER'] },
     { tipoConta: 'ADMINISTRATIVO', nome: 'Administrativo', email: 'administrativo@example.invalid',
       perfil: 'OPERADOR', permissoes: ['MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_FINANCEIRO_CONSULTAR',
         'MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'RELATORIOS_VISUALIZAR'] },
@@ -314,11 +319,24 @@
     return [...lista, ...[contratoEmpenhosDemo, contratoEquipamentosDemo, ...contratosModelo].filter((demo) => !lista.some((c) => c.id === demo.id))];
   }
   function atasCadastradas() {
-    return carregarInventario('atas', [{
+    const atas = carregarInventario('atas', [{
       id: 'ata-demo', numero: 'DEMO-04', prestadorId: contratoDemo.prestadorId,
       fornecedor: contratoDemo.prestador.nome, descricao: 'Registro de preços de equipamentos',
       processoSei: 'DEMO.2026/004', valorTotal: '12000', saldo: '8500', vencimento: '2027-02-28', ativo: true,
     }]);
+    if (carregarInventario('atas-modalidades-v1', false)) return atas;
+    const exemplos = [
+      ['CIVIL', 'DEMO-ATA-CIVIL', prestadoresModelo[0], 'Materiais de manutenção predial'],
+      ['EQUIPAMENTO', 'DEMO-ATA-EQUIP', prestadoresModelo[1], 'Peças de manutenção de equipamentos'],
+    ].map(([modalidade, numero, prestador, descricao]) => ({
+      id: 'ata-demo-' + modalidade.toLowerCase(), numero, modalidade, prestadorId: prestador.id,
+      fornecedor: prestador.nome, descricao, processoSei: 'SIM-SEI-' + numero,
+      valorTotal: '6000', saldo: '6000', vencimento: '2027-12-31', ativo: true,
+    }));
+    const atualizadas = [...atas, ...exemplos.filter(exemplo => !atas.some(ata => ata.id === exemplo.id || ata.numero === exemplo.numero))];
+    salvarInventario('atas', atualizadas);
+    salvarInventario('atas-modalidades-v1', true);
+    return atualizadas;
   }
   const acompanhamentoDemo = {
     versao: 1, arquivo: null, criadoEm: '2026-12-08T12:00:00.000Z', autorNome: 'Administrativo · Teste',
@@ -763,9 +781,12 @@
           situacao: !i.ativo ? 'INATIVO' : i.status === 'EXPIRADO' || (fim && fim < hoje) ? 'VENCIDO' : fim ? 'ATIVO' : 'SEM_VIGENCIA' };
       };
       if (metodo === 'GET' && !id) {
+        const modalidade = url.searchParams.get('modalidade');
+        if (modalidade !== null && modalidade !== 'CIVIL' && modalidade !== 'EQUIPAMENTO') return erro('Modalidade inválida.', 422);
         const busca = (url.searchParams.get('busca') || '').toLowerCase();
         const inicio = (Math.max(1, Number(url.searchParams.get('pagina')) || 1) - 1) * 20;
-        const registros = instrumentos.map(resumo)
+        const registros = instrumentos.filter(i => !modalidade || (ata ? i.modalidade === modalidade
+          : i.itens?.some(item => item.modalidade === modalidade))).map(resumo)
           .filter(i => [i.numero, i.fornecedor, i.processoSei].some(v => v?.toLowerCase().includes(busca)))
           .sort((a, b) => a.numero.localeCompare(b.numero, 'pt-BR'));
         return json({ mais: registros.length > inicio + 20, registros: registros.slice(inicio, inicio + 20)
@@ -3482,12 +3503,12 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const painel = document.createElement('details');
-    if (!emSimulacaoMedicoes()) {
+    if (!emSimulacaoMedicoes() && location.pathname !== '/monitoramento') {
       try { painel.open = localStorage.getItem('sgp-aviso-demo-recolhido') !== 'sim'; } catch { painel.open = true; }
     }
     painel.addEventListener('toggle',()=>{try {localStorage.setItem('sgp-aviso-demo-recolhido',painel.open?'nao':'sim')} catch { /* Preferência não disponível neste navegador. */ }});
     painel.className = 'sgp-previa';
-    painel.innerHTML = '<summary title="Mostrar ou ocultar os dados da demonstração">Demonstração · dados fictícios</summary><span>Operador <code>demo@exemplo.org</code> · Unidade <code>unidade@exemplo.org</code> · Prestador <code>prestador@exemplo.org</code></span><span>Galpão CIAD/Branet <code>galpao-ciad@exemplo.org</code> · Galpão Guanabara <code>galpao-guanabara@exemplo.org</code></span><span>Triagem <code>triagem-patrimonio@example.invalid</code> · <code>triagem-civil@example.invalid</code> · <code>triagem-equipamentos@example.invalid</code></span><span>Prestadores <code>prestador-civil@example.invalid</code> · <code>prestador-equipamentos@example.invalid</code></span><span>Administrativo <code>administrativo@example.invalid</code></span><span>Senha <code>triagem-demonstracao</code></span><span><a href="/gestao-medicoes/civil?simulacao=medicoes">Simular Medições de Civil</a> · <a href="/gestao-medicoes/equipamentos?simulacao=medicoes">Simular Medições de Equipamentos</a></span><span><a href="/atualizacoes.html">Acompanhamento das entregas</a></span>';
+    painel.innerHTML = '<summary title="Mostrar ou ocultar os dados da demonstração">Demonstração · dados fictícios</summary><span>Operador <code>demo@exemplo.org</code> · Unidade <code>unidade@exemplo.org</code> · Prestador <code>prestador@exemplo.org</code></span><span>Galpão CIAD/Branet <code>galpao-ciad@exemplo.org</code> · Galpão Guanabara <code>galpao-guanabara@exemplo.org</code></span><span>Triagem <code>triagem-patrimonio@example.invalid</code> · <code>triagem-civil@example.invalid</code> · <code>triagem-equipamentos@example.invalid</code></span><span>Prestadores <code>prestador-civil@example.invalid</code> · <code>prestador-equipamentos@example.invalid</code></span><span>Gestor de Manutenção <code>gestor-manutencao@example.invalid</code></span><span>Administrativo <code>administrativo@example.invalid</code></span><span>Senha <code>triagem-demonstracao</code></span><span><a href="/gestao-medicoes/civil?simulacao=medicoes">Simular Medições de Civil</a> · <a href="/gestao-medicoes/equipamentos?simulacao=medicoes">Simular Medições de Equipamentos</a></span><span><a href="/atualizacoes.html">Acompanhamento das entregas</a></span>';
     document.body.prepend(painel);
   });
 })();

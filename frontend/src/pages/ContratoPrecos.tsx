@@ -1,3 +1,4 @@
+import { comModalidadeContratual, modalidadeContratual } from '../utils/contratosNavegacao';
 import './ContratoCadastro.css';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
@@ -178,7 +179,7 @@ export function ContratoPrecos() {
   return <section className="gestao-page equipamento-pagina contrato-precos" aria-labelledby="precos-titulo">
     <div className="page-header">
       <h2 id="precos-titulo">SINAPI e Orçamentos</h2>
-      <Link to={emConfiguracoes ? '/configuracoes/servicos/precos' : `/contratos/${id}`} className="btn btn-outline">
+      <Link to={emConfiguracoes ? '/configuracoes/servicos/precos' : comModalidadeContratual(`/contratos/${id}`, modalidadeContratual(params.get('modalidade')))} className="btn btn-outline">
         {emConfiguracoes ? 'Voltar aos Contratos Civis' : 'Voltar ao Contrato'}
       </Link>
     </div>

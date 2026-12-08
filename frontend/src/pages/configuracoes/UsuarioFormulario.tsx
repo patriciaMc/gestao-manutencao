@@ -39,7 +39,7 @@ const MODELOS_INTERNOS = {
   TRIAGEM_EQUIPAMENTOS: [...TRIAGEM_MANUTENCAO, 'CONVERSAS_EQUIPAMENTOS_RECEBER'],
   GESTOR_MANUTENCAO: [
     ...GRUPOS_PERMISSOES[0].permissoes.map(permissao => permissao.id),
-    'CONTRATOS_GERENCIAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR',
+    'CONTRATOS_GERENCIAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR', 'RELATORIOS_VISUALIZAR',
     'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER',
   ],
   GESTOR_PATRIMONIO: [
@@ -64,7 +64,7 @@ const ORIENTACAO_MODELO: Partial<Record<ModeloInterno, string>> = {
   TECNICO: 'Abre chamados em nome das unidades, realiza avaliações e vistorias e prepara medições.',
   TRIAGEM_CIVIL: 'Recebe mensagens da Manutenção Civil. As funções de triagem são compartilhadas com Equipamentos.',
   TRIAGEM_EQUIPAMENTOS: 'Recebe mensagens da Manutenção de Equipamentos. As funções de triagem são compartilhadas com Civil.',
-  GESTOR_MANUTENCAO: 'Acompanha Civil e Equipamentos, com acesso à triagem, medição, contratos, atas e relatórios.',
+  GESTOR_MANUTENCAO: 'Acompanha Civil e Equipamentos, com acesso à triagem, medição, contratos, atas, monitoramento e relatórios.',
   GESTOR_PATRIMONIO: 'Gerencia o catálogo patrimonial e acompanha solicitações, inventário, estoque, atas e relatórios.',
   DESENVOLVEDOR: 'Gerencia a nomenclatura no Catálogo Patrimonial. Os demais acessos são definidos abaixo.',
   TRIAGEM_PATRIMONIO: 'Consulta e gerencia solicitações patrimoniais.',

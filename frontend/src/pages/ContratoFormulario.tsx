@@ -1,3 +1,4 @@
+import { comModalidadeContratual, modalidadeContratual } from '../utils/contratosNavegacao';
 import { CronogramaDeMedicao } from '../components/CronogramaDeMedicao';
 import { ContratoConsultaPrestador } from './ContratoConsultaPrestador';
 import './ContratoCadastro.css';
@@ -99,10 +100,10 @@ export function ContratoFormulario() {
   const location = useLocation();
   const parametros = new URLSearchParams(location.search);
   const prestadorInicial = editando ? '' : parametros.get('prestadorId') ?? '';
-  const modalidadeInicial = parametros.get('modalidade');
-  const modalidade: ItemForm['modalidade'] = !editando && (modalidadeInicial === 'CIVIL' || modalidadeInicial === 'EQUIPAMENTO') ? modalidadeInicial : undefined;
+  const modalidadeContexto = modalidadeContratual(parametros.get('modalidade'));
+  const modalidade: ItemForm['modalidade'] = editando ? undefined : modalidadeContexto ?? undefined;
   const precos = modalidade === 'CIVIL' ? parametros.get('precos') : null;
-  const destino = prestadorInicial ? `/contratos/prestadores/${encodeURIComponent(prestadorInicial)}${modalidade ? `?modalidade=${modalidade}` : ''}` : modalidade ? `/contratos?modalidade=${modalidade}` : '/contratos';
+  const destino = comModalidadeContratual(prestadorInicial ? `/contratos/prestadores/${encodeURIComponent(prestadorInicial)}` : '/contratos', modalidadeContexto);
   // A terceirizada vê o contrato do próprio prestador exatamente como o gestor, com tudo bloqueado
   const podeGerenciar = pode(usuario, 'CONTRATOS_GERENCIAR');
   const somenteLeitura = usuario?.perfil === 'TERCEIRIZADA' || (usuario?.perfil === 'OPERADOR' && !podeGerenciar);
@@ -351,7 +352,7 @@ export function ContratoFormulario() {
     }
     const semMudancas = semAlteracoes(inicial, dadosContrato);
     if (cadastrarPrecos && contrato && semMudancas) {
-      void navigate(`/contratos/${contrato.id}/precos?origem=${etapa}`);
+      void navigate(comModalidadeContratual(`/contratos/${contrato.id}/precos?origem=${etapa}`, modalidadeContexto));
       return;
     }
     setErro(null);
@@ -397,7 +398,7 @@ export function ContratoFormulario() {
       if (contrato) await api.patch(`/contratos/${contrato.id}`, payload);
       const salvo = contrato ?? await api.post<Contrato>('/contratos', payload);
       if (salvo?.id && cadastrarPrecos && payload.itens.some((item) => item.modalidade === 'CIVIL')) {
-        void navigate(`/contratos/${salvo.id}/precos?origem=${etapa}`, { replace: !contrato });
+        void navigate(comModalidadeContratual(`/contratos/${salvo.id}/precos?origem=${etapa}`, modalidadeContexto), { replace: !contrato });
         return;
       }
       concluir();
@@ -445,9 +446,9 @@ export function ContratoFormulario() {
         </div>
         <div className="novo-equipamento-acoes">
           {contrato && pode(usuario, 'MONITORAMENTO_CONTRATUAL_EDITAR', 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') &&
-            <Link className="btn btn-outline" to={`/monitoramento/contratos/${contrato.id}`}>Monitoramento</Link>}
+            <Link className="btn btn-outline" to={comModalidadeContratual(`/monitoramento/contratos/${contrato.id}`, modalidadeContexto)}>Monitoramento</Link>}
           {contrato && pode(usuario, 'CONTRATOS_GERENCIAR', 'MANUTENCAO_FISCALIZAR', 'CONTRATOS_FINANCEIRO_CONSULTAR') && (
-            <Link className="btn contrato-financeiro-destaque" to={`/contratos/${contrato.id}/financeiro`}>Empenhos e Aditivos</Link>
+            <Link className="btn contrato-financeiro-destaque" to={comModalidadeContratual(`/contratos/${contrato.id}/financeiro`, modalidadeContexto)}>Empenhos e Aditivos</Link>
           )}
           {contrato && podeConsultarMedicao(usuario) && (['CIVIL', 'EQUIPAMENTO'] as const)
             .filter((tipo) => contrato.itens.some((item) => item.modalidade === tipo))
@@ -456,7 +457,7 @@ export function ContratoFormulario() {
               {tipo === 'CIVIL' ? 'Medição Civil' : 'Medição de Equipamentos'}
             </Link>)}
           {contrato && pode(usuario, 'CONTRATOS_GERENCIAR') &&
-            <Link className="btn btn-outline" to={`/contratos/${contrato.id}/configuracao-medicao`}>Configurar Medição</Link>}
+            <Link className="btn btn-outline" to={comModalidadeContratual(`/contratos/${contrato.id}/configuracao-medicao`, modalidadeContexto)}>Configurar Medição</Link>}
           {contrato && <a className="btn btn-outline" href="#cronograma-medicao">Cronograma de medição</a>}
           {editando && podeExcluir && contrato && (
             <button type="button" className="btn btn-outline" disabled={enviando} onClick={excluir}>

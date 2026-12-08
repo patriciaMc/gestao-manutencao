@@ -1,14 +1,14 @@
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
-import { secaoContratualAtiva, secoesContratuais } from '../utils/contratosNavegacao';
+import { modalidadeContratual, modalidadeContratualAtiva, secaoContratualAtiva, secoesContratuais } from '../utils/contratosNavegacao';
 
 export function ContratosLayout() {
   const { usuario } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const atual = secaoContratualAtiva(pathname);
   if (!atual || usuario?.perfil !== 'OPERADOR') return <Outlet />;
 
-  const secoes = secoesContratuais(usuario);
+  const secoes = secoesContratuais(usuario, modalidadeContratualAtiva(pathname, search));
   return <>
     {secoes.length > 0 && <nav className="navegacao-secao" aria-label="Seções de Contratos e Atas">
       <div className="navegacao-secao-opcoes">
@@ -22,10 +22,10 @@ export function ContratosLayout() {
 
 export function FiltroModalidadeContratual({ atas = false }: { atas?: boolean }) {
   const [parametros, definirParametros] = useSearchParams();
-  const valor = parametros.get('modalidade');
+  const valor = modalidadeContratual(parametros.get('modalidade'));
   return <label className="field">
     Modalidade
-    <select value={valor === 'CIVIL' || valor === 'EQUIPAMENTO' ? valor : ''} onChange={evento => {
+    <select value={valor ?? ''} onChange={evento => {
       const nova = evento.target.value;
       const proximos = new URLSearchParams(parametros);
       if (nova) proximos.set('modalidade', nova);

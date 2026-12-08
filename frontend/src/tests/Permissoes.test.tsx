@@ -38,7 +38,7 @@ describe('Menu e rotas conforme as permissões do operador', () => {
   it('mostra no menu só as áreas liberadas', async () => {
     mockFetch({ ...operador(['ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR']) });
     abrir('/');
-    expect(await screen.findByRole('link', { name: 'Contratos e Atas' })).toHaveAttribute('href', '/atas');
+    expect(await screen.findByRole('link', { name: 'Atas' })).toHaveAttribute('href', '/atas');
     expect(screen.getByRole('link', { name: 'Relatórios' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Contratos' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Estoque' })).not.toBeInTheDocument();

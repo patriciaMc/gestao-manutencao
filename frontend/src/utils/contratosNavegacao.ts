@@ -1,4 +1,5 @@
 import { matchPath } from 'react-router-dom';
+import type { TipoManutencao } from '../types';
 import { pode, type Permissao } from './permissoes';
 
 type UsuarioNavegacao = Parameters<typeof pode>[0];
@@ -17,8 +18,28 @@ const SECOES = [
   { id: 'relatorios', nome: 'Relatórios', para: '/relatorios/manutencao-civil', permissoes: ['RELATORIOS_VISUALIZAR'] },
 ] satisfies { id: string; nome: string; para: string; permissoes: Permissao[] }[];
 
-export function secoesContratuais(usuario: UsuarioNavegacao) {
-  return SECOES.filter(secao => pode(usuario, ...secao.permissoes));
+export function modalidadeContratual(valor: string | null): TipoManutencao | null {
+  return valor === 'CIVIL' || valor === 'EQUIPAMENTO' ? valor : null;
+}
+
+export function comModalidadeContratual(caminho: string, modalidade: TipoManutencao | null) {
+  if (!modalidade) return caminho;
+  return `${caminho}${caminho.includes('?') ? '&' : '?'}modalidade=${modalidade}`;
+}
+
+export function modalidadeContratualAtiva(caminho: string, busca: string) {
+  if (matchPath('/relatorios/manutencao-civil', caminho)) return 'CIVIL';
+  if (matchPath('/relatorios/manutencao-equipamentos', caminho)) return 'EQUIPAMENTO';
+  return modalidadeContratual(new URLSearchParams(busca).get('modalidade'));
+}
+
+export function secoesContratuais(usuario: UsuarioNavegacao, modalidade: TipoManutencao | null = null) {
+  return SECOES.filter(secao => pode(usuario, ...secao.permissoes)).map(secao => ({
+    ...secao,
+    para: secao.id === 'relatorios'
+      ? modalidade === 'EQUIPAMENTO' ? '/relatorios/manutencao-equipamentos' : secao.para
+      : comModalidadeContratual(secao.para, modalidade),
+  }));
 }
 
 export function secaoContratualAtiva(caminho: string) {

@@ -1,3 +1,4 @@
+import { comModalidadeContratual, modalidadeContratual } from '../utils/contratosNavegacao';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -125,7 +126,7 @@ export function ContratoFinanceiro() {
   return <section className="gestao-page contrato-financeiro" aria-labelledby="financeiro-titulo">
     <header className="page-header">
       <h2 id="financeiro-titulo">Financeiro {resumo && `do contrato ${resumo.numero}`}</h2>
-      <Link className="btn btn-outline" to={`/contratos/${id}`}>Voltar ao Contrato</Link>
+      <Link className="btn btn-outline" to={comModalidadeContratual(`/contratos/${id}`, modalidadeContratual(parametros.get('modalidade')))}>Voltar ao Contrato</Link>
     </header>
     {!resumo && !erro && <p role="status">Carregando financeiro…</p>}
     {erro && !acao && <p role="alert">{erro}</p>}

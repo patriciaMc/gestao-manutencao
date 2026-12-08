@@ -50,6 +50,31 @@ rodar('Monitoramento de Contratos e Atas no PostgreSQL', () => {
     ]);
   });
 
+  it('separa contratos e atas por modalidade e mantém a consulta geral', async () => {
+    const servico = await prisma.servicoContrato.create({ data: { nome: 'Serviço para teste do filtro' } });
+    await prisma.contratoItem.create({ data: { contratoId, servicoId: servico.id, valor: '1500', modalidade: 'CIVIL' } });
+    const { id: contratoEquip } = await prisma.contrato.create({ data: {
+      numero: 'CTR-TESTE-EQUIP', objeto: 'Equipamentos fictícios', prestadorId, valorTotal: '1000',
+      vigenciaInicio: new Date('2026-01-01T00:00:00Z'), vigenciaFim: new Date('2027-01-01T00:00:00Z'),
+      itens: { create: { servicoId: servico.id, valor: '1000', modalidade: 'EQUIPAMENTO' } },
+    } });
+    const { id: ataEquip } = await prisma.ata.create({ data: {
+      numero: 'ATA-TESTE-EQUIP', fornecedor: 'Fornecedor Monitoramento Fictício', prestadorId,
+      descricao: 'Peças fictícias', valorTotal: '300', saldo: '300',
+      vencimento: new Date('2027-01-01T00:00:00Z'), modalidade: 'EQUIPAMENTO',
+    } });
+    const listar = (tipo: string, filtro?: string) => api.get('/monitoramento/' + tipo)
+      .query(filtro ? { modalidade: filtro } : {}).set(administrativo());
+    expect((await listar('contratos', 'CIVIL')).body.registros).toEqual([expect.objectContaining({ id: contratoId })]);
+    expect((await listar('contratos', 'EQUIPAMENTO')).body.registros).toEqual([expect.objectContaining({ id: contratoEquip })]);
+    expect((await listar('atas', 'CIVIL')).body.registros).toEqual([]);
+    expect((await listar('atas', 'EQUIPAMENTO')).body.registros).toEqual([expect.objectContaining({ id: ataEquip })]);
+    expect((await listar('atas')).body.registros).toEqual([
+      expect.objectContaining({ id: ataId }), expect.objectContaining({ id: ataEquip }),
+    ]);
+    expect((await listar('contratos', 'ERRADA')).status).toBe(422);
+  });
+
   it('grava versões concorrentes sem duplicar importação idêntica nem alterar os saldos do instrumento', async () => {
     const caminho = '/monitoramento/contratos/' + contratoId;
     const enviar = (entrada: typeof corpo) => api.put(caminho).set(administrativo()).send(entrada);

@@ -16,8 +16,10 @@ export const GRUPOS_PERMISSOES = [
     ],
   },
   { grupo: 'Contratos', permissoes: [{ id: 'CONTRATOS_GERENCIAR', rotulo: 'Gerenciar Contratos' },
-    { id: 'CONTRATOS_FINANCEIRO_CONSULTAR', rotulo: 'Consultar Dotações, Empenhos e Aditivos' },
-    { id: 'MONITORAMENTO_CONTRATUAL_EDITAR', rotulo: 'Acompanhar e Migrar Planilhas de Contratos e Atas' }] },
+    { id: 'CONTRATOS_FINANCEIRO_CONSULTAR', rotulo: 'Consultar Dotações, Empenhos e Aditivos' }] },
+  { grupo: 'Monitoramento', permissoes: [
+    { id: 'MONITORAMENTO_CONTRATUAL_EDITAR', rotulo: 'Acompanhar e Migrar Planilhas de Contratos e Atas' },
+  ] },
   { grupo: 'Conversas', permissoes: [
     { id: 'CONVERSAS_CIVIL_RECEBER', rotulo: 'Receber Mensagens de Manutenção Civil' },
     { id: 'CONVERSAS_EQUIPAMENTOS_RECEBER', rotulo: 'Receber Mensagens de Manutenção de Equipamentos' },

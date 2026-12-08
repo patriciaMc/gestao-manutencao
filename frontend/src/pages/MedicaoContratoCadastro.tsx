@@ -1,5 +1,6 @@
+import { comModalidadeContratual, modalidadeContratual } from '../utils/contratosNavegacao';
 import { useRef, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api/client';
 import { useCarga } from '../hooks/useCarga';
 import type { RegimeMedicao } from '../types';
@@ -25,6 +26,8 @@ const novo = { codigo: '', descricao: '', unidade: '', quantidadeContratada: '',
 
 export function MedicaoContratoCadastro() {
   const { id = '' } = useParams();
+  const [parametros] = useSearchParams();
+  const modalidade = modalidadeContratual(parametros.get('modalidade'));
   const rota = `/contratos/${encodeURIComponent(id)}/configuracao-medicao`;
   const [filtro, setFiltro] = useState({ busca: '', pagina: 1 });
   const { dados, carregando, falha, recarregar } = useCarga(
@@ -69,8 +72,8 @@ export function MedicaoContratoCadastro() {
     <header className="page-header">
       <div><h2>Configuração da Medição do Contrato</h2>{dados && <p>{dados.numero} · {dados.prestador.nome}</p>}</div>
       <div className="actions-row">
-        {temCivil && <Link className="btn btn-outline" to={`/contratos/${id}/precos`}>Tabelas SINAPI e Orçamentos</Link>}
-        <Link className="btn btn-outline" to={`/contratos/${id}`}>Voltar ao Contrato</Link>
+        {temCivil && <Link className="btn btn-outline" to={comModalidadeContratual(`/contratos/${id}/precos`, modalidade)}>Tabelas SINAPI e Orçamentos</Link>}
+        <Link className="btn btn-outline" to={comModalidadeContratual(`/contratos/${id}`, modalidade)}>Voltar ao Contrato</Link>
       </div>
     </header>
     {(falha || erro) && <p role="alert">{falha || erro}{falha && <> <button type="button" className="btn btn-outline" onClick={recarregar}>Tentar Novamente</button></>}</p>}
