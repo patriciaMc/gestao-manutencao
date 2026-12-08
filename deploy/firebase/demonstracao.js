@@ -2305,6 +2305,55 @@
       salvarInventario('bens', [...bens, novo]);
       return json(novo, 201);
     }
+    const equipamentoParaChamado = rota.match(/^\/equipamentos\/para-chamado(?:\/([^/]+))?$/);
+    if (metodo === 'GET' && equipamentoParaChamado) {
+      if (atual.perfil !== 'UNIDADE' && !(atual.perfil === 'OPERADOR' && atual.permissoes.includes('MANUTENCAO_ESCREVER'))) {
+        return erro('Acesso restrito.', 403);
+      }
+      const id = equipamentoParaChamado[1];
+      const unidadeId = atual.perfil === 'UNIDADE' ? atual.unidadeId : url.searchParams.get('unidadeId');
+      if (atual.perfil === 'UNIDADE' && !unidadeId) return erro('Sua conta precisa estar vinculada a uma unidade.', 403);
+      if (!id && !unidadeId) return erro('Selecione uma unidade para consultar os equipamentos.', 422);
+      const elegiveis = bens.filter((bem) => (!unidadeId || bem.unidade.id === unidadeId) && bem.status === 'ATIVO' &&
+        !bem.unidadeTemporaria && (bem.tipoEquipamento.permiteCorretiva !== false || bem.tipoEquipamento.permitePreventiva !== false));
+      function cadastroChamado(item) {
+        const { id, tombamento, descricao, setor, unidade, estadoConservacao, nomenclaturaEpublica } = item;
+        const { id: tipoId, codigo, nome, grupoChamado, categoriaId, categoria } = item.tipoEquipamento;
+        const nomeCategoria = categoria?.nome ?? catalogo.find((c) => c.id === categoriaId)?.nome;
+        const perguntasChamado = catalogo.find((c) => c.id === categoriaId)?.perguntasChamado ?? [];
+        return { id, tombamento, descricao, setor, unidade, estadoConservacao, nomenclaturaEpublica,
+          tipoEquipamento: { id: tipoId, codigo, nome, grupoChamado, categoriaId,
+            categoria: nomeCategoria ? { nome: nomeCategoria, perguntasChamado } : null } };
+      }
+      if (id) {
+        const equipamento = elegiveis.find((item) => item.id === id);
+        return equipamento ? json(cadastroChamado(equipamento)) : erro('Equipamento indisponível para abrir chamado. Escolha outro item no inventário.', 404);
+      }
+      const setorId = url.searchParams.get('setorId');
+      const categoriaId = url.searchParams.get('categoriaId');
+      const busca = (url.searchParams.get('busca') ?? '').trim().toLowerCase();
+      const pagina = Number(url.searchParams.get('pagina') ?? 1);
+      if (!Number.isInteger(pagina) || pagina < 1 || pagina > 100000 || busca.length > 120) {
+        return erro('Confira os filtros da busca de equipamentos.', 422);
+      }
+      const ouSemSetor = setorId === 'sem-setor';
+      const porSetor = elegiveis.filter((item) => !setorId || (ouSemSetor ? !item.setor : item.setor?.id === setorId));
+      const termos = busca.split(/\s+/).filter(Boolean);
+      const selecionados = porSetor.filter((item) => {
+        if (categoriaId && item.tipoEquipamento.categoriaId !== categoriaId) return false;
+        const texto = [item.tombamento, item.descricao, item.tipoEquipamento.nome, item.tipoEquipamento.codigo,
+          item.nomenclaturaEpublica, item.unidade.nome, item.setor?.nome, item.tipoEquipamento.categoria?.nome].join(' ').toLowerCase();
+        return termos.every((termo) => texto.includes(termo));
+      }).sort((a, b) => a.tombamento.localeCompare(b.tombamento, 'pt-BR'));
+      const porPagina = 15;
+      const setores = [...new Map(elegiveis.flatMap((item) => item.setor ? [[item.setor.id, item.setor]] : [])).values()];
+      const categorias = catalogo.filter((categoria) => porSetor.some((item) => item.tipoEquipamento.categoriaId === categoria.id))
+        .map(({ id, nome }) => ({ id, nome }));
+      const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+      return json({ itens: selecionados.slice((pagina - 1) * porPagina, pagina * porPagina).map(cadastroChamado),
+        total: selecionados.length, setores: setores.sort(porNome), categorias: categorias.sort(porNome),
+        semSetor: elegiveis.some((item) => !item.setor), porPagina });
+    }
     if (metodo === 'GET' && rota === '/equipamentos/por-patrimonio') {
       if (atual.perfil !== 'UNIDADE' && !atual.permissoes.includes('MANUTENCAO_ESCREVER')) return erro('Acesso restrito.', 403);
       const unidadeId = atual.perfil === 'UNIDADE' ? atual.unidadeId : url.searchParams.get('unidadeId');
@@ -2467,6 +2516,13 @@
       if (!dados.titulo?.trim() || !dados.descricaoProblema?.trim() || (civil ? !categoria : !equipamento)) {
         return erro('Preencha os campos do chamado de demonstração.', 422);
       }
+      if (!civil && (equipamento.status !== 'ATIVO' || equipamento.unidadeTemporaria)) {
+        return erro('O equipamento não está disponível para abrir chamado.', 422);
+      }
+      if (!civil && ((dados.unidadeEsperadaId && dados.unidadeEsperadaId !== equipamento.unidade.id) ||
+        (dados.setorEsperadoId !== undefined && dados.setorEsperadoId !== (equipamento.setor?.id ?? null)))) {
+        return erro('A localização do equipamento mudou. Selecione o item novamente no inventário.', 409);
+      }
       const fotosEnviadas = civil ? opcoes.body.getAll('fotos').filter(f => typeof f.arrayBuffer === 'function' && f.size) : [];
       if (fotosEnviadas.length > 4) return erro('Envie até quatro fotos.', 422);
       for (const foto of fotosEnviadas) {
@@ -2482,7 +2538,7 @@
       if (!unidadeChamado || (equipamento && equipamento.unidade.id !== unidadeChamado.id)) return erro('Selecione um equipamento da unidade.', 422);
       const setores = civil ? setoresCadastrados().filter((item) => item.unidadeId === unidadeChamado.id && item.ativo) : [];
       const idsSetores = civil ? [...new Set(opcoes.body.getAll('setorIds'))] : [];
-      const escolhidos = setores.filter((item) => idsSetores.includes(item.id));
+      const escolhidos = civil ? setores.filter((item) => idsSetores.includes(item.id)) : equipamento?.setor ? [equipamento.setor] : [];
       if (civil && (idsSetores.length !== escolhidos.length || (setores.length > 0 && !escolhidos.length))) {
         return erro('Selecione um setor ativo da unidade do chamado.', 422);
       }

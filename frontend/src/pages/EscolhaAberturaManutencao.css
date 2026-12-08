@@ -14,3 +14,77 @@
   background: #eaf3fd;
   border-color: #3976a5;
 }
+
+.localizar-equipamento-modos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.localizar-equipamento-modos h3 {
+  flex-basis: 100%;
+  margin: 0 0 4px;
+  font-size: var(--fonte-secao);
+}
+
+.localizar-equipamento-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+  padding: 12px 16px;
+}
+
+.localizar-equipamento-filtros .field {
+  flex: 1 1 10rem;
+  max-width: 22rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.localizar-equipamento-filtros .busca-unidade {
+  flex-basis: 16rem;
+}
+
+.localizar-equipamento-item {
+  border-top: 1px solid var(--border);
+}
+
+.localizar-equipamento .localizar-equipamento-descricao,
+.localizar-equipamento td small {
+  display: block;
+}
+
+.localizar-equipamento td small {
+  color: var(--text-secondary);
+  font-size: var(--fonte-legenda);
+}
+
+.abertura-manutencao .localizar-equipamento table {
+  min-width: 39rem;
+}
+
+.localizar-equipamento-acao .btn {
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .localizar-equipamento-filtros .field {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .localizar-equipamento-filtros > .btn {
+    margin-inline-start: auto;
+  }
+
+  .abertura-manutencao .localizar-equipamento .lista-cartoes--fluxo tbody tr {
+    grid-template-areas: none;
+  }
+
+  .localizar-equipamento-acao {
+    justify-self: end;
+  }
+}

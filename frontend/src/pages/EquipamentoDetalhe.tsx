@@ -54,6 +54,9 @@ export function EquipamentoDetalhe() {
   }
 
   const localEtiqueta = localDaEtiqueta(equipamento);
+  const unidadeProprietaria = usuario?.perfil === 'UNIDADE' && equipamento.unidade.id === usuario.unidadeId;
+  const podeAbrirManutencao = (unidadeProprietaria || pode(usuario, 'MANUTENCAO_ESCREVER')) &&
+    (equipamento.tipoEquipamento.permiteCorretiva !== false || equipamento.tipoEquipamento.permitePreventiva !== false);
 
   const fluxo = equipamento.fluxoPatrimonial;
   const manutencoes = equipamento.manutencoes ?? [];
@@ -105,17 +108,14 @@ export function EquipamentoDetalhe() {
           <button type="button" className="btn btn-outline" disabled={editandoLocal} onClick={() => setEditandoLocal(true)}>
             Alterar Localização
           </button>}
-        {/* Só a unidade dona abre chamados do próprio equipamento em operação */}
-        {usuario?.perfil === 'UNIDADE' &&
-          equipamento.status === 'ATIVO' &&
-          equipamento.unidade.id === usuario.unidadeId && (
+        {equipamento.status === 'ATIVO' && !equipamento.unidadeTemporaria && (unidadeProprietaria || podeAbrirManutencao) && (
             <div className="inventario-lista-acoes">
-              <Link className="btn btn-outline" to={`/solicitacoes/nova?equipamento=${equipamento.id}`}>
+              {unidadeProprietaria && <Link className="btn btn-outline" to={`/solicitacoes/nova?equipamento=${equipamento.id}`}>
                 Abrir Solicitação
-              </Link>
-              <Link className="btn btn-outline" to={`/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&equipamento=${equipamento.id}`}>
+              </Link>}
+              {podeAbrirManutencao && <Link className="btn btn-outline" to={`/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&equipamento=${equipamento.id}`}>
                 Abrir Manutenção
-              </Link>
+              </Link>}
             </div>
           )}
       </div>

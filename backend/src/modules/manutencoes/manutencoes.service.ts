@@ -238,7 +238,15 @@ export async function historico(usuario: AuthPayload, id: string) {
 // UC05/RF11 — a Unidade abre solicitação de manutenção
 export async function solicitar(
   usuario: AuthPayload,
-  dados: { equipamentoId: string; descricaoProblema: string; titulo: string; contratoItemId?: string; respostasEquipamento?: Array<{ pergunta: string; resposta: string }> },
+  dados: {
+    equipamentoId: string;
+    unidadeEsperadaId?: string;
+    setorEsperadoId?: string | null;
+    descricaoProblema: string;
+    titulo: string;
+    contratoItemId?: string;
+    respostasEquipamento?: Array<{ pergunta: string; resposta: string }>;
+  },
 ) {
   if (dados.contratoItemId && usuario.perfil !== 'OPERADOR') throw new AppError('Somente a equipe interna pode escolher o item de contrato.', 403);
   return prisma.$transaction(async (tx) => {
@@ -256,6 +264,10 @@ export async function solicitar(
     // Feedback 12/05/2026: a unidade só seleciona equipamentos do próprio inventário
     if (usuario.perfil === 'UNIDADE' && equipamento.unidadeId !== usuario.unidadeId) {
       throw new AppError('Só é possível solicitar manutenção para equipamentos da sua unidade.', 403);
+    }
+    if ((dados.unidadeEsperadaId && dados.unidadeEsperadaId !== equipamento.unidadeId) ||
+      (dados.setorEsperadoId !== undefined && dados.setorEsperadoId !== equipamento.setorId)) {
+      throw new AppError('A localização do equipamento mudou. Selecione o item novamente no inventário.', 409);
     }
     // FA07/RN02 — status incompatível bloqueia antes de qualquer gravação
     if (equipamento.status !== 'ATIVO') {
@@ -276,6 +288,7 @@ export async function solicitar(
       data: {
         equipamentoId: equipamento.id,
         unidadeId: equipamento.unidadeId,
+        ...(equipamento.setorId && { setores: { create: { setorId: equipamento.setorId } } }),
         solicitanteId: usuario.sub,
         solicitanteRegistro: await registrarSolicitante(usuario, tx),
         titulo: dados.titulo.trim(),

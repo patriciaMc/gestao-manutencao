@@ -20,11 +20,12 @@ const equipamento = {
   manutencoes: [],
 };
 
-function eu(perfil: string, unidadeId: string | null = 'u1') {
+function eu(perfil: string, unidadeId: string | null = 'u1', permissoes?: string[]) {
   localStorage.setItem('sgp_token', 'token-teste');
   return {
     '/auth/me': {
-      body: { id: '1', nome: 'Ana', email: 'ana@joinville.sc.gov.br', matricula: '1', perfil, unidadeId, unidadeNome: unidadeId ? 'UBS Centro' : null },
+      body: { id: '1', nome: 'Ana', email: 'ana@joinville.sc.gov.br', matricula: '1', perfil, unidadeId, unidadeNome: unidadeId ? 'UBS Centro' : null,
+        ...(permissoes && { permissoes }) },
     },
     '/dashboard/alertas': { body: [] },
     '/conversas': { body: [] },
@@ -44,7 +45,7 @@ describe('Botões de abrir chamado no detalhe do equipamento', () => {
   });
 
   it.each([
-    ['gestor de patrimônio', () => ({ ...eu('OPERADOR', null) }), equipamento],
+    ['gestor de patrimônio', () => eu('OPERADOR', null, ['INVENTARIO_GERENCIAR', 'SOLICITACOES_GERENCIAR']), equipamento],
     ['unidade que não é a dona', () => ({ ...eu('UNIDADE', 'u2') }), equipamento],
     ['equipamento baixado', () => ({ ...eu('UNIDADE') }), { ...equipamento, status: 'BAIXADO' }],
   ])('não oferece os botões para %s', async (_nome, perfil, dados) => {
@@ -54,6 +55,75 @@ describe('Botões de abrir chamado no detalhe do equipamento', () => {
     await screen.findByText('Tombamento 12345/2024');
     expect(screen.queryByRole('link', { name: 'Abrir Manutenção' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Abrir Solicitação' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Localização de equipamentos para chamados', () => {
+  const setor = { id: 's1', nome: 'Expurgo' };
+  const ficha = { ...equipamento, setor, tipoEquipamento: {
+    ...equipamento.tipoEquipamento, categoria: { nome: 'Esterilização', perguntasChamado: ['O equipamento liga?'] },
+  } };
+  const resultado = { itens: [ficha], setores: [setor], categorias: [{ id: 'c1', nome: 'Esterilização' }], total: 1, porPagina: 15 };
+  const rota = '/solicitacoes/nova?modulo=equipamentos&tipo=MANUTENCAO&natureza=EQUIPAMENTO&atendimento=CORRETIVA';
+
+  it('busca pelo inventário da conta Unidade e envia o equipamento e o local recuperados', async () => {
+    window.history.replaceState(null, '', rota + '&unidadeId=outra');
+    const chamadas = mockFetch({
+      '/equipamentos/para-chamado/e1': { body: ficha },
+      '/equipamentos/para-chamado?': { body: resultado },
+      '/manutencoes': (init) => ({ body: init?.method === 'POST' ? { id: 'man-1' } : [] }),
+      ...eu('UNIDADE'),
+    });
+    render(<App />);
+
+    expect(await screen.findByLabelText('Unidade')).toHaveValue('UBS Centro');
+    expect(screen.getByLabelText('Unidade')).toHaveAttribute('readonly');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Buscar Equipamento' }), '12345');
+    await waitFor(() => expect(chamadas.some(({ url }) => url.includes('busca=12345'))).toBe(true));
+    expect(chamadas.some(({ url }) => url.includes('/equipamentos/para-chamado?') && url.includes('unidadeId='))).toBe(false);
+    await userEvent.click(await screen.findByRole('link', { name: 'Abrir chamado para 12345/2024' }));
+    expect(await screen.findByText('Equipamento Selecionado')).toBeVisible();
+    expect(await screen.findByText('Expurgo')).toBeVisible();
+
+    await userEvent.type(screen.getByLabelText(/Descrição do Problema/), 'Não inicia o ciclo.');
+    await userEvent.type(screen.getByLabelText('O equipamento liga?'), 'Sim');
+    expect(screen.getByRole('switch', { name: /item está na minha unidade/ })).toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+    await waitFor(() => {
+      const envio = chamadas.find(({ url, init }) => url.endsWith('/manutencoes') && init?.method === 'POST');
+      expect(envio).toBeDefined();
+      expect(JSON.parse(String(envio?.init?.body))).toMatchObject({
+        equipamentoId: 'e1', unidadeEsperadaId: 'u1', setorEsperadoId: 's1',
+        respostasEquipamento: [{ pergunta: 'O equipamento liga?', resposta: 'Sim' }],
+      });
+    });
+    expect(chamadas.some(({ url }) => url.includes('/equipamentos?status=ATIVO'))).toBe(false);
+  });
+
+  it('permite à manutenção escolher unidade, setor, categoria e item em sequência', async () => {
+    window.history.replaceState(null, '', rota);
+    const chamadas = mockFetch({
+      '/equipamentos/para-chamado/e1': { body: ficha },
+      '/equipamentos/para-chamado?': { body: resultado },
+      '/unidades': { body: [unidade] },
+      '/manutencoes/contratos-abertura': { body: [] },
+      ...eu('OPERADOR', null, ['MANUTENCAO_ESCREVER']),
+    });
+    render(<App />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Selecionar por Local' }));
+    await screen.findByRole('option', { name: 'UBS Centro' });
+    await userEvent.selectOptions(screen.getByLabelText('Unidade'), 'u1');
+    await screen.findByRole('option', { name: 'Expurgo' });
+    await userEvent.selectOptions(screen.getByLabelText('Setor'), 's1');
+    await screen.findByRole('option', { name: 'Esterilização' });
+    await userEvent.selectOptions(screen.getByLabelText('Categoria'), 'c1');
+    await screen.findByRole('option', { name: /12345\/2024/ });
+    await userEvent.selectOptions(screen.getByLabelText('Item'), 'e1');
+    await userEvent.click(screen.getByRole('link', { name: 'Abrir Chamado' }));
+    expect(await screen.findByText('12345/2024')).toBeVisible();
+    expect(chamadas.some(({ url }) => url.includes('unidadeId=u1&setorId=s1&categoriaId=c1'))).toBe(true);
+    expect(screen.getByRole('link', { name: 'Trocar Equipamento' })).toHaveAttribute('href', expect.stringContaining('unidadeId=u1'));
   });
 });
 

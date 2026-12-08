@@ -274,6 +274,8 @@ Em contrato civil de manutenção predial com valor global, a seção de preços
 
 Em Configurações › Chamados, Categorias civis e Categorias de equipamentos usam os mesmos cadastros selecionados na ficha do prestador. Categorias civis têm questionário configurável com opções ou texto. Nas categorias de equipamentos, cada tipo pode ser classificado como Equipamento ou Periférico, e a categoria pode fornecer perguntas opcionais para a abertura do chamado. Essas respostas aparecem na descrição registrada.
 
+Em **Equipamentos → Abrir Chamado**, selecione o atendimento e use **Buscar no Inventário** ou **Selecionar por Local**. A busca combina tombamento, descrição, nome ou código do tipo, setor e categoria. A seleção por local segue unidade, setor, categoria e item. As opções vêm dos equipamentos disponíveis para atendimento. O perfil Unidade consulta a unidade vinculada à sua conta. A manutenção pode selecionar entre as unidades cadastradas. O equipamento escolhido preenche o chamado com os dados do inventário e o setor cadastrado é registrado na abertura.
+
 Na abertura de uma preventiva de Equipamentos, o cronograma permite consultar os bens do Inventário agrupados por categoria da unidade selecionada. A consulta usa a localização atual do bem, inclui itens sob guarda temporária da unidade e omite bens baixados. Cada item apresenta descrição, tombamento e setor quando disponível.
 
 Nos chamados vinculados ao cronograma de Limpeza de Reservatórios de Água, depois de marcar o serviço como executado, o prestador anexa OS assinada, laudo e medição em PDF. Pode enviar os documentos selecionados em uma ou mais entregas. O chamado só segue para o retorno da unidade quando os três documentos estão vigentes.

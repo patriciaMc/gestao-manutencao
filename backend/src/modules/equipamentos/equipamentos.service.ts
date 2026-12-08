@@ -13,6 +13,16 @@ export interface FiltrosInventario {
   busca?: string;
 }
 
+export function camposBuscaInventario(busca: string): Prisma.EquipamentoWhereInput[] {
+  return [
+    { nomenclaturaEpublica: { contains: busca, mode: 'insensitive' } },
+    { tombamento: { contains: busca, mode: 'insensitive' } },
+    { descricao: { contains: busca, mode: 'insensitive' } },
+    { tipoEquipamento: { nome: { contains: busca, mode: 'insensitive' } } },
+    { unidade: { nome: { contains: busca, mode: 'insensitive' } } },
+  ];
+}
+
 // RF08 (unidade vê o próprio inventário) / RF09 (gestor vê tudo com filtros)
 function montarFiltroVisibilidade(usuario: AuthPayload): Prisma.EquipamentoWhereInput {
   if (usuario.perfil === 'UNIDADE' || usuario.perfil === 'GALPAO') {
@@ -37,17 +47,7 @@ export function montarFiltroInventario(usuario: AuthPayload, filtros: FiltrosInv
     ...(filtros.categoriaId ? { tipoEquipamento: { categoriaId: filtros.categoriaId } } : {}),
     ...(filtros.estadoConservacao ? { estadoConservacao: filtros.estadoConservacao } : {}),
     ...(filtros.status ? { status: filtros.status } : {}),
-    ...(filtros.busca
-      ? {
-          OR: [
-            { nomenclaturaEpublica: { contains: filtros.busca, mode: 'insensitive' } },
-            { tombamento: { contains: filtros.busca, mode: 'insensitive' as const } },
-            { descricao: { contains: filtros.busca, mode: 'insensitive' as const } },
-            { tipoEquipamento: { nome: { contains: filtros.busca, mode: 'insensitive' as const } } },
-            { unidade: { nome: { contains: filtros.busca, mode: 'insensitive' as const } } },
-          ],
-        }
-      : {}),
+    ...(filtros.busca ? { OR: camposBuscaInventario(filtros.busca) } : {}),
   };
   // Busca e visibilidade têm OR próprios: nunca deixar a busca substituir o isolamento.
   if (!Object.keys(criterios).length) return visibilidade;

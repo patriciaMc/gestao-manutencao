@@ -152,6 +152,8 @@ manutencoesRouter.get('/:id/trajetoria', leitura, async (req, res) => {
 const prioridadeCivilSchema = z.enum(['BAIXA', 'MEDIA', 'CRITICA']).optional();
 const solicitarSchema = z.object({
   equipamentoId: z.string().uuid(),
+  unidadeEsperadaId: z.string().uuid().optional(),
+  setorEsperadoId: z.string().uuid().nullable().optional(),
   contratoItemId: z.string().uuid().optional(),
   respostasEquipamento: z.array(z.object({ pergunta: z.string().min(3).max(200), resposta: z.string().trim().min(1).max(500) })).max(20).optional(),
   titulo: z

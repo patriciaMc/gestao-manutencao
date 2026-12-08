@@ -8,12 +8,12 @@ export interface Visualizacao {
 
 interface BarraConsultaProps {
   pesquisa: string; // aria-label da região de busca
-  menu: string; // aria-label do menu de visualizações
+  menu?: string; // aria-label do menu de visualizações
   campoBusca: string; // aria-label do campo de busca
   placeholderBusca?: string;
   visualizacoes?: Visualizacao[];
-  filtro: string;
-  onFiltro: (valor: string) => void;
+  filtro?: string;
+  onFiltro?: (valor: string) => void;
   busca: string;
   onBusca: (valor: string) => void;
 }
@@ -78,7 +78,7 @@ export function BarraConsulta({
                       role="menuitemradio"
                       aria-checked={filtro === valor}
                       onClick={() => {
-                        onFiltro(valor);
+                        onFiltro?.(valor);
                         setMenuAberto(false);
                       }}
                     >

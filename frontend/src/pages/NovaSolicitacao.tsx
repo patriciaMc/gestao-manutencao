@@ -13,7 +13,7 @@ import { ApiError, api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { useMensagemTemporaria } from '../hooks/useMensagemTemporaria';
 import { semAlteracoes } from '../utils/form';
-import type { Categoria, ChamadoAberto, Contrato, PrioridadeCivil, Equipamento, Setor, TipoSolicitacao as TipoSolicitacaoValor, Unidade } from '../types';
+import type { Categoria, ChamadoAberto, Contrato, PrioridadeCivil, Equipamento, EquipamentoChamado, Setor, TipoSolicitacao as TipoSolicitacaoValor, Unidade } from '../types';
 import { caminhoConversa } from '../utils/conversas';
 import { codigoManutencao, ROTULO_ESTADO, ROTULO_TIPO_SOLICITACAO } from '../utils/format';
 import { AMBIENTES_PATRIMONIAIS, FINALIDADES_PATRIMONIAIS, IMPACTOS_PATRIMONIAIS } from '../utils/triagemPatrimonial';
@@ -81,7 +81,7 @@ export function NovaSolicitacao() {
     if (atendimento === 'PREVENTIVA' && !podeProgramar) escolha.delete('atendimento');
     return <EscolhaAberturaManutencao civil={civil} parametros={escolha} podeProgramar={podeProgramar} perfilUnidade={perfilUnidade} />;
   }
-  return <FormularioNovaSolicitacao key={aberturaPatrimonio ? params.get('tipo') : escolhe ? `${modulo}:${atendimento}:${grupo}:${params.get('infra')}` : 'solicitacao'} />;
+  return <FormularioNovaSolicitacao key={aberturaPatrimonio ? params.get('tipo') : `${modulo}:${atendimento}:${grupo}:${params.get('infra')}:${params.get('equipamento')}`} />;
 }
 
 function FormularioNovaSolicitacao() {
@@ -100,8 +100,8 @@ function FormularioNovaSolicitacao() {
   const opcaoEquipamento = ATENDIMENTOS_EQUIPAMENTOS.find(({ id }) => id === atendimento);
   const equipamentoInicial = params.get('equipamento') ?? '';
   const naturezaInicial = params.get('natureza');
-  const operadorAbreManutencao = (naturezaInicial === 'CIVIL' || naturezaInicial === 'EQUIPAMENTO') && pode(usuario, 'MANUTENCAO_ESCREVER');
   const modulo = params.get('modulo');
+  const operadorAbreManutencao = (naturezaInicial === 'CIVIL' || naturezaInicial === 'EQUIPAMENTO' || modulo === 'equipamentos') && pode(usuario, 'MANUTENCAO_ESCREVER');
   const noPatrimonio = modulo === 'patrimonio';
   const noModuloManutencao = modulo === 'civil' || modulo === 'equipamentos';
   const aberturaCivilDireta = modulo === 'civil' || (params.get('tipo') === 'MANUTENCAO' && naturezaInicial === 'CIVIL');
@@ -115,7 +115,6 @@ function FormularioNovaSolicitacao() {
   const podeAbrirManutencao = !noPatrimonio && (operadorAbreManutencao || usuario?.perfil === 'UNIDADE');
   const listaDestino = noPatrimonio || noModuloManutencao ? `/solicitacoes?modulo=${modulo}` : '/solicitacoes';
   const [unidadeTriagem, setUnidadeTriagem] = useState('');
-  const unidadeManutencao = operadorAbreManutencao ? unidadeTriagem : usuario?.unidadeId;
   // Vindo do inventário ("Abrir manutenção"), o tipo já chega escolhido
   // Manutenção é um só tipo na tela; "civil" ou "patrimonial" se escolhe logo abaixo
   const [tipoBase, setTipo] = useState<TipoNovo | null>(
@@ -126,6 +125,15 @@ function FormularioNovaSolicitacao() {
   );
   const [manutencaoCivil, setManutencaoCivil] = useState(modulo === 'civil' || (modulo !== 'equipamentos' && naturezaInicial === 'CIVIL'));
   const tipo: TipoNovo | null = tipoBase === 'MANUTENCAO' && manutencaoCivil ? 'MANUTENCAO_CIVIL' : tipoBase;
+  const equipamentoDoInventario = Boolean(tipo === 'MANUTENCAO' && modulo === 'equipamentos' && equipamentoInicial);
+  const fichaEquipamento = useCarga(
+    () => api.get<EquipamentoChamado>(`/equipamentos/para-chamado/${encodeURIComponent(equipamentoInicial)}`),
+    equipamentoDoInventario, 'Não foi possível carregar os dados do equipamento.',
+  );
+  const itemVinculadoAoFormulario = equipamentoDoInventario && !fichaEquipamento.carregando && !fichaEquipamento.falha
+    ? fichaEquipamento.dados : null;
+  const unidadeManutencao = equipamentoDoInventario ? itemVinculadoAoFormulario?.unidade.id
+    : operadorAbreManutencao ? unidadeTriagem : usuario?.unidadeId;
   const consultaPreventiva = usuario?.perfil === 'UNIDADE' && tipo === 'MANUTENCAO_CIVIL';
   const { dados: preventiva, carregando: verificandoPreventiva, falha: falhaPreventiva, recarregar: reverPreventiva } = useCarga(
     () => api.get<{ titulo: string; chamadoPreventiva: { id: string; numero: number } | null } | null>('/programacoes-manutencao/preventiva-ativa'),
@@ -254,6 +262,7 @@ function FormularioNovaSolicitacao() {
   }, [infraestrutura, categoriasCivis, categoriaSugerida]);
 
   useEffect(() => {
+    if (equipamentoDoInventario) return;
     if ((tipo !== 'MANUTENCAO_CIVIL' && tipo !== 'MANUTENCAO') || (operadorAbreManutencao && !unidadeTriagem)) return;
     let ativo = true;
     const rota = operadorAbreManutencao ? `/setores?unidadeId=${encodeURIComponent(unidadeTriagem)}` : '/setores';
@@ -261,7 +270,7 @@ function FormularioNovaSolicitacao() {
       .then((lista) => { if (ativo) setSetoresDaUnidade(Array.isArray(lista) ? lista.filter((setor) => setor.ativo !== false) : []); })
       .catch(() => { if (ativo) setSetoresDaUnidade([]); });
     return () => { ativo = false; };
-  }, [tipo, operadorAbreManutencao, unidadeTriagem]);
+  }, [tipo, operadorAbreManutencao, unidadeTriagem, equipamentoDoInventario]);
 
   useEffect(() => {
     if (falhaCategoriasCivis) setErro(falhaCategoriasCivis);
@@ -286,11 +295,12 @@ function FormularioNovaSolicitacao() {
   }, [tipo, form.categoriaCivilId, operadorAbreManutencao, unidadeTriagem]);
 
   useEffect(() => {
+    if (equipamentoDoInventario) return;
     const falhou = (e: unknown) => setErro(e instanceof Error ? e.message : 'Não foi possível carregar os dados do formulário.');
     api.get<Equipamento[]>('/equipamentos?status=ATIVO').then(setEquipamentos).catch(falhou);
     api.get<Unidade[]>('/unidades').then(setUnidades).catch(falhou);
     api.get<Categoria[]>('/categorias').then(setCategorias).catch(falhou);
-  }, []);
+  }, [equipamentoDoInventario, setErro]);
 
   // Sempre volta pra página em que o usuário estava antes; se a tela foi
   // aberta direto (sem histórico de navegação no app), cai na lista.
@@ -457,6 +467,10 @@ function FormularioNovaSolicitacao() {
       if (tipo === 'MANUTENCAO') {
         await api.post('/manutencoes', {
           equipamentoId: equipamentoSelecionado!.id,
+          ...(itemVinculadoAoFormulario && {
+            unidadeEsperadaId: itemVinculadoAoFormulario.unidade.id,
+            setorEsperadoId: itemVinculadoAoFormulario.setor?.id ?? null,
+          }),
           ...(podeDefinirAtendimento && itemVinculado && { contratoItemId: itemVinculado }),
           titulo: `${opcaoEquipamento && opcaoEquipamento.id !== 'CORRETIVA' ? opcaoEquipamento.nome + ' · ' : ''}${equipamentoSelecionado!.tipoEquipamento.nome} — ${form.descricaoProblema.trim().replace(/\s+/g, ' ')}`.slice(0, 80).trimEnd(),
           descricaoProblema: descricaoComSei,
@@ -643,7 +657,7 @@ function FormularioNovaSolicitacao() {
   const resultadoPatrimonio = consultaPatrimonio?.chave === chavePatrimonio ? consultaPatrimonio : undefined;
   const localizadoPorPatrimonio = resultadoPatrimonio?.item;
   const itemPorPatrimonio = localizadoPorPatrimonio && combinaGrupo(localizadoPorPatrimonio) && cobreEquipamento(localizadoPorPatrimonio) ? localizadoPorPatrimonio : null;
-  const equipamentoSelecionado = numeroPatrimonio ? itemPorPatrimonio
+  const equipamentoSelecionado = equipamentoDoInventario ? itemVinculadoAoFormulario : numeroPatrimonio ? itemPorPatrimonio
     : equipamentosDaCategoria.find((eq) => eq.id === form.equipamentoManutencaoId);
   const alvoContrato = tipo === 'MANUTENCAO_CIVIL' ? form.categoriaCivilId : equipamentoSelecionado;
   const itensElegiveis = alvoContrato ? contratosParaChamado(contratosPrestador, {
@@ -653,7 +667,7 @@ function FormularioNovaSolicitacao() {
   const itemVinculado = idsElegiveis.includes(itemContratoId) ? itemContratoId : idsElegiveis.length === 1 ? idsElegiveis[0] : '';
   const vinculoIncompleto = Boolean(podeDefinirAtendimento && prestadorId && !itemVinculado);
   const categoriaEquipamento = categorias.find((categoria) => categoria.id === equipamentoSelecionado?.tipoEquipamento.categoriaId);
-  const perguntasEquipamento = categoriaEquipamento?.perguntasChamado ?? [];
+  const perguntasEquipamento = itemVinculadoAoFormulario?.tipoEquipamento.categoria?.perguntasChamado ?? categoriaEquipamento?.perguntasChamado ?? [];
   const idEquipamentoSelecionado = equipamentoSelecionado?.id ?? '';
   const respostasEquipamento = respostasPorEquipamento[idEquipamentoSelecionado] ?? Object.create(null) as Record<string, string>;
   const subtituloEquipamento = equipamentoSelecionado?.tipoEquipamento.grupoChamado === 'PERIFERICO' ? 'Periférico' : 'Equipamento';
@@ -666,20 +680,26 @@ function FormularioNovaSolicitacao() {
   const categoriaHistorico = tipo === 'MANUTENCAO_CIVIL'
     ? categoriasCivis.find((item) => item.id === form.categoriaCivilId)
     : categorias.find((item) => item.id === equipamentoSelecionado?.tipoEquipamento.categoriaId);
-  const unidadeHistorico = unidades.find((item) => item.id === unidadeManutencao)?.nome
+  const unidadeHistorico = itemVinculadoAoFormulario?.unidade.nome ?? unidades.find((item) => item.id === unidadeManutencao)?.nome
     ?? (operadorAbreManutencao ? undefined : usuario?.unidadeNome ?? undefined);
   const paramsHistorico = new URLSearchParams({ tipo: tipo === 'MANUTENCAO_CIVIL' ? 'CIVIL' : 'EQUIPAMENTO' });
   if (unidadeManutencao) paramsHistorico.set('unidadeId', unidadeManutencao);
-  if (categoriaHistorico) paramsHistorico.set('categoriaId', categoriaHistorico.id);
+  const categoriaIdHistorico = categoriaHistorico?.id ?? itemVinculadoAoFormulario?.tipoEquipamento.categoriaId;
+  if (categoriaIdHistorico) paramsHistorico.set('categoriaId', categoriaIdHistorico);
   const caminhoHistorico = unidadeManutencao ? `/manutencoes/historico-triagem?${paramsHistorico}` : undefined;
   const manutencaoIncompleta =
-    (eManutencao && operadorAbreManutencao && !unidadeTriagem) ||
+    (eManutencao && operadorAbreManutencao && !unidadeManutencao) ||
     (tipo === 'MANUTENCAO' && (!equipamentoSelecionado || form.descricaoProblema.trim().length < 5 || !itemNaUnidade)) ||
     vinculoIncompleto || (solicitaVistoria && !vistoriaInterna && !prestadorId) ||
     (solicitaPlaca && (consultandoPlaca || !placa.producao || (placa.producao === 'SIM' && !placa.setor) || Boolean(placa.largura) !== Boolean(placa.altura))) ||
     (tipo === 'MANUTENCAO_CIVIL' && civilIncompleto(form, setoresDaUnidade.length > 0, categoriasCivis, acrescentarEm !== null));
 
   const infoTipo = CATALOGO_TIPOS.find((item) => item.tipo === tipoBase);
+  const parametrosSelecao = new URLSearchParams(params);
+  parametrosSelecao.delete('equipamento');
+  parametrosSelecao.delete('grupo');
+  if (!parametrosSelecao.get('atendimento')) parametrosSelecao.set('atendimento', 'CORRETIVA');
+  if (operadorAbreManutencao && unidadeManutencao) parametrosSelecao.set('unidadeId', unidadeManutencao);
 
   return (
     <section className={`gestao-page equipamento-pagina nova-solicitacao${eManutencao ? ' nova-solicitacao--manutencao' : ` nova-solicitacao--patrimonio${tipo === 'SUBSTITUICAO' ? ' nova-solicitacao--substituicao' : ''}`}`} aria-labelledby="nova-solicitacao-titulo">
@@ -779,7 +799,7 @@ function FormularioNovaSolicitacao() {
               </select>
             </div>
           )}
-          {eManutencao && operadorAbreManutencao && (
+          {eManutencao && operadorAbreManutencao && !equipamentoDoInventario && (
             <div className="nova-solicitacao-campo-tipo">
               <BuscaUnidade id="manutencao-unidade" unidades={unidades} valor={unidadeTriagem} required onChange={id => {
                 setUnidadeTriagem(id);
@@ -791,7 +811,7 @@ function FormularioNovaSolicitacao() {
               }} />
             </div>
           )}
-          {eManutencao && !operadorAbreManutencao && unidadeVinculada && <div className="field nova-solicitacao-campo-tipo">
+          {eManutencao && !operadorAbreManutencao && !equipamentoDoInventario && unidadeVinculada && <div className="field nova-solicitacao-campo-tipo">
             <label htmlFor="manutencao-unidade-vinculada">Unidade Solicitante</label>
             <input id="manutencao-unidade-vinculada" readOnly value={unidadeVinculada} />
           </div>}
@@ -1118,8 +1138,15 @@ function FormularioNovaSolicitacao() {
 
           {tipo === 'MANUTENCAO' && (
             <div className="form-secao">
-              <div className="form-secao-titulo">Identificar equipamento</div>
+              <div className="form-secao-titulo">{equipamentoDoInventario ? 'Equipamento Selecionado' : 'Identificar Equipamento'}</div>
               {opcaoEquipamento && <p><strong>{opcaoEquipamento.nome}</strong>{nomeGrupo && ` · ${nomeGrupo}`}. {opcaoEquipamento.ajuda}</p>}
+              {equipamentoDoInventario && <div className="actions-row">
+                <Link className="btn btn-outline" to={`/solicitacoes/nova?${parametrosSelecao}`}>Trocar Equipamento</Link>
+                {fichaEquipamento.falha && <button type="button" className="btn btn-outline" onClick={fichaEquipamento.recarregar}>Tentar Novamente</button>}
+              </div>}
+              {equipamentoDoInventario && fichaEquipamento.carregando && <p role="status">Carregando dados do equipamento…</p>}
+              {equipamentoDoInventario && fichaEquipamento.falha && <p role="alert">{fichaEquipamento.falha}</p>}
+              {!equipamentoDoInventario && <>
               {localizadoPorPatrimonio && !itemPorPatrimonio && <p role="status">Este patrimônio pertence a outro grupo. Volte à escolha de atendimento para trocar o grupo.</p>}
               <div className="field">
                 <label htmlFor="manutencao-busca-tombamento">Número de Patrimônio</label>
@@ -1214,6 +1241,7 @@ function FormularioNovaSolicitacao() {
                   {!numeroPatrimonio && resultadoCategoria?.itens && !equipamentosParaManutencao.length && <p role="status">Nenhum equipamento encontrado nesta seleção.</p>}
                 </>}
               </div>
+              </>}
               {equipamentoSelecionado && <dl className="equipamento-dados" aria-label="Dados do equipamento encontrado">
                 <div><dt>Equipamento</dt><dd>{equipamentoSelecionado.tipoEquipamento.nome}</dd></div>
                 <div><dt>Patrimônio</dt><dd>{equipamentoSelecionado.tombamento}</dd></div>

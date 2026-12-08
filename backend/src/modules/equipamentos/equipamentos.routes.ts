@@ -5,6 +5,7 @@ import { autenticar } from '../../middlewares/auth';
 import { permitirCom, restringirOperador } from '../../middlewares/rbac';
 import { validarBody } from '../../middlewares/validate';
 import * as service from './equipamentos.service';
+import { carregarEquipamentoChamado, consultarEquipamentosChamado } from './equipamentos-chamados';
 import { consultarPainel } from './inventario-painel.service';
 import { AppError } from '../../errors/AppError';
 
@@ -48,6 +49,33 @@ equipamentosRouter.get('/por-patrimonio', permitirCom('MANUTENCAO_ESCREVER', Per
   const unidade = req.usuario!.perfil === Perfil.UNIDADE ? req.usuario!.unidadeId : unidadeId;
   if (!unidade) throw new AppError('Selecione a unidade do equipamento.', 422);
   res.json(await service.buscarParaManutencao(numero, unidade));
+});
+
+const filtrosChamado = z.object({
+  unidadeId: z.string().uuid().optional(),
+  setorId: z.union([z.literal('sem-setor'), z.string().uuid()]).optional(),
+  categoriaId: z.string().uuid().optional(),
+  busca: z.string().trim().max(120).optional(),
+  pagina: z.coerce.number().int().min(1).max(100000).default(1),
+}).strict();
+const podeAbrirChamado = permitirCom('MANUTENCAO_ESCREVER', Perfil.UNIDADE);
+
+equipamentosRouter.get('/para-chamado', podeAbrirChamado, async (req, res) => {
+  const entrada = filtrosChamado.safeParse(req.query);
+  if (!entrada.success) throw new AppError('Confira os filtros da busca de equipamentos.', 422);
+  const { perfil, unidadeId } = req.usuario!;
+  if (perfil === Perfil.UNIDADE && !unidadeId) throw new AppError('Sua conta precisa estar vinculada a uma unidade.', 403);
+  const unidade = perfil === Perfil.UNIDADE ? unidadeId : entrada.data.unidadeId;
+  if (!unidade) throw new AppError('Selecione uma unidade para consultar os equipamentos.', 422);
+  res.json(await consultarEquipamentosChamado(unidade, entrada.data));
+});
+
+equipamentosRouter.get('/para-chamado/:id', podeAbrirChamado, async (req, res) => {
+  const { perfil, unidadeId } = req.usuario!;
+  if (perfil === Perfil.UNIDADE && !unidadeId) throw new AppError('Sua conta precisa estar vinculada a uma unidade.', 403);
+  const item = await carregarEquipamentoChamado(req.params.id, perfil === Perfil.UNIDADE ? unidadeId ?? undefined : undefined);
+  if (!item) throw new AppError('Equipamento indisponível para abrir chamado. Escolha outro item no inventário.', 404);
+  res.json(item);
 });
 
 equipamentosRouter.get('/:id', async (req, res) => {

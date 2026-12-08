@@ -1,31 +1,33 @@
 import { Link } from 'react-router-dom';
 import { ATENDIMENTOS_CIVIS, ATENDIMENTOS_EQUIPAMENTOS, COMUNICADO_LAYOUT, GRUPOS_EQUIPAMENTOS } from '../utils/aberturaManutencao';
+import { LocalizarEquipamentoChamado } from './LocalizarEquipamentoChamado';
 import './EscolhaAberturaManutencao.css';
 
 export function EscolhaAberturaManutencao({ civil, parametros, podeProgramar, perfilUnidade }: {
   civil: boolean; parametros: URLSearchParams; podeProgramar: boolean; perfilUnidade?: boolean;
 }) {
   const atendimento = ATENDIMENTOS_EQUIPAMENTOS.find(({ id }) => id === parametros.get('atendimento'));
+  const localizarEquipamento = !civil && atendimento && atendimento.id !== 'PREVENTIVA';
   const modulo = civil ? 'civil' : 'equipamentos';
-  function destino(id?: string, grupo?: string) {
+  function destino(id?: string) {
     const consulta = new URLSearchParams(parametros);
     consulta.set('modulo', modulo);
     consulta.set('natureza', civil ? 'CIVIL' : 'EQUIPAMENTO');
     consulta.set('tipo', 'MANUTENCAO');
     if (id) consulta.set('atendimento', id);
     else consulta.delete('atendimento');
-    if (grupo) consulta.set('grupo', grupo);
-    else consulta.delete('grupo');
+    consulta.delete('grupo');
     return `/solicitacoes/nova?${consulta}`;
   }
   const comunicadoLayout = '/solicitacoes/nova?modulo=civil&tipo=MANUTENCAO&natureza=CIVIL&atendimento=' + COMUNICADO_LAYOUT.id;
-  return <section className="gestao-page abertura-manutencao" aria-labelledby="abertura-titulo">
-    <header className="page-header">
+  return <section className={`gestao-page abertura-manutencao${localizarEquipamento ? ' inventario-page' : ''}`} aria-labelledby="abertura-titulo">
+    <header className="page-header inventario-cabecalho">
       <h2 id="abertura-titulo">{civil ? 'Abrir Chamado Civil' : 'Abrir Chamado de Equipamentos'}</h2>
       <Link className="btn btn-outline" to={!civil && atendimento ? destino() : `/solicitacoes?modulo=${modulo}`}>
         {!civil && atendimento ? 'Trocar Atendimento' : 'Voltar aos Chamados'}
       </Link>
     </header>
+    {localizarEquipamento ? <LocalizarEquipamentoChamado key={atendimento.id} atendimento={atendimento} parametros={parametros} /> : (
     <section className="equipamento-secao">
       <h3>{!civil && atendimento ? `${atendimento.nome} · Qual é o equipamento?` : 'Qual Atendimento Você Precisa Abrir?'}</h3>
       <div className="cronograma-tipos-grid abertura-manutencao-opcoes">
@@ -37,7 +39,7 @@ export function EscolhaAberturaManutencao({ civil, parametros, podeProgramar, pe
             <Link className="cronograma-tipo-card" to="/programacoes/preventivas?modalidade=CIVIL"><strong>Cronogramas</strong><span>Reservatórios, calhas, hidrantes, dedetização e roçada.</span></Link>
           </>}
         </> : atendimento ? GRUPOS_EQUIPAMENTOS.map(({ id, nome }) => <Link key={id} className="cronograma-tipo-card"
-          to={atendimento.id === 'PREVENTIVA' ? `/programacoes/preventivas/nova?modalidade=EQUIPAMENTO&grupo=${id}` : destino(atendimento.id, id)}><strong>{nome}</strong></Link>)
+          to={`/programacoes/preventivas/nova?modalidade=EQUIPAMENTO&grupo=${id}`}><strong>{nome}</strong></Link>)
           : <>
             {ATENDIMENTOS_EQUIPAMENTOS.filter(({ id }) => id !== 'PREVENTIVA' || podeProgramar).map(({ id, nome, ajuda }) =>
               <Link key={id} className="cronograma-tipo-card" to={destino(id)}><strong>{nome}</strong><span>{ajuda}</span></Link>)}
@@ -49,6 +51,6 @@ export function EscolhaAberturaManutencao({ civil, parametros, podeProgramar, pe
           <strong>{COMUNICADO_LAYOUT.nome}</strong><span>{COMUNICADO_LAYOUT.ajuda}</span>
         </Link>}
       </div>
-    </section>
+    </section>)}
   </section>;
 }

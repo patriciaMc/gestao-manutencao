@@ -121,6 +121,10 @@ export interface Movimentacao {
 
 type BemRelacionado = { id: string; tombamento: string; descricao: string };
 
+export type EquipamentoChamado = Pick<Equipamento, 'id' | 'tombamento' | 'descricao' | 'estadoConservacao' | 'nomenclaturaEpublica' | 'unidade' | 'setor'> & {
+  tipoEquipamento: TipoEquipamento & { categoria?: { nome: string; perguntasChamado?: string[] } };
+};
+
 export interface Equipamento {
   nomenclaturaEpublica?: string | null;
   setor?: { id: string; nome: string } | null;
