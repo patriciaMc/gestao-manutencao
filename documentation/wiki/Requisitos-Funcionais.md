@@ -550,3 +550,36 @@ Em **Relatórios → Mapa**, selecione uma unidade no mapa ou na lista. Unidades
 - Clique em uma barra para aplicar um filtro. Em **Comparar Grupos**, escolha como agrupar e ordenar os resultados. Selecione o nome do grupo para abrir os registros correspondentes. A tabela detalhada leva ao chamado ou ao bem.
 - **Emitir PDF** e **Exportar CSV** usam o mesmo recorte da tabela, incluindo as linhas de todas as páginas. O consolidado preserva a métrica e o agrupamento escolhidos. Valores ausentes são destacados na análise e permanecem vazios no CSV.
 - O mapa calcula os totais por unidade. O painel expandido carrega apenas os registros da unidade selecionada, até 5.000 por consulta. Acima do limite, reduza o período de manutenção ou busque um termo no inventário antes de exportar. A API exige **Visualizar Relatórios** e aplica o setor da conta.
+
+## Gestão PDCA e Ringi
+
+O menu **Gestão PDCA** reúne os casos da Manutenção Civil, de Equipamentos e de Patrimônio. Cada caso é vinculado ao número do chamado (MAN para ordem de serviço e SOL para compra ou movimentação) ou ao tombamento (baixa). A abertura registra problema, plano de ação, indicador, meta e prazo de verificação.
+
+| Etapa | Registro exigido |
+| --- | --- |
+| Planejar | Diagnóstico técnico prévio (Nemawashi, opcional), seguido de ateste do problema, validação de orçamento e condições e autorização no Ringi. |
+| Executar | Para manutenção, emissão da OS e registro de execução pelo prestador. Para Patrimônio, lançamento do pedido, confirmação da movimentação ou baixa no fluxo do registro vinculado. |
+| Verificar | Resultado observado, evidência e comparação com a meta. |
+| Padronizar | Procedimento adotado ou ação corretiva indicada e encerramento do caso. |
+
+Ateste, validação e autorização exigem contas distintas na mesma rodada. A trilha registra pessoa, data, etapa, rodada e justificativa. A devolução preserva o histórico. A autorização pode ser reaberta antes da execução do ato patrimonial ou da emissão da OS. Alterações nos dados revisados exigem uma nova rodada. Diagnóstico e decisões são internos. A unidade e o prestador mantêm acesso às próprias operações pelos módulos de origem.
+
+| Perfil ou função | Permissões na Gestão PDCA |
+| --- | --- |
+| Gestor do Setor de Manutenção | Civil e Equipamentos. Gerir casos e regras, verificar resultados, padronizar e participar de uma das assinaturas por rodada. |
+| Gestor de Patrimônio | Patrimônio. Mesmas funções de gestão dentro do setor. |
+| Técnico | Diagnóstico e ateste técnico em Civil e Equipamentos. |
+| Administrativo setorial | Validação de orçamento e condições no próprio setor. |
+| Operador com perfil personalizado | Permissões individuais de gestão, ateste, validação e autorização. Respeita o escopo do tipo de conta. |
+
+Contas existentes recebem as permissões quando um administrador reaplica o modelo ou marca as funções em **Configurações → Usuários**. A regra obrigatória é ativada por setor. Ela cobre OS críticas em Civil, todas as OS de Equipamentos por ausência de classificação própria de impacto no fluxo, e compras, baixas, empréstimos, recolhas e cessões no Patrimônio. Qualquer registro já vinculado a um caso exige autorização, independentemente da configuração.
+
+O painel filtra por setor, unidade, decisão e mês de abertura. Cards e mapa de calor filtram a fila por fase atual. O gráfico acompanha até seis meses com abertura de casos. O recorte usa os 500 casos mais recentes por setor e avisa quando há registros além do limite.
+
+### Dados e integração
+
+- `governanca_caso` contém a referência operacional, a fase, o plano, o prazo, a última base revisada, a rodada e a revisão. A chave única `(tipo, alvo_id)` impede casos duplicados.
+- `governanca_evento` guarda a trilha histórica por `(caso_id, ordem)`. O identificador e o nome da conta ficam gravados como evidência da autoria no momento da decisão.
+- `governanca_politica` guarda a obrigatoriedade por setor. Cada alteração também vai para a auditoria geral.
+- A API `/governanca` aplica escopo e permissão. As operações vinculadas consultam a autorização e registram o avanço do caso na mesma transação que altera a OS, o pedido ou o bem. A revisão impede duas decisões concorrentes na mesma etapa.
+- Na demonstração Firebase, use dados fictícios e a ação **Simular Execução**. Essa ação é exclusiva da demonstração e o histórico fica no navegador.
