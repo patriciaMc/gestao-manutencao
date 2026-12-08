@@ -13,7 +13,7 @@ Extraído da seção 2.3–2.5 do [RFC v1.0](https://github.com/victor-moy/gesta
 
 O cadastro de usuários vincula **Unidade** à unidade do Patrimônio e **Prestador** à empresa contratada. Para **Operador**, os atalhos de Triagem, Avaliação técnica, Preparar medição e Conferir medição acrescentam as permissões da função ao cadastro.
 
-Os modelos internos incluem **Triagem Civil**, **Triagem de Equipamentos**, **Gestor do Setor de Manutenção**, **Gestor de Patrimônio**, **Triagem Patrimonial** e **Administrativo**. Use **Adicionar Sugestões** para preencher as funções e revise as permissões antes de salvar. As duas triagens de manutenção sugerem canais de conversa diferentes e compartilham as permissões de triagem. Para **Operador de Galpão**, selecione um galpão ativo cadastrado no sistema.
+Os modelos internos incluem **Triagem Civil**, **Triagem de Equipamentos**, **Gestor do Setor de Manutenção**, **Gestor de Patrimônio**, **Triagem Patrimonial** e **Administrativo**. Use **Adicionar Sugestões** para preencher as funções e revise as permissões antes de salvar. Cada modelo de triagem abre a fila do seu setor. Para **Operador de Galpão**, selecione um galpão ativo cadastrado no sistema.
 
 Uma pessoa com conta autenticada, inclusive sem perfil liberado, pode solicitar acesso e acompanhar a decisão. O formulário oferece Apoio e Coordenação de Unidade, Prestador, as funções de Patrimônio, Triagem, Técnico, Administrador e Gestor em cada modalidade de manutenção, e Desenvolvedor. Solicitações de prestador registram a empresa e o número do contrato. Quem administra usuários analisa a solicitação, atribui as permissões no cadastro existente e registra uma devolutiva. A solicitação, por si só, não concede acesso nem altera os perfis configurados. A lista de contratos do prestador apresenta somente os contratos vinculados à sua empresa.
 
@@ -452,13 +452,13 @@ O servidor valida as permissões pelo catálogo e confirma o direito de administ
 
 Em **Configurações → Usuários**, o seletor de perfil agrupa **Triagem Patrimonial**, **Triagem Civil** e **Triagem de Equipamentos**. Selecionar um desses modelos aplica as permissões iniciais. O administrador pode ajustar as permissões antes de salvar.
 
-| Modelo | Permissões iniciais |
-| --- | --- |
-| Triagem Patrimonial | Gerenciar solicitações patrimoniais |
-| Triagem Civil | Consultar, abrir e triar chamados de manutenção e receber conversas de Civil |
-| Triagem de Equipamentos | Consultar, abrir e triar chamados de manutenção e receber conversas de Equipamentos |
+| Modelo | Setor | Permissões iniciais |
+| --- | --- | --- |
+| Triagem Patrimonial | Patrimônio | Consultar, abrir e triar solicitações patrimoniais, com cartões P1, P2, P3 e Sem Cadastramento |
+| Triagem Civil | Manutenção Civil | Consultar, abrir e triar chamados civis e receber as conversas do setor |
+| Triagem de Equipamentos | Manutenção de Equipamentos | Consultar, abrir e triar chamados de equipamentos e receber as conversas do setor |
 
-Civil e Equipamentos compartilham as permissões de chamados de manutenção. A distinção entre os dois modelos de triagem direciona o recebimento das conversas.
+O tipo de conta define o setor dos chamados e as permissões definem as ações disponíveis. O menu e o atalho de Início apontam para a fila correspondente. A API aplica o setor na listagem, abertura, consulta, decisões, conversas e acesso aos anexos dos chamados. Em uma sessão anterior à inclusão do tipo de conta no token, a API consulta o campo já existente no cadastro. Alterações de perfil ou permissões devem ser seguidas de novo login.
 
 Técnicos e responsáveis pela triagem podem abrir chamados em nome de uma unidade cadastrada. Use **Abrir Chamado** no menu de Civil, Equipamentos ou Patrimônio, conforme as permissões do perfil. As filas de triagem também oferecem esse atalho. Selecione a **Unidade Solicitante**. Na abertura pelo inventário, o sistema identifica a unidade pelo equipamento selecionado. O chamado registra a unidade atendida e o usuário autenticado que o abriu.
 

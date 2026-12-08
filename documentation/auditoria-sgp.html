@@ -34,11 +34,22 @@ details.task{border:1px solid var(--line);border-radius:7px;margin:7px 0}summary
     <h1>Painel da auditoria do SGP</h1>
     <p>Inventário do projeto, conferência de regras e acompanhamento das correções.</p>
     <nav aria-label="Seções do painel">
-      <a href="#administracao-e-pagamento">Administração e Pagamento</a><a href="#contratos-e-atas">Contratos e Atas</a><a href="#simulacao-gestao-medicao-sei">Simulação de Medições e SEI</a><a href="#monitoramento-fornecedores">Monitoramento de Contratos e Atas</a><a href="#layout-menu-lateral">Menu Lateral</a><a href="#ciclos-limpeza-reservatorios">Limpeza de Reservatórios</a><a href="#validacao-final-2026-12-08">Validação da Versão</a><a href="#agora">Andamento</a><a href="#evidencias">Evidências</a><a href="#regras-15">Catálogo de regras</a><a href="#conciliacao-16">Comparação das regras</a><a href="#linha-base-17">Resultados dos testes</a><a href="#consolidacao-18">Referência da auditoria</a><a href="#casos-21">Casos de referência</a><a href="#perfis-22">Quem vê e quem age</a><a href="#ambientes-23">Ambientes de teste</a><a href="#acesso-24">Primeiro acesso SAP</a><a href="#abertura-25">Abertura do chamado</a><a href="#triagem-26">Triagem e SLA</a><a href="#orcamentos-27">Orçamentos</a><a href="#execucao-28">Execução e OS</a><a href="#emissao-29">Emissão da medição</a><a href="#aprovacao-210">Aprovação pelo setor</a><a href="#conciliacao-211">Valores para o SEI</a><a href="#gestao-212">Gestão de Medição</a><a href="#arquivos-213">PDF, CSV e cópia</a><a href="#achados-214">Fila de achados</a><a href="#prioridades-31">Prioridades</a><a href="#regra-correcao-32">Regra de correção</a><a href="#isolamento-33">Escopo e referência</a><a href="#regressao-34">Regressões</a><a href="#roteiro">Etapas e microfases</a><a href="#maestro">Maestro e modelos</a>
+      <a href="#perfis-triagem-setores">Perfis de Triagem</a><a href="#administracao-e-pagamento">Administração e Pagamento</a><a href="#contratos-e-atas">Contratos e Atas</a><a href="#simulacao-gestao-medicao-sei">Simulação de Medições e SEI</a><a href="#monitoramento-fornecedores">Monitoramento de Contratos e Atas</a><a href="#layout-menu-lateral">Menu Lateral</a><a href="#ciclos-limpeza-reservatorios">Limpeza de Reservatórios</a><a href="#validacao-final-2026-12-08">Validação da Versão</a><a href="#agora">Andamento</a><a href="#evidencias">Evidências</a><a href="#regras-15">Catálogo de regras</a><a href="#conciliacao-16">Comparação das regras</a><a href="#linha-base-17">Resultados dos testes</a><a href="#consolidacao-18">Referência da auditoria</a><a href="#casos-21">Casos de referência</a><a href="#perfis-22">Quem vê e quem age</a><a href="#ambientes-23">Ambientes de teste</a><a href="#acesso-24">Primeiro acesso SAP</a><a href="#abertura-25">Abertura do chamado</a><a href="#triagem-26">Triagem e SLA</a><a href="#orcamentos-27">Orçamentos</a><a href="#execucao-28">Execução e OS</a><a href="#emissao-29">Emissão da medição</a><a href="#aprovacao-210">Aprovação pelo setor</a><a href="#conciliacao-211">Valores para o SEI</a><a href="#gestao-212">Gestão de Medição</a><a href="#arquivos-213">PDF, CSV e cópia</a><a href="#achados-214">Fila de achados</a><a href="#prioridades-31">Prioridades</a><a href="#regra-correcao-32">Regra de correção</a><a href="#isolamento-33">Escopo e referência</a><a href="#regressao-34">Regressões</a><a href="#roteiro">Etapas e microfases</a><a href="#maestro">Maestro e modelos</a>
     </nav>
   </div>
 </header>
 <main class="wrap">
+<section class="panel" id="perfis-triagem-setores" aria-labelledby="perfis-triagem-setores-titulo">
+  <h2 id="perfis-triagem-setores-titulo">Perfis de Triagem por Setor</h2>
+  <p>Os três perfis de triagem têm atalhos para as respectivas filas. A seleção da unidade permite abrir chamados em nome da unidade atendida. A regra de setor também vale ao consultar chamados, conversas e anexos.</p>
+  <ul>
+    <li>Triagem Civil · <code>triagem-civil@example.invalid</code></li>
+    <li>Triagem de Equipamentos · <code>triagem-equipamentos@example.invalid</code></li>
+    <li>Triagem Patrimonial · <code>triagem-patrimonio@example.invalid</code></li>
+  </ul>
+  <p>A senha das três contas fictícias é <code>triagem-demonstracao</code>. <a href="https://sgp-teste-60487.web.app/">Abrir Demonstração</a> · <a href="wiki/Requisitos-Funcionais.md#modelos-de-triagem-e-de-prestador">Consultar Regras e Permissões</a></p>
+</section>
+
 <section class="panel" id="administracao-e-pagamento" aria-labelledby="administracao-e-pagamento-titulo">
   <h2 id="administracao-e-pagamento-titulo">Administração e Conferência para Pagamento</h2>
   <p>O menu Administração reúne Atas, Contratos, Monitoramento, Relatórios e Conferência para Pagamento, com as funções exibidas pelas permissões da conta. A conferência e as planilhas para o SEI usam a modalidade selecionada.</p>
@@ -139,7 +150,7 @@ details.task{border:1px solid var(--line);border-radius:7px;margin:7px 0}summary
   </div>
   <div id="modelos-triagem-prestadores-08">
     <h3>8 de dezembro de 2026 · Modelos de Triagem e de Prestador</h3>
-    <p>O cadastro aplica permissões iniciais aos modelos de Triagem Patrimonial, Triagem Civil e Triagem de Equipamentos. Civil e Equipamentos compartilham as permissões de chamados e recebem conversas dos respectivos setores.</p>
+    <p>O cadastro aplica permissões iniciais aos modelos de Triagem Patrimonial, Triagem Civil e Triagem de Equipamentos. A triagem de cada setor consulta seus chamados e suas conversas. <a href="#perfis-triagem-setores">Perfis e contas de teste</a></p>
     <p>Os modelos Prestador Civil e Prestador de Equipamentos validam o vínculo com a empresa pela atuação cadastrada. A demonstração contém duas empresas fictícias, cada uma com contrato e chamado próprios, e cinco contas de exemplo. <a href="wiki/Requisitos-Funcionais.md#modelos-de-triagem-e-de-prestador">Regras do cadastro</a></p>
     <p>A verificação local cobriu a seleção da empresa em desktop e celular, o login das cinco contas e a visibilidade dos contratos e chamados de cada prestador fictício.</p>
   </div>
