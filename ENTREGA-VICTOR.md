@@ -28,7 +28,11 @@ Victor e equipe de TI, a demonstração está disponível para os testes de Patr
 
 A rodada de navegador conferiu **22 contas fictícias** e **12 telas em três larguras**. Os 36 cenários de largura passaram sem rolagem horizontal da página. A revisão dos PDFs conferiu os destinos do sumário e as imagens das páginas. O fluxo Civil tem evidência de abertura com foto, triagem, isolamento de prestadores, orçamento, OS, aceite da unidade, medição e certificação.
 
-A API passou nos **850 testes das 72 suítes** com um PostgreSQL descartável. A suíte da interface registrou **383 testes aprovados e 78 falhas em 461**, envolvendo também fluxos de manutenção e solicitações. Esses casos, o percurso completo de Equipamentos e a conciliação financeira seguem para revalidação. A decisão de produção cabe aos responsáveis após a homologação.
+A suíte completa da interface passou nos **462 testes de 62 arquivos**, com zero falhas e zero testes ignorados. A API passou nos **850 testes de 72 suítes**, com migrações aplicadas em PostgreSQL descartável. As duas compilações passaram. O lint registrou nove advertências na interface e 14 na API, sem erros.
+
+A tela do chamado identifica o serviço contratado. Na consulta do prestador, o contrato mostra o saldo por item. Ao registrar a execução de Equipamentos, o formulário exige a descrição das peças ou a indicação de que o reparo dispensou peças. Na trajetória, o chamado atual é identificado como etapa atual e os chamados anteriores acessíveis mantêm o link.
+
+Victor e a TI devem validar o login institucional, os acessos por perfil, o e-mail e os alertas entre sessões na intranet, além da restauração do banco e dos anexos. Unidade, prestador e fiscalização devem repetir o ciclo Civil e Equipamentos com OS assinada e aceite, conciliando uma competência até o pagamento. O endereço HTTPS usado pelos QR precisa funcionar no celular da unidade.
 
 ## Onde está o código desta entrega
 
