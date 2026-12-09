@@ -6,6 +6,7 @@ import { ExportarRelatorio } from '../../components/ExportarRelatorio';
 import { useCarga } from '../../hooks/useCarga';
 import { formatarMoeda } from '../../utils/format';
 import { areasExecutivas, type AreaExecutiva } from './acesso';
+import { ChamadosUnidadeExecutivo } from './ChamadosUnidadeExecutivo';
 import './PainelExecutivo.css';
 
 const AREAS: Record<AreaExecutiva, string> = { PATRIMONIO: 'Patrimônio', CIVIL: 'Manutenção Civil', EQUIPAMENTO: 'Equipamentos' };
@@ -104,6 +105,12 @@ function PainelSetorial({ area }: { area: AreaExecutiva }) {
 
   function limpar() { selecionarUnidade(''); selecionarMes(''); }
 
+  function detalharUnidade(id: string, mesSelecionado?: string) {
+    selecionarUnidade(id);
+    if (mesSelecionado) selecionarMes(mesSelecionado);
+    if (id && !patrimonio) requestAnimationFrame(() => document.getElementById('executivo-chamados')?.focus());
+  }
+
   return <>
     <div className="executivo-filtros">
       <label className="field">Mês Final<input type="month" min="2000-01" max={mesAtual()} value={fim}
@@ -111,7 +118,7 @@ function PainelSetorial({ area }: { area: AreaExecutiva }) {
       <label className="field">Período<select value={periodo} onChange={e => { definirPeriodo(e.target.value); selecionarMes(''); }}>
         <option value="3">3 meses</option><option value="6">6 meses</option><option value="12">12 meses</option>
       </select></label>
-      <label className="field">Unidade<select value={unidade} onChange={e => selecionarUnidade(e.target.value)}>
+      <label className="field">Unidade<select value={unidade} onChange={e => detalharUnidade(e.target.value)}>
         <option value="">Todas as Unidades</option>{unidades.map(item => <option key={item.id} value={item.id}>{item.nome}</option>)}
       </select></label>
       {!patrimonio && <label className="field">Indicador dos Gráficos<select value={medida} onChange={e => definirMedida(e.target.value === 'valor' ? 'valor' : 'aberturas')}>
@@ -128,6 +135,10 @@ function PainelSetorial({ area }: { area: AreaExecutiva }) {
       <div className="executivo-kpis">{cartoes.map(item => <article key={item.titulo}>
         <h3>{item.titulo}</h3><strong>{item.valor}</strong><p>{item.nota}</p>
       </article>)}</div>
+      {area !== 'PATRIMONIO' && unidade && nomeUnidade && <ChamadosUnidadeExecutivo
+        key={`${area}:${unidade}:${mes || fim}:${mes ? '1' : periodo}`}
+        filtros={{ area, unidadeId: unidade, fim: mes || fim, meses: mes ? '1' : periodo }}
+        nome={nomeUnidade} porAprovacao={medida === 'valor'} />}
       <div className="executivo-graficos">
         <section className="executivo-card">
           <h3>Evolução Mensal</h3><p>{indicador} · selecione um mês para detalhar</p>
@@ -145,7 +156,7 @@ function PainelSetorial({ area }: { area: AreaExecutiva }) {
           <h3>Unidades em Destaque</h3><p>{indicador} · selecione uma unidade para detalhar</p>
           {ranking.length ? <ol className="executivo-ranking">{ranking.slice(0, 6).map(item =>
             <li key={item.id}><button type="button" aria-pressed={unidade === item.id}
-              onClick={() => selecionarUnidade(unidade === item.id ? '' : item.id)}>
+              onClick={() => detalharUnidade(item.id)}>
               <span>{item.nome}</span><strong>{formatar(item.total[medida])}</strong>
               <i aria-hidden="true"><span style={{ width: 100 * item.total[medida] / maxRanking + '%' }} /></i>
             </button></li>)}</ol> : <p>Nenhuma movimentação no período.</p>}
@@ -161,7 +172,7 @@ function PainelSetorial({ area }: { area: AreaExecutiva }) {
               const valor = matriz.get(item.id + ':' + chave)?.[medida] ?? 0;
               return <td key={chave}><button type="button" data-calor={Math.ceil(4 * valor / pico)}
                 aria-pressed={unidade === item.id && mes === chave} aria-label={`${item.nome}, ${rotuloMes(chave)}, ${formatar(valor)}`}
-                onClick={() => { selecionarUnidade(item.id); selecionarMes(chave); }}>{formatar(valor)}</button></td>;
+                onClick={() => detalharUnidade(item.id, chave)}>{formatar(valor)}</button></td>;
             })}</tr>)}</tbody>
           </table>
         </div> : <p>Nenhuma movimentação no período.</p>}

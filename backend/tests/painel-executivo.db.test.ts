@@ -55,6 +55,28 @@ const banco = process.env.TEST_DATABASE_URL;
       { unidadeId: unidade.id, mes: '2026-11', aberturas: 0, concluidos: 0, pendentes: 0, medicoes: 1, valor: 175.85 },
     ]));
 
+    const listar = (area: string, criterio: string) => api.get('/painel-executivo/chamados')
+      .query({ area, criterio, unidadeId: unidade.id, fim: '2026-11', meses: '1' });
+    expect((await listar('CIVIL', 'abertura').set(manutencao)).body.total).toBe(0);
+    expect((await listar('CIVIL', 'historico').set(manutencao)).body.total).toBe(2);
+    expect((await listar('CIVIL', 'aprovacao').set(patrimonio)).status).toBe(403);
+    const aprovados = await listar('CIVIL', 'aprovacao').set(manutencao);
+    expect(aprovados.body.total).toBe(1);
+    const chamado = aprovados.body.chamados[0];
+    expect(chamado).toMatchObject({ custoFinal: '201', valorMedicaoAprovado: '175.85' });
+    await prisma.linhaRelatorioManutencao.create({ data: {
+      manutencaoId: chamado.id, tipo: 'MATERIAL', descricao: 'Conexão PVC', unidadeMedida: 'un',
+      quantidade: 2.5, valorUnitario: 10.25, codigoSinapi: 'DEMO-01',
+    } });
+    const detalhes = (area: string, unidadeId: string) => api.get('/painel-executivo/chamados/' + chamado.id)
+      .query({ area, unidadeId }).set(manutencao);
+    expect((await detalhes('EQUIPAMENTO', unidade.id)).status).toBe(404);
+    expect((await detalhes('CIVIL', randomUUID())).status).toBe(404);
+    expect((await detalhes('CIVIL', unidade.id)).body).toMatchObject({
+      fonte: 'Relatório de Execução',
+      linhas: [{ descricao: 'Conexão PVC', codigo: 'DEMO-01', unidade: 'un', quantidade: 2.5, unitario: 10.25, total: 25.63 }],
+    });
+
     const resPatrimonio = await painel('PATRIMONIO').set(patrimonio);
     expect(resPatrimonio.status).toBe(200);
     expect(resPatrimonio.body.inventario).toContainEqual({ unidadeId: unidade.id, bens: 2, comValor: 1, valor: 110.5 });

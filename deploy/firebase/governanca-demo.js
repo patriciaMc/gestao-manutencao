@@ -71,13 +71,17 @@
     }));
   }
 
-  window.sgpPainelExecutivoDemo = function painelExecutivo({ url, atual, unidades, json, erro }) {
+  window.sgpPainelExecutivoDemo = function painelExecutivo({ rota, url, atual, unidades, json, erro }) {
     const area = url.searchParams.get('area');
-    const fim = url.searchParams.get('fim');
-    const meses = Number(url.searchParams.get('meses') || '6');
+    const chamados = rota.startsWith('/painel-executivo/chamados');
+    const detalhe = chamados && rota.split('/')[3];
+    const criterio = url.searchParams.get('criterio');
+    const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()).slice(0, 7);
+    const fim = criterio === 'historico' || detalhe ? hoje : url.searchParams.get('fim');
+    const meses = criterio === 'historico' ? 12 : Number(url.searchParams.get('meses') || '6');
     const patrimonio = area === 'PATRIMONIO';
     if (!['PATRIMONIO', 'CIVIL', 'EQUIPAMENTO'].includes(area) || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(fim ?? '') ||
-      ![3, 6, 12].includes(meses)) return erro('Selecione uma área e um período válidos.', 422);
+      !(chamados ? [1, 3, 6, 12] : [3, 6, 12]).includes(meses) || (chamados && patrimonio)) return erro('Selecione uma área e um período válidos.', 422);
     const tem = (...permissoes) => permissoes.every(p => atual.permissoes?.includes(p));
     const geral = ['GESTOR', 'DESENVOLVEDOR', 'ADMINISTRADOR'].includes(atual.tipoConta) || (!atual.tipoConta && tem('USUARIOS_ADMINISTRAR'));
     const autorizado = patrimonio
@@ -86,22 +90,77 @@
     if (atual.perfil !== 'OPERADOR' || !autorizado) return erro('Seu perfil não tem acesso ao painel executivo deste setor.', 403);
 
     const [ano, mesFinal] = fim.split('-').map(Number);
-    const referencia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()).slice(0, 7);
+    const referencia = hoje;
     const mesesDoRecorte = Array.from({ length: meses }, (_, i) =>
       new Date(Date.UTC(ano, mesFinal - meses + i, 1)).toISOString().slice(0, 7));
     const unidadesDoCenario = unidades.filter(unidade => unidade.ativo !== false && !unidade.tipo?.includes('GALPAO')).slice(0, 4);
     const fatores = { PATRIMONIO: 2, CIVIL: 5, EQUIPAMENTO: 3 };
+    function movimentoDemo(id, indice, mes) {
+      const sazonalidade = Number(mes.slice(5, 7));
+      const aberturas = (5 - indice) * fatores[area] + (sazonalidade * (indice + 2)) % 9;
+      const pendentes = (sazonalidade + indice) % 5;
+      const concluidos = aberturas - pendentes - 1;
+      const medicoes = patrimonio ? 0 : Math.max(0, concluidos - 2);
+      const valor = medicoes * (area === 'CIVIL' ? 742.35 : 486.25) + (medicoes ? sazonalidade * 42.5 : 0);
+      return { unidadeId: id, mes, aberturas, pendentes, concluidos, medicoes, valor };
+    }
     // Série ilustrativa exclusiva da demonstração, sem gravar chamados ou medições fictícias.
     const movimentos = unidadesDoCenario.flatMap(({ id }, indice) => mesesDoRecorte.filter(mes => mes <= referencia)
-      .map(mes => {
-        const sazonalidade = Number(mes.slice(5, 7));
-        const aberturas = (5 - indice) * fatores[area] + (sazonalidade * (indice + 2)) % 9;
-        const pendentes = (sazonalidade + indice) % 5;
-        const concluidos = aberturas - pendentes - 1;
-        const medicoes = patrimonio ? 0 : Math.max(0, concluidos - 2);
-        const valor = medicoes * (area === 'CIVIL' ? 742.35 : 486.25) + (medicoes ? sazonalidade * 42.5 : 0);
-        return { unidadeId: id, mes, aberturas, pendentes, concluidos, medicoes, valor };
-      }));
+      .map(mes => movimentoDemo(id, indice, mes)));
+    if (chamados) {
+      const unidadeId = url.searchParams.get('unidadeId');
+      const unidadeIndice = unidadesDoCenario.findIndex(unidade => unidade.id === unidadeId);
+      if (unidadeIndice < 0) return erro('Unidade não encontrada.', 404);
+      const exemplos = area === 'CIVIL' ? [
+        ['Vazamento na sala de procedimentos', 'Substituir conexão e testar estanqueidade.', 'Conexão PVC e reparo de tubulação', 'Sala de procedimentos'],
+        ['Iluminação intermitente', 'Verificar circuito, conexões e luminárias.', 'Reparo de circuito e troca de luminária', 'Corredor'],
+        ['Infiltração na cobertura', 'Revisar telhas, vedação e pontos de entrada de água.', 'Vedação e reparo de cobertura', 'Área de apoio'],
+      ] : [
+        ['Ar-condicionado sem refrigeração', 'Inspecionar o circuito elétrico e testar a refrigeração.', 'Substituição de capacitor e teste funcional', 'Recepção'],
+        ['Autoclave com falha de vedação', 'Conferir guarnição da porta e executar ciclo de teste.', 'Guarnição e teste de vedação', 'Esterilização'],
+        ['Falha na inicialização do monitor', 'Testar a alimentação e verificar a fonte.', 'Reparo de alimentação e teste funcional', 'Sala de atendimento'],
+      ];
+      function gerar(movimento) {
+        return Array.from({ length: movimento.aberturas }, (_, i) => {
+          const [titulo, descricaoProblema, servico, localAfetado] = exemplos[i % exemplos.length];
+          const aprovado = i < movimento.medicoes;
+          const centavos = Math.round(movimento.valor * 100);
+          const valorMedicaoAprovado = aprovado
+            ? (Math.floor(centavos / movimento.medicoes) + Number(i < centavos % movimento.medicoes)) / 100 : null;
+          const status = i < movimento.concluidos ? 'CONCLUIDA' : i < movimento.concluidos + movimento.pendentes ? 'AGUARDANDO_EXECUCAO' : 'ENCERRADA';
+          return {
+            id: `ilustrativo-${movimento.mes}-${i}`, numero: Number(movimento.mes.replace('-', '')) * 1000 + unidadeIndice * 100 + i,
+            titulo, descricaoProblema, servico, localAfetado, status, setores: [],
+            criadoEm: `${movimento.mes}-03T12:00:00Z`, conferidoMedicaoEm: aprovado ? `${movimento.mes}-19T12:00:00Z` : null,
+            custoFinal: valorMedicaoAprovado, valorMedicaoAprovado,
+            contrato: { numero: area === 'CIVIL' ? 'DEMO-PREDIAL' : 'DEMO-CLIMATIZACAO',
+              prestador: { nome: area === 'CIVIL' ? 'Aurora Manutenção Predial' : 'Horizonte Equipamentos' } },
+            contratoItem: { servico: { nome: servico } },
+          };
+        });
+      }
+      if (detalhe) {
+        const identificador = /^ilustrativo-(20\d{2}-\d{2})-(\d+)$/.exec(detalhe);
+        if (!identificador || identificador[1] > hoje) return erro('Chamado não encontrado.', 404);
+        const [, mes, indice] = identificador;
+        const item = gerar(movimentoDemo(unidadeId, unidadeIndice, mes))[Number(indice)];
+        if (!item) return erro('Chamado não encontrado.', 404);
+        return json({ escopo: item.descricaoProblema,
+          relatorio: item.status === 'CONCLUIDA' ? item.servico + '. Teste funcional e conferência no local.' : null,
+          fonte: 'Medição Emitida', linhas: item.valorMedicaoAprovado === null ? [] : [{
+            descricao: item.servico, codigo: 'DEMO-01', unidade: 'serviço', quantidade: 1,
+            unitario: item.valorMedicaoAprovado, total: item.valorMedicaoAprovado,
+          }] });
+      }
+      const pagina = Number(url.searchParams.get('pagina') || 1);
+      if (!['historico', 'abertura', 'aprovacao'].includes(criterio) || !Number.isInteger(pagina) || pagina < 1) {
+        return erro('Selecione um recorte válido.', 422);
+      }
+      const itens = movimentos.filter(linha => linha.unidadeId === unidadeId).slice().reverse().flatMap(gerar)
+        .filter(item => criterio !== 'aprovacao' || item.valorMedicaoAprovado !== null);
+      const porPagina = 15;
+      return json({ chamados: itens.slice((pagina - 1) * porPagina, pagina * porPagina), total: itens.length, porPagina, simulacao: true });
+    }
     const inventario = patrimonio ? unidadesDoCenario.map(({ id }, indice) => {
       const bens = 245 - 41 * indice;
       const comValor = bens - 14 + indice;

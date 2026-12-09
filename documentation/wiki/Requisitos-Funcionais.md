@@ -491,7 +491,9 @@ O menu lateral abre o **Modo Executivo**. O Gestor de Patrimônio consulta solic
 
 O painel reúne indicadores, evolução mensal, ranking de unidades, distribuição por situação e mapa de calor. Clicar em um mês, unidade ou célula detalha o recorte. Os dados do recorte podem ser exportados em PDF ou CSV.
 
-As aberturas seguem o mês local da criação em Joinville e a situação atual do registro. Em Manutenção, os valores seguem o mês da conferência da medição e somam o valor aprovado registrado. Em Patrimônio, o valor de aquisição representa a posição atual dos bens sem baixa, pela unidade proprietária, e o painel informa a cobertura do preenchimento. A demonstração contém uma série ilustrativa fictícia.
+Em Civil e Equipamentos, escolha uma unidade no filtro, no ranking ou no mapa de calor para abrir a lista paginada de chamados. O recorte acompanha o mês de abertura ou de conferência, conforme o indicador exibido. **Todo o Histórico** traz os chamados de todos os períodos da unidade na modalidade selecionada. Cada chamado apresenta o problema, a execução, o custo registrado e o valor aprovado. Os serviços e materiais exibem quantidade, valor unitário e total conforme a medição emitida ou as linhas do relatório de execução.
+
+As aberturas seguem o mês local da criação em Joinville e a situação atual do registro. Em Manutenção, os valores seguem o mês da conferência da medição e somam o valor aprovado registrado. Em Patrimônio, o valor de aquisição representa a posição atual dos bens sem baixa, pela unidade proprietária, e o painel informa a cobertura do preenchimento. A demonstração contém uma série ilustrativa fictícia com 12 meses de histórico detalhado.
 
 ## Central de Comunicação
 

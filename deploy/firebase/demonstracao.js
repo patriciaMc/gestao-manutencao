@@ -795,8 +795,8 @@
     const autorizacao = new Headers(opcoes.headers).get('Authorization');
     const atual = autorizacao?.startsWith('Bearer ') ? perfis.get(autorizacao.slice(7)) : null;
     if (!atual) return erro('Sessão expirada.', 401);
-    if (rota === '/painel-executivo' && metodo === 'GET') {
-      return window.sgpPainelExecutivoDemo({ url, atual, unidades: carregarInventario('unidades', unidadesIniciais), json, erro });
+    if (/^\/painel-executivo(?:\/chamados(?:\/[^/]+)?)?$/.test(rota) && metodo === 'GET') {
+      return window.sgpPainelExecutivoDemo({ rota, url, atual, unidades: carregarInventario('unidades', unidadesIniciais), json, erro });
     }
     if (/^\/governanca(?:\/|$)/.test(rota)) {
       return window.sgpGovernancaDemo({
