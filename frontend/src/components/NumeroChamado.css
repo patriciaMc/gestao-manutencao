@@ -8,7 +8,5 @@
 a.numero-chamado-link { text-decoration: none; cursor: pointer; position: relative; z-index: 1; scroll-margin-top: 90px; }
 a.numero-chamado-link:hover { border-color: #194b7d; background: #e0ecfa; }
 a.numero-chamado-link:focus-visible { outline: 2px solid #005bd3; outline-offset: 3px; }
-.sidebar-conversa-item { display: grid; gap: 4px; padding: 6px 10px; }
-.sidebar-conversa-item > .numero-chamado-link { justify-self: start; }
 
 .conversa-lista a.numero-chamado-link { display: inline-flex; flex-direction: column; margin-bottom: 6px; }

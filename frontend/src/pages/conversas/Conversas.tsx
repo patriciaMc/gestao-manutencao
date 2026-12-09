@@ -2,7 +2,7 @@ import { NumeroChamado } from '../../components/NumeroChamado';
 import { useAuth } from '../../auth/AuthContext';
 import { type FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { IconePapoDeServico } from '../../components/icons';
+import { IconeBusca, IconeManutencoes, IconePapoDeServico, IconeSino, IconeUnidades, IconeUsuarios } from '../../components/icons';
 import { ChatConversa } from '../../components/ChatConversa';
 import { ContagemNaoLidas } from '../../components/ContagemNaoLidas';
 import { api } from '../../api/client';
@@ -15,8 +15,6 @@ import { acessosOperacao } from '../operacao/acesso';
 import { ComunicacaoInterna } from './ComunicacaoInterna';
 import './Conversas.css';
 
-// Lista de conversas no corpo da página: ponto de partida no celular (onde o menu lateral fica fechado)
-// e também as mensagens de carregando, vazio e erro no computador.
 export function ListaConversas({ conversas, erro, aoTentar }: { conversas: ConversaResumo[] | null; erro: string | null; aoTentar: () => void }) {
   if (erro && !conversas) {
     return (
@@ -30,28 +28,27 @@ export function ListaConversas({ conversas, erro, aoTentar }: { conversas: Conve
   if (conversas.length === 0) {
     return (
       <div className="conversa-vazio" role="status">
-        Nenhuma conversa ainda.
+        Nenhuma conversa ainda. Busque um chamado pelo número para enviar a primeira mensagem.
       </div>
     );
   }
   return (
     <ul className="conversa-lista">
       {conversas.map((c) => (
-        <li key={`${c.contexto}-${c.id}-${Boolean(c.canalPrestador)}`} className={c.naoLidas > 0 ? 'conversa-nao-lida' : undefined}>
+        <li key={`${c.contexto}-${c.id}-${Boolean(c.canalPrestador)}`}
+          className={`conversa-item${c.naoLidas > 0 ? ' conversa-nao-lida' : ''}`}>
           <NumeroChamado codigo={codigoConversa(c)} para={caminhoOrigem(c.contexto, c.id)} />
-          <Link to={caminhoConversa(c.contexto, c.id, c.canalPrestador)}>
-            <strong className="conversa-titulo">
-              <span className="conversa-titulo-texto">{tituloConversa(c)}</span>
-              {c.canalPrestador && <span className="papo-etiqueta">Prestador</span>}
-            </strong>
-            <span className="conversa-previa">
-              {c.setor && <>{c.setor} · </>}
-              {c.ultimoAutor}: {c.ultimoTexto}
-            </span>
-            <span className="conversa-meta">
+          <Link className="conversa-item-link" to={caminhoConversa(c.contexto, c.id, c.canalPrestador)}>
+            <div className="conversa-item-texto">
+              <strong className="conversa-titulo">{tituloConversa(c)}</strong>
+              {(c.unidade || c.setor) && <span className="conversa-origem">{[c.unidade, c.setor].filter(Boolean).join(' · ')}</span>}
+              <span className="conversa-previa">{c.ultimoAutor}: {c.ultimoTexto}</span>
+            </div>
+            <div className="conversa-item-acao">
               <time dateTime={c.ultimaEm}>{formatarDataHora(c.ultimaEm)}</time>
               {c.naoLidas > 0 && <ContagemNaoLidas total={c.naoLidas} />}
-            </span>
+              <span className="conversa-acao">Ler e Responder</span>
+            </div>
           </Link>
         </li>
       ))}
@@ -68,7 +65,7 @@ interface ChamadoEncontrado {
   canalPrestador?: boolean;
 }
 
-function BuscarChamado({ prestador }: { prestador: boolean }) {
+function BuscarChamado({ prestador, canalPrestador }: { prestador: boolean; canalPrestador: boolean }) {
   const [numero, setNumero] = useState('');
   const [resultados, setResultados] = useState<ChamadoEncontrado[] | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -82,7 +79,8 @@ function BuscarChamado({ prestador }: { prestador: boolean }) {
     setErro('');
     try {
       const query = new URLSearchParams({ numero: codigo });
-      setResultados(await api.get<ChamadoEncontrado[]>(`/conversas/buscar-chamado?${query}`));
+      const encontrados = await api.get<ChamadoEncontrado[]>(`/conversas/buscar-chamado?${query}`);
+      setResultados(canalPrestador ? encontrados.filter(item => item.canalPrestador) : encontrados);
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : 'Não foi possível buscar o chamado.');
     } finally {
@@ -91,11 +89,13 @@ function BuscarChamado({ prestador }: { prestador: boolean }) {
   }
 
   return <section className="conversa-superficie conversa-buscar-chamado" aria-labelledby="conversa-buscar-titulo">
-    <h3 id="conversa-buscar-titulo">Iniciar Conversa</h3>
+    <h3 id="conversa-buscar-titulo"><IconeBusca /> Iniciar pelo Chamado</h3>
+    <p>Informe o número do chamado para escrever {canalPrestador
+      ? (prestador ? 'à equipe de Manutenção' : 'ao prestador vinculado') : 'no canal da unidade'}.</p>
     <form onSubmit={buscar}>
       <div className="field">
         <label htmlFor="conversa-numero-chamado">Número do Chamado</label>
-        <input id="conversa-numero-chamado" placeholder={prestador ? 'Ex.: MAN-0001' : 'Ex.: MAN-0001 ou SOL-0001'} value={numero}
+        <input id="conversa-numero-chamado" placeholder={canalPrestador ? 'Ex.: MAN-0001' : 'Ex.: MAN-0001 ou SOL-0001'} value={numero}
           required maxLength={24} disabled={buscando} onChange={(evento) => {
             setNumero(evento.target.value);
             setResultados(null);
@@ -107,19 +107,16 @@ function BuscarChamado({ prestador }: { prestador: boolean }) {
       </button>
     </form>
     {erro && <p role="alert">{erro}</p>}
-    {resultados?.length === 0 && <p role="status">Nenhum chamado disponível com esse número.</p>}
+    {resultados?.length === 0 && <p role="status">Nenhum chamado disponível neste canal com esse número.</p>}
     {resultados && resultados.length > 0 && <ul className="conversa-lista">
       {resultados.map((item) => <li key={`${item.contexto}-${item.id}`}>
         <NumeroChamado codigo={codigoConversa(item)} para={caminhoOrigem(item.contexto, item.id)} />
         <div className="papo-resultado">
           <strong>{item.titulo || item.setor}</strong>
           <div className="actions-row">
-            {!prestador && <Link className="btn btn-outline" to={caminhoConversa(item.contexto, item.id)}>
-              {item.canalPrestador ? 'Falar com a Unidade' : 'Abrir Conversa'}
-            </Link>}
-            {item.canalPrestador && <Link className="btn btn-primary" to={caminhoConversa(item.contexto, item.id, true)}>
-              {prestador ? 'Falar com a Manutenção' : 'Falar com o Prestador'}
-            </Link>}
+            <Link className="btn btn-primary" to={caminhoConversa(item.contexto, item.id, canalPrestador)}>
+              {canalPrestador ? (prestador ? 'Falar com a Manutenção' : 'Falar com o Prestador') : 'Escrever no Chamado'}
+            </Link>
           </div>
         </div>
       </li>)}
@@ -135,17 +132,32 @@ export function Conversas() {
   const podeVerRecados = acessosOperacao(usuario).historico;
   const prestador = usuario?.perfil === 'TERCEIRIZADA';
   const canais = [
-    ...(podeVerRecados ? [{ id: 'setores', nome: 'Entre Setores' },
-      ...(!impersonando ? [{ id: 'privadas', nome: 'Privadas' }] : [])] : []),
-    ...(!prestador ? [{ id: 'unidades', nome: 'Chamados das Unidades' }] : []),
-    ...(interno || prestador ? [{ id: 'prestadores', nome: prestador ? 'Setor de Manutenção' : 'Prestadores' }] : []),
-    ...(podeVerRecados ? [{ id: 'recados', nome: 'Avisos Internos' }] : []),
+    ...(podeVerRecados ? [
+      { id: 'setores', nome: 'Entre Setores', descricao: 'Peça apoio ao Patrimônio, Civil ou Equipamentos.', Icone: IconeUsuarios },
+      ...(!impersonando ? [
+        { id: 'privadas', nome: 'Conversas Privadas', descricao: 'Escreva apenas para as pessoas que você escolher.', Icone: IconePapoDeServico },
+      ] : []),
+    ] : []),
+    ...(!prestador ? [
+      { id: 'unidades', nome: 'Chamados das Unidades', descricao: 'Acompanhe e responda a mensagens de chamados.', Icone: IconeUnidades },
+    ] : []),
+    ...(interno || prestador ? [
+      { id: 'prestadores', nome: prestador ? 'Setor de Manutenção' : 'Prestadores',
+        descricao: prestador ? 'Tire dúvidas com a equipe de Manutenção.' : 'Fale com o prestador responsável pelo chamado.',
+        Icone: IconeManutencoes },
+    ] : []),
+    ...(podeVerRecados ? [
+      { id: 'recados', nome: 'Avisos Internos', descricao: 'Consulte avisos recebidos e abra o registro de origem.', Icone: IconeSino },
+    ] : []),
   ];
   const canal = canais.find(item => item.id === params.get('canal')) ?? canais[0];
   const internoDireto = canal.id === 'setores' || canal.id === 'privadas';
   const recados = canal.id === 'recados';
+  const canalPrestador = canal.id === 'prestadores';
+  const tituloCaixa = recados ? 'Avisos Recebidos' : canalPrestador
+    ? (prestador ? 'Conversas com a Manutenção' : 'Conversas com Prestadores') : 'Conversas dos Chamados';
   const { avisos, erro: erroRecados } = useAvisosDeRecados(podeVerRecados && recados);
-  const lista = conversas?.filter(c => Boolean(c.canalPrestador) === (canal.id === 'prestadores')) ?? null;
+  const lista = conversas?.filter(c => Boolean(c.canalPrestador) === canalPrestador) ?? null;
   const [erroLeitura, setErroLeitura] = useState('');
   const navegar = useNavigate();
 
@@ -162,35 +174,54 @@ export function Conversas() {
 
   return (
     <section className="gestao-page conversas-page" aria-labelledby="conversas-titulo">
-      <header className="page-header">
-        <h2 id="conversas-titulo" className="papo-marca"><IconePapoDeServico />{NOME_CHAT}</h2>
+      <header className="page-header conversa-cabecalho-central">
+        <div>
+          <h2 id="conversas-titulo" className="papo-marca"><IconePapoDeServico />{NOME_CHAT}</h2>
+          <p>Escolha com quem falar ou consulte os avisos que você recebeu.</p>
+        </div>
       </header>
       <nav className="conversa-canais" aria-label="Canais de comunicação">
-        {canais.map(item => <button key={item.id} type="button" className={`btn ${item.id === canal.id ? 'btn-primary' : 'btn-outline'}`}
-          aria-pressed={item.id === canal.id} onClick={() => setParams({ canal: item.id })}>{item.nome}</button>)}
+        {canais.map(({ id, nome, descricao, Icone }) => {
+          const total = id === 'unidades' || id === 'prestadores'
+            ? conversas?.reduce((soma, c) => soma + (Boolean(c.canalPrestador) === (id === 'prestadores') ? c.naoLidas ?? 0 : 0), 0)
+            : 0;
+          return <button key={id} type="button" className="conversa-canal" aria-pressed={id === canal.id}
+            aria-labelledby={`canal-${id}-nome`} aria-describedby={`canal-${id}-descricao`}
+            onClick={() => { if (id !== canal.id) setParams({ canal: id }); }}>
+            <span className="conversa-canal-icone"><Icone /></span>
+            <span className="conversa-canal-nome" id={`canal-${id}-nome`}>{nome}
+              {Boolean(total) && <ContagemNaoLidas total={total ?? 0} />}
+            </span>
+            <span className="conversa-canal-descricao" id={`canal-${id}-descricao`}>{descricao}</span>
+          </button>;
+        })}
       </nav>
-      {internoDireto ? <ComunicacaoInterna key={canal.id} canal={canal.id === 'privadas' ? 'privadas' : 'setores'} /> : <>
-      <p className="conversa-orientacao">{recados
-        ? 'Abra um aviso para consultar a conversa ou o registro de origem.'
-        : canal.id === 'prestadores'
-          ? 'O sino avisa o prestador vinculado ou, quando ele responde, a triagem, a gestão de manutenção e os perfis autorizados do setor.'
-          : 'O sino avisa a equipe responsável quando a unidade escreve. Quando o setor responde, o aviso vai para a unidade do chamado.'}</p>
-      {!recados && <BuscarChamado prestador={prestador} />}
-      <div className="conversa-superficie">
-        {recados ? <>
-          {(erroRecados || erroLeitura) && <p className="conversa-vazio" role="alert">{erroLeitura || erroRecados}</p>}
-          {!erroRecados && !avisos && <p className="conversa-vazio" role="status">Carregando recados…</p>}
-          {avisos?.itens.length === 0 && <p className="conversa-vazio">Nenhum recado recebido.</p>}
-          {Boolean(avisos?.itens.length) && <ul className="conversa-lista">{avisos?.itens.map(aviso =>
-            <li key={aviso.id} className={aviso.lidaEm ? undefined : 'conversa-nao-lida'}>
-              <button type="button" className="conversa-recado" onClick={() => void abrirRecado(aviso.id, aviso.href || '/historico-do-bem', Boolean(aviso.lidaEm))}>
-                <strong>{aviso.titulo}</strong>
-                <span>{aviso.mensagem} · {formatarDataHora(aviso.criadoEm)}{!aviso.lidaEm && ' · Novo'}</span>
-              </button>
-            </li>)}</ul>}
-        </> : <ListaConversas conversas={lista} erro={erro} aoTentar={recarregar} />}
-      </div>
-      </>}
+      {internoDireto ? <ComunicacaoInterna key={canal.id} canal={canal.id === 'privadas' ? 'privadas' : 'setores'} /> : (
+        <div className={recados ? 'conversa-paineis' : 'conversa-paineis conversa-paineis--com-busca'}>
+          {!recados && <BuscarChamado key={canal.id} prestador={prestador} canalPrestador={canalPrestador} />}
+          <section className="conversa-superficie" aria-labelledby="conversa-caixa-titulo">
+            <header className="conversa-painel-titulo">
+              <h3 id="conversa-caixa-titulo">{tituloCaixa}</h3>
+              <p>{recados ? 'Os avisos novos também aparecem no sino do cabeçalho.' : canalPrestador
+                ? 'O prestador vinculado e a equipe autorizada de Manutenção recebem o alerta.'
+                : 'A unidade e a equipe responsável pelo chamado recebem os alertas das respostas.'}</p>
+            </header>
+            {recados ? <>
+              {(erroRecados || erroLeitura) && <p className="conversa-vazio" role="alert">{erroLeitura || erroRecados}</p>}
+              {!erroRecados && !avisos && <p className="conversa-vazio" role="status">Carregando avisos…</p>}
+              {avisos?.itens.length === 0 && <p className="conversa-vazio" role="status">Você ainda não recebeu avisos internos.</p>}
+              {Boolean(avisos?.itens.length) && <ul className="conversa-lista">{avisos?.itens.map(aviso =>
+                <li key={aviso.id} className={aviso.lidaEm ? undefined : 'conversa-nao-lida'}>
+                  <button type="button" className="conversa-recado" onClick={() => void abrirRecado(aviso.id, aviso.href || '/historico-do-bem', Boolean(aviso.lidaEm))}>
+                    <span><strong>{aviso.titulo}</strong>{!aviso.lidaEm && <span className="papo-etiqueta">Novo</span>}
+                      <span>{aviso.mensagem}</span><time dateTime={aviso.criadoEm}>{formatarDataHora(aviso.criadoEm)}</time></span>
+                    <span className="conversa-acao">Ver Aviso</span>
+                  </button>
+                </li>)}</ul>}
+            </> : <ListaConversas conversas={lista} erro={erro} aoTentar={recarregar} />}
+          </section>
+        </div>
+      )}
     </section>
   );
 }
@@ -229,7 +260,7 @@ function ConversaAberta({ contexto, id, canalPrestador }: { contexto: ContextoCo
   return (
     <section className="gestao-page conversa-pagina" aria-labelledby="conversa-titulo">
       <div className="papo-barra">
-        <Link className="papo-marca" to="/conversas"><IconePapoDeServico />{NOME_CHAT}</Link>
+        <Link className="papo-marca" to={`/conversas?canal=${canalPrestador ? 'prestadores' : 'unidades'}`}><IconePapoDeServico />Voltar às Conversas</Link>
         {canalPrestador && <span className="papo-etiqueta">Setor e Prestador</span>}
       </div>
       <header className="conversa-cabecalho">

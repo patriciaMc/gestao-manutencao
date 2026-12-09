@@ -1059,9 +1059,29 @@
 
 /* Menu lateral no modo Conversas */
 .sidebar-vazio { padding: 8px 12px; color: var(--text-muted); font-size: var(--fonte-secundaria); }
-.sidebar-conversa { display: flex; align-items: center; gap: 8px; overflow: hidden; }
-.sidebar-conversa > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-conversa--nao-lida > span:first-child { font-weight: 650; }
+.sidebar-caixa-conversas { gap: 10px; }
+.sidebar-caixa-titulo {
+  margin: 4px 10px 0;
+  color: var(--text-secondary);
+  font-size: var(--fonte-secundaria);
+  line-height: 1.35;
+}
+.sidebar-caixa-conversas .sidebar-chat-item {
+  display: grid;
+  gap: 3px;
+  align-items: start;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-inline-start-width: 3px;
+  border-radius: 8px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.sidebar-caixa-conversas .sidebar-chat-item--pendente,
+.sidebar-caixa-conversas .sidebar-chat-item.active { border-inline-start-color: var(--botao-azul); background: var(--accent-soft); }
+.sidebar-caixa-conversas .sidebar-chat-item:hover { border-color: var(--botao-azul); }
+.sidebar-chat-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--botao-texto); font-size: var(--fonte-legenda); font-weight: 700; }
+.sidebar-chat-origem { color: var(--text-secondary); font-size: var(--fonte-legenda); }
 
 /* Contador de mensagens não lidas (menu, listas e Início) */
 .contagem-nao-lidas { display: inline-grid; flex: none; place-items: center; box-sizing: border-box; min-width: 16px; height: 16px; margin-left: auto; padding: 0 5px; border-radius: 8px; background: #005bd3; color: #fff; font-size: var(--fonte-legenda); font-weight: 600; line-height: 1; letter-spacing: 0; }

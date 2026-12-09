@@ -222,8 +222,15 @@ export function Layout() {
     : administracaoPatrimonial ? secaoContratual : undefined;
   const emConfiguracoes = location.pathname.startsWith('/configuracoes');
   const emConversas = location.pathname.startsWith('/conversas');
+  const canalSolicitado = new URLSearchParams(location.search).get('canal');
+  const prestadorNoChat = usuario.perfil === 'TERCEIRIZADA';
+  const conversaDedicada = emConversas && location.pathname !== '/conversas';
+  const chatDePrestadores = prestadorNoChat ||
+    (usuario.perfil === 'OPERADOR' && canalSolicitado === (conversaDedicada ? 'prestador' : 'prestadores'));
+  const exibeCaixaDoChamado = emConversas && (conversaDedicada || chatDePrestadores || canalSolicitado === 'unidades' || !operacao.historico);
   const { conversas, erro: erroConversas } = useConversas(emConversas || sinoAberto);
   const naoLidas = useNaoLidas(usuario.perfil !== 'SEM_ACESSO');
+  const conversasDoCanal = exibeCaixaDoChamado ? conversas?.filter(c => Boolean(c.canalPrestador) === chatDePrestadores) : undefined;
   const conversasNaoLidas = conversas?.filter((conversa) => conversa.naoLidas > 0);
   const { avisos: recados } = useAvisosDeRecados(operacao.historico, true);
   const totalSino = naoLidas + (recados?.total ?? 0);
@@ -343,26 +350,31 @@ export function Layout() {
       {sidebarAberta && <button type="button" className="sidebar-backdrop" aria-label="Fechar menu" tabIndex={-1} onClick={fecharSidebar} />}
       <aside id="menu-lateral" ref={menuLateral} tabIndex={-1} className={`sidebar${sidebarAberta ? ' aberta' : ''}`}>
         {emConversas ? (
-        <nav className="sidebar-nav" aria-label="Conversas">
-          {conversas === null && <span className="sidebar-vazio" role="status">Carregando…</span>}
-          {conversas?.length === 0 && <span className="sidebar-vazio" role="status">Nenhuma conversa ainda</span>}
-          {conversas?.map((c) => (
-            <div className="sidebar-conversa-item" key={`${c.contexto}-${c.id}-${Boolean(c.canalPrestador)}`}>
-            <NumeroChamado codigo={codigoConversa(c)} para={caminhoOrigem(c.contexto, c.id)} onClick={fecharSidebar} />
-            <NavLink
-              to={caminhoConversa(c.contexto, c.id, c.canalPrestador)}
-              aria-label={`Abrir conversa do chamado ${codigoConversa(c)}`}
-              onClick={fecharSidebar}
-              title={tituloConversa(c)}
-              className={({ isActive }) =>
-                `sidebar-link sidebar-conversa${isActive ? ' active' : ''}${c.naoLidas > 0 ? ' sidebar-conversa--nao-lida' : ''}`
-              }
-            >
-              <span>Abrir conversa{c.canalPrestador && usuario?.perfil !== 'TERCEIRIZADA' ? ' · Prestador' : ''}</span>
-              {c.naoLidas > 0 && <ContagemNaoLidas total={c.naoLidas} />}
-            </NavLink>
-            </div>
-          ))}
+        <nav className="sidebar-nav sidebar-caixa-conversas" aria-label="Conversas">
+          <Link to="/conversas" className="sidebar-link sidebar-canais-conversa" onClick={fecharSidebar}>
+            <IconePapoDeServico /><span className="sidebar-rotulo">Todos os Canais</span>
+          </Link>
+          {exibeCaixaDoChamado && <>
+            <h2 className="sidebar-caixa-titulo">{chatDePrestadores ? (prestadorNoChat ? 'Setor de Manutenção' : 'Prestadores') : 'Chamados das Unidades'}</h2>
+            {!conversas && (erroConversas
+              ? <span className="sidebar-vazio" role="alert">Não foi possível carregar as conversas.</span>
+              : <span className="sidebar-vazio" role="status">Carregando…</span>)}
+            {conversasDoCanal?.length === 0 && <span className="sidebar-vazio" role="status">Nenhuma conversa ainda</span>}
+            {conversasDoCanal?.map(c => {
+              const caminho = caminhoConversa(c.contexto, c.id, c.canalPrestador);
+              const ativa = caminho === location.pathname + location.search;
+              return <Link key={caminho} to={caminho} onClick={fecharSidebar}
+                aria-current={ativa ? 'page' : undefined}
+                className={`sidebar-link sidebar-chat-item${ativa ? ' active' : ''}${c.naoLidas > 0 ? ' sidebar-chat-item--pendente' : ''}`}>
+                <span className="sidebar-chat-meta">
+                  <span>{codigoConversa(c)}</span>
+                  {c.naoLidas > 0 && <ContagemNaoLidas total={c.naoLidas} />}
+                </span>
+                <strong>{tituloConversa(c)}</strong>
+                {(c.unidade || c.setor) && <span className="sidebar-chat-origem">{[c.unidade, c.setor].filter(Boolean).join(' · ')}</span>}
+              </Link>;
+            })}
+          </>}
         </nav>
         ) : emConfiguracoes ? (
         <nav className="sidebar-nav" aria-label="Navegação de configurações">

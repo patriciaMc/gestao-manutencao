@@ -172,11 +172,11 @@ describe('Tela de conversas', () => {
     render(<App />);
 
     const menu = await screen.findByRole('navigation', { name: 'Conversas' });
-    expect(await within(menu).findByRole('link', { name: 'SOL-0012' })).toHaveAttribute('href', '/conversas/solicitacao/s1');
-    expect(await screen.findByRole('heading', { name: 'SOL-0012' })).toBeInTheDocument();
-    expect(screen.queryByText('Ampliação · Autoclave')).not.toBeInTheDocument();
+    expect(await within(menu).findByRole('link', { name: /SOL-0012.*Autoclave/ })).toHaveAttribute('href', '/conversas/solicitacao/s1');
+    expect(await screen.findByRole('heading', { name: /Número do chamado SOL-0012/i })).toBeInTheDocument();
+    expect(within(menu).getByText('Ampliação · Autoclave')).toBeVisible();
     expect(await screen.findByText('Podem enviar o orçamento?')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ver solicitação' })).toHaveAttribute('href', '/solicitacoes/s1');
+    expect(screen.getByRole('link', { name: 'Ver Solicitação' })).toHaveAttribute('href', '/solicitacoes/s1');
     expect(screen.getByRole('link', { name: 'Fechar conversas' })).toHaveAttribute('href', '/');
   });
 
@@ -191,7 +191,7 @@ describe('Tela de conversas', () => {
       '/dashboard/alertas': { body: [] },
     });
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'MAN-0003' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Número do chamado MAN-0003/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Manutenção' })).not.toBeInTheDocument();
   });
 
@@ -224,7 +224,7 @@ describe('Tela de conversas', () => {
     await userEvent.type(await screen.findByLabelText('Mensagem'), 'Olá');
     await userEvent.click(screen.getByRole('button', { name: 'Enviar mensagem' }));
 
-    expect(await within(menu).findByRole('link', { name: 'MAN-0003' })).toHaveAttribute('href', '/conversas/manutencao/m9');
+    expect(await within(menu).findByRole('link', { name: /MAN-0003.*Microscópio/ })).toHaveAttribute('href', '/conversas/manutencao/m9');
   });
 
   it('mostra as não lidas no menu, no item da conversa e no título da aba, e some ao ler', async () => {
@@ -247,14 +247,14 @@ describe('Tela de conversas', () => {
     // sem abrir a conversa: contador no menu, item em destaque e título da aba
     const menu = await screen.findByRole('navigation', { name: 'Conversas' });
     expect(await within(menu).findByRole('link', { name: /SOL-0012.*3 mensagens não lidas/ })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: /Central de Comunicação.*3 mensagens não lidas/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /^Abrir Central de Comunicação.*3 mensagens não lidas/ })).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('(3) Gestão Patrimonial'));
 
     // abrir a conversa marca como lida e zera os indicadores sem recarregar a página
     await userEvent.click(within(menu).getByRole('link', { name: /SOL-0012/ }));
     await screen.findByText('Podem enviar o orçamento?');
     await waitFor(() => expect(document.title).toBe('Gestão Patrimonial'));
-    expect(within(menu).getByRole('link', { name: 'SOL-0012' })).toBeInTheDocument();
+    expect(within(menu).getByRole('link', { name: /SOL-0012.*Autoclave/ })).toBeInTheDocument();
   });
 
   it('exibe o canal da unidade e permite abrir a conversa pelo menu lateral', async () => {
@@ -262,7 +262,7 @@ describe('Tela de conversas', () => {
     render(<App />);
     expect(await screen.findByRole('button', { name: 'Chamados das Unidades', pressed: true })).toBeInTheDocument();
     const menu = await screen.findByRole('navigation', { name: 'Conversas' });
-    expect(await within(menu).findByRole('link', { name: 'SOL-0012' })).toBeInTheDocument();
+    expect(await within(menu).findByRole('link', { name: /SOL-0012.*Autoclave/ })).toBeInTheDocument();
   });
 
   it('sem nenhuma conversa, mostra o estado vazio em vez do convite', async () => {
@@ -282,13 +282,44 @@ describe('Tela de conversas', () => {
   it('o índice mostra a lista com a última mensagem', async () => {
     abrir('/conversas');
     render(<App />);
-    expect(await screen.findByText(/Ana Unidade: Enviado hoje\./)).toBeInTheDocument();
+    const caixa = await screen.findByRole('region', { name: 'Conversas dos Chamados' });
+    const conversa = await within(caixa).findByRole('link', { name: /Autoclave.*UBS Norte.*Ler e Responder/ });
+    expect(within(conversa).getByText(/Ana Unidade: Enviado hoje\./)).toBeInTheDocument();
+  });
+
+  it('mantém a caixa e o início de conversa no canal escolhido', async () => {
+    localStorage.setItem('sgp_token', 'token-teste');
+    window.history.replaceState(null, '', '/conversas?canal=unidades');
+    mockFetch({
+      '/conversas/buscar-chamado': { body: [{ contexto: 'manutencao', id: 'm1', numero: 1, titulo: 'Revisão da autoclave', canalPrestador: true }] },
+      '/conversas': { body: [resumo, { ...resumo, contexto: 'manutencao', id: 'm1', numero: 1, titulo: 'Revisão da autoclave', canalPrestador: true }] },
+      '/auth/me': { body: { ...usuario, perfil: 'OPERADOR', permissoes: ['MANUTENCAO_CONSULTAR'] } },
+      '/avisos': { body: { total: 0, itens: [] } },
+      '/dashboard/alertas': { body: [] },
+    });
+    render(<App />);
+
+    const menu = within(await screen.findByRole('navigation', { name: 'Conversas' }));
+    expect(await menu.findByRole('link', { name: /SOL-0012/ })).toBeVisible();
+    expect(menu.queryByRole('link', { name: /MAN-0001/ })).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Prestadores' }));
+    expect(await menu.findByRole('link', { name: /MAN-0001.*Revisão da autoclave/ })).toBeVisible();
+    expect(menu.queryByRole('link', { name: /SOL-0012/ })).toBeNull();
+    await userEvent.type(within(screen.getByRole('region', { name: 'Iniciar pelo Chamado' })).getByLabelText('Número do Chamado'), 'MAN-0001');
+    await userEvent.click(screen.getByRole('button', { name: 'Buscar Chamado' }));
+    expect(await screen.findByRole('link', { name: 'Falar com o Prestador' })).toHaveAttribute('href', '/conversas/manutencao/m1?canal=prestador');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Avisos Internos' }));
+    expect(await screen.findByRole('heading', { name: 'Avisos Recebidos' })).toBeVisible();
+    expect(menu.queryByRole('link', { name: /MAN-0001|SOL-0012/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Buscar Chamado' })).toBeNull();
   });
 
   it('o menu principal tem o item Conversas', async () => {
     abrir('/');
     render(<App />);
-    expect(await screen.findByRole('link', { name: 'Central de Comunicação' })).toHaveAttribute('href', '/conversas');
+    expect(await screen.findByRole('link', { name: 'Abrir Central de Comunicação' })).toHaveAttribute('href', '/conversas');
   });
 });
 

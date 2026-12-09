@@ -131,22 +131,30 @@ export function ComunicacaoInterna({ canal }: { canal: CanalInterno }) {
 
   return <div className="interna-central">
     <div className="interna-cabecalho">
-      {canal === 'setores' ? <p>Patrimônio, Civil e Equipamentos acompanham as conversas. O setor escolhido recebe o alerta no sino.</p>
-        : <p>Somente você e as pessoas escolhidas podem ler e responder.</p>}
+      <div>
+        <h3>{canal === 'setores' ? 'Conversas Entre Setores' : 'Conversas Privadas'}</h3>
+        <p>{canal === 'setores' ? 'Patrimônio, Civil e Equipamentos acompanham as conversas. O setor escolhido recebe o alerta no sino.'
+          : 'Somente você e as pessoas escolhidas podem ler e responder.'}</p>
+      </div>
       <div className="actions-row">
         {canal === 'setores' && <Link className="btn btn-outline" to="/historico-do-bem">Consultar Histórico Patrimonial</Link>}
         <button type="button" className={`btn ${novo ? 'btn-outline' : 'btn-primary'}`} aria-expanded={novo}
-          onClick={() => definirNovo(!novo)}>{novo ? 'Fechar Formulário' : 'Nova Conversa'}</button>
+          onClick={() => definirNovo(!novo)}>{novo ? 'Fechar Formulário' : canal === 'setores' ? 'Escrever a um Setor' : 'Nova Mensagem Privada'}</button>
       </div>
     </div>
     {novo && <NovoTopico canal={canal} selecionar={selecionar} referenciaInicial={referencia} />}
     <div className="conversa-superficie">
       {falha && <p className="conversa-vazio" role="alert">{falha} <button className="btn btn-outline" onClick={recarregar}>Tentar Novamente</button></p>}
       {carregando && <p className="conversa-vazio" role="status">Carregando conversas…</p>}
-      {dados?.topicos.length === 0 && <p className="conversa-vazio">Nenhuma conversa neste canal.</p>}
+      {dados?.topicos.length === 0 && <p className="conversa-vazio">{canal === 'setores' ? 'Nenhuma conversa por aqui. Você pode escrever a um setor para pedir apoio ou acompanhar um chamado.'
+        : 'Você ainda não tem conversas privadas. Crie uma mensagem e escolha quem pode participar.'}</p>}
       {Boolean(dados?.topicos.length) && <ul className="conversa-lista">{dados?.topicos.map(topico => <li key={topico.id}>
         <button type="button" className="conversa-recado" onClick={() => selecionar(topico.id)}>
-          <strong>{topico.assunto}</strong><span>{topico.destino ? SETORES[topico.destino] + ' · ' : ''}{formatarDataHora(topico.atualizadaEm)}</span>
+          <span><strong>{topico.assunto}</strong>
+            {topico.destino && <span>{SETORES[topico.destino]}</span>}
+            <time dateTime={topico.atualizadaEm}>{formatarDataHora(topico.atualizadaEm)}</time>
+          </span>
+          <span className="conversa-acao">Ler e Responder</span>
         </button>
       </li>)}</ul>}
     </div>
