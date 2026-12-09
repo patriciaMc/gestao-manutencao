@@ -41,6 +41,8 @@ Na triagem Civil, **Pedir avaliação técnica** e **Encaminhar ao prestador** f
 
 **Avaliação Técnica** abre a fila de chamados enviados pela triagem. O submenu **Agenda de visitas** mantém o número MAN e leva ao detalhe original do chamado. Os perfis de avaliação e vistoria gerenciam as anotações técnicas no próprio **Histórico do chamado**. A agenda filtra data e situação e registra o responsável pela visita. As anotações são pessoais até que o autor as compartilhe com a equipe técnica. O autor pode arquivar uma anotação em privado ou incluí-la no **Histórico do chamado**. As anotações incluídas no histórico são visíveis à triagem, avaliação, vistoria, fiscalização e aos operadores com permissão de gerenciar configurações, desde que possam consultar manutenções. Desarquivar retira a anotação do histórico e conserva a escolha de compartilhamento. **Preventivas e layout** agrupa dois cronogramas independentes, com cadastro em página própria.
 
+No **Modo Executivo**, mantenha os filtros de período e unidade acima dos indicadores. A evolução mensal, o ranking e a matriz de calor selecionam o recorte do detalhamento. Exiba valores e quantidades como texto junto com o destaque visual, e preserve a rolagem horizontal dentro do gráfico ou da tabela.
+
 ## Fundamentos
 
 Tokens globais em `frontend/src/styles.css`; padrões das telas autenticadas em `frontend/src/components/Gestao.css` (estrutura) e `frontend/src/components/Polaris.css` (refinamentos e novos padrões — é o arquivo a estender). Estilos específicos de uma área ficam ao lado da página (`pages/*.css`).

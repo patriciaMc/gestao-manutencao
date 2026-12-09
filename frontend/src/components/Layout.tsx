@@ -1,4 +1,4 @@
-import { acessosOperacao } from '../pages/operacao/acesso';
+import { acessosOperacao, areasExecutivas } from '../pages/operacao/acesso';
 import { NumeroChamado } from './NumeroChamado';
 import { capitalizarPalavras } from '../utils/format';
 import { setorDaAdministracao } from '../utils/perfisAdministrativos';
@@ -198,6 +198,8 @@ export function Layout() {
       ? 'Início'
       : location.pathname.startsWith('/historico-do-bem')
       ? 'Ficha do Bem'
+      : location.pathname === '/painel-executivo'
+      ? 'Modo Executivo'
       : location.pathname === '/gestao-pdca'
       ? 'Gestão PDCA'
       : location.pathname === '/planejador'
@@ -361,6 +363,10 @@ export function Layout() {
             <NavLink key={tab.para} to={tab.para} end onClick={fecharSidebar}
               className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone}<span className="sidebar-rotulo">{capitalizarPalavras(tab.rotulo)}</span></NavLink>
           ))}
+          {areasExecutivas(usuario).length > 0 && <NavLink to="/painel-executivo"
+            className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
+            <IconeRelatorios /><span className="sidebar-rotulo">Modo Executivo</span>
+          </NavLink>}
           {PERMISSOES_GOVERNANCA.some(p => pode(usuario, p)) && <NavLink to="/gestao-pdca"
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
             <IconeRelatorios /><span>Gestão PDCA</span>

@@ -5,6 +5,7 @@ import { bensIntegradosRouter } from './modules/operacao/bens-integrados.routes'
 import { gestaoBensRouter } from './modules/operacao/gestao-bens.routes';
 import { planejadorRouter } from './modules/operacao/planejador.routes';
 import { monitoramentoSlaRouter } from './modules/operacao/monitoramento-sla.routes';
+import { painelExecutivoRouter } from './modules/operacao/painel-executivo.routes';
 import { governancaRouter } from './modules/operacao/governanca.routes';
 import { orcamentosRouter } from './modules/orcamentos/orcamentos.routes';
 import cors from 'cors';
@@ -103,6 +104,7 @@ export function criarApp() {
   app.use('/planejador', planejadorRouter);
   app.use('/monitoramento-sla', monitoramentoSlaRouter);
   app.use('/governanca', governancaRouter);
+  app.use('/painel-executivo', painelExecutivoRouter);
   app.use('/manutencoes', manutencoesRouter);
   app.use('/medicao-prestador', medicaoPrestadorRouter);
   app.use('/orcamentos', orcamentosRouter);

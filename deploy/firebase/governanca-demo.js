@@ -71,6 +71,45 @@
     }));
   }
 
+  window.sgpPainelExecutivoDemo = function painelExecutivo({ url, atual, unidades, json, erro }) {
+    const area = url.searchParams.get('area');
+    const fim = url.searchParams.get('fim');
+    const meses = Number(url.searchParams.get('meses') || '6');
+    const patrimonio = area === 'PATRIMONIO';
+    if (!['PATRIMONIO', 'CIVIL', 'EQUIPAMENTO'].includes(area) || !/^20\d{2}-(0[1-9]|1[0-2])$/.test(fim ?? '') ||
+      ![3, 6, 12].includes(meses)) return erro('Selecione uma área e um período válidos.', 422);
+    const tem = (...permissoes) => permissoes.every(p => atual.permissoes?.includes(p));
+    const geral = ['GESTOR', 'DESENVOLVEDOR', 'ADMINISTRADOR'].includes(atual.tipoConta) || (!atual.tipoConta && tem('USUARIOS_ADMINISTRAR'));
+    const autorizado = patrimonio
+      ? (geral || atual.tipoConta === 'GESTOR_PATRIMONIO') && tem('INVENTARIO_GERENCIAR', 'SOLICITACOES_GERENCIAR')
+      : (geral || atual.tipoConta === 'GESTOR_MANUTENCAO') && tem('MANUTENCAO_CONSULTAR', 'RELATORIOS_VISUALIZAR');
+    if (atual.perfil !== 'OPERADOR' || !autorizado) return erro('Seu perfil não tem acesso ao painel executivo deste setor.', 403);
+
+    const [ano, mesFinal] = fim.split('-').map(Number);
+    const referencia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()).slice(0, 7);
+    const mesesDoRecorte = Array.from({ length: meses }, (_, i) =>
+      new Date(Date.UTC(ano, mesFinal - meses + i, 1)).toISOString().slice(0, 7));
+    const unidadesDoCenario = unidades.filter(unidade => unidade.ativo !== false && !unidade.tipo?.includes('GALPAO')).slice(0, 4);
+    const fatores = { PATRIMONIO: 2, CIVIL: 5, EQUIPAMENTO: 3 };
+    // Série ilustrativa exclusiva da demonstração, sem gravar chamados ou medições fictícias.
+    const movimentos = unidadesDoCenario.flatMap(({ id }, indice) => mesesDoRecorte.filter(mes => mes <= referencia)
+      .map(mes => {
+        const sazonalidade = Number(mes.slice(5, 7));
+        const aberturas = (5 - indice) * fatores[area] + (sazonalidade * (indice + 2)) % 9;
+        const pendentes = (sazonalidade + indice) % 5;
+        const concluidos = aberturas - pendentes - 1;
+        const medicoes = patrimonio ? 0 : Math.max(0, concluidos - 2);
+        const valor = medicoes * (area === 'CIVIL' ? 742.35 : 486.25) + (medicoes ? sazonalidade * 42.5 : 0);
+        return { unidadeId: id, mes, aberturas, pendentes, concluidos, medicoes, valor };
+      }));
+    const inventario = patrimonio ? unidadesDoCenario.map(({ id }, indice) => {
+      const bens = 245 - 41 * indice;
+      const comValor = bens - 14 + indice;
+      return { unidadeId: id, bens, comValor, valor: comValor * (1235 + 135 * indice) };
+    }) : [];
+    return json({ simulacao: true, unidades: unidadesDoCenario.map(({ id, nome }) => ({ id, nome })), movimentos, inventario });
+  };
+
   window.sgpGovernancaDemo = function atender({ rota, metodo, url, opcoes, atual, chamados, solicitacoes, bens, carregar, salvar, json, erro }) {
     const autorizados = [gerir, atestar, validar, autorizar].some(p => possui(atual, p)) ? escopo[atual.tipoConta] ?? setores : [];
     if (!autorizados.length) return erro('A Gestão PDCA é restrita à equipe autorizada.', 403);

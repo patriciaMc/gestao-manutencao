@@ -479,6 +479,14 @@ As contas antigas com o perfil genérico **Terceirizada** continuam usando o ví
 
 Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNPJs ilustrativos, e-mails de exemplo, contratos e chamados fictícios próprios. As contas de teste estão disponíveis em **Entrar Como** e no painel da demonstração.
 
+## Modo Executivo
+
+O menu lateral abre o **Modo Executivo**. O Gestor de Patrimônio consulta solicitações e inventário. O Gestor de Manutenção alterna entre Civil e Equipamentos. O servidor valida o escopo da área e as permissões operacionais da conta.
+
+O painel reúne indicadores, evolução mensal, ranking de unidades, distribuição por situação e mapa de calor. Clicar em um mês, unidade ou célula detalha o recorte. Os dados do recorte podem ser exportados em PDF ou CSV.
+
+As aberturas seguem o mês local da criação em Joinville e a situação atual do registro. Em Manutenção, os valores seguem o mês da conferência da medição e somam o valor aprovado registrado. Em Patrimônio, o valor de aquisição representa a posição atual dos bens sem baixa, pela unidade proprietária, e o painel informa a cobertura do preenchimento. A demonstração contém uma série ilustrativa fictícia.
+
 ## Central de Comunicação
 
 Em **Chamados das Unidades**, a unidade fala com a equipe responsável pelo chamado. As respostas do setor avisam as contas ativas da unidade vinculada. Em **Prestadores**, a conversa é reservada à empresa do contrato e à equipe de manutenção autorizada. As respostas do prestador avisam a triagem da modalidade, o Gestor do Setor de Manutenção e os operadores designados para o setor.
