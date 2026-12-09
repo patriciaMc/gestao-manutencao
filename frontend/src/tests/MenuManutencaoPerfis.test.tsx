@@ -141,3 +141,24 @@ describe('Menu de Manutenção e modelos de acesso', () => {
     expect(screen.queryByRole('heading', { name: 'Permissões de Acesso' })).not.toBeInTheDocument();
   });
 });
+
+it.each([
+  ['GESTOR_MANUTENCAO', true, false, false],
+  ['GESTOR_PATRIMONIO', false, true, false],
+  ['GESTOR', true, true, true],
+] as const)('preenche as permissões do modelo de gerência %s', async (tipo, manutencao, patrimonio, usuarios) => {
+  const chamadas = abrir('/configuracoes/usuarios/novo');
+  const email = await screen.findByLabelText('E-mail');
+  await waitFor(() => expect(email).toBeEnabled());
+  await userEvent.type(email, 'gerencia@example.invalid');
+  await userEvent.selectOptions(screen.getByLabelText('Perfil de Acesso'), tipo);
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => {
+    const envio = chamadas.find(chamada => chamada.url.endsWith('/usuarios') && chamada.init?.method === 'POST');
+    expect(envio).toBeDefined();
+    const { permissoes } = JSON.parse(String(envio?.init?.body));
+    expect(permissoes.includes('MANUTENCAO_TRIAR')).toBe(manutencao);
+    expect(permissoes.includes('INVENTARIO_GERENCIAR')).toBe(patrimonio);
+    expect(permissoes.includes('USUARIOS_ADMINISTRAR')).toBe(usuarios);
+  });
+});

@@ -479,6 +479,10 @@ As contas antigas com o perfil genérico **Terceirizada** continuam usando o ví
 
 Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNPJs ilustrativos, e-mails de exemplo, contratos e chamados fictícios próprios. As contas de teste estão disponíveis em **Entrar Como** e no painel da demonstração.
 
+## Perfis de Gerência
+
+Em **Configurações → Usuários**, **Gerente de Manutenção** preenche as permissões de Civil e Equipamentos, e **Gerente de Patrimônio** preenche as permissões patrimoniais. **Gestão Geral** é o modelo para uma conta que atua nos dois setores, com permissões operacionais e administrativas de todas as áreas. A concessão entra em vigor ao salvar a conta e após novo login. O perfil segue as regras de cada fluxo, como as etapas do Ringi e a participação em conversas privadas.
+
 ## Contas de Demonstração
 
 Em **Configurações → Usuários**, a visualização **Usuários de Teste** reúne as contas fictícias da simulação. Abra uma conta para consultar o perfil, o vínculo com unidade, galpão ou empresa e as permissões atribuídas. **Simular Este Perfil** abre o sistema com os acessos da conta selecionada. O menu do usuário permite voltar à sessão de origem.

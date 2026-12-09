@@ -653,14 +653,14 @@ export function Layout() {
             <LogoSistema />
             <strong>Gestão Patrimonial</strong>
           </Link>
+          {usuario.perfil !== 'SEM_ACESSO' && (
+            <NavLink to="/conversas" onClick={fecharSidebar} className="topbar-conversas"
+              aria-label={naoLidas ? `Abrir ${NOME_CHAT}, ${naoLidas} mensagens não lidas` : `Abrir ${NOME_CHAT}`}>
+              <IconePapoDeServico /><span className="topbar-conversas-rotulo">{NOME_CHAT}</span>
+              {naoLidas > 0 && <ContagemNaoLidas total={naoLidas} />}
+            </NavLink>
+          )}
           <div className="topbar-actions">
-            {usuario.perfil !== 'SEM_ACESSO' && (
-              <NavLink to="/conversas" onClick={fecharSidebar} className="topbar-conversas"
-                aria-label={naoLidas ? `Abrir ${NOME_CHAT}, ${naoLidas} mensagens não lidas` : `Abrir ${NOME_CHAT}`}>
-                <IconePapoDeServico /><span className="topbar-conversas-rotulo">{NOME_CHAT}</span>
-                {naoLidas > 0 && <ContagemNaoLidas total={naoLidas} />}
-              </NavLink>
-            )}
             {usuario.perfil !== 'SEM_ACESSO' && (
               <details className="topbar-notificacoes" onToggle={(e) => setSinoAberto(e.currentTarget.open)}
                 onKeyDown={(e) => {

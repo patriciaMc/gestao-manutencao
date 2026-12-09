@@ -1576,6 +1576,7 @@ div.multi-selecao label.multi-selecao-opcao input:focus-visible { outline: 2px s
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  margin-inline-start: clamp(8px, 1.3vw, 20px);
   padding: 6px 10px;
   border-radius: 8px;
   background: #ddeafd;

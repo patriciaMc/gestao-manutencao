@@ -11,6 +11,11 @@
     perfil: 'OPERADOR', unidadeId: unidade.id, unidadeNome: unidade.nome,
     permissoes: [...pdca, 'PLANEJAMENTO_EDITAR', 'ORCAMENTOS_EDITAR', 'MONITORAMENTO_CONTRATUAL_EDITAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_FISCALIZAR', 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'ESTOQUE_GERENCIAR', 'CONFIGURACOES_GERENCIAR', 'USUARIOS_ADMINISTRAR', 'CONTRATOS_GERENCIAR', 'ATAS_GERENCIAR', 'SOLICITACOES_GERENCIAR', 'RELATORIOS_VISUALIZAR', 'PROJETOS_GERENCIAR'],
   };
+  const permissoesConhecidas = new Set([
+    ...usuario.permissoes, 'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR',
+    'PLANEJAMENTO_CONSULTAR', 'ORCAMENTOS_CONSULTAR', 'CONTRATOS_CONSULTAR', 'ATAS_CONSULTAR', 'MONITORAMENTO_CONTRATUAL_CONSULTAR',
+    'CONTRATOS_FINANCEIRO_CONSULTAR', 'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER', 'PBA_CONFERIR_ITENS',
+  ]);
   const perfilUnidade = { ...usuario, id: 'usuario-unidade-demo', nome: 'Unidade · Teste', email: 'unidade@exemplo.org', perfil: 'UNIDADE', permissoes: [] };
   const colegaUnidade = { ...perfilUnidade, id: 'colega-unidade-demo', nome: 'Colega da unidade · Teste', email: 'colega@exemplo.org' };
   const perfilOutraUnidade = { ...perfilUnidade, id: 'unidade-vale-demo', nome: 'UBSF Vila do Ipê · Teste',
@@ -278,6 +283,8 @@
   }));
   const permissoesTriagem = ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_TRIAR'];
   const perfisModelo = [
+    { tipoConta: 'GESTOR', nome: 'Gestão Geral', email: 'gestao-geral@example.invalid',
+      perfil: 'OPERADOR', permissoes: [...permissoesConhecidas] },
     { tipoConta: 'TRIAGEM_PATRIMONIO', nome: 'Triagem Patrimonial', email: 'triagem-patrimonio@example.invalid',
       perfil: 'OPERADOR', permissoes: ['SOLICITACOES_GERENCIAR'] },
     { tipoConta: 'TRIAGEM_CIVIL', nome: 'Triagem Civil', email: 'triagem-civil@example.invalid',
@@ -286,9 +293,10 @@
       perfil: 'OPERADOR', permissoes: [...permissoesTriagem, 'CONVERSAS_EQUIPAMENTOS_RECEBER'] },
     { tipoConta: 'PROJETOS_PBA', nome: 'Projetos e PBA', email: 'projetos-pba@example.invalid',
       perfil: 'OPERADOR', permissoes: ['PROJETOS_GERENCIAR'] },
-    { tipoConta: 'GESTOR_PATRIMONIO', nome: 'Gestor de Patrimônio', email: 'gestor-patrimonio@example.invalid',
-      perfil: 'OPERADOR', permissoes: [...pdca, 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'SOLICITACOES_GERENCIAR'] },
-    { tipoConta: 'GESTOR_MANUTENCAO', nome: 'Gestor do Setor de Manutenção', email: 'gestor-manutencao@example.invalid',
+    { tipoConta: 'GESTOR_PATRIMONIO', nome: 'Gerente de Patrimônio', email: 'gestor-patrimonio@example.invalid',
+      perfil: 'OPERADOR', permissoes: [...pdca, 'INVENTARIO_GERENCIAR', 'PADRONIZACAO_GERENCIAR', 'SOLICITACOES_GERENCIAR',
+        'ESTOQUE_GERENCIAR', 'ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR'] },
+    { tipoConta: 'GESTOR_MANUTENCAO', nome: 'Gerente de Manutenção', email: 'gestor-manutencao@example.invalid',
       perfil: 'OPERADOR', permissoes: [...pdca, ...permissoesTriagem, 'PLANEJAMENTO_EDITAR', 'ORCAMENTOS_EDITAR', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR',
         'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR',
         'CONTRATOS_GERENCIAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'ATAS_GERENCIAR', 'MONITORAMENTO_CONTRATUAL_EDITAR',
@@ -1540,12 +1548,6 @@
       if ((!id && metodo === 'POST') || (id && metodo === 'PATCH')) {
         const { nome: entrada, permissoes } = JSON.parse(opcoes.body);
         const nome = typeof entrada === 'string' ? entrada.trim().replace(/\s+/g, ' ') : '';
-        const permissoesConhecidas = new Set([
-          ...usuario.permissoes, 'MANUTENCAO_MEDICAO_PREPARAR', 'MANUTENCAO_MEDICAO_CONFERIR',
-          'PLANEJAMENTO_CONSULTAR', 'ORCAMENTOS_CONSULTAR', 'CONTRATOS_CONSULTAR', 'ATAS_CONSULTAR', 'MONITORAMENTO_CONTRATUAL_CONSULTAR',
-          'CONTRATOS_FINANCEIRO_CONSULTAR',
-          'CONVERSAS_CIVIL_RECEBER', 'CONVERSAS_EQUIPAMENTOS_RECEBER',
-        ]);
         if (nome.length < 3 || nome.length > 80 || !Array.isArray(permissoes) || !permissoes.length ||
           permissoes.length > permissoesConhecidas.size || !permissoes.every(item => permissoesConhecidas.has(item))) {
           return erro('Informe um nome de 3 a 80 caracteres e selecione pelo menos uma permissão válida.', 422);
@@ -3765,7 +3767,7 @@
     }
     painel.addEventListener('toggle',()=>{try {localStorage.setItem('sgp-aviso-demo-recolhido',painel.open?'nao':'sim')} catch { /* Preferência não disponível neste navegador. */ }});
     painel.className = 'sgp-previa';
-    painel.innerHTML = '<summary title="Mostrar ou ocultar os dados da demonstração">Demonstração · dados fictícios</summary><span>Operador <code>demo@exemplo.org</code> · Unidade <code>unidade@exemplo.org</code> · Prestador <code>prestador@exemplo.org</code></span><span>Galpão CIAD/Branet <code>galpao-ciad@exemplo.org</code> · Galpão Guanabara <code>galpao-guanabara@exemplo.org</code></span><span>Triagem <code>triagem-patrimonio@example.invalid</code> · <code>triagem-civil@example.invalid</code> · <code>triagem-equipamentos@example.invalid</code></span><span>Prestadores <code>prestador-civil@example.invalid</code> · <code>prestador-equipamentos@example.invalid</code></span><span>Gestor de Manutenção <code>gestor-manutencao@example.invalid</code></span><span>Administrativo Geral <code>administrativo@example.invalid</code></span><span>Administração por Setor <code>administrativo-patrimonio@example.invalid</code> · <code>administrativo-civil@example.invalid</code> · <code>administrativo-equipamentos@example.invalid</code></span><span>Senha <code>triagem-demonstracao</code></span><span><a href="/gestao-medicoes/civil?simulacao=medicoes">Simular Medições de Civil</a> · <a href="/gestao-medicoes/equipamentos?simulacao=medicoes">Simular Medições de Equipamentos</a></span><span><a href="/atualizacoes.html">Acompanhamento das entregas</a></span>';
+    painel.innerHTML = '<summary title="Mostrar ou ocultar os dados da demonstração">Demonstração · dados fictícios</summary><span>Operador <code>demo@exemplo.org</code> · Unidade <code>unidade@exemplo.org</code> · Prestador <code>prestador@exemplo.org</code></span><span>Galpão CIAD/Branet <code>galpao-ciad@exemplo.org</code> · Galpão Guanabara <code>galpao-guanabara@exemplo.org</code></span><span>Triagem <code>triagem-patrimonio@example.invalid</code> · <code>triagem-civil@example.invalid</code> · <code>triagem-equipamentos@example.invalid</code></span><span>Prestadores <code>prestador-civil@example.invalid</code> · <code>prestador-equipamentos@example.invalid</code></span><span>Gestão Geral <code>gestao-geral@example.invalid</code> · Gerente de Manutenção <code>gestor-manutencao@example.invalid</code></span><span>Administrativo Geral <code>administrativo@example.invalid</code></span><span>Administração por Setor <code>administrativo-patrimonio@example.invalid</code> · <code>administrativo-civil@example.invalid</code> · <code>administrativo-equipamentos@example.invalid</code></span><span>Senha <code>triagem-demonstracao</code></span><span><a href="/gestao-medicoes/civil?simulacao=medicoes">Simular Medições de Civil</a> · <a href="/gestao-medicoes/equipamentos?simulacao=medicoes">Simular Medições de Equipamentos</a></span><span><a href="/atualizacoes.html">Acompanhamento das entregas</a></span>';
     document.body.prepend(painel);
   });
 })();

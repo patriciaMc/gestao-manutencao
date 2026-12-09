@@ -36,8 +36,7 @@ const MODELOS_INTERNOS = {
     'CONTRATOS_GERENCIAR', 'CONTRATOS_FINANCEIRO_CONSULTAR', 'RELATORIOS_VISUALIZAR', 'ORCAMENTOS_CONSULTAR',
     'SOLICITACOES_GERENCIAR', 'INVENTARIO_GERENCIAR', 'ATAS_GERENCIAR', 'ESTOQUE_GERENCIAR'],
   TECNICO: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_ESCREVER', 'MANUTENCAO_AVALIAR', 'MANUTENCAO_VISTORIAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'GOVERNANCA_ATESTAR'],
-  GESTOR: ['PLANEJAMENTO_EDITAR', 'ORCAMENTOS_EDITAR', 'CONTRATOS_CONSULTAR', 'MONITORAMENTO_CONTRATUAL_EDITAR', 'MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR', 'MANUTENCAO_MEDICAO_CONFERIR', 'MANUTENCAO_FISCALIZAR',
-    'CONTRATOS_FINANCEIRO_CONSULTAR', 'RELATORIOS_VISUALIZAR'],
+  GESTOR: IDS_PERMISSOES,
   ADMINISTRADOR: IDS_PERMISSOES,
   DESENVOLVEDOR: [],
   PROJETOS_PBA: ['PROJETOS_GERENCIAR'],
@@ -72,6 +71,7 @@ const SECOES_MODELOS: { rotulo: string; modelos: ModeloInterno[] }[] = [
   { rotulo: 'Desenvolvimento', modelos: ['DESENVOLVEDOR'] },
 ];
 const ORIENTACAO_MODELO: Partial<Record<ModeloInterno, string>> = {
+  GESTOR: 'Reúne as permissões de todas as áreas, inclusive cadastros, usuários e configurações.',
   PROJETOS_PBA: 'Anexa a planta aprovada e registra os itens e as quantidades de cada setor.',
   TECNICO: 'Abre chamados em nome das unidades, realiza avaliações e vistorias e prepara medições.',
   TRIAGEM_CIVIL: 'Consulta, abre e faz a triagem de chamados da Manutenção Civil. Recebe mensagens desse setor.',
@@ -297,7 +297,8 @@ export function UsuarioFormulario() {
     const modeloPrestador = Object.hasOwn(MODELOS_PRESTADOR, valor) ? valor as ModeloPrestador : null;
     const perfil = modelo ? 'OPERADOR' : modeloPrestador ? 'TERCEIRIZADA' : valor;
     const modalidade = modeloPrestador && MODELOS_PRESTADOR[modeloPrestador];
-    const aplicaModelo = modelo === 'TECNICO' || modelo === 'PROJETOS_PBA' || MODELOS_TRIAGEM.some(tipo => tipo === modelo);
+    const aplicaModelo = modelo && (['GESTOR', 'GESTOR_MANUTENCAO', 'GESTOR_PATRIMONIO', 'TECNICO', 'PROJETOS_PBA'].includes(modelo) ||
+      MODELOS_TRIAGEM.some(tipo => tipo === modelo));
     const permissoesModelo = modelo && aplicaModelo ? MODELOS_INTERNOS[modelo] : null;
     setForm(atual => ({
       ...atual, perfil, tipoConta: modelo ?? modeloPrestador ?? '',
