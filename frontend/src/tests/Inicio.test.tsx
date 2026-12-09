@@ -198,3 +198,31 @@ it('mostra erro com nova tentativa quando as conversas não carregam, sem fingir
   expect(await screen.findByText('Não foi possível carregar as mensagens')).toBeInTheDocument();
   expect(screen.queryByText('Nenhuma mensagem não lida')).not.toBeInTheDocument();
 });
+
+
+it('mostra mensagens pessoais, dos chamados acompanhados e da unidade na caixa de entrada', async () => {
+  localStorage.setItem('sgp_token', 'token-teste');
+  const hoje = '2026-12-08T22:00:00.000Z';
+  const base = { contexto: 'manutencao', unidade: 'UBSF Jardim Âmbar', setor: 'Manutenção Civil',
+    ultimaEm: hoje, ultimoAutor: 'Coordenação da unidade', ultimoAutorPerfil: 'UNIDADE', naoLidas: 1 };
+  mockFetch({
+    '/auth/me': { body: { ...usuarioGestor, permissoes: ['MANUTENCAO_CONSULTAR'] } },
+    '/conversas': { body: [
+      { ...base, id: 'm1', numero: 8, titulo: 'Vazamento', ultimoTexto: 'Qual a previsão de atendimento?', emAcompanhamento: true },
+      { ...base, id: 'm2', numero: 9, titulo: 'Porta travada', ultimoTexto: 'Podem informar o andamento?' },
+    ] },
+    '/dashboard/alertas': { body: [] },
+    'canal=recados': { body: { total: 1, itens: [{ id: 'a1', tipo: 'COMUNICACAO_INTERSETORIAL', titulo: 'Nova mensagem privada',
+      mensagem: 'Abra a conversa na Central de Comunicação.', href: '/conversas?canal=privadas&topico=p1', criadoEm: hoje }] } },
+    '/avisos': { body: { total: 0, itens: [] } },
+  });
+  render(<App />);
+  const pessoal = await screen.findByRole('region', { name: 'Para Mim' });
+  expect(within(pessoal).getByRole('link', { name: /Nova mensagem privada/ })).toHaveAttribute('href', '/conversas?canal=privadas&topico=p1');
+  const meus = screen.getByRole('region', { name: 'Chamados que Acompanho' });
+  expect(within(meus).getByRole('link', { name: /Qual a previsão/ })).toHaveAttribute('href', '/conversas/manutencao/m1');
+  const setor = screen.getByRole('region', { name: 'Mensagens do Setor' });
+  expect(within(setor).getByRole('link', { name: /Mensagem da Unidade.*Jardim Âmbar.*Manutenção Civil/ }))
+    .toHaveAttribute('href', '/conversas/manutencao/m2');
+  expect(screen.getByText('Nenhuma atualização nova')).toBeInTheDocument();
+});

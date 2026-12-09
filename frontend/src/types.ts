@@ -698,6 +698,8 @@ export interface ConversaResumo {
   ultimaEm: string;
   ultimoTexto: string;
   ultimoAutor: string;
+  ultimoAutorPerfil?: Perfil;
+  emAcompanhamento?: boolean;
   // Mensagens de outras pessoas ainda não lidas por quem está logado
   naoLidas: number;
 }

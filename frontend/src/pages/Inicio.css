@@ -398,3 +398,16 @@
 .inicio-servicos-opcoes a { display: grid; align-content: start; gap: 6px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--text); text-decoration: none; }
 .inicio-servicos-opcoes a:hover { background: var(--bg); }
 .inicio-servicos-opcoes a span { color: var(--text-secondary); font-size: var(--fonte-secundaria); }
+
+.inicio-mensagens-cabecalho {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.inicio-mensagens-grupo + .inicio-mensagens-grupo { border-top: 1px solid var(--border); }
+.inicio-mensagens-grupo h4 { margin: 0; padding: 10px 16px 4px; font-size: var(--fonte-secundaria); }
+.inicio-mensagem-origem { font-size: var(--fonte-legenda); color: var(--text-secondary); overflow-wrap: anywhere; }
+.inicio-mensagens-mais { display: inline-block; margin: 4px 16px 12px; }

@@ -2691,8 +2691,10 @@
         && (!modalidadePrestador || (!aviso.solicitacaoId &&
         (!aviso.manutencaoId || carregar().some(m => m.id === aviso.manutencaoId && doPrestador(m)))));
       if (metodo === 'GET') {
+        const canal = url.searchParams.get('canal');
         const disponiveis = avisos.filter(aviso => avisoVisivel(aviso) &&
-          (url.searchParams.get('canal') !== 'recados' || aviso.tipo === window.sgpOperacaoDemo.TIPO));
+          (canal !== 'recados' || aviso.tipo === window.sgpOperacaoDemo.TIPO) &&
+          (canal !== 'atualizacoes' || ![window.sgpOperacaoDemo.TIPO, 'MENSAGEM_CHAMADO'].includes(aviso.tipo)));
         const pendentes = disponiveis.filter((aviso) => !aviso.lidaEm);
         if (rota === '/avisos/nao-lidos') return json({ total: pendentes.length });
         const selecionados = ['1', 'true'].includes(url.searchParams.get('apenasNaoLidas')) ? pendentes : disponiveis;
@@ -2848,7 +2850,8 @@
         return [{
           contexto: m.contexto, id: m.id, canalPrestador, numero: m.numero, titulo: m.titulo,
           tipoSolicitacao: m.contexto === 'solicitacao' ? m.tipo : null, item: m.equipamento?.descricao ?? null, unidade: m.unidade.nome, setor: m.setor,
-          ultimaEm: ultima.criadoEm, ultimoTexto: ultima.texto, ultimoAutor: ultima.autor.nome,
+          ultimaEm: ultima.criadoEm, ultimoTexto: ultima.texto, ultimoAutor: ultima.autor.nome, ultimoAutorPerfil: ultima.autor.perfil,
+          emAcompanhamento: [m.solicitanteId, m.criadoPorId, m.decididoPorId, m.conferidoMedicaoPorId, m.solicitante?.id].includes(atual.id),
           naoLidas: mensagens.filter((msg) => msg.autor.id !== atual.id && msg.criadoEm > (porUsuario[chaveChat] ?? '')).length,
         }];
         });

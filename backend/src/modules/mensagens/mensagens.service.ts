@@ -236,6 +236,8 @@ export interface ConversaResumo {
   ultimaEm: Date;
   ultimoTexto: string;
   ultimoAutor: string;
+  ultimoAutorPerfil?: Perfil;
+  emAcompanhamento?: boolean;
   // Mensagens de outras pessoas que o usuário ainda não leu nesta conversa
   naoLidas: number;
 }
@@ -287,6 +289,7 @@ function filtrosDeVisibilidade(usuario: AuthPayload) {
                 { mensagens: { some: { autorId: uid, prestadorId: null } } },
                 { solicitanteId: uid },
                 { decididoPorId: uid },
+                { conferidoMedicaoPorId: uid },
                 ...(['CIVIL', 'EQUIPAMENTO'] as const).filter(tipo => recebeMensagensDoSetor(usuario, tipo))
                   .map(tipo => ({ tipo, mensagens: { some: { prestadorId: null, autor: { perfil: Perfil.UNIDADE } } } })),
                 ...(usuario.perfil === Perfil.OPERADOR
@@ -334,7 +337,9 @@ async function conversasComPrestador(usuario: AuthPayload, limite: number) {
     SELECT 'manutencao' AS contexto, true AS "canalPrestador", m.id, m.numero, m.titulo,
       NULL AS "tipoSolicitacao", m."local_afetado" AS item, u.nome AS unidade,
       CASE WHEN m.tipo = 'CIVIL' THEN 'Manutenção Civil' ELSE 'Manutenção de Equipamentos' END AS setor,
-      ultima."criado_em" AS "ultimaEm", ultima.texto AS "ultimoTexto", autor.nome AS "ultimoAutor",
+      ultima."criado_em" AS "ultimaEm", ultima.texto AS "ultimoTexto", autor.nome AS "ultimoAutor", autor.perfil AS "ultimoAutorPerfil",
+      COALESCE(m."solicitante_id" = ${usuario.sub} OR m."decidido_por_id" = ${usuario.sub}
+        OR m."conferido_medicao_por_id" = ${usuario.sub}, false) AS "emAcompanhamento",
       (SELECT COUNT(*)::int FROM "mensagem_chat" msg WHERE msg."manutencao_id" = m.id
         AND msg."prestador_id" = c."prestador_id" AND msg."autor_id" <> ${usuario.sub}
         AND (l."lida_prestador_ate" IS NULL OR msg."criado_em" > l."lida_prestador_ate")) AS "naoLidas"
@@ -352,7 +357,7 @@ async function conversasComPrestador(usuario: AuthPayload, limite: number) {
 // Conversas com ao menos uma mensagem que o usuário pode ver, da mais recente para a mais antiga.
 export async function listarConversas(usuario: AuthPayload): Promise<ConversaResumo[]> {
   const ultimas = {
-    mensagens: { where: { prestadorId: null }, orderBy: { criadoEm: 'desc' as const }, take: 1, select: { texto: true, criadoEm: true, autor: { select: { nome: true } } } },
+    mensagens: { where: { prestadorId: null }, orderBy: { criadoEm: 'desc' as const }, take: 1, select: { texto: true, criadoEm: true, autor: { select: { nome: true, perfil: true } } } },
   };
   const filtros = filtrosDeVisibilidade(usuario);
 
@@ -365,6 +370,7 @@ export async function listarConversas(usuario: AuthPayload): Promise<ConversaRes
             numero: true,
             titulo: true,
             tipo: true,
+            criadoPorId: true, decididoPorId: true,
             unidadeOrigem: { select: { nome: true } },
             equipamento: { select: { descricao: true } },
             tipoEquipamento: { select: { nome: true } },
@@ -380,6 +386,7 @@ export async function listarConversas(usuario: AuthPayload): Promise<ConversaRes
             id: true,
             numero: true,
             titulo: true,
+            solicitanteId: true, decididoPorId: true, conferidoMedicaoPorId: true,
             unidade: { select: { nome: true } },
             localAfetado: true,
             tipo: true,
@@ -398,10 +405,11 @@ export async function listarConversas(usuario: AuthPayload): Promise<ConversaRes
     manutencoes.map((m) => m.id),
   );
 
-  const resumo = (m: { texto: string; criadoEm: Date; autor: { nome: string } } | undefined) => ({
+  const resumo = (m: { texto: string; criadoEm: Date; autor: { nome: string; perfil: Perfil } } | undefined) => ({
     ultimaEm: m?.criadoEm ?? new Date(0),
     ultimoTexto: m?.texto ?? '',
     ultimoAutor: m?.autor.nome ?? '',
+    ultimoAutorPerfil: m?.autor.perfil,
   });
 
   return [
@@ -416,6 +424,7 @@ export async function listarConversas(usuario: AuthPayload): Promise<ConversaRes
       unidade: s.unidadeOrigem?.nome ?? null,
       setor: 'Patrimônio',
       ...resumo(s.mensagens[0]),
+      emAcompanhamento: s.criadoPorId === usuario.sub || s.decididoPorId === usuario.sub,
       naoLidas: naoLidas.get(`solicitacao:${s.id}`) ?? 0,
     })),
     ...manutencoes.map((m) => ({
@@ -428,6 +437,7 @@ export async function listarConversas(usuario: AuthPayload): Promise<ConversaRes
       unidade: m.unidade?.nome ?? null,
       setor: m.tipo === 'CIVIL' ? 'Manutenção Civil' : 'Manutenção de Equipamentos',
       ...resumo(m.mensagens[0]),
+      emAcompanhamento: [m.solicitanteId, m.decididoPorId, m.conferidoMedicaoPorId].includes(usuario.sub),
       naoLidas: naoLidas.get(`manutencao:${m.id}`) ?? 0,
     })),
   ]

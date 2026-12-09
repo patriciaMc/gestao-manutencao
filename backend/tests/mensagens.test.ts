@@ -242,6 +242,7 @@ describe('Mensagens não lidas', () => {
             { mensagens: { some: { autorId: 'op-1', prestadorId: null } } },
             { solicitanteId: 'op-1' },
             { decididoPorId: 'op-1' },
+            { conferidoMedicaoPorId: 'op-1' },
             { status: 'PENDENTE_APROVACAO', decididoPorId: null },
           ],
         },

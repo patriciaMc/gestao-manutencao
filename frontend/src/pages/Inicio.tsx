@@ -1,16 +1,13 @@
 import { setorDaTriagem } from '../utils/perfisTriagem';
-import { NumeroChamado } from '../components/NumeroChamado';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { ContagemNaoLidas } from '../components/ContagemNaoLidas';
+import { MensagensInicio } from '../components/MensagensInicio';
 import { AlertasLimpezaReservatorios } from '../components/AlertasLimpezaReservatorios';
 import { pode } from '../utils/permissoes';
 import { IconeChevron, IconeInventario, IconeManutencoes, IconeSolicitacoes } from '../components/icons';
-import { useConversas } from '../hooks/useConversas';
 import type { Alerta, AvisoUsuario, ListaAvisos } from '../types';
-import { caminhoOrigem, caminhoConversa, codigoConversa, tituloConversa } from '../utils/conversas';
 import './Inicio.css';
 
 function formatarQuando(iso: string) {
@@ -47,10 +44,6 @@ export function Inicio() {
   const [falhaAlertas, setFalhaAlertas] = useState(false);
   const [avisos, setAvisos] = useState<ListaAvisos | null>(null);
   const [falhaAvisos, setFalhaAvisos] = useState(false);
-  const { conversas, erro: erroConversas, recarregar: recarregarConversas } = useConversas();
-  const conversasNaoLidas = (conversas ?? []).filter((c) => c.naoLidas > 0);
-  const totalNaoLidas = conversasNaoLidas.reduce((soma, c) => soma + c.naoLidas, 0);
-
   const criticos = useMemo(() => alertas.filter((a) => a.severidade === 'CRITICO'), [alertas]);
   const avisosPendencia = useMemo(() => alertas.filter((a) => a.severidade !== 'CRITICO'), [alertas]);
   const totalItensPendencia = useMemo(
@@ -76,7 +69,7 @@ export function Inicio() {
   const carregarAvisos = useCallback(async () => {
     setFalhaAvisos(false);
     try {
-      setAvisos(await api.get<ListaAvisos>('/avisos?apenasNaoLidas=1&limite=5'));
+      setAvisos(await api.get<ListaAvisos>('/avisos?apenasNaoLidas=1&limite=5&canal=atualizacoes'));
     } catch {
       setAvisos(null);
       setFalhaAvisos(true);
@@ -228,6 +221,7 @@ export function Inicio() {
         </section>
 
         <div className="inicio-coluna-secundaria">
+          <MensagensInicio />
           <section className="inicio-lista inicio-lista--atualizacoes" aria-labelledby="inicio-avisos-titulo">
             <header className="inicio-lista-cabecalho">
               <div className="inicio-lista-titulo">
@@ -313,59 +307,7 @@ export function Inicio() {
             </div>
           </section>
 
-          <section className="inicio-lista inicio-lista--mensagens" aria-labelledby="inicio-mensagens-titulo">
-            <header className="inicio-lista-cabecalho">
-              <div className="inicio-lista-titulo">
-                <h3 id="inicio-mensagens-titulo">Mensagens Não Lidas</h3>
-                {totalNaoLidas > 0 && (
-                  <span className="inicio-contagem" aria-label={`${totalNaoLidas} mensagens não lidas`}>
-                    {totalNaoLidas}
-                  </span>
-                )}
-              </div>
-              <p>Conversas que pedem a sua leitura.</p>
-            </header>
 
-            <div className="inicio-lista-corpo">
-              {erroConversas && !conversas ? (
-                <div className="inicio-estado-vazio" role="alert">
-                  <strong>Não foi possível carregar as mensagens</strong>
-                  <button type="button" className="btn btn-outline" onClick={recarregarConversas}>
-                    Tentar Novamente
-                  </button>
-                </div>
-              ) : !conversas ? (
-                <div role="status">
-                  <span className="gestao-sr-only">Carregando mensagens…</span>
-                  <EsqueletoLinhas n={3} />
-                </div>
-              ) : conversasNaoLidas.length === 0 ? (
-                <div className="inicio-estado-vazio inicio-estado-vazio--ok">
-                  <strong>Nenhuma mensagem não lida</strong>
-                  <span>Novas mensagens aparecerão aqui.</span>
-                </div>
-              ) : (
-                <ul className="inicio-mensagens">
-                  {conversasNaoLidas.slice(0, 5).map((c) => (
-                    <li className="inicio-mensagem-linha" key={`${c.contexto}-${c.id}-${Boolean(c.canalPrestador)}`}>
-                      <NumeroChamado codigo={codigoConversa(c)} para={caminhoOrigem(c.contexto, c.id)} />
-                      <Link to={caminhoConversa(c.contexto, c.id, c.canalPrestador)} className="inicio-mensagem">
-                        <span className="inicio-mensagem-corpo">
-                          <strong>
-                            <span className="inicio-mensagem-titulo">{tituloConversa(c)}</span>
-                          </strong>
-                          <span className="inicio-mensagem-trecho">
-                            {c.ultimoAutor}: {c.ultimoTexto}
-                          </span>
-                        </span>
-                        <ContagemNaoLidas total={c.naoLidas} />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
         </div>
       </div>
     </section>

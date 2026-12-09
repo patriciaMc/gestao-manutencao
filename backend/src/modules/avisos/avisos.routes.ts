@@ -30,9 +30,11 @@ avisosRouter.get('/', async (req, res) => {
   const limiteBruto = req.query.limite ? Number(req.query.limite) : 10;
   const limite = Number.isFinite(limiteBruto) ? limiteBruto : 10;
   const filtro = escopo(req.usuario!);
-  res.json(await service.listarAvisos(req.usuario!.sub, apenasNaoLidas, limite, req.query.canal === 'recados'
-    ? { AND: [filtro ?? {}, { tipo: TIPO_AVISO_INTERSETORIAL }] }
-    : filtro));
+  const canal = req.query.canal;
+  const filtroCanal = canal === 'recados' ? { tipo: TIPO_AVISO_INTERSETORIAL }
+    : canal === 'atualizacoes' ? { tipo: { notIn: [TIPO_AVISO_INTERSETORIAL, 'MENSAGEM_CHAMADO'] } } : undefined;
+  res.json(await service.listarAvisos(req.usuario!.sub, apenasNaoLidas, limite,
+    filtroCanal ? { AND: [filtro ?? {}, filtroCanal] } : filtro));
 });
 
 avisosRouter.post('/ler-todas', async (req, res) => {
