@@ -214,7 +214,7 @@ export function Layout() {
       ] : [],
     })),
   ].filter(grupo => grupo.links.length > 0);
-  const gerenciaAtiva = ['/painel-executivo', '/gestao-pdca'].includes(location.pathname) ||
+  const gerenciaAtiva = ['/painel-executivo', '/gestao-pdca', '/gerencia/power-bi'].includes(location.pathname) ||
     gruposGerencia.some(grupo => grupo.links.some(link => link.para === location.pathname));
   const chaveGerencia = gerenciaAtiva ? `gerencia:${location.key}` : 'gerencia';
   const gerenciaAberta = grupoAberto(chaveGerencia, true);
@@ -243,6 +243,8 @@ export function Layout() {
       ? 'Histórico Patrimonial'
       : location.pathname === '/painel-executivo'
       ? 'Modo Executivo'
+      : location.pathname === '/gerencia/power-bi'
+      ? 'Power BI e Dashboards'
       : location.pathname === '/gestao-pdca'
       ? 'Gestão PDCA'
       : location.pathname === '/planejador'
@@ -422,6 +424,9 @@ export function Layout() {
                 <div className="sidebar-submenu">
                   {veModoExecutivo && <NavLink to="/painel-executivo" className="sidebar-sublink sidebar-sublink--com-icone" onClick={fecharSidebar}>
                     <IconeRelatorios /><span className="sidebar-rotulo">Modo Executivo</span>
+                  </NavLink>}
+                  {veModoExecutivo && <NavLink to="/gerencia/power-bi" className="sidebar-sublink sidebar-sublink--com-icone" onClick={fecharSidebar}>
+                    <IconeRelatorios /><span className="sidebar-rotulo">Power BI e Dashboards</span>
                   </NavLink>}
                   {vePdca && <NavLink to="/gestao-pdca" className="sidebar-sublink sidebar-sublink--com-icone" onClick={fecharSidebar}>
                     <IconeAtas /><span className="sidebar-rotulo">Gestão PDCA</span>
