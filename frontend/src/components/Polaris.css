@@ -1009,6 +1009,19 @@
   border-left: 1px solid var(--border-strong);
 }
 
+.app-shell--gestao .sidebar-manutencao-areas {
+  border-top: 1px solid var(--border-strong);
+  padding-top: 4px;
+}
+
+.sidebar-manutencao-area { min-width: 0; }
+
+.sidebar-manutencao-area + .sidebar-manutencao-area {
+  margin-top: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-strong);
+}
+
 .sidebar-manutencao-grupos:not([hidden]) {
   display: grid;
   gap: 2px;

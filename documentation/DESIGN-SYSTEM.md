@@ -23,7 +23,7 @@ Em **Padronização por Unidade**, apresente o padrão do Patrimônio, a quantid
 
 No menu **Manutenção**, a opção **Triagem** de cada modalidade filtra os chamados que aguardam decisão ou retornaram da avaliação técnica. Na abertura e no detalhe, o histórico de chamados da mesma unidade e categoria fica à esquerda do conteúdo no desktop e acima dele em telas estreitas. Os destaques operacionais ordenam a fila sem mudar a prioridade registrada no chamado.
 
-No menu interno, Civil e Equipamentos seguem a ordem **Chamados**, **Planejamento**, **Orçamentos e Medição** e **Administração**. Mostre os grupos e os destinos disponíveis para a conta. Identifique o link ativo e abra o grupo da modalidade ao entrar na página.
+No menu interno, **Manutenção** é o setor que reúne **Civil** e **Equipamentos**. As linhas horizontais destacam o início das áreas e a divisão entre elas quando as duas estão visíveis. Civil e Equipamentos seguem a ordem **Chamados**, **Planejamento**, **Orçamentos e Medição** e **Administração**. Mostre os grupos e os destinos disponíveis para a conta. Identifique o link ativo e abra o grupo da modalidade ao entrar na página.
 
 Em cada modalidade de manutenção, **Administração** apresenta **Atas**, **Contratos**, **Monitoramento**, **Relatórios** e **Conferência para Pagamento** em opções próprias. Os atalhos da página preservam a modalidade ao alternar entre essas funções. Em Contratos e Atas, o seletor de modalidade fica próximo à lista. Em Relatórios, reúna as opções Civil e Equipamentos e as visões Dashboard e Mapa na própria seção. Em Configurações, organize **Monitoramento** e **Relatórios** em categorias distintas de permissões.
 

@@ -424,7 +424,7 @@ export function Layout() {
               </button>
               <div id={moduloId} className="sidebar-modulo-opcoes" hidden={!moduloAberto}>
               {veManutencao && (
-                <div className="sidebar-submenu" role="group" aria-label="Submódulos de Manutenção">
+                <div className="sidebar-submenu sidebar-manutencao-areas" role="group" aria-label="Submódulos de Manutenção">
                   {([['civil', 'Civil', 'TRIAGEM_CIVIL'], ['equipamentos', 'Equipamentos', 'TRIAGEM_EQUIPAMENTOS']] as const)
                     .filter(([chave]) => !moduloDaConta || chave === moduloDaConta)
                     .map(([chave, nome, fila]) => {
@@ -496,7 +496,7 @@ export function Layout() {
                     const rotaAtiva = ativo || rotas.some(({ links }) => links.some(link => link.exibir && link.ativo));
                     const chaveAbertura = rotaAtiva ? `${chave}:${location.key}` : chave;
                     const aberto = grupoAberto(chaveAbertura, rotaAtiva || moduloDaConta === chave || submenusVisitados.includes(submenuId));
-                    return <Fragment key={chave}>
+                    return <div key={chave} className="sidebar-manutencao-area" role="group" aria-label={nome}>
                       <div className="sidebar-grupo-cabecalho">
                         {veChamados ? <Link to={`/solicitacoes?modulo=${chave}`} onClick={fecharSidebar}
                           className={`sidebar-sublink sidebar-sublink--com-icone${ativo && !buscaAtiva ? ' active' : ''}`}
@@ -509,7 +509,7 @@ export function Layout() {
                         </span>}
                         <AlternarOpcoes id={submenuId} nome={nome} aberto={aberto} alternar={() => alternarGrupo(chaveAbertura, aberto)} />
                       </div>
-                      <div id={submenuId} className="sidebar-grupo-opcoes sidebar-manutencao-grupos" role="group" aria-label={nome} hidden={!aberto}>
+                      <div id={submenuId} className="sidebar-grupo-opcoes sidebar-manutencao-grupos" hidden={!aberto}>
                         {rotas.map(({ id, rotulo, icone, links }) => {
                           const linksVisiveis = links.filter(link => link.exibir);
                           if (!linksVisiveis.length) return null;
@@ -530,7 +530,7 @@ export function Layout() {
                           </GrupoMenuLateral>;
                         })}
                       </div>
-                    </Fragment>;
+                    </div>;
                   })}
                 </div>
               )}
