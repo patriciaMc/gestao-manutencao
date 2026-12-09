@@ -1,5 +1,7 @@
 # SGP · Entrega para homologação de 9 de dezembro de 2026
 
+**Revisão SGPM para homologação.** Abra o [guia final para Victor e TI](HOMOLOGACAO-FINAL-SGPM.md) para a versão testada, os manuais atualizados e o pacote de código desta entrega.
+
 Victor e equipe de TI, a demonstração está disponível para os testes de Patrimônio, Manutenção Civil e Manutenção de Equipamentos. O cadastro público usa exemplos fictícios. A implantação na intranet e as concessões administrativas dependem da equipe municipal.
 
 | Para começar | Onde abrir |
