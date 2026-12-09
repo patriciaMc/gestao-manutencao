@@ -11,7 +11,8 @@ export const avisosRouter = Router();
 avisosRouter.use(autenticar);
 
 function escopo(usuario: AuthPayload): Prisma.AvisoUsuarioWhereInput | undefined {
-  const privacidade = podeComunicacaoInterna(usuario) ? {} : { tipo: { not: TIPO_AVISO_INTERSETORIAL } };
+  const privacidade: Prisma.AvisoUsuarioWhereInput = !podeComunicacaoInterna(usuario) ? { tipo: { not: TIPO_AVISO_INTERSETORIAL } }
+    : usuario.impersonadoPor ? { NOT: { tipo: TIPO_AVISO_INTERSETORIAL, href: { startsWith: '/conversas?canal=privadas&' } } } : {};
   const setor = setorAdministrativo(usuario);
   if (setor) return setor === 'PATRIMONIO' ? { ...privacidade, manutencaoId: null } : {
     ...privacidade,

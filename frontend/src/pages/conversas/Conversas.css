@@ -211,3 +211,20 @@
   .conversa-pagina { min-height: 460px; }
   .conversa-titulo { flex-wrap: wrap; }
 }
+
+.interna-central { display: grid; gap: 14px; margin-top: 12px; }
+.interna-cabecalho { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.interna-cabecalho h3, .interna-form h3 { margin: 0 0 6px; }
+.interna-cabecalho p { margin: 0; color: var(--text-secondary); }
+.interna-form, .interna-topico { padding: 16px; }
+.interna-form { display: grid; gap: 12px; }
+.interna-form .field { margin: 0; }
+.interna-form :is(input,select,textarea) { width: 100%; max-width: none; }
+.interna-campos, .interna-pessoas { display: grid; gap: 10px; align-items: end; }
+.interna-campos { grid-template-columns: repeat(auto-fit, minmax(min(100%,250px), 1fr)); }
+.interna-pessoas { grid-template-columns: minmax(0, 1fr) auto; }
+.interna-pessoas :is(p,.interna-resultados) { grid-column: 1 / -1; margin: 0; }
+.interna-resultados { display: flex; flex-wrap: wrap; gap: 6px; }
+.interna-topico { display: grid; gap: 12px; margin-top: 12px; }
+.interna-topico .chat-lista { max-height: 55vh; }
+.interna-referencia { display: grid; gap: 4px; padding: 12px; background: var(--surface-subtle); border-radius: 6px; }

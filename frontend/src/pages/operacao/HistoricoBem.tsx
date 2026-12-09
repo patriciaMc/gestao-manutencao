@@ -42,8 +42,8 @@ function BuscaBem() {
   return <section className="gestao-page operacao-page">
     <header className="page-header bem-historico-cabecalho">
       <div>
-        <h2>Ficha do Bem</h2>
-        <p>Consulte os chamados e as solicitações de um bem e envie recados internos às equipes de Patrimônio, Manutenção Civil e Equipamentos.</p>
+        <h2>Histórico Patrimonial</h2>
+        <p>Consulte os chamados e as solicitações vinculados ao número de tombamento.</p>
       </div>
     </header>
     <section className="equipamento-secao bem-busca" aria-label="Busca e resultados de bens">
@@ -74,9 +74,6 @@ function FichaBem({ id }: { id: string }) {
   const acesso = acessosOperacao(usuario);
   const caminho = '/bens-integrados/' + id;
   const { dados, carregando, falha, recarregar } = useCarga(() => api.get<Ficha>(caminho), true, 'Não foi possível consultar o histórico.');
-  const [destino, setDestino] = useState<Area>('TODOS');
-  const [assunto, setAssunto] = useState<Exclude<Assunto, 'INFRAESTRUTURA'>>('ACOMPANHAMENTO');
-  const [texto, setTexto] = useState('');
   const [erro, setErro] = useState('');
   const [mensagem, setMensagem] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -125,13 +122,6 @@ function FichaBem({ id }: { id: string }) {
     void executar(async () => { await api.post(caminho + '/infraestrutura', entrada); mostrarInfra(false); },
       'Chamado civil aberto e equipe de Civil avisada.');
   }
-  function enviarRecado(evento: FormEvent) {
-    evento.preventDefault();
-    void executar(async () => {
-      await api.post(caminho + '/recados', { destino: assunto === 'AVALIAR_BAIXA' ? 'PATRIMONIO' : destino, assunto, texto });
-      setTexto('');
-    }, 'Recado enviado à equipe interna.');
-  }
   function vincular(evento: FormEvent) {
     evento.preventDefault();
     void executar(async () => {
@@ -147,6 +137,7 @@ function FichaBem({ id }: { id: string }) {
           {bem.valorAquisicao != null && ' · Aquisição ' + formatarMoeda(bem.valorAquisicao)}</p>
       </div>
       <div className="actions-row">
+        <Link className="btn btn-outline" to={`/conversas?canal=setores&bem=${encodeURIComponent(bem.tombamento)}`}>Conversar Sobre Este Item</Link>
         <Link className="btn btn-outline" to="/historico-do-bem">Buscar Outro Bem</Link>
         {acesso.patrimonio && bem.status !== 'BAIXADO' && <button className="btn btn-primary" type="button"
           aria-expanded={infra} aria-controls={infra ? 'bem-infraestrutura' : undefined} onClick={() => mostrarInfra(!infra)}>
@@ -179,10 +170,9 @@ function FichaBem({ id }: { id: string }) {
     {proporcao > .5 && maiorCusto && <aside className="operacao-alerta">
       <strong>Manutenção acima de 50% do Valor de Aquisição</strong>
       <span>{codigoManutencao(maiorCusto.numero)} · {formatarMoeda(custo)} · {(proporcao * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% do valor do bem.</span>
-      <div><button className="btn btn-outline" type="button" onClick={() => {
-        setAssunto('AVALIAR_BAIXA');
-        setTexto(`Solicito avaliação de baixa. O chamado ${codigoManutencao(maiorCusto.numero)} tem valor de ${formatarMoeda(custo)}, acima de 50% do valor de aquisição de ${formatarMoeda(aquisicao)}.`);
-      }}>Preparar Pedido de Avaliação de Baixa</button></div>
+      <div><Link className="btn btn-outline" to={`/conversas?${new URLSearchParams({
+        canal: 'setores', bem: bem.tombamento, destino: 'PATRIMONIO', assunto: 'Avaliação de Baixa',
+      })}`}>Solicitar Avaliação de Baixa</Link></div>
     </aside>}
     <div className="operacao-grade">
       <section className="equipamento-secao bem-painel" aria-labelledby="chamados-bem-titulo">
@@ -203,24 +193,7 @@ function FichaBem({ id }: { id: string }) {
         </form>}
       </section>
       <section className="equipamento-secao bem-painel" aria-labelledby="conversa-bem-titulo">
-        <h3 id="conversa-bem-titulo">Recados Internos</h3>
-        <p>O setor escolhido recebe o alerta no sino e consulta o recado na Central de Comunicação.</p>
-        <form className="operacao-form" onSubmit={enviarRecado}>
-          <div className="operacao-filtros">
-            <label className="field">Assunto<select value={assunto} onChange={e => setAssunto(e.target.value as typeof assunto)}>
-              <option value="ACOMPANHAMENTO">Acompanhamento</option><option value="AVALIAR_BAIXA">Avaliação de Baixa</option>
-            </select></label>
-            <label className="field">Setor Destinatário<select value={assunto === 'AVALIAR_BAIXA' ? 'PATRIMONIO' : destino}
-              disabled={assunto === 'AVALIAR_BAIXA'} onChange={e => setDestino(e.target.value as Area)}>
-              {Object.entries(AREAS).map(([id, nome]) => <option value={id} key={id}>{nome}</option>)}
-            </select></label>
-          </div>
-          <label className="field">Recado<textarea required minLength={3} maxLength={3000} rows={3} value={texto} onChange={e => setTexto(e.target.value)} /></label>
-          <div className="actions-row">
-            <button className="btn btn-outline" type="button" onClick={recarregar}>Atualizar</button>
-            <button className="btn btn-primary" disabled={ocupado || texto.trim().length < 3}>Enviar Recado</button>
-          </div>
-        </form>
+        <h3 id="conversa-bem-titulo">Recados Anteriores</h3>
         {recados.length === 0 ? <p className="bem-recados">Nenhum recado registrado.</p>
         : <ul className="operacao-lista bem-recados">{recados.map(recado => <li key={recado.id}>
           <strong>{ASSUNTOS[recado.assunto]} · {AREAS[recado.destino]}</strong>

@@ -1,6 +1,7 @@
 import { pedidosAcessoRouter } from './modules/acesso/pedidos-acesso.routes';
 import express from 'express';
 import 'express-async-errors';
+import { comunicacaoRouter } from './modules/operacao/comunicacao.routes';
 import { bensIntegradosRouter } from './modules/operacao/bens-integrados.routes';
 import { gestaoBensRouter } from './modules/operacao/gestao-bens.routes';
 import { planejadorRouter } from './modules/operacao/planejador.routes';
@@ -99,6 +100,7 @@ export function criarApp() {
   app.use('/projetos', projetosRouter);
   app.use('/categorias', categoriasRouter);
   app.use('/equipamentos', equipamentosRouter);
+  app.use('/comunicacao', comunicacaoRouter);
   app.use('/bens-integrados', bensIntegradosRouter);
   app.use('/gestao-bens', gestaoBensRouter);
   app.use('/planejador', planejadorRouter);

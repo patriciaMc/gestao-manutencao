@@ -805,7 +805,7 @@
         bens: carregarInventario('bens', bensIniciais), carregar: carregarInventario, salvar: salvarInventario, json, erro,
       });
     }
-    if (/^\/(planejador|bens-integrados|gestao-bens|monitoramento-sla)(?:\/|$)/.test(rota)) {
+    if (/^\/(planejador|bens-integrados|gestao-bens|monitoramento-sla|comunicacao)(?:\/|$)/.test(rota)) {
       return window.sgpOperacaoDemo.atender({
         rota, metodo, url, opcoes, atual, perfis, carregar: carregarInventario, salvar: salvarInventario,
         carregarChamados: carregar, salvarChamados: salvar, bensIniciais, unidadesIniciais, categoriasIniciais: categorias,

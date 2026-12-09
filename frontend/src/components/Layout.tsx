@@ -197,7 +197,7 @@ export function Layout() {
     location.pathname === '/'
       ? 'Início'
       : location.pathname.startsWith('/historico-do-bem')
-      ? 'Ficha do Bem'
+      ? 'Histórico Patrimonial'
       : location.pathname === '/painel-executivo'
       ? 'Modo Executivo'
       : location.pathname === '/gestao-pdca'
@@ -373,9 +373,6 @@ export function Layout() {
           </NavLink>}
           {usuario.perfil !== 'SEM_ACESSO' && !impersonando && <NavLink to="/planejador" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
             <IconeAtas /><span className="sidebar-rotulo">Meu Planner</span>
-          </NavLink>}
-          {operacao.historico && <NavLink to="/historico-do-bem" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
-            <IconeInventario /><span className="sidebar-rotulo">Ficha do Bem</span>
           </NavLink>}
           {usuario.perfil === 'TERCEIRIZADA' && <NavLink to="/perfil-empresa" onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
@@ -694,7 +691,7 @@ export function Layout() {
                       </li>
                     ))}</ul>}
                   {Boolean(recados?.total) && <Link to="/conversas?canal=recados" onClick={e => e.currentTarget.closest('details')?.removeAttribute('open')}>
-                    Recados Internos <ContagemNaoLidas total={recados?.total ?? 0} />
+                    Avisos Internos <ContagemNaoLidas total={recados?.total ?? 0} />
                   </Link>}
                   <Link to="/conversas" onClick={(e) => {
                     const menu = e.currentTarget.closest('details');

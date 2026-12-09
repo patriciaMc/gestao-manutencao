@@ -211,6 +211,7 @@ model ModeloPermissoes {
 }
 
 model Usuario {
+  mensagensInternas MensagemInterna[]
   cotacoesEnviadas CotacaoOrcamento[] @relation("CotacaoEnviadaPor")
   ordensGeradas    OrdemServico[]     @relation("OrdemGeradaPor")
   documentosOS     DocumentoOS[]      @relation("DocumentoEnviadoPor")
@@ -1669,4 +1670,34 @@ model GovernancaPolitica {
   obrigatoria Boolean @default(false)
 
   @@map("governanca_politica")
+}
+
+
+model ConversaInterna {
+  id            String @id @default(uuid())
+  assunto       String @db.VarChar(120)
+  autorId       String @map("autor_id")
+  destino       AreaRecadoBem?
+  participantes String[] @default([])
+  referenciaTipo String? @map("referencia_tipo")
+  referenciaId   String? @map("referencia_id")
+  atualizadaEm  DateTime @updatedAt @map("atualizada_em")
+  mensagens     MensagemInterna[]
+
+  @@index([atualizadaEm])
+  @@index([participantes], type: Gin)
+  @@map("conversa_interna")
+}
+
+model MensagemInterna {
+  id         String @id @default(uuid())
+  conversaId String @map("conversa_id")
+  conversa   ConversaInterna @relation(fields: [conversaId], references: [id], onDelete: Cascade)
+  autorId    String @map("autor_id")
+  autor      Usuario @relation(fields: [autorId], references: [id], onDelete: Restrict)
+  texto      String @db.VarChar(2000)
+  criadoEm   DateTime @default(now()) @map("criado_em")
+
+  @@index([conversaId, criadoEm])
+  @@map("mensagem_interna")
 }

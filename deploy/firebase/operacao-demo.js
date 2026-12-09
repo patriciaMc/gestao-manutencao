@@ -25,10 +25,114 @@
       bensIniciais, unidadesIniciais, categoriasIniciais, solicitacoesIniciais, guardarFoto, camposChamado, json, erro } = contexto;
     const partes = rota.split('/').filter(Boolean);
     const [recurso, id, acao] = partes;
-    if (!['planejador', 'bens-integrados', 'gestao-bens', 'monitoramento-sla'].includes(recurso)) return null;
+    if (!['planejador', 'bens-integrados', 'gestao-bens', 'monitoramento-sla', 'comunicacao'].includes(recurso)) return null;
     const entrada = () => typeof opcoes.body === 'string' ? JSON.parse(opcoes.body) : Object.fromEntries(opcoes.body ?? []);
     const salvo = (dados, status = 200) => json(dados, status);
     const semCorpo = () => new Response(null, { status: 204 });
+
+    if (recurso === 'comunicacao') {
+      if (!areas(atual).length) return erro('A Central Interna é restrita às equipes autorizadas.', 403);
+      const contas = [...new Map([...perfis.values()].map(p => [p.id, p])).values()].filter(p => areas(p).length && p.ativo !== false);
+      const chave = 'conversas-internas';
+      const topicos = carregar(chave, []);
+      const privado = url.searchParams.get('canal') === 'privadas';
+      const visivel = topico => Boolean(topico.destino) || topico.participantes.includes(atual.id);
+      const publica = topico => topico.destino ? 'setores' : 'privadas';
+      const destinoValido = destino => ['TODOS', 'PATRIMONIO', 'CIVIL', 'EQUIPAMENTO'].includes(destino);
+      const href = topico => `/conversas?canal=${publica(topico)}&topico=${topico.id}`;
+      const novaMensagem = texto => ({ id: crypto.randomUUID(), texto, criadoEm: new Date().toISOString(),
+        autor: { id: atual.id, nome: atual.nome, perfil: atual.perfil } });
+      function avisar(topico, criadoEm) {
+        const avisos = carregar('avisos-chat', {});
+        for (const pessoa of contas) {
+          if (pessoa.id === atual.id) continue;
+          const recebe = topico.destino
+            ? topico.destino === 'TODOS' || areas(pessoa).includes(topico.destino) || pessoa.id === topico.autorId
+            : topico.participantes.includes(pessoa.id);
+          if (!recebe) continue;
+          const aviso = { id: crypto.randomUUID(), tipo: TIPO, titulo: topico.destino ? 'Nova mensagem entre setores' : 'Nova mensagem privada',
+            mensagem: topico.destino ? topico.assunto : 'Abra a conversa na Central de Comunicação.', href: href(topico), criadoEm, lidaEm: null };
+          avisos[pessoa.id] = [aviso, ...(avisos[pessoa.id] ?? [])];
+        }
+        salvar('avisos-chat', avisos);
+      }
+      function referencia(ref) {
+        if (!ref) return null;
+        const { tipo, codigo, registroId } = ref;
+        if (tipo === 'BEM') {
+          const bem = carregar('bens', bensIniciais).find(b => registroId ? b.id === registroId : b.tombamento === codigo);
+          return bem ? { tipo, id: bem.id, codigo: bem.tombamento, titulo: bem.descricao, unidade: bem.unidade?.nome,
+            href: '/historico-do-bem/' + bem.id, status: null } : null;
+        }
+        if (!['MAN', 'SOL'].includes(tipo)) return null;
+        const itens = tipo === 'MAN' ? carregarChamados() : carregar('solicitacoes-patrimoniais', solicitacoesIniciais);
+        const numero = Number(codigo?.toUpperCase().replace(new RegExp('^' + tipo + '-?'), ''));
+        const item = itens.find(c => registroId ? c.id === registroId : c.numero === numero);
+        return item ? { tipo, id: item.id, codigo: tipo + '-' + String(item.numero).padStart(4, '0'),
+          titulo: item.titulo, unidade: item.unidade?.nome ?? item.unidadeOrigem?.nome,
+          href: (tipo === 'MAN' ? '/manutencoes/' : '/solicitacoes/') + item.id, status: item.status } : null;
+      }
+      if (metodo === 'GET' && id === 'pessoas') {
+        const busca = (url.searchParams.get('busca') ?? '').trim();
+        return salvo(busca.length < 2 ? [] : contas.filter(p => p.id !== atual.id && corresponde(busca, [p.nome, p.funcao]))
+          .slice(0, 30).map(p => ({ id: p.id, nome: p.nome, funcao: p.funcao, tipoConta: p.tipoConta, areas: areas(p) })));
+      }
+      if (metodo === 'GET' && !id) {
+        const pagina = Math.max(1, Number(url.searchParams.get('pagina')) || 1);
+        const lista = topicos.filter(t => visivel(t) && privado === !t.destino).sort((a, b) => b.atualizadaEm.localeCompare(a.atualizadaEm));
+        return salvo({ topicos: lista.slice((pagina - 1) * 20, pagina * 20).map(({ id, assunto, destino, atualizadaEm }) =>
+          ({ id, assunto, destino, atualizadaEm })), total: lista.length });
+      }
+      if (metodo === 'POST' && !id) {
+        const dados = entrada();
+        const assunto = dados.assunto?.trim();
+        const texto = dados.texto?.trim();
+        if (!assunto || assunto.length < 3 || assunto.length > 120 || !texto || texto.length > 2000) {
+          return erro('Informe um assunto e uma mensagem válidos.', 422);
+        }
+        const priv = dados.canal === 'privadas';
+        const pessoas = Array.isArray(dados.pessoas) ? [...new Set(dados.pessoas.filter(p => p !== atual.id))] : [];
+        if (priv ? !pessoas.length || pessoas.length > 15 || pessoas.some(p => !contas.some(c => c.id === p))
+          : dados.canal !== 'setores' || !destinoValido(dados.destino)) return erro('Confira os destinatários.', 422);
+        const ref = referencia(dados.referencia);
+        if (dados.referencia && !ref) return erro('Referência não encontrada.', 422);
+        const mensagem = novaMensagem(texto);
+        const topico = { id: crypto.randomUUID(), assunto, autorId: atual.id, destino: priv ? null : dados.destino,
+          participantes: priv ? [atual.id, ...pessoas] : [], referencia: ref && { tipo: ref.tipo, registroId: ref.id },
+          atualizadaEm: mensagem.criadoEm, mensagens: [mensagem] };
+        salvar(chave, [topico, ...topicos]);
+        avisar(topico, mensagem.criadoEm);
+        return salvo({ id: topico.id }, 201);
+      }
+      const topico = topicos.find(t => t.id === id && visivel(t));
+      if (!topico) return erro('Conversa não encontrada.', 404);
+      if (metodo === 'GET' && !acao) return salvo({ id, assunto: topico.assunto, destino: topico.destino,
+        pessoas: contas.filter(p => topico.participantes.includes(p.id)).map(p => ({ id: p.id, nome: p.nome })),
+        referencia: referencia(topico.referencia) });
+      if (metodo === 'GET' && partes[3] === 'eventos') return erro('Atualização periódica na demonstração.', 501);
+      if (metodo === 'GET' && acao === 'mensagens') {
+        const depois = url.searchParams.get('depois') ?? '';
+        return salvo(topico.mensagens.filter(m => m.criadoEm > depois).slice(-500));
+      }
+      if (metodo === 'POST' && partes[3] === 'lida') {
+        const { ate } = entrada();
+        const avisos = carregar('avisos-chat', {});
+        avisos[atual.id] = (avisos[atual.id] ?? []).map(aviso =>
+          aviso.href === href(topico) && !aviso.lidaEm && aviso.criadoEm <= ate ? { ...aviso, lidaEm: new Date().toISOString() } : aviso);
+        salvar('avisos-chat', avisos);
+        return semCorpo();
+      }
+      if (metodo === 'POST' && acao === 'mensagens') {
+        const texto = entrada().texto?.trim();
+        if (!texto || texto.length > 2000) return erro('Informe uma mensagem válida.', 422);
+        const mensagem = novaMensagem(texto);
+        salvar(chave, topicos.map(t => t.id === id
+          ? { ...t, atualizadaEm: mensagem.criadoEm, mensagens: [...t.mensagens, mensagem] } : t));
+        avisar(topico, mensagem.criadoEm);
+        return salvo(mensagem, 201);
+      }
+      return erro('Operação indisponível.', 404);
+    }
 
     if (recurso === 'planejador') {
       if (atual.perfil === 'SEM_ACESSO') return erro('Acesso restrito.', 403);

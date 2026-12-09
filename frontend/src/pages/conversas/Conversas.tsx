@@ -12,6 +12,7 @@ import type { ConversaResumo } from '../../types';
 import { NOME_CHAT, caminhoConversa, caminhoMensagens, caminhoOrigem, codigoConversa, tituloConversa, type ContextoConversa } from '../../utils/conversas';
 import { formatarDataHora } from '../../utils/format';
 import { acessosOperacao } from '../operacao/acesso';
+import { ComunicacaoInterna } from './ComunicacaoInterna';
 import './Conversas.css';
 
 // Lista de conversas no corpo da página: ponto de partida no celular (onde o menu lateral fica fechado)
@@ -127,18 +128,21 @@ function BuscarChamado({ prestador }: { prestador: boolean }) {
 }
 
 export function Conversas() {
-  const { usuario } = useAuth();
+  const { usuario, impersonando } = useAuth();
   const { conversas, erro, recarregar } = useConversas();
   const [params, setParams] = useSearchParams();
   const interno = usuario?.perfil === 'OPERADOR';
   const podeVerRecados = acessosOperacao(usuario).historico;
   const prestador = usuario?.perfil === 'TERCEIRIZADA';
   const canais = [
+    ...(podeVerRecados ? [{ id: 'setores', nome: 'Entre Setores' },
+      ...(!impersonando ? [{ id: 'privadas', nome: 'Privadas' }] : [])] : []),
     ...(!prestador ? [{ id: 'unidades', nome: 'Chamados das Unidades' }] : []),
     ...(interno || prestador ? [{ id: 'prestadores', nome: prestador ? 'Setor de Manutenção' : 'Prestadores' }] : []),
-    ...(podeVerRecados ? [{ id: 'recados', nome: 'Recados Internos' }] : []),
+    ...(podeVerRecados ? [{ id: 'recados', nome: 'Avisos Internos' }] : []),
   ];
   const canal = canais.find(item => item.id === params.get('canal')) ?? canais[0];
+  const internoDireto = canal.id === 'setores' || canal.id === 'privadas';
   const recados = canal.id === 'recados';
   const { avisos, erro: erroRecados } = useAvisosDeRecados(podeVerRecados && recados);
   const lista = conversas?.filter(c => Boolean(c.canalPrestador) === (canal.id === 'prestadores')) ?? null;
@@ -165,8 +169,9 @@ export function Conversas() {
         {canais.map(item => <button key={item.id} type="button" className={`btn ${item.id === canal.id ? 'btn-primary' : 'btn-outline'}`}
           aria-pressed={item.id === canal.id} onClick={() => setParams({ canal: item.id })}>{item.nome}</button>)}
       </nav>
+      {internoDireto ? <ComunicacaoInterna key={canal.id} canal={canal.id === 'privadas' ? 'privadas' : 'setores'} /> : <>
       <p className="conversa-orientacao">{recados
-        ? 'O setor escolhido recebe o alerta no sino. Abra o recado para ler e responder na Ficha do Bem.'
+        ? 'Abra um aviso para consultar a conversa ou o registro de origem.'
         : canal.id === 'prestadores'
           ? 'O sino avisa o prestador vinculado ou, quando ele responde, a triagem, a gestão de manutenção e os perfis autorizados do setor.'
           : 'O sino avisa a equipe responsável quando a unidade escreve. Quando o setor responde, o aviso vai para a unidade do chamado.'}</p>
@@ -185,6 +190,7 @@ export function Conversas() {
             </li>)}</ul>}
         </> : <ListaConversas conversas={lista} erro={erro} aoTentar={recarregar} />}
       </div>
+      </>}
     </section>
   );
 }
