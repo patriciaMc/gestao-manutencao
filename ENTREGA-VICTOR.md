@@ -28,7 +28,7 @@ Victor e equipe de TI, a demonstração está disponível para os testes de Patr
 
 A rodada de navegador conferiu **22 contas fictícias** e **12 telas em três larguras**. Os 36 cenários de largura passaram sem rolagem horizontal da página. A revisão dos PDFs conferiu os destinos do sumário e as imagens das páginas. O fluxo Civil tem evidência de abertura com foto, triagem, isolamento de prestadores, orçamento, OS, aceite da unidade, medição e certificação.
 
-A suíte da interface registrou **383 testes aprovados e 78 falhas em 461**, envolvendo também fluxos de manutenção e solicitações. Esses casos, o percurso completo de Equipamentos e a conciliação financeira seguem para revalidação. A decisão de produção cabe aos responsáveis após a homologação.
+A API passou nos **850 testes das 72 suítes** com um PostgreSQL descartável. A suíte da interface registrou **383 testes aprovados e 78 falhas em 461**, envolvendo também fluxos de manutenção e solicitações. Esses casos, o percurso completo de Equipamentos e a conciliação financeira seguem para revalidação. A decisão de produção cabe aos responsáveis após a homologação.
 
 ## Onde está o código desta entrega
 
