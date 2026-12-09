@@ -45,7 +45,12 @@ services:
       - '127.0.0.1:3333:3333'
 
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_POWERBI_PATRIMONIO_URL: ${VITE_POWERBI_PATRIMONIO_URL:-}
+        VITE_POWERBI_CIVIL_URL: ${VITE_POWERBI_CIVIL_URL:-}
+        VITE_POWERBI_EQUIPAMENTOS_URL: ${VITE_POWERBI_EQUIPAMENTOS_URL:-}
     restart: unless-stopped
     depends_on:
       - api
