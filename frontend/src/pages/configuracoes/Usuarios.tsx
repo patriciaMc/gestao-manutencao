@@ -10,12 +10,14 @@ import { StatusPill } from '../../components/StatusPill';
 export interface UsuarioLista extends Usuario {
   unidade?: { nome: string } | null;
   ativo: boolean;
+  contaDemonstracao?: boolean;
 }
 
 const VISUALIZACOES = [
   { valor: '', rotulo: 'Todos' },
   { valor: 'ativo', rotulo: 'Ativos' },
   { valor: 'inativo', rotulo: 'Inativos' },
+  { valor: 'teste', rotulo: 'Usuários de Teste' },
 ];
 
 export function Usuarios() {
@@ -56,9 +58,9 @@ export function Usuarios() {
         erro={erro}
         onRecarregar={carregar}
         chave={(u) => u.id}
-        textoBusca={(u) => [u.nome, u.email, u.matricula, u.numeroUsuarioPrefeitura, u.ipFixo, u.tipoConta ? ROTULO_TIPO_CONTA[u.tipoConta] : undefined]}
+        textoBusca={(u) => [u.nome, u.email, u.matricula, u.numeroUsuarioPrefeitura, u.ipFixo, u.unidade?.nome, u.prestadorNome, u.tipoConta ? ROTULO_TIPO_CONTA[u.tipoConta] : undefined]}
         visualizacoes={VISUALIZACOES}
-        correspondeVisualizacao={(u, valor) => (valor === 'ativo' ? u.ativo : !u.ativo)}
+        correspondeVisualizacao={(u, valor) => (valor === 'teste' ? Boolean(u.usuarioTeste) : valor === 'ativo' ? u.ativo : !u.ativo)}
         colunas={[
           {
             titulo: 'Usuário',
@@ -68,7 +70,7 @@ export function Usuarios() {
                   <Link
                     className="inventario-equipamento-link"
                     to={`/configuracoes/usuarios/${u.id}`}
-                    aria-label={`Editar usuário ${u.nome}`}
+                    aria-label={`${u.contaDemonstracao ? 'Consultar' : 'Editar'} usuário ${u.nome}`}
                   >
                     {u.nome}
                   </Link>
@@ -88,7 +90,7 @@ export function Usuarios() {
             celula: (u) => (
               <>
                 <div>{u.tipoConta ? `${ROTULO_PERFIL[u.perfil]} · ${ROTULO_TIPO_CONTA[u.tipoConta]}` : ROTULO_PERFIL[u.perfil]}</div>
-                <div className="cadastro-sub">{u.unidade?.nome ?? '--'}</div>
+                <div className="cadastro-sub">{u.prestadorNome ?? u.unidade?.nome ?? u.unidadeNome ?? '—'}</div>
               </>
             ),
           },

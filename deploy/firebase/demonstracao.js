@@ -1567,6 +1567,10 @@
       if (!atual.permissoes.includes('USUARIOS_ADMINISTRAR')) return erro('Acesso restrito.', 403);
       const [, prestadorId, id] = rotaUsuario;
       const contas = carregarInventario('contas-ficticias', []);
+      const modelos = [...new Map([...perfis.values()].map(conta => [conta.id, conta])).values()]
+        .map(conta => ({ ...conta, ativo: true, usuarioTeste: true, contaDemonstracao: true,
+          unidade: conta.unidadeId ? { nome: conta.unidadeNome } : null }));
+      const lista = [...modelos, ...contas];
       const tiposConta = {
         SAP: 'OPERADOR', GESTOR: 'OPERADOR', ADMINISTRADOR: 'OPERADOR', TECNICO: 'OPERADOR', APOIO: 'UNIDADE', COORDENACAO: 'UNIDADE',
         TRIAGEM_CIVIL: 'OPERADOR', TRIAGEM_EQUIPAMENTOS: 'OPERADOR', GESTOR_MANUTENCAO: 'OPERADOR',
@@ -1598,7 +1602,13 @@
         try { return Boolean(new URL(`http://[${ip}]`).hostname); } catch { return false; }
       }
       const tipos = ['OPERADOR', 'UNIDADE', 'GALPAO', 'TERCEIRIZADA', 'SEM_ACESSO'];
-      if (metodo === 'GET') return json(prestadorId ? contas.filter((conta) => conta.perfil === 'TERCEIRIZADA' && conta.prestadorId === prestadorId) : contas);
+      if (metodo === 'GET') {
+        if (id) {
+          const conta = lista.find(usuario => usuario.id === id);
+          return conta ? json(conta) : erro('Usuário não encontrado.', 404);
+        }
+        return json(prestadorId ? contas.filter(conta => conta.perfil === 'TERCEIRIZADA' && conta.prestadorId === prestadorId) : lista);
+      }
       if (metodo === 'POST' && !id) {
         const dados = JSON.parse(opcoes.body);
         const email = dados.email?.trim().toLowerCase();
@@ -1620,6 +1630,7 @@
         return json(novo, 201);
       }
       if (metodo === 'PATCH' && id) {
+        if (modelos.some(conta => conta.id === id)) return erro('As contas da demonstração ficam disponíveis para consulta e simulação.', 403);
         const anterior = contas.find((conta) => conta.id === id);
         if (!anterior) return erro('Usuário não encontrado.', 404);
         const { senha: _senha, ...dados } = JSON.parse(opcoes.body);

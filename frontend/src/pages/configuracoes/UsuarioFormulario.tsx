@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../../auth/AuthContext';
 import { api } from '../../api/client';
 import { PaginaCadastro } from '../../components/PaginaCadastro';
 import { useCarga } from '../../hooks/useCarga';
@@ -85,6 +86,62 @@ const ORIENTACAO_MODELO: Partial<Record<ModeloInterno, string>> = {
   ADMINISTRATIVO: 'Acompanha contratos e atas, consulta dados financeiros e relatórios e prepara medições.',
 };
 const VAZIO = { ipFixo: '', numeroUsuarioPrefeitura: '', setorId: '', funcao: '', usuarioSei: '', senha: '', nome: '', email: '', matricula: '', perfil: '', tipoConta: '' as TipoConta | '', unidadeId: '', prestadorId: '', ativo: true, usuarioTeste: false, permissoes: [] as string[] };
+
+function ContaDemonstracao({ conta }: { conta: UsuarioLista }) {
+  const { usuario, entrarComo } = useAuth();
+  const [simulando, definirSimulando] = useState(false);
+  const [erro, definirErro] = useState('');
+  const grupos = GRUPOS_PERMISSOES.map(grupo => ({
+    ...grupo, permissoes: grupo.permissoes.filter(permissao => conta.permissoes?.includes(permissao.id)),
+  })).filter(grupo => grupo.permissoes.length);
+  const vinculo = conta.prestadorNome ?? conta.unidade?.nome ?? conta.unidadeNome;
+  const papel = conta.tipoConta ? ROTULO_TIPO_CONTA[conta.tipoConta] : ROTULO_PERFIL[conta.perfil];
+
+  async function simular() {
+    definirSimulando(true);
+    definirErro('');
+    try { await entrarComo(conta.id); }
+    catch (falha) {
+      definirErro(falha instanceof Error ? falha.message : 'Não foi possível simular o perfil.');
+      definirSimulando(false);
+    }
+  }
+
+  return <section className="gestao-page equipamento-pagina demonstracao-usuario" aria-labelledby="modelo-usuario">
+    <header className="equipamento-pagina-cabecalho">
+      <div><h2 id="modelo-usuario">{conta.nome}</h2><p>Conta fictícia de demonstração</p></div>
+      <div className="novo-equipamento-acoes">
+        <Link to="/configuracoes/usuarios" className="btn btn-outline">Voltar aos Usuários</Link>
+        {usuario?.id !== conta.id && <button type="button" className="btn btn-primary" disabled={simulando}
+          onClick={() => void simular()}>{simulando ? 'Entrando…' : 'Simular Este Perfil'}</button>}
+      </div>
+    </header>
+    {erro && <p className="error-banner" role="alert">{erro}</p>}
+    <div className="demonstracao-usuario-grade">
+      <section className="equipamento-secao">
+        <h3>Configuração da Conta</h3>
+        <dl className="equipamento-dados">
+          <div><dt>Perfil de Acesso</dt><dd>{papel}</dd></div>
+          <div><dt>Tipo de Acesso</dt><dd>{ROTULO_PERFIL[conta.perfil]}</dd></div>
+          <div><dt>E-mail</dt><dd>{conta.email}</dd></div>
+          <div><dt>Matrícula</dt><dd>{conta.matricula ?? '—'}</dd></div>
+          {vinculo && <div><dt>{conta.prestadorId ? 'Empresa Prestadora' : conta.perfil === 'GALPAO' ? 'Galpão' : 'Unidade'}</dt><dd>{vinculo}</dd></div>}
+        </dl>
+      </section>
+      <section className="equipamento-secao">
+        <h3>Permissões de Acesso</h3>
+        {grupos.length ? <div className="demonstracao-usuario-permissoes">
+          {grupos.map(grupo => <section key={grupo.grupo}>
+            <h4>{grupo.grupo}</h4>
+            <ul>{grupo.permissoes.map(permissao => <li key={permissao.id}>{permissao.rotulo}</li>)}</ul>
+          </section>)}
+        </div> : <p>{conta.perfil === 'TERCEIRIZADA'
+          ? 'O acesso aos chamados e contratos depende da empresa vinculada e da modalidade do prestador.'
+          : 'O acesso segue o perfil e o vínculo da conta.'}</p>}
+      </section>
+    </div>
+  </section>;
+}
 
 export function UsuarioFormulario() {
   const { id } = useParams();
@@ -251,6 +308,8 @@ export function UsuarioFormulario() {
       permissoes: permissoesModelo ?? (perfil === atual.perfil ? atual.permissoes : []),
     }));
   }
+
+  if (usuario?.contaDemonstracao && usuario.id === id) return <ContaDemonstracao key={id} conta={usuario} />;
 
   return (
     <PaginaCadastro

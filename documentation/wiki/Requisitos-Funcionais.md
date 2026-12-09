@@ -479,6 +479,12 @@ As contas antigas com o perfil genérico **Terceirizada** continuam usando o ví
 
 Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNPJs ilustrativos, e-mails de exemplo, contratos e chamados fictícios próprios. As contas de teste estão disponíveis em **Entrar Como** e no painel da demonstração.
 
+## Contas de Demonstração
+
+Em **Configurações → Usuários**, a visualização **Usuários de Teste** reúne as contas fictícias da simulação. Abra uma conta para consultar o perfil, o vínculo com unidade, galpão ou empresa e as permissões atribuídas. **Simular Este Perfil** abre o sistema com os acessos da conta selecionada. O menu do usuário permite voltar à sessão de origem.
+
+As contas de exemplo vêm preenchidas na demonstração. Os cadastros manuais da demonstração continuam disponíveis para edição na mesma lista.
+
 ## Modo Executivo
 
 O menu lateral abre o **Modo Executivo**. O Gestor de Patrimônio consulta solicitações e inventário. O Gestor de Manutenção alterna entre Civil e Equipamentos. O servidor valida o escopo da área e as permissões operacionais da conta.
