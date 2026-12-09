@@ -39,7 +39,7 @@ describe('Menu de Manutenção e modelos de acesso', () => {
     ['ADMINISTRATIVO_EQUIPAMENTOS', 'Equipamentos', '/atas?modalidade=EQUIPAMENTO', '/relatorios/manutencao-equipamentos', '/administracao/medicoes?modalidade=EQUIPAMENTO'],
   ] as const)('limita o menu de %s ao setor %s', async (modelo, setor, atas, relatorios, medicao) => {
     abrir('/', modelo, ['ATAS_GERENCIAR', 'RELATORIOS_VISUALIZAR', 'MONITORAMENTO_CONTRATUAL_EDITAR',
-      ...(medicao ? ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR'] : [])]);
+      ...(medicao ? ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_MEDICAO_PREPARAR', 'CONTRATOS_CONSULTAR'] : [])]);
     const modulo = within(await screen.findByRole('group', { name: setor }));
     const menu = within(modulo.getByRole('group', { name: 'Administração' }));
     expect(modulo.getByRole('button', { name: 'Administração' })).toBeVisible();
@@ -160,5 +160,54 @@ it.each([
     expect(permissoes.includes('MANUTENCAO_TRIAR')).toBe(manutencao);
     expect(permissoes.includes('INVENTARIO_GERENCIAR')).toBe(patrimonio);
     expect(permissoes.includes('USUARIOS_ADMINISTRAR')).toBe(usuarios);
+  });
+});
+
+describe('Menu lateral de Gerência', () => {
+  it.each([
+    ['GESTOR_MANUTENCAO', ['Gestão Civil', 'Gestão de Equipamentos']],
+    ['GESTOR_PATRIMONIO', ['Gestão de Patrimônio']],
+    ['GESTOR', ['Gestão de Patrimônio', 'Gestão Civil', 'Gestão de Equipamentos']],
+  ] as const)('agrupa os atalhos por setor para %s', async (tipo, setores) => {
+    abrir('/', tipo, [
+      'INVENTARIO_GERENCIAR', 'SOLICITACOES_GERENCIAR', 'MANUTENCAO_CONSULTAR',
+      'MANUTENCAO_MEDICAO_CONFERIR', 'RELATORIOS_VISUALIZAR', 'GOVERNANCA_GERIR',
+    ]);
+    const menu = within(await screen.findByRole('group', { name: /^Gerência$/ }));
+    expect(menu.getByRole('link', { name: 'Modo Executivo' })).toHaveAttribute('href', '/painel-executivo');
+    expect(menu.getByRole('link', { name: 'Gestão PDCA' })).toHaveAttribute('href', '/gestao-pdca');
+    for (const setor of ['Gestão de Patrimônio', 'Gestão Civil', 'Gestão de Equipamentos'] as const) {
+      const habilitado = setores.some(nome => nome === setor);
+      const botao = menu.queryByRole('button', { name: setor });
+      expect(Boolean(botao)).toBe(habilitado);
+      if (!botao) continue;
+      await userEvent.click(botao);
+      const grupo = within(menu.getByRole('group', { name: setor }));
+      const patrimonial = setor === 'Gestão de Patrimônio';
+      const rota = setor === 'Gestão Civil' ? '/sla/civil' : '/sla/equipamentos';
+      expect(grupo.getByRole('link', { name: patrimonial ? 'Depreciação' : 'Monitoramento de SLA' }))
+        .toHaveAttribute('href', patrimonial ? '/patrimonio/depreciacao' : rota);
+      if (patrimonial) {
+        expect(screen.getAllByRole('link', { name: 'Depreciação' })).toHaveLength(1);
+      }
+    }
+    await userEvent.click(menu.getByRole('button', { name: /^Gerência$/ }));
+    expect(menu.queryByRole('link', { name: 'Modo Executivo' })).toBeNull();
+  });
+
+  it('preserva a participação técnica no PDCA', async () => {
+    abrir('/', 'TECNICO', ['GOVERNANCA_ATESTAR']);
+    expect(await screen.findByRole('link', { name: 'Gestão PDCA' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Gerência' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Modo Executivo' })).toBeNull();
+  });
+
+  it('mostra apenas as funções autorizadas em um perfil de gerência personalizado', async () => {
+    abrir('/', 'GESTOR_MANUTENCAO', ['GOVERNANCA_GERIR', 'MANUTENCAO_CONSULTAR']);
+    const menu = within(await screen.findByRole('group', { name: /^Gerência$/ }));
+    expect(menu.queryByRole('link', { name: 'Modo Executivo' })).toBeNull();
+    await userEvent.click(menu.getByRole('button', { name: 'Gestão Civil' }));
+    expect(menu.getByRole('link', { name: 'Monitoramento de SLA' })).toBeVisible();
+    expect(menu.queryByRole('link', { name: 'Gestão de Medição' })).toBeNull();
   });
 });

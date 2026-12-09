@@ -60,6 +60,10 @@ const TABS: TabDef[] = [
 ];
 
 const ORDEM_ADMINISTRACAO = ['atas', 'contratos', 'monitoramento', 'relatorios'];
+const AREAS_MANUTENCAO = [
+  ['civil', 'Civil', 'TRIAGEM_CIVIL'],
+  ['equipamentos', 'Equipamentos', 'TRIAGEM_EQUIPAMENTOS'],
+] as const;
 
 // Navegação própria da página de Configurações; grupos abrem seus submenus enquanto a seção está ativa
 interface SecaoConfiguracoes {
@@ -163,6 +167,15 @@ export function Layout() {
   if (!usuario) return null;
 
   const operacao = acessosOperacao(usuario);
+  const veModoExecutivo = areasExecutivas(usuario).length > 0;
+  const vePdca = PERMISSOES_GOVERNANCA.some(p => pode(usuario, p));
+  const tipoConta = usuario.tipoConta;
+  const gerenciaGeral = usuario.perfil === 'OPERADOR' &&
+    (tipoConta === 'GESTOR' || tipoConta === 'ADMINISTRADOR' || tipoConta === 'DESENVOLVEDOR' ||
+      (!tipoConta && veModoExecutivo));
+  const gerenciaPatrimonio = gerenciaGeral || tipoConta === 'GESTOR_PATRIMONIO';
+  const gerenciaManutencao = gerenciaGeral || tipoConta === 'GESTOR_MANUTENCAO';
+  const veGerencia = gerenciaPatrimonio || gerenciaManutencao;
   const setorTriagem = setorDaTriagem(usuario);
   const setorPrestador = setorDoPrestador(usuario);
   const setorAdministracao = setorDaAdministracao(usuario);
@@ -182,6 +195,29 @@ export function Layout() {
   const secoesAdministracao = secoesContratuais(usuario);
   const secoesAdministracaoPatrimonial = veSolicitacoesPatrimoniais ? secoesPatrimoniais(usuario) : [];
   const veMedicoesPagamento = moduloDaConta !== 'patrimonio' && podeConsultarMedicao(usuario);
+  const gruposGerencia = [
+    {
+      id: 'patrimonio', nome: 'Gestão de Patrimônio', icone: <IconeInventario />,
+      links: gerenciaPatrimonio && operacao.gestaoBens ? [
+        { para: '/patrimonio/depreciacao', rotulo: 'Depreciação' },
+        { para: '/patrimonio/emendas', rotulo: 'Emendas Parlamentares' },
+      ] : [],
+    },
+    ...AREAS_MANUTENCAO.map(([chave]) => ({
+      id: chave,
+      nome: chave === 'civil' ? 'Gestão Civil' : 'Gestão de Equipamentos',
+      icone: chave === 'civil' ? <IconeUnidades /> : <IconeInventario />,
+      links: gerenciaManutencao ? [
+        ...(operacao[chave] ? [{ para: `/sla/${chave}`, rotulo: 'Monitoramento de SLA' }] : []),
+        ...(operacao[chave] && podeConsultarMedicao(usuario)
+          ? [{ para: `/gestao-medicoes/${chave}`, rotulo: 'Gestão de Medição' }] : []),
+      ] : [],
+    })),
+  ].filter(grupo => grupo.links.length > 0);
+  const gerenciaAtiva = ['/painel-executivo', '/gestao-pdca'].includes(location.pathname) ||
+    gruposGerencia.some(grupo => grupo.links.some(link => link.para === location.pathname));
+  const chaveGerencia = gerenciaAtiva ? `gerencia:${location.key}` : 'gerencia';
+  const gerenciaAberta = grupoAberto(chaveGerencia, true);
   const secaoPatrimonialAtiva = ehRelatorioPatrimonial(location.pathname.split('/relatorios/')[1]) ? 'relatorios'
     : administracaoPatrimonial ? secaoContratual : undefined;
   const emConfiguracoes = location.pathname.startsWith('/configuracoes');
@@ -363,11 +399,37 @@ export function Layout() {
             <NavLink key={tab.para} to={tab.para} end onClick={fecharSidebar}
               className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>{tab.icone}<span className="sidebar-rotulo">{capitalizarPalavras(tab.rotulo)}</span></NavLink>
           ))}
-          {areasExecutivas(usuario).length > 0 && <NavLink to="/painel-executivo"
-            className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
-            <IconeRelatorios /><span className="sidebar-rotulo">Modo Executivo</span>
-          </NavLink>}
-          {PERMISSOES_GOVERNANCA.some(p => pode(usuario, p)) && <NavLink to="/gestao-pdca"
+          {veGerencia && (veModoExecutivo || vePdca || gruposGerencia.length > 0) && (
+            <div className="sidebar-modulo" role="group" aria-label="Gerência">
+              <button className="sidebar-modulo-titulo sidebar-modulo-toggle" type="button"
+                aria-expanded={gerenciaAberta} aria-controls="sidebar-opcoes-gerencia"
+                onClick={() => alternarGrupo(chaveGerencia, gerenciaAberta)}>
+                <span className="sidebar-rotulo">Gerência</span><IconeChevron />
+              </button>
+              <div id="sidebar-opcoes-gerencia" className="sidebar-modulo-opcoes" hidden={!gerenciaAberta}>
+                <div className="sidebar-submenu">
+                  {veModoExecutivo && <NavLink to="/painel-executivo" className="sidebar-sublink sidebar-sublink--com-icone" onClick={fecharSidebar}>
+                    <IconeRelatorios /><span className="sidebar-rotulo">Modo Executivo</span>
+                  </NavLink>}
+                  {vePdca && <NavLink to="/gestao-pdca" className="sidebar-sublink sidebar-sublink--com-icone" onClick={fecharSidebar}>
+                    <IconeAtas /><span className="sidebar-rotulo">Gestão PDCA</span>
+                  </NavLink>}
+                  {gruposGerencia.map(({ id, nome, icone, links }) => {
+                    const grupoId = `sidebar-gerencia-${id}`;
+                    const ativo = links.some(link => link.para === location.pathname);
+                    const chave = ativo ? `${grupoId}:${location.key}` : grupoId;
+                    const aberto = grupoAberto(chave, ativo);
+                    return <GrupoMenuLateral key={id} id={grupoId} nome={nome} icone={icone} aberto={aberto}
+                      ativo={ativo} alternar={() => alternarGrupo(chave, aberto)}>
+                      {links.map(link => <NavLink key={link.para} to={link.para} end className="sidebar-sublink"
+                        onClick={fecharSidebar}>{link.rotulo}</NavLink>)}
+                    </GrupoMenuLateral>;
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+          {!veGerencia && vePdca && <NavLink to="/gestao-pdca"
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
             <IconeRelatorios /><span>Gestão PDCA</span>
           </NavLink>}
@@ -425,7 +487,7 @@ export function Layout() {
               <div id={moduloId} className="sidebar-modulo-opcoes" hidden={!moduloAberto}>
               {veManutencao && (
                 <div className="sidebar-submenu sidebar-manutencao-areas" role="group" aria-label="Submódulos de Manutenção">
-                  {([['civil', 'Civil', 'TRIAGEM_CIVIL'], ['equipamentos', 'Equipamentos', 'TRIAGEM_EQUIPAMENTOS']] as const)
+                  {AREAS_MANUTENCAO
                     .filter(([chave]) => !moduloDaConta || chave === moduloDaConta)
                     .map(([chave, nome, fila]) => {
                     const ativo = listaSolicitacoes && busca.get('modulo') === chave;
@@ -447,7 +509,8 @@ export function Layout() {
                     const medicaoPrestadorAtiva = modalidadePrestador === modalidadeAvaliacao && location.pathname === '/medicao/prestador';
                     const orcamentosAtivos = modalidadePrestador === modalidadeAvaliacao && location.pathname.startsWith('/orcamentos');
                     const medicaoAtiva = location.pathname === `/medicao/${chave}`;
-                    const gestaoAtiva = location.pathname === `/gestao-medicoes/${chave}`;
+                    const rotaGestaoMedicao = `/gestao-medicoes/${chave}`;
+                    const gestaoAtiva = location.pathname === rotaGestaoMedicao;
                     const avaliacaoAtiva = location.pathname === '/avaliacao-tecnica' && busca.get('tipo') === modalidadeAvaliacao;
                     const agendaAtiva = location.pathname === '/avaliacao-tecnica/agenda' && busca.get('tipo') === modalidadeAvaliacao;
                     const cronogramasAtivos = location.pathname.startsWith('/programacoes') && busca.get('modalidade') === modalidadeAvaliacao;
@@ -462,7 +525,7 @@ export function Layout() {
                         { exibir: veChamados, para: `/solicitacoes?modulo=${chave}#buscar-chamados`,
                           rotulo: usuario.perfil === 'UNIDADE' ? 'Chamados da Unidade' : 'Buscar Chamados', ativo: buscaAtiva,
                           acessivel: chave === 'civil' ? 'Buscar chamados civis' : 'Buscar chamados de equipamentos' },
-                        { exibir: chave === 'civil' ? operacao.civil : operacao.equipamentos,
+                        { exibir: operacao[chave] && !gerenciaManutencao,
                           para: `/sla/${chave}`, rotulo: 'Monitoramento de SLA', ativo: location.pathname === `/sla/${chave}` },
                         { exibir: podeTriar, para: `/solicitacoes?tipo=${fila}`, rotulo: 'Triagem', ativo: triagemAtiva && !devolutivasAtivas },
                         { exibir: podeTriar, para: `/solicitacoes?tipo=${fila}&status=DEVOLUTIVAS`, rotulo: 'Devolutivas', ativo: devolutivasAtivas },
@@ -480,7 +543,8 @@ export function Layout() {
                         { exibir: ehPrestador && chave === 'equipamentos', para: '/medicao/prestador?modalidade=EQUIPAMENTO&catalogo=1',
                           rotulo: 'Catálogo de Peças', ativo: medicaoPrestadorAtiva && busca.has('catalogo') },
                         { exibir: podeMedir, para: `/medicao/${chave}`, rotulo: 'Medição', ativo: medicaoAtiva },
-                        { exibir: podeMedir, para: `/gestao-medicoes/${chave}`, rotulo: 'Gestão de Medição', ativo: gestaoAtiva },
+                        { exibir: podeMedir && !(gerenciaManutencao && operacao[chave]),
+                          para: rotaGestaoMedicao, rotulo: 'Gestão de Medição', ativo: gestaoAtiva },
                       ] },
                       ehPrestador ? { id: 'contratos', rotulo: 'Contratos', icone: <IconeContratos />, links: [
                         { exibir: true, para: `/contratos?modalidade=${modalidadeAvaliacao}`, rotulo: 'Contratos', ativo: contratosAtivos },
@@ -534,7 +598,7 @@ export function Layout() {
                   })}
                 </div>
               )}
-              {modulo.nome === 'Patrimônio' && operacao.gestaoBens && <div className="sidebar-submenu">
+              {modulo.nome === 'Patrimônio' && operacao.gestaoBens && !gerenciaPatrimonio && <div className="sidebar-submenu">
                 <NavLink className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`} to="/patrimonio/depreciacao" onClick={fecharSidebar}>Depreciação</NavLink>
                 <NavLink className={({ isActive }) => `sidebar-sublink${isActive ? ' active' : ''}`} to="/patrimonio/emendas" onClick={fecharSidebar}>Emendas Parlamentares</NavLink>
               </div>}
