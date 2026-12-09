@@ -2677,10 +2677,11 @@
         && (!modalidadePrestador || (!aviso.solicitacaoId &&
         (!aviso.manutencaoId || carregar().some(m => m.id === aviso.manutencaoId && doPrestador(m)))));
       if (metodo === 'GET') {
-        const disponiveis = avisos.filter(avisoVisivel);
+        const disponiveis = avisos.filter(aviso => avisoVisivel(aviso) &&
+          (url.searchParams.get('canal') !== 'recados' || aviso.tipo === window.sgpOperacaoDemo.TIPO));
         const pendentes = disponiveis.filter((aviso) => !aviso.lidaEm);
         if (rota === '/avisos/nao-lidos') return json({ total: pendentes.length });
-        const selecionados = url.searchParams.get('apenasNaoLidas') ? pendentes : disponiveis;
+        const selecionados = ['1', 'true'].includes(url.searchParams.get('apenasNaoLidas')) ? pendentes : disponiveis;
         return json({ itens: selecionados.slice(0, Number(url.searchParams.get('limite')) || 10), total: selecionados.length });
       }
       if (metodo === 'POST') {
@@ -2764,6 +2765,12 @@
           const { ate } = JSON.parse(opcoes.body);
           if (ate > (porUsuario[chaveChat] ?? '')) {
             salvarInventario('mensagens-lidas', { ...leituras, [atual.id]: { ...porUsuario, [chaveChat]: ate } });
+            const avisos = carregarInventario('avisos-chat', {});
+            const href = `/conversas/${chamado.contexto}/${id}${canalPrestador ? '?canal=prestador' : ''}`;
+            const lidaEm = new Date().toISOString();
+            avisos[atual.id] = (avisos[atual.id] ?? []).map(aviso =>
+              aviso.href === href && aviso.criadoEm <= ate && !aviso.lidaEm ? { ...aviso, lidaEm } : aviso);
+            salvarInventario('avisos-chat', avisos);
           }
           return json({ ok: true });
         }
@@ -2778,13 +2785,41 @@
             autor: { id: atual.id, nome: atual.nome, perfil: atual.perfil },
           };
           salvarInventario('mensagens', { ...conversas, [chaveChat]: [...mensagens, nova] });
-          if (atual.perfil === 'UNIDADE' || atual.perfil === 'TERCEIRIZADA') {
-            const avisos = carregarInventario('avisos-chat', {});
-            const codigo = (chamado.contexto === 'solicitacao' ? 'SOL-' : 'MAN-') + String(chamado.numero).padStart(4, '0');
-            const aviso = { id: crypto.randomUUID(), tipo: 'MENSAGEM_CHAMADO', titulo: canalPrestador ? 'Nova resposta do prestador' : 'Nova mensagem da unidade',
-              mensagem: `${codigo} · ${chamado.setor}`, href: `/conversas/${chamado.contexto}/${id}${canalPrestador ? '?canal=prestador' : ''}`, lidaEm: null, criadoEm: nova.criadoEm };
-            salvarInventario('avisos-chat', { ...avisos, [usuario.id]: [aviso, ...(avisos[usuario.id] ?? [])] });
+          const avisos = carregarInventario('avisos-chat', {});
+          const codigo = (chamado.contexto === 'solicitacao' ? 'SOL-' : 'MAN-') + String(chamado.numero).padStart(4, '0');
+          const aviso = { tipo: 'MENSAGEM_CHAMADO',
+            titulo: atual.perfil === 'UNIDADE' ? 'Nova mensagem da unidade'
+              : atual.perfil === 'TERCEIRIZADA' ? 'Nova resposta do prestador' : 'Nova mensagem do setor responsável',
+            mensagem: `${codigo} · ${chamado.setor}`, href: `/conversas/${chamado.contexto}/${id}${canalPrestador ? '?canal=prestador' : ''}`,
+            ...(chamado.contexto === 'manutencao' ? { manutencaoId: id } : { solicitacaoId: id }),
+            lidaEm: null, criadoEm: nova.criadoEm };
+          const candidatos = new Map([...perfis.values(), ...carregarInventario('contas-ficticias', [])].map(pessoa => [pessoa.id, pessoa]));
+          const setor = chamado.contexto === 'solicitacao' ? 'PATRIMONIO' : chamado.tipo;
+          for (const pessoa of candidatos.values()) {
+            if (pessoa.id === atual.id || pessoa.ativo === false) continue;
+            if (atual.perfil === 'UNIDADE' || atual.perfil === 'TERCEIRIZADA') {
+              if (pessoa.perfil !== 'OPERADOR') continue;
+              const escopo = {
+                TRIAGEM_CIVIL: 'CIVIL', TRIAGEM_EQUIPAMENTOS: 'EQUIPAMENTO', TRIAGEM_PATRIMONIO: 'PATRIMONIO',
+                ADMINISTRATIVO_CIVIL: 'CIVIL', ADMINISTRATIVO_EQUIPAMENTOS: 'EQUIPAMENTO', ADMINISTRATIVO_PATRIMONIO: 'PATRIMONIO',
+              }[pessoa.tipoConta];
+              if (escopo && escopo !== setor) continue;
+              const permissoes = pessoa.permissoes ?? [];
+              if (setor === 'PATRIMONIO') {
+                if (!permissoes.includes('SOLICITACOES_GERENCIAR')) continue;
+              } else {
+                const permissao = setor === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER';
+                if (!permissoes.includes('MANUTENCAO_CONSULTAR') || !(permissoes.includes(permissao) ||
+                  pessoa.tipoConta === 'GESTOR_MANUTENCAO' || (escopo === setor && permissoes.includes('MANUTENCAO_TRIAR')))) continue;
+              }
+            } else if (canalPrestador) {
+              if (pessoa.perfil !== 'TERCEIRIZADA' || pessoa.prestadorId !== chamado.contrato?.prestadorId) continue;
+              if (pessoa.tipoConta === 'PRESTADOR_CIVIL' && setor !== 'CIVIL') continue;
+              if (pessoa.tipoConta === 'PRESTADOR_EQUIPAMENTOS' && setor !== 'EQUIPAMENTO') continue;
+            } else if (pessoa.perfil !== 'UNIDADE' || pessoa.unidadeId !== (chamado.unidadeId ?? chamado.unidade?.id)) continue;
+            avisos[pessoa.id] = [{ ...aviso, id: crypto.randomUUID() }, ...(avisos[pessoa.id] ?? [])];
           }
+          salvarInventario('avisos-chat', avisos);
           return json(nova, 201);
         }
       }

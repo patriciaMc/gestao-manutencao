@@ -6,7 +6,7 @@ import { AppError } from '../../errors/AppError';
 import { exigirModalidadePrestador, modalidadePrestador } from '../../lib/escopo-prestador';
 import { exigirSetorDoChamado, setorDosChamados } from '../../lib/escopo-triagem';
 import { numeroDaBusca } from '../../lib/numero';
-import { codigoManutencao, codigoSolicitacao, criarAvisos } from '../../services/avisos.service';
+import { codigoManutencao, codigoSolicitacao } from '../../services/avisos.service';
 import { notificar } from '../../services/notificacao.service';
 import type { AuthPayload } from '../../middlewares/auth';
 
@@ -25,8 +25,13 @@ const PERFIS: Record<ContextoChat, Perfil[]> = {
 interface Acesso {
   emailUnidade: string | null;
   titulo: string;
+  numero: number;
+  setor: SetorChat;
+  unidades: string[];
   prestadorId?: string;
 }
+
+type SetorChat = 'PATRIMONIO' | 'CIVIL' | 'EQUIPAMENTO';
 
 async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id: string, canalPrestador = false): Promise<Acesso> {
   if (!PERFIS[contexto].includes(usuario.perfil)) {
@@ -36,17 +41,18 @@ async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id:
     exigirSetorDoChamado(usuario, 'PATRIMONIO');
     const s = await prisma.solicitacao.findUnique({
       where: { id },
-      select: { unidadeOrigemId: true, unidadeDestinoId: true, unidadeOrigem: { select: { emailBase: true } } },
+      select: { numero: true, unidadeOrigemId: true, unidadeDestinoId: true, unidadeOrigem: { select: { emailBase: true } } },
     });
     if (!s) throw new AppError('Solicitação não encontrada.', 404);
     if (usuario.perfil === Perfil.UNIDADE && s.unidadeOrigemId !== usuario.unidadeId && s.unidadeDestinoId !== usuario.unidadeId) {
       throw new AppError('Esta solicitação não envolve a sua unidade.', 403);
     }
-    return { emailUnidade: s.unidadeOrigem?.emailBase ?? null, titulo: 'solicitação' };
+    return { emailUnidade: s.unidadeOrigem?.emailBase ?? null, titulo: 'solicitação', numero: s.numero, setor: 'PATRIMONIO',
+      unidades: [s.unidadeOrigemId, s.unidadeDestinoId].filter((unidade): unidade is string => Boolean(unidade)) };
   }
   const m = await prisma.manutencao.findUnique({
     where: { id },
-    select: { tipo: true, unidadeId: true, unidade: { select: { emailBase: true } }, contrato: { select: { prestadorId: true } } },
+    select: { numero: true, tipo: true, unidadeId: true, unidade: { select: { emailBase: true } }, contrato: { select: { prestadorId: true } } },
   });
   if (!m) throw new AppError('Manutenção não encontrada.', 404);
   exigirSetorDoChamado(usuario, m.tipo);
@@ -65,16 +71,28 @@ async function verificarAcesso(usuario: AuthPayload, contexto: ContextoChat, id:
       throw new AppError('Esta conversa é restrita ao setor da manutenção e ao prestador.', 403);
     }
     if (!m.contrato?.prestadorId) throw new AppError('O chamado precisa ter um prestador vinculado.', 409);
-    return { emailUnidade: null, titulo: 'manutenção', prestadorId: m.contrato.prestadorId };
+    return { emailUnidade: null, titulo: 'manutenção', numero: m.numero, setor: m.tipo, unidades: [], prestadorId: m.contrato.prestadorId };
   }
-  return { emailUnidade: m.unidade?.emailBase ?? null, titulo: 'manutenção' };
+  return { emailUnidade: m.unidade?.emailBase ?? null, titulo: 'manutenção', numero: m.numero, setor: m.tipo, unidades: [m.unidadeId] };
 }
 
-function podeConversarComPrestador(usuario: AuthPayload, tipo: string) {
+type ContaChat = Pick<AuthPayload, 'perfil' | 'tipoConta'> & { permissoes: readonly string[] };
+
+function recebeMensagensDoSetor(usuario: ContaChat, tipo: SetorChat) {
   const setor = setorDosChamados(usuario);
-  return (!setor || setor === tipo) && usuario.perfil === Perfil.OPERADOR && usuario.permissoes.includes('MANUTENCAO_CONSULTAR') &&
-    (usuario.permissoes.includes(tipo === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER') ||
-      usuario.permissoes.includes('MANUTENCAO_TRIAR') || usuario.permissoes.includes('MANUTENCAO_FISCALIZAR'));
+  if (usuario.perfil !== Perfil.OPERADOR || (setor && setor !== tipo)) return false;
+  if (tipo === 'PATRIMONIO') return usuario.permissoes.includes('SOLICITACOES_GERENCIAR');
+  const permissao = tipo === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER';
+  return usuario.permissoes.includes('MANUTENCAO_CONSULTAR') &&
+    (usuario.permissoes.includes(permissao) || usuario.tipoConta === 'GESTOR_MANUTENCAO' ||
+      (setor === tipo && usuario.permissoes.includes('MANUTENCAO_TRIAR')));
+}
+
+function podeConversarComPrestador(usuario: ContaChat, tipo: 'CIVIL' | 'EQUIPAMENTO') {
+  const setor = setorDosChamados(usuario);
+  return recebeMensagensDoSetor(usuario, tipo) || (usuario.perfil === Perfil.OPERADOR &&
+    (!setor || setor === tipo) && usuario.permissoes.includes('MANUTENCAO_CONSULTAR') &&
+    (usuario.permissoes.includes('MANUTENCAO_TRIAR') || usuario.permissoes.includes('MANUTENCAO_FISCALIZAR')));
 }
 
 function chaveMensagens(contexto: ContextoChat, id: string, prestadorId?: string) {
@@ -119,37 +137,30 @@ export async function buscarChamados(usuario: AuthPayload, busca: string) {
   return out;
 }
 
-async function avisarSetor(contexto: ContextoChat, id: string, respostaPrestador = false) {
-  const manutencao = contexto === 'manutencao' ? await prisma.manutencao.findUnique({
-    where: { id }, select: { numero: true, tipo: true },
-  }) : null;
-  const solicitacao = contexto === 'solicitacao' ? await prisma.solicitacao.findUnique({
-    where: { id }, select: { numero: true },
-  }) : null;
-  if (!manutencao && !solicitacao) return;
-  const permissao = manutencao
-    ? manutencao.tipo === 'CIVIL' ? 'CONVERSAS_CIVIL_RECEBER' : 'CONVERSAS_EQUIPAMENTOS_RECEBER'
-    : 'SOLICITACOES_GERENCIAR';
-  const triagensDosOutrosSetores = ['TRIAGEM_CIVIL', 'TRIAGEM_EQUIPAMENTOS', 'TRIAGEM_PATRIMONIO'].filter(tipo =>
-    tipo !== (manutencao ? manutencao.tipo === 'CIVIL' ? 'TRIAGEM_CIVIL' : 'TRIAGEM_EQUIPAMENTOS' : 'TRIAGEM_PATRIMONIO'));
-  const where: Prisma.UsuarioWhereInput = {
-    perfil: Perfil.OPERADOR, ativo: true,
-    OR: [{ tipoConta: null }, { tipoConta: { notIn: triagensDosOutrosSetores } }],
-  };
-  let destinatarios = await prisma.usuario.findMany({
-    where: { ...where, permissoes: { has: permissao } }, select: { id: true },
+async function avisarDestinatarios(tx: Prisma.TransactionClient, autor: AuthPayload, contexto: ContextoChat, id: string, acesso: Acesso, criadoEm: Date) {
+  const veioDeFora = autor.perfil === Perfil.UNIDADE || autor.perfil === Perfil.TERCEIRIZADA;
+  const where: Prisma.UsuarioWhereInput = veioDeFora ? { perfil: Perfil.OPERADOR }
+    : acesso.prestadorId ? { perfil: Perfil.TERCEIRIZADA, prestadorId: acesso.prestadorId }
+      : { perfil: Perfil.UNIDADE, unidadeId: { in: acesso.unidades } };
+  const contas = await tx.usuario.findMany({
+    where: { ...where, ativo: true, id: { not: autor.sub } },
+    select: { id: true, perfil: true, tipoConta: true, permissoes: true },
   });
-  if (!destinatarios.length && manutencao) {
-    destinatarios = await prisma.usuario.findMany({
-      where: { ...where, permissoes: { hasEvery: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR'] } }, select: { id: true },
-    });
-  }
-  const codigo = manutencao ? codigoManutencao(manutencao.numero) : codigoSolicitacao(solicitacao!.numero);
-  await criarAvisos(destinatarios.map((pessoa) => pessoa.id), {
-    tipo: 'MENSAGEM_CHAMADO', titulo: respostaPrestador ? 'Nova resposta do prestador' : 'Nova mensagem da unidade', mensagem: `Há uma mensagem no chamado ${codigo}.`,
-    href: `/conversas/${contexto}/${id}${respostaPrestador ? '?canal=prestador' : ''}`,
-    ...(contexto === 'solicitacao' ? { solicitacaoId: id } : { manutencaoId: id }),
+  const setor = acesso.setor;
+  const destinatarios = contas.filter(conta => {
+    if (veioDeFora) return recebeMensagensDoSetor(conta, setor);
+    const modalidade = modalidadePrestador(conta);
+    return !modalidade || modalidade === setor;
   });
+  if (!destinatarios.length) return;
+  const codigo = contexto === 'manutencao' ? codigoManutencao(acesso.numero) : codigoSolicitacao(acesso.numero);
+  const titulo = autor.perfil === Perfil.UNIDADE ? 'Nova mensagem da unidade'
+    : autor.perfil === Perfil.TERCEIRIZADA ? 'Nova resposta do prestador' : 'Nova mensagem do setor responsável';
+  await tx.avisoUsuario.createMany({ data: destinatarios.map(conta => ({
+    usuarioId: conta.id, tipo: 'MENSAGEM_CHAMADO', criadoEm, titulo, mensagem: `Há uma mensagem no chamado ${codigo}.`,
+    href: `/conversas/${contexto}/${id}${acesso.prestadorId ? '?canal=prestador' : ''}`,
+    ...chave(contexto, id),
+  })) });
 }
 
 const eventosChat = new EventEmitter();
@@ -192,14 +203,15 @@ export async function enviar(usuario: AuthPayload, contexto: ContextoChat, id: s
     });
     if (!anterior) throw new AppError('Aguarde uma mensagem do setor da manutenção para responder.', 403);
   }
-  const mensagem = await prisma.mensagemChat.create({
-    data: { ...chaveMensagens(contexto, id, acesso.prestadorId), autorId: usuario.sub, texto },
-    select: selecaoMensagem,
+  const mensagem = await prisma.$transaction(async tx => {
+    const criada = await tx.mensagemChat.create({
+      data: { ...chaveMensagens(contexto, id, acesso.prestadorId), autorId: usuario.sub, texto },
+      select: selecaoMensagem,
+    });
+    await avisarDestinatarios(tx, usuario, contexto, id, acesso, criada.criadoEm);
+    return criada;
   });
   eventosChat.emit(canalDaConversa(contexto, id + (acesso.prestadorId ?? '')));
-  if (usuario.perfil === Perfil.UNIDADE || usuario.perfil === Perfil.TERCEIRIZADA) {
-    await avisarSetor(contexto, id, usuario.perfil === Perfil.TERCEIRIZADA).catch((err) => console.error('Falha ao avisar o setor da conversa:', err));
-  }
   // Só o aviso (sem o conteúdo) vai por e-mail, e apenas quando quem escreveu não é a própria unidade
   if (!acesso.prestadorId && usuario.perfil !== Perfil.UNIDADE) {
     await notificar(
@@ -254,6 +266,7 @@ function filtrosDeVisibilidade(usuario: AuthPayload) {
                 { mensagens: { some: { autorId: uid } } },
                 { criadoPorId: uid },
                 { decididoPorId: uid },
+                ...(recebeMensagensDoSetor(usuario, 'PATRIMONIO') ? [{ mensagens: { some: { autor: { perfil: Perfil.UNIDADE } } } }] : []),
                 ...(usuario.perfil === Perfil.OPERADOR
                   ? [{ status: StatusSolicitacao.PENDENTE_APROVACAO, decididoPorId: null }]
                   : []),
@@ -274,6 +287,8 @@ function filtrosDeVisibilidade(usuario: AuthPayload) {
                 { mensagens: { some: { autorId: uid, prestadorId: null } } },
                 { solicitanteId: uid },
                 { decididoPorId: uid },
+                ...(['CIVIL', 'EQUIPAMENTO'] as const).filter(tipo => recebeMensagensDoSetor(usuario, tipo))
+                  .map(tipo => ({ tipo, mensagens: { some: { prestadorId: null, autor: { perfil: Perfil.UNIDADE } } } })),
                 ...(usuario.perfil === Perfil.OPERADOR
                   ? [{ status: StatusManutencao.PENDENTE_APROVACAO, decididoPorId: null }]
                   : []),
@@ -309,7 +324,7 @@ async function naoLidasPorConversa(uid: string, solicitacaoIds: string[], manute
 
 async function conversasComPrestador(usuario: AuthPayload, limite: number) {
   const prestador = usuario.perfil === Perfil.TERCEIRIZADA && usuario.prestadorId;
-  const tipos = ['CIVIL', 'EQUIPAMENTO'].filter((tipo) => podeConversarComPrestador(usuario, tipo));
+  const tipos = (['CIVIL', 'EQUIPAMENTO'] as const).filter((tipo) => podeConversarComPrestador(usuario, tipo));
   if (!prestador && !tipos.length) return [];
   const modalidade = modalidadePrestador(usuario);
   const filtroTipo = modalidade ? Prisma.sql`AND m."tipo"::text = ${modalidade}` : Prisma.empty;
@@ -455,4 +470,11 @@ export async function marcarLida(usuario: AuthPayload, contexto: ContextoChat, i
     ON CONFLICT ("usuario_id", ${coluna})
     DO UPDATE SET ${colunaData} = GREATEST("conversa_leitura".${colunaData}, EXCLUDED.${colunaData})
   `);
+  await prisma.avisoUsuario.updateMany({
+    where: {
+      usuarioId: usuario.sub, tipo: 'MENSAGEM_CHAMADO', lidaEm: null, criadoEm: { lte: lidaAte },
+      href: `/conversas/${contexto}/${id}${acesso.prestadorId ? '?canal=prestador' : ''}`,
+    },
+    data: { lidaEm: agora },
+  });
 }

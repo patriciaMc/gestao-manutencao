@@ -479,9 +479,15 @@ As contas antigas com o perfil genérico **Terceirizada** continuam usando o ví
 
 Na demonstração, Aurora Manutenção Predial e Horizonte Equipamentos têm CNPJs ilustrativos, e-mails de exemplo, contratos e chamados fictícios próprios. As contas de teste estão disponíveis em **Entrar Como** e no painel da demonstração.
 
-## Histórico e Comunicação dos Bens
+## Central de Comunicação
 
-Em **Histórico e Comunicação dos Bens**, Patrimônio, Manutenção Civil e Equipamentos buscam o número do patrimônio e consultam a linha do tempo do bem. Ela reúne manutenções, chamados civis vinculados, solicitações patrimoniais, bens recebidos de solicitações e registros associados pelo tombamento. O vínculo usa o identificador do bem. O número do patrimônio também fica gravado no chamado no momento do vínculo.
+Em **Chamados das Unidades**, a unidade fala com a equipe responsável pelo chamado. As respostas do setor avisam as contas ativas da unidade vinculada. Em **Prestadores**, a conversa é reservada à empresa do contrato e à equipe de manutenção autorizada. As respostas do prestador avisam a triagem da modalidade, o Gestor do Setor de Manutenção e os operadores designados para o setor.
+
+Para designar um perfil personalizado, combine **Consultar Chamados** com **Receber Mensagens de Manutenção Civil** ou **Receber Mensagens de Manutenção de Equipamentos** em **Configurações → Usuários**. Os destinatários acompanham as mensagens novas pelo sino e pela Central de Comunicação. **Recados Internos** reúne os avisos originados na Ficha do Bem e abre a ficha para leitura e resposta.
+
+## Ficha do Bem
+
+Em **Ficha do Bem**, Patrimônio, Manutenção Civil e Equipamentos buscam o número do patrimônio e consultam a linha do tempo do bem. Ela reúne manutenções, chamados civis vinculados, solicitações patrimoniais, bens recebidos de solicitações e registros associados pelo tombamento. O vínculo usa o identificador do bem. O número do patrimônio também fica gravado no chamado no momento do vínculo.
 
 O Patrimônio usa **Solicitar Infraestrutura** para abrir um chamado na triagem de Civil. O formulário registra a unidade e a sala de instalação, a categoria, a necessidade e fotos do local. A unidade de instalação pode ser diferente da localização atual do equipamento. A equipe de Civil também pode vincular um chamado anterior da unidade pelo número.
 

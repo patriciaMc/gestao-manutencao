@@ -31,7 +31,7 @@ No grupo **Administração** do Patrimônio, o monitoramento abre as atas patrim
 
 O **Caderno de Vistoria** é uma ação da equipe interna com acesso à gestão da unidade ou ao cronograma. Para o perfil **Unidade**, a ficha **Minha Unidade** e os detalhes dos chamados oferecem consulta aos dados conforme as permissões da conta.
 
-O **Painel de chamados** acompanha a unidade, a categoria, o tipo de serviço, o status e os termos pesquisados. Os indicadores filtram a tabela e mostram os totais antes desse último filtro. O cartão **Nova demanda** abre o formulário da modalidade correspondente às permissões do usuário. O sino do cabeçalho mostra mensagens não lidas e leva à conversa do chamado.
+O **Painel de chamados** acompanha a unidade, a categoria, o tipo de serviço, o status e os termos pesquisados. Os indicadores filtram a tabela e mostram os totais antes desse último filtro. O cartão **Nova demanda** abre o formulário da modalidade correspondente às permissões do usuário. O sino do cabeçalho mostra mensagens e recados internos não lidos. Na Central de Comunicação, os canais ficam acima dos resultados e indicam para quem vai o alerta. Recados Internos levam à Ficha do Bem.
 
 Na listagem de Manutenção, o **Painel de SLA** exibe quatro indicadores gerais e coloca os prazos de atendimento em uma seção própria. Em Equipamentos, a informação de que o SLA ainda está sem configuração aparece ao lado do filtro **Sem SLA Definido**. O indicador ativo usa fundo azul suave e a própria cor de destaque do sistema. Os prazos usam cores de situação junto aos rótulos. A exportação respeita os filtros da lista.
 

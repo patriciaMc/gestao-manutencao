@@ -42,7 +42,7 @@ function BuscaBem() {
   return <section className="gestao-page operacao-page">
     <header className="page-header bem-historico-cabecalho">
       <div>
-        <h2>Histórico e Comunicação dos Bens</h2>
+        <h2>Ficha do Bem</h2>
         <p>Consulte os chamados e as solicitações de um bem e envie recados internos às equipes de Patrimônio, Manutenção Civil e Equipamentos.</p>
       </div>
     </header>
@@ -203,13 +203,14 @@ function FichaBem({ id }: { id: string }) {
         </form>}
       </section>
       <section className="equipamento-secao bem-painel" aria-labelledby="conversa-bem-titulo">
-        <h3 id="conversa-bem-titulo">Conversa Interna</h3>
+        <h3 id="conversa-bem-titulo">Recados Internos</h3>
+        <p>O setor escolhido recebe o alerta no sino e consulta o recado na Central de Comunicação.</p>
         <form className="operacao-form" onSubmit={enviarRecado}>
           <div className="operacao-filtros">
             <label className="field">Assunto<select value={assunto} onChange={e => setAssunto(e.target.value as typeof assunto)}>
               <option value="ACOMPANHAMENTO">Acompanhamento</option><option value="AVALIAR_BAIXA">Avaliação de Baixa</option>
             </select></label>
-            <label className="field">Avisar<select value={assunto === 'AVALIAR_BAIXA' ? 'PATRIMONIO' : destino}
+            <label className="field">Setor Destinatário<select value={assunto === 'AVALIAR_BAIXA' ? 'PATRIMONIO' : destino}
               disabled={assunto === 'AVALIAR_BAIXA'} onChange={e => setDestino(e.target.value as Area)}>
               {Object.entries(AREAS).map(([id, nome]) => <option value={id} key={id}>{nome}</option>)}
             </select></label>

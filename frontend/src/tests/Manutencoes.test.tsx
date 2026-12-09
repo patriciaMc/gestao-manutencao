@@ -795,7 +795,7 @@ it('recolhe o menu e mantém o atalho de Conversas disponível', async () => {
   await userEvent.click(recolher);
   const expandir = screen.getByRole('button', { name: 'Expandir menu lateral' });
   expect(expandir).toHaveAttribute('aria-expanded', 'false');
-  expect(screen.getByRole('link', { name: 'Abrir Central de Mensagens' })).toHaveAttribute('href', '/conversas');
+  expect(screen.getByRole('link', { name: 'Abrir Central de Comunicação' })).toHaveAttribute('href', '/conversas');
   await userEvent.click(expandir);
   expect(screen.getByRole('button', { name: 'Recolher menu lateral' })).toHaveAttribute('aria-expanded', 'true');
 });

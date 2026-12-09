@@ -1,4 +1,4 @@
-export const NOME_CHAT = 'Central de Mensagens';
+export const NOME_CHAT = 'Central de Comunicação';
 import type { ConversaResumo } from '../types';
 import { codigoManutencao, codigoSolicitacao, ROTULO_TIPO_SOLICITACAO } from './format';
 

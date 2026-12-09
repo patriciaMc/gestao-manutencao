@@ -247,7 +247,7 @@ describe('Tela de conversas', () => {
     // sem abrir a conversa: contador no menu, item em destaque e título da aba
     const menu = await screen.findByRole('navigation', { name: 'Conversas' });
     expect(await within(menu).findByRole('link', { name: /SOL-0012.*3 mensagens não lidas/ })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: /Central de Mensagens.*3 mensagens não lidas/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Central de Comunicação.*3 mensagens não lidas/ })).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('(3) Gestão Patrimonial'));
 
     // abrir a conversa marca como lida e zera os indicadores sem recarregar a página
@@ -257,10 +257,10 @@ describe('Tela de conversas', () => {
     expect(within(menu).getByRole('link', { name: 'SOL-0012' })).toBeInTheDocument();
   });
 
-  it('sem conversa aberta, o computador mostra o convite para escolher uma e a lista fica no menu lateral', async () => {
+  it('exibe o canal da unidade e permite abrir a conversa pelo menu lateral', async () => {
     abrir('/conversas');
     render(<App />);
-    expect(await screen.findByText('Selecione uma conversa para ler')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Chamados das Unidades', pressed: true })).toBeInTheDocument();
     const menu = await screen.findByRole('navigation', { name: 'Conversas' });
     expect(await within(menu).findByRole('link', { name: 'SOL-0012' })).toBeInTheDocument();
   });
@@ -288,7 +288,7 @@ describe('Tela de conversas', () => {
   it('o menu principal tem o item Conversas', async () => {
     abrir('/');
     render(<App />);
-    expect(await screen.findByRole('link', { name: 'Central de Mensagens' })).toHaveAttribute('href', '/conversas');
+    expect(await screen.findByRole('link', { name: 'Central de Comunicação' })).toHaveAttribute('href', '/conversas');
   });
 });
 

@@ -217,10 +217,10 @@ describe('Mensagens não lidas', () => {
     expect(res.body[0]).toMatchObject({ id: 's1', naoLidas: 3 });
   });
 
-  it('Administrador lista só o que fez parte, mais a fila dos pedidos pendentes sem decisão (solicitações e manutenções)', async () => {
+  it('Operador sem permissão de receber mensagens lista o que fez parte e a fila dos pedidos pendentes sem decisão (solicitações e manutenções)', async () => {
     prismaMock.solicitacao.findMany.mockResolvedValue([]);
     prismaMock.manutencao.findMany.mockResolvedValue([]);
-    await request(app).get('/conversas').set(auth('OPERADOR', { sub: 'op-1' }));
+    await request(app).get('/conversas').set(auth('OPERADOR', { sub: 'op-1', permissoes: [] }));
     expect(prismaMock.solicitacao.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -331,20 +331,19 @@ it('encontra chamado por número sem exigir mensagens anteriores e limita à uni
 it('avisa o setor de equipamentos quando a unidade envia a mensagem', async () => {
   prismaMock.manutencao.findUnique.mockResolvedValue({ ...manutencao, numero: 5, tipo: 'EQUIPAMENTO' } as never);
   prismaMock.mensagemChat.create.mockResolvedValue(mensagem as never);
-  prismaMock.usuario.findMany.mockResolvedValue([{ id: 'equipe-equipamentos' }] as never);
+  prismaMock.usuario.findMany.mockResolvedValue([
+    { id: 'equipe-equipamentos', perfil: 'OPERADOR', tipoConta: 'TRIAGEM_EQUIPAMENTOS', permissoes: ['MANUTENCAO_CONSULTAR', 'MANUTENCAO_TRIAR'] },
+    { id: 'gestao', perfil: 'OPERADOR', tipoConta: 'GESTOR_MANUTENCAO', permissoes: ['MANUTENCAO_CONSULTAR'] },
+    { id: 'perfil-designado', perfil: 'OPERADOR', tipoConta: null, permissoes: ['MANUTENCAO_CONSULTAR', 'CONVERSAS_EQUIPAMENTOS_RECEBER'] },
+    { id: 'triagem-civil', perfil: 'OPERADOR', tipoConta: 'TRIAGEM_CIVIL', permissoes: ['MANUTENCAO_CONSULTAR', 'CONVERSAS_EQUIPAMENTOS_RECEBER'] },
+  ] as never);
   const res = await request(app).post(`/manutencoes/${ID}/mensagens`)
     .set(auth('UNIDADE', { unidadeId: 'unidade-1' })).send({ texto: mensagem.texto });
   expect(res.status).toBe(201);
-  expect(prismaMock.usuario.findMany).toHaveBeenCalledWith({
-    where: {
-      perfil: 'OPERADOR', ativo: true, permissoes: { has: 'CONVERSAS_EQUIPAMENTOS_RECEBER' },
-      OR: [{ tipoConta: null }, { tipoConta: { notIn: ['TRIAGEM_CIVIL', 'TRIAGEM_PATRIMONIO'] } }],
-    },
-    select: { id: true },
-  });
-  expect(prismaMock.avisoUsuario.createMany.mock.calls[0][0]?.data).toMatchObject([{
-    usuarioId: 'equipe-equipamentos', tipo: 'MENSAGEM_CHAMADO', manutencaoId: ID, href: `/conversas/manutencao/${ID}`,
-  }]);
+  const avisos = prismaMock.avisoUsuario.createMany.mock.calls[0][0]?.data;
+  expect(avisos).toMatchObject(['equipe-equipamentos', 'gestao', 'perfil-designado'].map(usuarioId => ({
+    usuarioId, tipo: 'MENSAGEM_CHAMADO', manutencaoId: ID, href: `/conversas/manutencao/${ID}`,
+  })));
 });
 
 it('sinaliza imediatamente a conversa após gravar e impede inscrição de outra unidade', async () => {

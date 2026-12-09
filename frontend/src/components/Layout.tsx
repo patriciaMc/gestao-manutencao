@@ -14,7 +14,7 @@ import './Padrao.css';
 import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuth } from '../auth/AuthContext';
-import { useConversas, useNaoLidas } from '../hooks/useConversas';
+import { useAvisosDeRecados, useConversas, useNaoLidas } from '../hooks/useConversas';
 import { NOME_CHAT, caminhoOrigem, caminhoConversa, codigoConversa, tituloConversa } from '../utils/conversas';
 import { EntrarComoMenu } from './EntrarComoMenu';
 import { ContagemNaoLidas } from './ContagemNaoLidas';
@@ -189,13 +189,15 @@ export function Layout() {
   const { conversas, erro: erroConversas } = useConversas(emConversas || sinoAberto);
   const naoLidas = useNaoLidas(usuario.perfil !== 'SEM_ACESSO');
   const conversasNaoLidas = conversas?.filter((conversa) => conversa.naoLidas > 0);
-  const rotuloSino = naoLidas > 0 ? `Notificações do chat (${naoLidas} não lidas)` : 'Notificações do chat';
+  const { avisos: recados } = useAvisosDeRecados(operacao.historico, true);
+  const totalSino = naoLidas + (recados?.total ?? 0);
+  const rotuloSino = totalSino > 0 ? `Notificações do chat (${totalSino} não lidas)` : 'Notificações do chat';
 
   const tituloGestao =
     location.pathname === '/'
       ? 'Início'
       : location.pathname.startsWith('/historico-do-bem')
-      ? 'Histórico e Comunicação dos Bens'
+      ? 'Ficha do Bem'
       : location.pathname === '/gestao-pdca'
       ? 'Gestão PDCA'
       : location.pathname === '/planejador'
@@ -367,7 +369,7 @@ export function Layout() {
             <IconeAtas /><span className="sidebar-rotulo">Meu Planner</span>
           </NavLink>}
           {operacao.historico && <NavLink to="/historico-do-bem" className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`} onClick={fecharSidebar}>
-            <IconeInventario /><span className="sidebar-rotulo">Histórico e Comunicação dos Bens</span>
+            <IconeInventario /><span className="sidebar-rotulo">Ficha do Bem</span>
           </NavLink>}
           {usuario.perfil === 'TERCEIRIZADA' && <NavLink to="/perfil-empresa" onClick={fecharSidebar}
             className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}>
@@ -665,7 +667,7 @@ export function Layout() {
                 }}>
                 <summary aria-label={rotuloSino} title={rotuloSino}>
                   <IconeSino />
-                  {naoLidas > 0 && <ContagemNaoLidas total={naoLidas} />}
+                  {totalSino > 0 && <ContagemNaoLidas total={totalSino} />}
                 </summary>
                 {sinoAberto && <div className="topbar-notificacoes-painel">
                   <strong>Mensagens Não Lidas</strong>
@@ -685,6 +687,9 @@ export function Layout() {
                         </Link>
                       </li>
                     ))}</ul>}
+                  {Boolean(recados?.total) && <Link to="/conversas?canal=recados" onClick={e => e.currentTarget.closest('details')?.removeAttribute('open')}>
+                    Recados Internos <ContagemNaoLidas total={recados?.total ?? 0} />
+                  </Link>}
                   <Link to="/conversas" onClick={(e) => {
                     const menu = e.currentTarget.closest('details');
                     if (menu) menu.open = false;

@@ -1,16 +1,17 @@
 import { NumeroChamado } from '../../components/NumeroChamado';
 import { useAuth } from '../../auth/AuthContext';
 import { type FormEvent, useState } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { IconePapoDeServico } from '../../components/icons';
 import { ChatConversa } from '../../components/ChatConversa';
 import { ContagemNaoLidas } from '../../components/ContagemNaoLidas';
 import { api } from '../../api/client';
 import { useCarga } from '../../hooks/useCarga';
-import { useConversas } from '../../hooks/useConversas';
+import { avisarConversasAtualizadas, useAvisosDeRecados, useConversas } from '../../hooks/useConversas';
 import type { ConversaResumo } from '../../types';
 import { NOME_CHAT, caminhoConversa, caminhoMensagens, caminhoOrigem, codigoConversa, tituloConversa, type ContextoConversa } from '../../utils/conversas';
 import { formatarDataHora } from '../../utils/format';
+import { acessosOperacao } from '../operacao/acesso';
 import './Conversas.css';
 
 // Lista de conversas no corpo da página: ponto de partida no celular (onde o menu lateral fica fechado)
@@ -43,6 +44,7 @@ export function ListaConversas({ conversas, erro, aoTentar }: { conversas: Conve
               {c.canalPrestador && <span className="papo-etiqueta">Prestador</span>}
             </strong>
             <span className="conversa-previa">
+              {c.setor && <>{c.setor} · </>}
               {c.ultimoAutor}: {c.ultimoTexto}
             </span>
             <span className="conversa-meta">
@@ -127,29 +129,61 @@ function BuscarChamado({ prestador }: { prestador: boolean }) {
 export function Conversas() {
   const { usuario } = useAuth();
   const { conversas, erro, recarregar } = useConversas();
+  const [params, setParams] = useSearchParams();
+  const interno = usuario?.perfil === 'OPERADOR';
+  const podeVerRecados = acessosOperacao(usuario).historico;
+  const prestador = usuario?.perfil === 'TERCEIRIZADA';
+  const canais = [
+    ...(!prestador ? [{ id: 'unidades', nome: 'Chamados das Unidades' }] : []),
+    ...(interno || prestador ? [{ id: 'prestadores', nome: prestador ? 'Setor de Manutenção' : 'Prestadores' }] : []),
+    ...(podeVerRecados ? [{ id: 'recados', nome: 'Recados Internos' }] : []),
+  ];
+  const canal = canais.find(item => item.id === params.get('canal')) ?? canais[0];
+  const recados = canal.id === 'recados';
+  const { avisos, erro: erroRecados } = useAvisosDeRecados(podeVerRecados && recados);
+  const lista = conversas?.filter(c => Boolean(c.canalPrestador) === (canal.id === 'prestadores')) ?? null;
+  const [erroLeitura, setErroLeitura] = useState('');
+  const navegar = useNavigate();
+
+  async function abrirRecado(id: string, destino: string, lida: boolean) {
+    try {
+      setErroLeitura('');
+      if (!lida) await api.post(`/avisos/${id}/ler`, {});
+      avisarConversasAtualizadas();
+      navegar(destino);
+    } catch {
+      setErroLeitura('Não foi possível abrir o recado. Tente novamente.');
+    }
+  }
+
   return (
     <section className="gestao-page conversas-page" aria-labelledby="conversas-titulo">
-      <div className="page-header">
-        <div>
-          <h2 id="conversas-titulo" className="papo-marca"><IconePapoDeServico />{NOME_CHAT}</h2>
-        </div>
-      </div>
-      <BuscarChamado prestador={usuario?.perfil === 'TERCEIRIZADA'} />
-      {/* Celular: o menu lateral fica fechado, então a lista é o ponto de partida no corpo da página */}
-      <div className="conversa-superficie conversa-indice-celular">
-        <ListaConversas conversas={conversas} erro={erro} aoTentar={recarregar} />
-      </div>
-      {/* Computador: a lista fica só no menu lateral; aqui, um convite para escolher uma conversa.
-          Carregando, vazio e erro continuam sendo mostrados (com nova tentativa). */}
-      <div className="conversa-superficie conversa-indice-computador">
-        {conversas && conversas.length > 0 ? (
-          <div className="conversa-selecione">
-            <strong>Selecione uma conversa para ler</strong>
-            <span>As conversas ficam no menu ao lado.</span>
-          </div>
-        ) : (
-          <ListaConversas conversas={conversas} erro={erro} aoTentar={recarregar} />
-        )}
+      <header className="page-header">
+        <h2 id="conversas-titulo" className="papo-marca"><IconePapoDeServico />{NOME_CHAT}</h2>
+      </header>
+      <nav className="conversa-canais" aria-label="Canais de comunicação">
+        {canais.map(item => <button key={item.id} type="button" className={`btn ${item.id === canal.id ? 'btn-primary' : 'btn-outline'}`}
+          aria-pressed={item.id === canal.id} onClick={() => setParams({ canal: item.id })}>{item.nome}</button>)}
+      </nav>
+      <p className="conversa-orientacao">{recados
+        ? 'O setor escolhido recebe o alerta no sino. Abra o recado para ler e responder na Ficha do Bem.'
+        : canal.id === 'prestadores'
+          ? 'O sino avisa o prestador vinculado ou, quando ele responde, a triagem, a gestão de manutenção e os perfis autorizados do setor.'
+          : 'O sino avisa a equipe responsável quando a unidade escreve. Quando o setor responde, o aviso vai para a unidade do chamado.'}</p>
+      {!recados && <BuscarChamado prestador={prestador} />}
+      <div className="conversa-superficie">
+        {recados ? <>
+          {(erroRecados || erroLeitura) && <p className="conversa-vazio" role="alert">{erroLeitura || erroRecados}</p>}
+          {!erroRecados && !avisos && <p className="conversa-vazio" role="status">Carregando recados…</p>}
+          {avisos?.itens.length === 0 && <p className="conversa-vazio">Nenhum recado recebido.</p>}
+          {Boolean(avisos?.itens.length) && <ul className="conversa-lista">{avisos?.itens.map(aviso =>
+            <li key={aviso.id} className={aviso.lidaEm ? undefined : 'conversa-nao-lida'}>
+              <button type="button" className="conversa-recado" onClick={() => void abrirRecado(aviso.id, aviso.href || '/historico-do-bem', Boolean(aviso.lidaEm))}>
+                <strong>{aviso.titulo}</strong>
+                <span>{aviso.mensagem} · {formatarDataHora(aviso.criadoEm)}{!aviso.lidaEm && ' · Novo'}</span>
+              </button>
+            </li>)}</ul>}
+        </> : <ListaConversas conversas={lista} erro={erro} aoTentar={recarregar} />}
       </div>
     </section>
   );
@@ -167,6 +201,7 @@ export function ConversaPagina() {
 
 function ConversaAberta({ contexto, id, canalPrestador }: { contexto: ContextoConversa; id: string; canalPrestador: boolean }) {
   const { conversas } = useConversas();
+  const { usuario } = useAuth();
   const resumo = conversas?.find((c) => c.contexto === contexto && c.id === id && Boolean(c.canalPrestador) === canalPrestador);
   const { dados: registro } = useCarga<{
     numero: number; titulo?: string | null; tipo?: string; unidade?: { nome: string }; unidadeOrigem?: { nome: string };
@@ -198,6 +233,9 @@ function ConversaAberta({ contexto, id, canalPrestador }: { contexto: ContextoCo
           <dl className="conversa-partes">
             {unidade && <div><dt>Unidade Solicitante</dt><dd>{unidade}</dd></div>}
             <div><dt>{canalPrestador ? 'Setor de Manutenção' : 'Setor Responsável'}</dt><dd>{setor}</dd></div>
+            <div><dt>Quem recebe o alerta no sino</dt><dd>{usuario?.perfil === 'TERCEIRIZADA'
+              ? 'Triagem, gestão e perfis autorizados do setor' : usuario?.perfil === 'UNIDADE'
+                ? 'Equipe responsável pelo chamado' : canalPrestador ? 'Prestador vinculado ao chamado' : 'Unidade vinculada ao chamado'}</dd></div>
           </dl>
         </div>
         <div className="inventario-lista-acoes">

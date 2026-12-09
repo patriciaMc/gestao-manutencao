@@ -80,17 +80,14 @@
 .chat-enviar svg { width: 14px; height: 14px; }
 .chat-contador { width: 100%; max-width: 680px; padding-right: 12px; text-align: right; color: var(--text-muted); font-size: var(--fonte-legenda); }
 
-/* Sem conversa aberta: no celular a lista; no computador (menu lateral fixo) o convite para escolher uma */
-.conversa-indice-computador { display: block; }
-.conversa-indice-celular { display: none; }
-.conversa-indice-computador:has(.conversa-selecione) { border: 0; background: transparent; }
-.conversa-selecione { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 72px 20px; color: var(--text-secondary); text-align: center; }
-.conversa-selecione strong { color: var(--text); font-size: var(--fonte-base); font-weight: 600; }
-.conversa-selecione span { font-size: var(--fonte-secundaria); }
-@media (max-width: 900px) {
-  .conversa-indice-computador { display: none; }
-  .conversa-indice-celular { display: block; }
+.conversa-canais { display: flex; flex-wrap: wrap; gap: 8px; }
+.conversa-orientacao { margin: 12px 0 16px; color: var(--text-secondary); }
+.conversa-recado {
+  display: grid; gap: 4px; width: 100%; padding: 12px 16px; text-align: left;
+  background: transparent; color: var(--text); border: 0; cursor: pointer;
 }
+.conversa-recado:hover { background: var(--surface-subtle); }
+.conversa-recado span { color: var(--text-secondary); font-size: var(--fonte-secundaria); }
 
 .conversa-buscar-chamado { padding: 18px; margin-bottom: 16px; }
 .conversa-buscar-chamado h3 { margin: 0 0 14px; font-size: var(--fonte-secao); }

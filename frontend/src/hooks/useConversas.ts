@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
-import type { ConversaResumo } from '../types';
+import type { ConversaResumo, ListaAvisos } from '../types';
 
 const EVENTO_ATUALIZAR = 'sgp:conversas-atualizar';
 
@@ -71,4 +71,28 @@ export function useNaoLidas(ativo = true) {
   }, [ativo, carregar]);
 
   return total;
+}
+
+
+export function useAvisosDeRecados(ativo: boolean, apenasNaoLidas = false) {
+  const [avisos, setAvisos] = useState<ListaAvisos | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    if (!ativo) return;
+    let vigente = true;
+    const carregar = () => {
+      api.get<ListaAvisos>(`/avisos?canal=recados&limite=50&apenasNaoLidas=${apenasNaoLidas ? '1' : '0'}`, { silencioso: true })
+        .then(dados => { if (vigente) { setAvisos(dados); setErro(null); } })
+        .catch(() => { if (vigente) setErro('Não foi possível carregar os recados.'); });
+    };
+    carregar();
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') carregar(); }, 30_000);
+    window.addEventListener(EVENTO_ATUALIZAR, carregar);
+    return () => {
+      vigente = false;
+      clearInterval(timer);
+      window.removeEventListener(EVENTO_ATUALIZAR, carregar);
+    };
+  }, [ativo, apenasNaoLidas]);
+  return { avisos, erro };
 }
