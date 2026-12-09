@@ -1,3 +1,4 @@
+import { PowerBiGerencial } from './pages/operacao/PowerBiGerencial';
 import { PainelExecutivo } from './pages/operacao/PainelExecutivo';
 import { Governanca } from './pages/operacao/Governanca';
 import { HistoricoBem } from './pages/operacao/HistoricoBem';
@@ -234,6 +235,7 @@ function RotasProtegidas() {
           <Route path="/configuracoes/relatos/:id" element={<Restrita permissoes={['USUARIOS_ADMINISTRAR']}><RelatoDetalhe /></Restrita>} />
           <Route path="/historico-do-bem/:id?" element={<HistoricoBem />} />
           <Route path="/painel-executivo" element={<PainelExecutivo />} />
+          <Route path="/gerencia/power-bi" element={<PowerBiGerencial />} />
           <Route path="/gestao-pdca" element={<Governanca />} />
           <Route path="/planejador" element={<Planejador />} />
           <Route path="/patrimonio/depreciacao" element={<GestaoBens modulo="depreciacao" />} />
